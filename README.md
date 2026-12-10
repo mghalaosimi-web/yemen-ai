@@ -14,6 +14,13 @@
 
 > **Delivery target: 2027-10-10.** This is the target date set by the project owner, not a guarantee of completion or production release. Yemen AI remains in development.
 
+## Owner's Declaration / إقرار المالك
+
+**العربية:** أنا، محمد غالب العصيمي، أعددت هذا التوثيق واعتمدت ما ورد فيه بصفتي مالك هذه المشاريع. أتحمل المسؤولية عن المعلومات والأوصاف وحالات التنفيذ التي أقرّها هنا، وعن تصحيحها عند تغير واقع المشاريع. أميز في هذا المستند بين ما يظهر في ملفات المصدر، وما تم التحقق منه تشغيلياً، وما لا يزال بحاجة إلى اختبار؛ ولا أعدّ وجود الكود وحده دليلاً على نجاح التشغيل أو الجاهزية للإنتاج.
+
+**English:** I, Mohammed Ghaleb Alaosimi, authored and approved this documentation as the owner of these projects. I take responsibility for the information, descriptions, and implementation statuses stated here, and for correcting them as the projects evolve. This document distinguishes source-level implementation from operationally verified behavior and items that still require testing; the presence of code alone is not presented as proof of successful operation or production readiness.
+
+
 ## Project identity
 
 | Field | Value |
@@ -31,7 +38,7 @@
 
 Yemen AI is a Python/FastAPI application intended to provide Arabic/English conversational assistance over locally managed knowledge and documents. The current repository combines a local AI-provider abstraction, document ingestion, retrieval and reranking, conversation memory, a knowledge graph, training/ingestion endpoints, model configuration, and role-gated portals.
 
-The project is not represented as a finished product. Capabilities are classified below according to the code inspected and the runtime evidence available.
+I do not present Yemen AI as a finished product. I classify each capability below according to the implementation visible in the repository and the runtime evidence explicitly stated in this document.
 
 ## Purpose and target users
 
@@ -51,7 +58,7 @@ Target roles defined in the application include platform administrators, develop
 | Conversation history and memory ranking/decay | **Verified in source** | SQLite data layer and memory service |
 | Knowledge graph endpoints | **Verified in source** | `backend/api/graph.py` |
 | Bilingual response policy and UI parity | **Implemented — Needs Verification** | Language-related modules exist; full Arabic/English UX needs end-to-end QA |
-| 186 passing tests | **Not verified** | Existing README claim is not supported by a test run in this review |
+| Current passing-test total | **Not claimed** | No current test result is asserted in this document |
 | Production security and multi-user isolation | **In Progress / Needs Remediation** | Confirmed credential-seeding and password-hashing concerns are recorded in the technical review |
 | External vector database or managed embedding service | **Not established** | The inspected RAG store is a local JSON-backed store; do not imply a managed vector database |
 
@@ -137,7 +144,7 @@ At minimum:
 
 ## Testing and quality assurance
 
-The repository lists `pytest` and `httpx` as dependencies and the README previously claimed 186 passing tests. That count was not independently verified in this review. No test command or CI workflow was executed for this documentation update, so no passing test total is asserted.
+The repository lists `pytest` and `httpx` as dependencies. I do not claim a passing-test total because this document does not include a current test execution result or CI run tied to a specific commit.
 
 Run the project test suite from a clean environment with:
 
@@ -172,7 +179,7 @@ The repository provides a Python 3.13 Docker image and a Compose service exposin
 - SQLite and local JSON-backed retrieval are the current inspected storage approach; distributed multi-instance behavior is not established.
 - RAG retrieval quality and answer grounding require a labelled evaluation dataset and repeatable benchmark.
 - Model availability depends on a configured local or remote provider.
-- The 186-test README claim remains unverified.
+- No passing-test total is claimed without a current test result tied to a specific commit.
 - Security findings in the technical review remain open until fixed in code and retested.
 - The target date is a planning milestone, not a delivery guarantee.
 
