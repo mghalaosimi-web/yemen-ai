@@ -198,25 +198,29 @@ The repository provides a Python 3.13 Docker image and a Compose service exposin
 
 MIT License. See [LICENSE](LICENSE).
 
+---
 
-## M.GH.AL Ecosystem
+## M.GH.AL Technology Ecosystem | منظومة M.GH.AL التقنية
 
-**Part of the M.GH.AL Ecosystem**
+**Part of the M.GH.AL Technology Ecosystem**  
+**Developed and maintained by Mohammed Ghaleb Alaosimi (M.GH.AL).**
 
-Developed and maintained under the M.GH.AL technology ecosystem by Mohammed Ghaleb Alaosimi.
+An independent project identity within the M.GH.AL technology ecosystem.
 
-هذه المنصة منتج مستقل ضمن منظومة M.GH.AL التقنية، ويُطوَّر ويُدار تحت إشراف محمد غالب العصيمي.
+This repository represents its own product and retains its product name, purpose, and visual identity while being documented under the M.GH.AL parent identity.
 
-| Ecosystem project | Repository |
-|---|---|
-| DEBWAN LIVE | https://github.com/mghalaosimi-web/debwan-live |
-| Yemen AI | https://github.com/mghalaosimi-web/yemen-ai |
-| M.GH.AL Content Studio | https://github.com/mghalaosimi-web/mghal-content-os |
+### Official Developer & Contact Links | الروابط الرسمية للمطور
 
-### Developer & professional links
-- [Official Portfolio](https://mghalaosimi-web.vercel.app)
-- [GitHub Organization](https://github.com/mghalaosimi-web)
-- [LinkedIn](https://www.linkedin.com/in/mohammed-alaosimi-038155443/)
-- [ORCID](https://orcid.org/0009-0000-6007-3170)
-- [Credly](https://www.credly.com/users/mohammed-ghaleb-al-aosimi)
+- **Official Portfolio:** https://mghalaosimi-web.vercel.app
+- **GitHub:** https://github.com/mghalaosimi-web
+- **LinkedIn:** https://www.linkedin.com/in/mohammed-alaosimi-038155443/
+- **ORCID:** https://orcid.org/0009-0000-6007-3170
+- **Credly:** https://www.credly.com/users/mohammed-ghaleb-al-aosimi
+- **Instagram:** https://www.instagram.com/q_v94/
+- **TikTok:** https://www.tiktok.com/@m.gh.al.2006
 
+---
+
+<p align="center"><strong>Part of the M.GH.AL Technology Ecosystem</strong></p>
+<p align="center">Developed and maintained by <strong>Mohammed Ghaleb Alaosimi</strong>.</p>
+<p align="center">جزء من منظومة M.GH.AL التقنية — تطوير وصيانة محمد غالب العصيمي.</p>
