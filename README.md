@@ -1,140 +1,215 @@
-# 🇾🇪 Yemen AI Platform (v9.5) — Sovereign Bilingual Intelligence Core
+<p align="center">
+  <img src="docs/brand/mghal-ecosystem-cover.svg" alt="Yemen AI — M.GH.AL Ecosystem" width="100%" />
+</p>
 
-[![Python Version](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue.svg)](https://python.org)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.100%2B-009688.svg)](https://fastapi.tiangolo.com)
-[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Tests Status](https://img.shields.io/badge/tests-186%20passed-success.svg)](#testing--verification)
-[![Architecture](https://img.shields.io/badge/architecture-Local%20%2B%20RAG%20%2B%20Sovereign-orange.svg)](#key-architectural-pillars)
+<h1 align="center">Yemen AI</h1>
+<p align="center"><strong>Bilingual Arabic/English AI, knowledge retrieval and document intelligence platform</strong></p>
+<p align="center">
+  <img src="https://img.shields.io/badge/Status-In%20Development-315A85?style=flat-square" alt="In Development" />
+  <img src="https://img.shields.io/badge/Runtime%20version-10.2.0-172B4D?style=flat-square" alt="Runtime version 10.2.0" />
+  <img src="https://img.shields.io/badge/Python-3.13-315A85?style=flat-square" alt="Python 3.13 Docker base" />
+  <img src="https://img.shields.io/badge/FastAPI-%3E%3D0.115-315A85?style=flat-square" alt="FastAPI 0.115 or later" />
+  <img src="https://img.shields.io/badge/License-MIT-B69A62?style=flat-square" alt="MIT License" />
+</p>
 
-> **Yemen AI Platform v9.5** is an enterprise-grade, sovereign bilingual (Arabic/English) intelligence ecosystem, featuring high-speed RAG (Retrieval-Augmented Generation), local model orchestration, multi-portal access management, adaptive memory graphs, and deep document research capabilities.
+> **Delivery target: 2027-10-10.** This is the target date set by the project owner, not a guarantee of completion or production release. Yemen AI remains in development.
 
----
+## Project identity
 
-## 🖼️ Application Interfaces & Visual Overview
+| Field | Value |
+|---|---|
+| Product | Yemen AI |
+| Category | Bilingual AI assistant, RAG and document knowledge platform |
+| Status | IN DEVELOPMENT |
+| Target delivery | 2027-10-10 (owner target) |
+| Runtime version in source | 10.2.0 (`app/core/version.py`) |
+| Default branch | `main` |
+| License | MIT |
+| Ecosystem | M.GH.AL |
 
-### 1. Main Dashboard & AI Assistant Portal
-![Yemen AI Main Dashboard & Assistant Portal](docs/images/dashboard.png)
-*Figure 1: Main Platform Dashboard showing live bilingual (Arabic/English) AI Assistant, real-time RAG citations, active model status, and knowledge index statistics.*
+## Overview
 
----
+Yemen AI is a Python/FastAPI application intended to provide Arabic/English conversational assistance over locally managed knowledge and documents. The current repository combines a local AI-provider abstraction, document ingestion, retrieval and reranking, conversation memory, a knowledge graph, training/ingestion endpoints, model configuration, and role-gated portals.
 
-### 2. Document Research Workspace Pro
-![Document Research Workspace Pro](docs/images/document_workspace.png)
-*Figure 2: Multi-document evidence comparison, page-aware outlines, and strict evidence-linked citation grounding.*
+The project is not represented as a finished product. Capabilities are classified below according to the code inspected and the runtime evidence available.
 
----
+## Purpose and target users
 
-### 3. Model Control Center & System Health
-![Model Control Center](docs/images/model_control.png)
-*Figure 3: Developer control room for model provider selection (Ollama, OpenAI API, Offline Echo), memory graph inspection, and real-time security audit metrics.*
+The platform aims to make local and organization-managed knowledge more accessible through bilingual natural-language interaction, document search, source-aware responses, and controlled knowledge administration.
 
----
+Target roles defined in the application include platform administrators, developers, trainers, and end users. The actual deployment and access policies must be configured and tested before production use.
 
-## 🏗️ Architectural System Flow
+## Feature status
+
+| Capability | Classification | Evidence / boundary |
+|---|---|---|
+| FastAPI application and REST routers | **Verified in source** | `app/main.py` and `backend/api/*` |
+| Provider selection: echo, Ollama, OpenAI-compatible | **Implemented — Needs Verification** | Environment/config and model-control routes; provider credentials/runtime not exercised |
+| Local document ingestion and seed knowledge | **Implemented — Needs Verification** | Startup importer and ingestion endpoint |
+| Hybrid retrieval (local candidate store + lexical scoring + reranking) | **Verified in source** | `backend/rag/service.py` |
+| Arabic normalization and query expansion | **Verified in source** | Intelligence service and RAG service imports |
+| Conversation history and memory ranking/decay | **Verified in source** | SQLite data layer and memory service |
+| Knowledge graph endpoints | **Verified in source** | `backend/api/graph.py` |
+| Bilingual response policy and UI parity | **Implemented — Needs Verification** | Language-related modules exist; full Arabic/English UX needs end-to-end QA |
+| 186 passing tests | **Not verified** | Existing README claim is not supported by a test run in this review |
+| Production security and multi-user isolation | **In Progress / Needs Remediation** | Confirmed credential-seeding and password-hashing concerns are recorded in the technical review |
+| External vector database or managed embedding service | **Not established** | The inspected RAG store is a local JSON-backed store; do not imply a managed vector database |
+
+## Architecture
 
 ```mermaid
-graph TD
-    Client[Web Frontend / Desktop Launcher] -->|HTTP / REST API| API[FastAPI Core Gateway]
-    API --> Auth[RBAC & JWT Auth Layer]
-    API --> RAG[Hybrid RAG & Reranker Engine]
-    API --> Brain[Cognitive Reasoning & Memory Core]
-    API --> Control[Model Control Center]
-    
-    RAG --> VectorStore[(Vector Store & Document Store)]
-    RAG --> KnowledgeSeed[(Knowledge Seed Library)]
-    Control --> Ollama[Ollama Local LLMs]
-    Control --> OpenAI[OpenAI Compatible APIs]
-    Brain --> SQLite[(SQLite System Storage)]
+flowchart TB
+  UI[Web Portals / Browser Client] --> API[FastAPI Application]
+  API --> AUTH[JWT and Role Checks]
+  API --> INTEL[Intelligence Service Singleton]
+  INTEL --> PROVIDER[AI Provider Factory]
+  PROVIDER --> ECHO[Offline Echo]
+  PROVIDER --> OLLAMA[Local Ollama]
+  PROVIDER --> OPENAI[OpenAI-compatible Endpoint]
+  INTEL --> RAG[Hybrid RAG Pipeline]
+  RAG --> STORE[(Local JSON-backed Knowledge Store)]
+  RAG --> RERANK[Candidate Reranking]
+  INTEL --> MEM[Conversation and Memory Services]
+  MEM --> SQLITE[(SQLite Database)]
+  INTEL --> GRAPH[Knowledge Graph]
+  GRAPH --> SQLITE
+  API --> INGEST[Document Ingestion]
+  INGEST --> STORE
 ```
 
----
+The application imports routers for core portal/API functions, intelligence, training, model control, and graph operations. A process-wide intelligence singleton coordinates RAG, memory, graph, reasoning, language policy, and provider services.
 
-## 🌟 Key Features & Capabilities
+## Technology stack
 
-- 🤖 **Multi-Provider AI Core Engine**: Seamlessly switch between local models (**Ollama**), **OpenAI-compatible APIs**, or internal offline fallbacks without application downtime.
-- 📚 **Advanced RAG & Knowledge Engineering**: Multi-stage document chunking, semantic reranking, hybrid vector search, and citation provenance grounding.
-- 🔬 **Document Research Workspace (Pro)**: Multi-document evidence comparison, page-aware outlines, and strict evidence-linked citations.
-- 🔐 **Enterprise Access & Role Control**: Fine-grained Role-Based Access Control (RBAC) with JWT authentication covering User, Trainer, Developer, and Platform Admin portals.
-- 🎨 **Modern Responsive UI**: Dark & Light high-contrast themes, dynamic RTL/LTR support, smooth micro-animations, and full desktop/mobile responsive drawers.
-- 🧠 **Adaptive Cognitive Core & Memory Graph**: Context resolution, query analysis, conflict resolution, quality critic, and self-learning feedback loops.
+| Layer | Evidence from repository |
+|---|---|
+| Language/runtime | Python; Docker base image `python:3.13-slim` |
+| API | FastAPI `>=0.115`, Uvicorn `>=0.30`, Pydantic `>=2.7` |
+| Auth dependencies | Passlib/bcrypt and PyJWT listed; actual implementation requires hardening |
+| Persistence | SQLite in `app/data/database.py` |
+| Retrieval | Local JSON-backed store, hybrid lexical/semantic candidate scoring and reranking |
+| Local model integration | Ollama configuration; default model configured as `llama3.2` |
+| Remote model integration | OpenAI-compatible endpoint configuration |
+| Document processing | pypdf, python-docx, PyMuPDF, pytesseract, Pillow |
+| Containerization | Dockerfile and Docker Compose |
 
----
+The requirements file uses lower-bound dependency ranges rather than a fully pinned lock set. Resolve and lock dependencies as part of release engineering.
 
-## 🚀 Quick Start & Installation
+## System workflow
 
-### Option 1: One-Click Launch (Windows)
-Simply double-click the included batch launcher:
-```cmd
-RUN_YEMEN_AI.bat
-```
-*Automatically installs missing Python 3.13 dependencies and boots the FastAPI server.*
+1. The application initializes its SQLite schema and demo-user bootstrap.
+2. Seed knowledge is imported and the intelligence service is initialized.
+3. A user request reaches the FastAPI API layer and is checked against the configured authentication/role policy.
+4. The intelligence service normalizes and expands the query.
+5. The RAG service combines local-store candidates with lexical evidence, scores and deduplicates candidates, then reranks them.
+6. Conversation history and ranked memories are made available to the response process.
+7. The configured AI provider produces a response; feedback and knowledge operations are exposed through protected routes.
 
-### Option 2: Manual Installation (Cross-Platform)
+## Data model and storage
 
-1. **Clone the repository**:
-   ```bash
-   git clone https://github.com/mghalaosimi-web/yemen-ai.git
-   cd yemen-ai
-   ```
+The inspected SQLite initialization creates tables for users, datasets, activities, knowledge, conversations, settings, API-key metadata, ingestion jobs, system events, memories, answer feedback, training runs, graph nodes/edges/sources, and versioned/personal knowledge records.
 
-2. **Set up virtual environment & dependencies**:
-   ```bash
-   python -m venv .venv
-   source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-   pip install -r requirements.txt
-   ```
+Uploaded files, exports, and the SQLite database are rooted under the configured local `data/` directory. The current implementation is therefore local-storage oriented; backup, concurrency, multi-instance sharing, and retention behavior need explicit deployment design.
 
-3. **Configure Environment Variables (Optional)**:
-   ```bash
-   cp .env.example .env
-   ```
+## API and integrations
 
-4. **Launch Application Server**:
-   ```bash
-   uvicorn main:app --host 127.0.0.1 --port 8000 --reload
-   ```
-   Access the web platform at: **`http://127.0.0.1:8000`**
+The application mounts routers for:
+- Core portal and authentication routes.
+- `/api/intelligence`: chat, memory, feedback, ingestion, audit and index operations.
+- `/api/training`: training status and training execution.
+- `/api/models`: provider configuration and runtime reload.
+- `/api/graph`: knowledge graph overview, search and ingestion.
 
----
+Provider modes exposed in configuration are `echo`, `ollama`, and `openai-compatible`. The presence of a provider adapter does not prove that a remote API key, local model, or external service is configured or reachable.
 
-## 🐳 Docker Deployment
+## Security and privacy
 
-Deploy in containerized production environments effortlessly:
+**Important:** The source review identified security findings that must be addressed before public production deployment. See [Technical Review](docs/MGHAL_ECOSYSTEM_REVIEW.md). This README intentionally does not publish demo passwords, secret values, or tokens.
+
+At minimum:
+- Remove hard-coded demo credentials and make bootstrap credentials unique and securely provisioned.
+- Replace fixed-salt password hashing with a modern salted password-hashing scheme and migration plan.
+- Require a strong production secret and secure cookie configuration.
+- Review every API route for role enforcement and object/session ownership.
+- Restrict upload types, size, storage paths, and document parsing resources.
+- Keep provider keys in protected server-side configuration.
+- Define backup, access logging, incident response, and data-retention policies.
+
+## Testing and quality assurance
+
+The repository lists `pytest` and `httpx` as dependencies and the README previously claimed 186 passing tests. That count was not independently verified in this review. No test command or CI workflow was executed for this documentation update, so no passing test total is asserted.
+
+Run the project test suite from a clean environment with:
 
 ```bash
-docker-compose up -d --build
-```
-
----
-
-## 🔑 Default Portal Access Credentials
-
-| Role | Username | Default Password | Access Portal |
-| :--- | :--- | :--- | :--- |
-| **System Administrator** | `admin` | `YemenAI2026!` | Full System & Security Audit |
-| **Developer** | `developer` | `YemenAI2026!` | Model Control & API Metrics |
-| **Trainer** | `trainer` | `YemenAI2026!` | Bulk Ingestion & Knowledge Management |
-| **User** | `user` | `YemenAI2026!` | AI Assistant & Document Workspace |
-
-> ⚠️ *Important: Change default credentials and `YEMEN_AI_SECRET_KEY` before deploying to production environments.*
-
----
-
-## 🧪 Testing & Verification
-
-Run the full automated verification test suite:
-
-```bash
+python -m venv .venv
+# Activate the environment for your shell
+pip install -r requirements.txt
 pytest -v
 ```
 
-- **186 Unit & Integration Tests**: 100% Passing.
-- Coverage includes RBAC security gates, RAG retrieval quality, rate-limiting, concurrency, and UI contract consistency.
+Record the actual test count, skipped tests, failures, coverage and commit SHA when a run is completed. Do not use a static badge as a substitute for a current run.
 
----
+## Installation and local development
 
-## 📄 License & Attribution
+```bash
+git clone https://github.com/mghalaosimi-web/yemen-ai.git
+cd yemen-ai
+python -m venv .venv
+# Activate the environment for your shell
+pip install -r requirements.txt
+uvicorn main:app --host 127.0.0.1 --port 8000 --reload
+```
 
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
+Open `http://127.0.0.1:8000` for the local application. Docker-based execution is available through the checked-in Dockerfile and Compose file. Do not expose the local development configuration directly to the public internet.
 
-Developed with precision for sovereign intelligence and bilingual knowledge representation.
+## Deployment and operations
+
+The repository provides a Python 3.13 Docker image and a Compose service exposing port 8000 with a local data volume. This is a deployment foundation, not evidence of a hardened production topology. Production readiness requires the security remediation, persistent protected storage, controlled network exposure, monitoring, backup/restore, dependency locking, and load testing listed in the roadmap.
+
+## Known limitations
+
+- SQLite and local JSON-backed retrieval are the current inspected storage approach; distributed multi-instance behavior is not established.
+- RAG retrieval quality and answer grounding require a labelled evaluation dataset and repeatable benchmark.
+- Model availability depends on a configured local or remote provider.
+- The 186-test README claim remains unverified.
+- Security findings in the technical review remain open until fixed in code and retested.
+- The target date is a planning milestone, not a delivery guarantee.
+
+## Roadmap to the owner target date
+
+| Window | Focus | Exit criteria |
+|---|---|---|
+| Dec 2026 – Jan 2027 | Security and foundations | Secure bootstrap, password hashing, secret policy, role/ownership tests, dependency lock |
+| Feb – Apr 2027 | RAG and document quality | Reproducible ingestion, retrieval evaluation set, citation/provenance checks, Arabic/English benchmark |
+| May – Jun 2027 | Memory and bilingual behavior | Session isolation, memory lifecycle tests, language-policy acceptance, data export/delete controls |
+| Jul – Aug 2027 | Integrations and deployment | Provider failure handling, Docker hardening, persistent storage, backup/restore and observability |
+| Sep 2027 | Release candidate | Full automated suite, security review, load test, operational runbook and regression sign-off |
+| By 2027-10-10 | Target delivery review | Owner acceptance against published release criteria; date remains a target, not a guarantee |
+
+## License
+
+MIT License. See [LICENSE](LICENSE).
+
+
+## M.GH.AL Ecosystem
+
+**Part of the M.GH.AL Ecosystem**
+
+Developed and maintained under the M.GH.AL technology ecosystem by Mohammed Ghaleb Alaosimi.
+
+هذه المنصة منتج مستقل ضمن منظومة M.GH.AL التقنية، ويُطوَّر ويُدار تحت إشراف محمد غالب العصيمي.
+
+| Ecosystem project | Repository |
+|---|---|
+| DEBWAN LIVE | https://github.com/mghalaosimi-web/debwan-live |
+| Yemen AI | https://github.com/mghalaosimi-web/yemen-ai |
+| M.GH.AL Content Studio | https://github.com/mghalaosimi-web/mghal-content-os |
+
+### Developer & professional links
+- [Official Portfolio](https://mghalaosimi-web.vercel.app)
+- [GitHub Organization](https://github.com/mghalaosimi-web)
+- [LinkedIn](https://www.linkedin.com/in/mohammed-alaosimi-038155443/)
+- [ORCID](https://orcid.org/0009-0000-6007-3170)
+- [Credly](https://www.credly.com/users/mohammed-ghaleb-al-aosimi)
+
