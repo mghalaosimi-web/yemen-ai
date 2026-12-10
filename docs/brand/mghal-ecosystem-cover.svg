@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="520" viewBox="0 0 1600 520" role="img" aria-labelledby="title desc">
+<title id="title">Yemen AI — M.GH.AL Ecosystem</title>
+<desc id="desc">Bilingual intelligence · RAG · document knowledge</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#172B4D"/><stop offset="1" stop-color="#315A85"/></linearGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#B69A62"/><stop offset="1" stop-color="#E0C98F"/></linearGradient>
+</defs>
+<rect width="1600" height="520" rx="28" fill="url(#bg)"/>
+<circle cx="1370" cy="120" r="210" fill="#FFFFFF" opacity=".045"/>
+<circle cx="1480" cy="430" r="280" fill="#FFFFFF" opacity=".035"/>
+<path d="M0 410 C330 330 500 510 820 410 S1300 320 1600 390" fill="none" stroke="url(#gold)" stroke-width="3" opacity=".8"/>
+<rect x="96" y="86" width="10" height="330" rx="5" fill="url(#gold)"/>
+<text x="148" y="150" fill="#E0C98F" font-family="Arial, sans-serif" font-size="25" letter-spacing="7">M.GH.AL ECOSYSTEM</text>
+<text x="148" y="260" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="72" font-weight="700">Yemen AI</text>
+<text x="150" y="320" fill="#F3F5F7" font-family="Arial, sans-serif" font-size="28">Bilingual intelligence · RAG · document knowledge</text>
+<text x="150" y="410" fill="#E0C98F" font-family="Arial, sans-serif" font-size="22" letter-spacing="3">MOHAMMED GHALEB ALAOSIMI · SOFTWARE ENGINEERING</text>
+<text x="1450" y="472" text-anchor="end" fill="#FFFFFF" opacity=".72" font-family="Arial, sans-serif" font-size="18">NAVY · BLUE · WHITE · GOLD</text>
+</svg>
