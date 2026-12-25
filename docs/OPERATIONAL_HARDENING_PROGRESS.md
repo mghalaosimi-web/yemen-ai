@@ -23,7 +23,7 @@ This record distinguishes code changes from checks that still need to run. A com
 
 ## Important operational boundary
 
-The background worker is an in-process thread, not a durable queue. Its `_seen_mtimes` state is memory-only and is lost on process restart. The worker must not be treated as a production-grade persistent training pipeline. Durable job state, restart-safe idempotency, bounded scheduling, and a shared persistent store remain open work.
+The background worker remains an in-process thread, not a durable queue. Its file modification checkpoints are stored in SQLite and survive process restarts while the SQLite file persists. They are still lost with an ephemeral filesystem reset/redeploy; durable queue semantics, distributed coordination and a shared persistent store remain open work.
 
 The current Render Free deployment uses ephemeral local storage. This branch does not introduce a paid database, paid disk, external broker, or any new service. Consequently, persistent user data, uploaded files, and learned knowledge still require a separately approved zero-cost persistence and backup design before production reliance.
 
