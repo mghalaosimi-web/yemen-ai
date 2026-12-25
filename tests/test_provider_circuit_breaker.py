@@ -1,3 +1,6 @@
+from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
+
 from backend.ai.circuit_breaker import CircuitBreaker, parse_retry_after
 from backend.ai.provider import HybridProvider
 
@@ -65,6 +68,9 @@ def test_http_429_opens_immediately_and_honors_retry_after():
 
 def test_retry_after_supports_http_date_and_invalid_values():
     assert parse_retry_after("12") == 12
+    now = datetime(2026, 12, 26, 12, 0, tzinfo=timezone.utc)
+    retry_at = format_datetime(now + timedelta(seconds=30), usegmt=True)
+    assert parse_retry_after(retry_at, now=now) == 30
     assert parse_retry_after("not-a-date") is None
 
 
