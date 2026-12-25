@@ -106,7 +106,7 @@ def main() -> int:
     output = args.output
     if output is None:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        output = Path("backups") / f"yemen_ai_{stamp}.sqlite3"
+        output = DB_PATH.parent / "backups" / f"yemen_ai_{stamp}.sqlite3"
     path, digest = backup_database(args.source, output)
     print(f"Backup created: {path}")
     print(f"SHA-256: {digest}")
