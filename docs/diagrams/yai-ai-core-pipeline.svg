@@ -1,0 +1,84 @@
+&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot; width=&quot;1600&quot; height=&quot;820&quot; viewBox=&quot;0 0 1600 820&quot; role=&quot;img&quot; aria-labelledby=&quot;title desc&quot;&gt;
+&lt;title id=&quot;title&quot;&gt;Yemen AI — AI Core Reasoning and Orchestration Pipeline&lt;/title&gt;
+&lt;desc id=&quot;desc&quot;&gt;Stage-by-stage architecture of ConversationOrchestrator, QueryAnalyzer, KnowledgeRouter, AnswerPlanner, HybridProvider, ClaimGrounding, and ResponseCritic.&lt;/desc&gt;
+&lt;defs&gt;
+  &lt;linearGradient id=&quot;bg&quot; x1=&quot;0&quot; y1=&quot;0&quot; x2=&quot;1&quot; y2=&quot;1&quot;&gt;&lt;stop offset=&quot;0&quot; stop-color=&quot;#0B1220&quot;/&gt;&lt;stop offset=&quot;1&quot; stop-color=&quot;#17243A&quot;/&gt;&lt;/linearGradient&gt;
+  &lt;filter id=&quot;shadow&quot; x=&quot;-20%&quot; y=&quot;-20%&quot; width=&quot;140%&quot; height=&quot;140%&quot;&gt;&lt;feDropShadow dx=&quot;0&quot; dy=&quot;8&quot; stdDeviation=&quot;12&quot; flood-color=&quot;#000&quot; flood-opacity=&quot;.24&quot;/&gt;&lt;/filter&gt;
+  &lt;marker id=&quot;arrow&quot; markerWidth=&quot;10&quot; markerHeight=&quot;10&quot; refX=&quot;8&quot; refY=&quot;5&quot; orient=&quot;auto&quot;&gt;&lt;path d=&quot;M0 0 L10 5 L0 10 Z&quot; fill=&quot;#D4AF37&quot;/&gt;&lt;/marker&gt;
+  &lt;style&gt;
+    .h{font:700 30px Arial,sans-serif;fill:#F8FAFC}
+    .sub{font:400 16px Arial,sans-serif;fill:#AAB7C8}
+    .box{fill:#17243A;stroke:#40516B;stroke-width:2;rx:16;filter:url(#shadow)}
+    .goldbox{fill:#202C3D;stroke:#D4AF37;stroke-width:2.5;rx:16;filter:url(#shadow)}
+    .t{font:700 17px Arial,sans-serif;fill:#F8FAFC;text-anchor:middle}
+    .s{font:400 13px Arial,sans-serif;fill:#B9C5D5;text-anchor:middle}
+    .line{fill:none;stroke:#D4AF37;stroke-width:2.5;marker-end:url(#arrow)}
+  &lt;/style&gt;
+&lt;/defs&gt;
+&lt;rect width=&quot;1600&quot; height=&quot;820&quot; fill=&quot;url(#bg)&quot;/&gt;
+&lt;text x=&quot;800&quot; y=&quot;56&quot; class=&quot;h&quot; text-anchor=&quot;middle&quot;&gt;YAI-CORE-PLAN-001 — AI Core, Reasoning &amp; Orchestration Pipeline&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;86&quot; class=&quot;sub&quot; text-anchor=&quot;middle&quot;&gt;Deterministic multi-stage reasoning with bilingual policy, claim grounding, and zero-cost fallback&lt;/text&gt;
+
+&lt;rect x=&quot;80&quot; y=&quot;130&quot; width=&quot;320&quot; height=&quot;96&quot; class=&quot;goldbox&quot;/&gt;
+&lt;text x=&quot;240&quot; y=&quot;166&quot; class=&quot;t&quot;&gt;1. INPUT UNDERSTANDING&lt;/text&gt;
+&lt;text x=&quot;240&quot; y=&quot;192&quot; class=&quot;s&quot;&gt;Arabic normalizer • Language detect&lt;/text&gt;
+&lt;text x=&quot;240&quot; y=&quot;210&quot; class=&quot;s&quot;&gt;Intent • Constraints • Active Doc&lt;/text&gt;
+
+&lt;rect x=&quot;460&quot; y=&quot;130&quot; width=&quot;320&quot; height=&quot;96&quot; class=&quot;box&quot;/&gt;
+&lt;text x=&quot;620&quot; y=&quot;166&quot; class=&quot;t&quot;&gt;2. QUERY &amp; CONTEXT RESOLVER&lt;/text&gt;
+&lt;text x=&quot;620&quot; y=&quot;192&quot; class=&quot;s&quot;&gt;Coreference • Session Memory&lt;/text&gt;
+&lt;text x=&quot;620&quot; y=&quot;210&quot; class=&quot;s&quot;&gt;Task Decomposition • Scope Lock&lt;/text&gt;
+
+&lt;rect x=&quot;840&quot; y=&quot;130&quot; width=&quot;320&quot; height=&quot;96&quot; class=&quot;box&quot;/&gt;
+&lt;text x=&quot;1000&quot; y=&quot;166&quot; class=&quot;t&quot;&gt;3. KNOWLEDGE ROUTER&lt;/text&gt;
+&lt;text x=&quot;1000&quot; y=&quot;192&quot; class=&quot;s&quot;&gt;SQLite RAG • Graph • Personal&lt;/text&gt;
+&lt;text x=&quot;1000&quot; y=&quot;210&quot; class=&quot;s&quot;&gt;External Connectors (if allowed)&lt;/text&gt;
+
+&lt;rect x=&quot;1220&quot; y=&quot;130&quot; width=&quot;300&quot; height=&quot;96&quot; class=&quot;box&quot;/&gt;
+&lt;text x=&quot;1370&quot; y=&quot;166&quot; class=&quot;t&quot;&gt;4. CONSISTENCY &amp; PLAN&lt;/text&gt;
+&lt;text x=&quot;1370&quot; y=&quot;192&quot; class=&quot;s&quot;&gt;Conflict Check • Answer Planner&lt;/text&gt;
+&lt;text x=&quot;1370&quot; y=&quot;210&quot; class=&quot;s&quot;&gt;Token Budget • Prompt Assembly&lt;/text&gt;
+
+&lt;path d=&quot;M400 178 H458&quot; class=&quot;line&quot;/&gt;
+&lt;path d=&quot;M780 178 H838&quot; class=&quot;line&quot;/&gt;
+&lt;path d=&quot;M1160 178 H1218&quot; class=&quot;line&quot;/&gt;
+&lt;path d=&quot;M1370 226 V318&quot; class=&quot;line&quot;/&gt;
+
+&lt;rect x=&quot;1140&quot; y=&quot;320&quot; width=&quot;380&quot; height=&quot;114&quot; class=&quot;goldbox&quot;/&gt;
+&lt;text x=&quot;1330&quot; y=&quot;356&quot; class=&quot;t&quot;&gt;5. HYBRID GENERATION ROUTER&lt;/text&gt;
+&lt;text x=&quot;1330&quot; y=&quot;382&quot; class=&quot;s&quot;&gt;Primary: Local Ollama / Free Cloud Tier&lt;/text&gt;
+&lt;text x=&quot;1330&quot; y=&quot;402&quot; class=&quot;s&quot;&gt;Fallback: LocalBrain + Extractive RAG&lt;/text&gt;
+&lt;text x=&quot;1330&quot; y=&quot;420&quot; class=&quot;s&quot;&gt;Zero Paid Dependencies&lt;/text&gt;
+
+&lt;rect x=&quot;640&quot; y=&quot;320&quot; width=&quot;420&quot; height=&quot;114&quot; class=&quot;box&quot;/&gt;
+&lt;text x=&quot;850&quot; y=&quot;356&quot; class=&quot;t&quot;&gt;6. UNIFIED CLAIM GROUNDING&lt;/text&gt;
+&lt;text x=&quot;850&quot; y=&quot;382&quot; class=&quot;s&quot;&gt;Applies to BOTH Local AND External Branches&lt;/text&gt;
+&lt;text x=&quot;850&quot; y=&quot;402&quot; class=&quot;s&quot;&gt;Evidence Alignment • Abstention Policy&lt;/text&gt;
+&lt;text x=&quot;850&quot; y=&quot;420&quot; class=&quot;s&quot;&gt;No Unverified Citations&lt;/text&gt;
+
+&lt;rect x=&quot;80&quot; y=&quot;320&quot; width=&quot;480&quot; height=&quot;114&quot; class=&quot;box&quot;/&gt;
+&lt;text x=&quot;320&quot; y=&quot;356&quot; class=&quot;t&quot;&gt;7. RESPONSE CRITIC &amp; LANGUAGE POLICY&lt;/text&gt;
+&lt;text x=&quot;320&quot; y=&quot;382&quot; class=&quot;s&quot;&gt;Bilingual Parity (AR/EN) • Mismatch Detector&lt;/text&gt;
+&lt;text x=&quot;320&quot; y=&quot;402&quot; class=&quot;s&quot;&gt;Safety / Prompt-Injection Output Guard&lt;/text&gt;
+&lt;text x=&quot;320&quot; y=&quot;420&quot; class=&quot;s&quot;&gt;Structured Diagnostics &amp; Confidence&lt;/text&gt;
+
+&lt;path d=&quot;M1140 377 H1062&quot; class=&quot;line&quot;/&gt;
+&lt;path d=&quot;M640 377 H562&quot; class=&quot;line&quot;/&gt;
+&lt;path d=&quot;M320 434 V528&quot; class=&quot;line&quot;/&gt;
+
+&lt;rect x=&quot;80&quot; y=&quot;530&quot; width=&quot;680&quot; height=&quot;110&quot; class=&quot;goldbox&quot;/&gt;
+&lt;text x=&quot;420&quot; y=&quot;566&quot; class=&quot;t&quot;&gt;8. FINAL RESPONSE + PROVENANCE PAYLOAD&lt;/text&gt;
+&lt;text x=&quot;420&quot; y=&quot;592&quot; class=&quot;s&quot;&gt;Answer • Grounded Citations • Active Mode • Export-Ready Format&lt;/text&gt;
+&lt;text x=&quot;420&quot; y=&quot;614&quot; class=&quot;s&quot;&gt;Trace ID • Provider Used • Fallback Disclosure (if triggered)&lt;/text&gt;
+
+&lt;rect x=&quot;840&quot; y=&quot;530&quot; width=&quot;680&quot; height=&quot;110&quot; class=&quot;box&quot;/&gt;
+&lt;text x=&quot;1180&quot; y=&quot;566&quot; class=&quot;t&quot;&gt;9. OBSERVABILITY, MEMORY &amp; FEEDBACK LOOP&lt;/text&gt;
+&lt;text x=&quot;1180&quot; y=&quot;592&quot; class=&quot;s&quot;&gt;IntelligenceTrace • Session Memory (Non-Authoritative) • User Feedback&lt;/text&gt;
+&lt;text x=&quot;1180&quot; y=&quot;614&quot; class=&quot;s&quot;&gt;Strict Boundary: Chat Output NEVER Auto-Promoted to Verified Knowledge&lt;/text&gt;
+
+&lt;path d=&quot;M760 585 H838&quot; class=&quot;line&quot;/&gt;
+
+&lt;rect x=&quot;80&quot; y=&quot;694&quot; width=&quot;1440&quot; height=&quot;72&quot; class=&quot;box&quot;/&gt;
+&lt;text x=&quot;800&quot; y=&quot;726&quot; class=&quot;t&quot;&gt;KEY REMEDIATION TARGETS FROM CODEBASE AUDIT (main @ 49ab497)&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;748&quot; class=&quot;s&quot;&gt;Close External Grounding Gap • Replace Fixed 1.0 Scores • Stop Auto-Promoting Chat to Graph • Add Structured Provider Failure Telemetry&lt;/text&gt;
+&lt;/svg&gt;
