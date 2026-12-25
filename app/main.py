@@ -4,6 +4,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 import os
+from urllib.parse import urlencode
 from app.data.database import initialize_database, ensure_demo_users, ensure_bootstrap_admin
 from app.services.auth_service import hash_password, verify_password, decode_token
 from app.api.routes import router
@@ -92,14 +93,27 @@ async def portal_gate(request: Request, call_next):
     if path in PORTALS:
         token = request.cookies.get('yemen_ai_token')
         if not token:
-            return RedirectResponse('/?next=' + path, status_code=303)
+            return RedirectResponse('/login?' + urlencode({'next': path}), status_code=303)
         try:
             claims = decode_token(token)
         except Exception:
-            return RedirectResponse('/?next=' + path, status_code=303)
+            return RedirectResponse('/login?' + urlencode({'next': path}), status_code=303)
         if claims.get('role') not in PORTALS[path]:
             return RedirectResponse('/?denied=1', status_code=303)
     return await call_next(request)
+
+
+@app.middleware('http')
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    response.headers.setdefault('X-Frame-Options', 'DENY')
+    response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+    response.headers.setdefault('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=()')
+    forwarded_proto = request.headers.get('x-forwarded-proto', '').split(',')[0].strip().lower()
+    if ENVIRONMENT == 'production' and (request.url.scheme == 'https' or forwarded_proto == 'https'):
+        response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+    return response
 
 
 @app.get('/favicon.ico')
