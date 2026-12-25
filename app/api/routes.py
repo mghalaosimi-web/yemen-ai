@@ -301,6 +301,27 @@ def export_activities(claims=Depends(require('admin','developer'))):
     return StreamingResponse(iter([out.getvalue()]),media_type='text/csv',headers={'Content-Disposition':'attachment; filename=activities.csv'})
 
 
+class ExportContentPayload(BaseModel):
+    format: str = 'docx'
+    title: str = 'Yemen AI Export'
+    content: str = ''
+
+
+@router.post('/export/content')
+def export_content(payload: ExportContentPayload, claims=Depends(get_claims)):
+    from backend.services.export_service import generate_export_bytes
+    try:
+        data, media_type, filename = generate_export_bytes(payload.format, payload.title, payload.content)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    add_activity(claims['role'], 'export_content', f'format={payload.format}')
+    return StreamingResponse(
+        io.BytesIO(data),
+        media_type=media_type,
+        headers={'Content-Disposition': f'attachment; filename={filename}'},
+    )
+
+
 @router.get('/users')
 def users(claims=Depends(require('admin'))):
     return list_users()
