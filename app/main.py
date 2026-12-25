@@ -103,7 +103,17 @@ def favicon():
 
 
 @app.get('/')
-def home():
+def home(request: Request):
+    token = request.cookies.get('yemen_ai_token')
+    if token:
+        try:
+            claims = decode_token(token)
+            role_home = {'admin': '/administration', 'developer': '/operations', 'trainer': '/knowledge', 'user': '/student'}
+            destination = role_home.get(claims.get('role'))
+            if destination:
+                return RedirectResponse(destination, status_code=303)
+        except Exception:
+            pass
     return FileResponse(STATIC / '01-public-auth.html')
 
 
