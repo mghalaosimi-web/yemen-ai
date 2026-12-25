@@ -54,7 +54,7 @@ class ResearchDirector:
             if not match:
                 raise ValueError("Gemini did not return a JSON research plan")
             data = json.loads(match.group(0))
-            connectors = [x for x in data.get("connectors", []) if x in ALLOWED_CONNECTORS]
+            connectors = list(dict.fromkeys(x for x in data.get("connectors", []) if x in ALLOWED_CONNECTORS))[:3]
             use_external = bool(data.get("use_external")) and bool(connectors)
             return {
                 "status":"planned",
