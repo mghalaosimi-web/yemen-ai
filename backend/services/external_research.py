@@ -1,0 +1,214 @@
+from __future__ import annotations
+
+import ipaddress
+import re
+import socket
+import urllib.parse
+import xml.etree.ElementTree as ET
+from typing import Any
+
+import httpx
+from bs4 import BeautifulSoup
+
+_URL_RE = re.compile(r"https?://[^\s<>'\"`]+", re.IGNORECASE)
+
+_ACADEMIC_KEYWORDS = (
+    "بحث", "ابحاث", "أبحاث", "ورقة", "أوراق", "دراسة", "دراسات", "مراجع", "مصادر",
+    "علمية", "أكاديمية", "paper", "papers", "research", "study", "studies",
+    "arxiv", "journal", "literature", "citation", "references",
+)
+
+_HEADERS = {"User-Agent": "YemenAI-ResearchAgent/10.2 (https://github.com/mghalaosimi-web/yemen-ai)"}
+
+
+def _is_safe_public_url(url: str) -> bool:
+    try:
+        parsed = urllib.parse.urlparse(url)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            return False
+        host = parsed.hostname.lower()
+        if host in ("localhost", "127.0.0.1", "::1") or host.endswith(".local"):
+            return False
+        infos = socket.getaddrinfo(host, None)
+        for info in infos:
+            ip = ipaddress.ip_address(info[4][0])
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved:
+                return False
+        return True
+    except Exception:
+        return False
+
+
+def _fetch_url_text(url: str, max_chars: int = 2500) -> dict[str, Any] | None:
+    if not _is_safe_public_url(url):
+        return None
+    try:
+        with httpx.Client(timeout=4.0, follow_redirects=True, headers=_HEADERS) as client:
+            resp = client.get(url)
+            if resp.status_code >= 400:
+                return None
+            ctype = resp.headers.get("content-type", "").lower()
+            if "html" not in ctype and "text" not in ctype:
+                return None
+            soup = BeautifulSoup(resp.text, "html.parser")
+            for tag in soup(["script", "style", "noscript", "nav", "footer", "header"]):
+                tag.decompose()
+            title = (soup.title.string or "").strip() if soup.title and soup.title.string else url
+            text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True)).strip()
+            if not text:
+                return None
+            return {
+                "source": "web_url",
+                "title": title[:160],
+                "url": str(resp.url),
+                "snippet": text[:max_chars],
+            }
+    except Exception:
+        return None
+
+
+def _search_wikipedia(query: str) -> list[dict[str, Any]]:
+    results: list[dict[str, Any]] = []
+    lang = "ar" if re.search(r"[\u0600-\u06FF]", query) else "en"
+    clean_q = re.sub(r"[؟?!.,:;\"'`]+", " ", query).strip()
+    if len(clean_q) < 2:
+        return results
+    try:
+        with httpx.Client(timeout=3.5, headers=_HEADERS) as client:
+            search_resp = client.get(
+                f"https://{lang}.wikipedia.org/w/api.php",
+                params={
+                    "action": "query",
+                    "list": "search",
+                    "srsearch": clean_q[:120],
+                    "srlimit": 2,
+                    "format": "json",
+                },
+            )
+            if search_resp.status_code != 200:
+                return results
+            hits = search_resp.json().get("query", {}).get("search", [])
+            for item in hits[:2]:
+                title = item.get("title", "")
+                if not title:
+                    continue
+                encoded = urllib.parse.quote(title.replace(" ", "_"))
+                sum_resp = client.get(
+                    f"https://{lang}.wikipedia.org/api/rest_v1/page/summary/{encoded}"
+                )
+                if sum_resp.status_code == 200:
+                    data = sum_resp.json()
+                    extract = (data.get("extract") or "").strip()
+                    page_url = data.get("content_urls", {}).get("desktop", {}).get("page", "")
+                    if extract:
+                        results.append({
+                            "source": f"wikipedia_{lang}",
+                            "title": title,
+                            "url": page_url,
+                            "snippet": extract[:1000],
+                        })
+    except Exception:
+        pass
+    return results
+
+
+def _search_openalex(query: str) -> list[dict[str, Any]]:
+    results: list[dict[str, Any]] = []
+    try:
+        with httpx.Client(timeout=4.0, headers=_HEADERS) as client:
+            resp = client.get(
+                "https://api.openalex.org/works",
+                params={"search": query[:140], "per-page": 3},
+            )
+            if resp.status_code != 200:
+                return results
+            for work in resp.json().get("results", [])[:3]:
+                title = (work.get("title") or "").strip()
+                if not title:
+                    continue
+                year = work.get("publication_year") or ""
+                doi = work.get("doi") or work.get("id") or ""
+                authors = ", ".join(
+                    a.get("author", {}).get("display_name", "")
+                    for a in (work.get("authorships") or [])[:3]
+                    if a.get("author", {}).get("display_name")
+                )
+                results.append({
+                    "source": "openalex",
+                    "title": f"{title} ({year})" if year else title,
+                    "url": doi,
+                    "snippet": f"Authors: {authors or 'N/A'} | Cited by: {work.get('cited_by_count', 0)}",
+                })
+    except Exception:
+        pass
+    return results
+
+
+def _search_arxiv(query: str) -> list[dict[str, Any]]:
+    results: list[dict[str, Any]] = []
+    # arXiv works best with ASCII/English terms
+    ascii_q = re.sub(r"[^\x20-\x7E]+", " ", query).strip()
+    if len(ascii_q) < 3:
+        return results
+    try:
+        with httpx.Client(timeout=4.0, headers=_HEADERS) as client:
+            resp = client.get(
+                "https://export.arxiv.org/api/query",
+                params={"search_query": f"all:{ascii_q[:100]}", "start": 0, "max_results": 2},
+            )
+            if resp.status_code != 200:
+                return results
+            root = ET.fromstring(resp.text)
+            ns = {"atom": "http://www.w3.org/2005/Atom"}
+            for entry in root.findall("atom:entry", ns)[:2]:
+                title = re.sub(r"\s+", " ", (entry.findtext("atom:title", "", ns) or "")).strip()
+                summary = re.sub(r"\s+", " ", (entry.findtext("atom:summary", "", ns) or "")).strip()
+                link = (entry.findtext("atom:id", "", ns) or "").strip()
+                if title:
+                    results.append({
+                        "source": "arxiv",
+                        "title": title,
+                        "url": link,
+                        "snippet": summary[:600],
+                    })
+    except Exception:
+        pass
+    return results
+
+
+class ExternalResearchAgent:
+    """Zero-cost external research & URL extraction agent (Wikipedia, OpenAlex, arXiv, URL reader)."""
+
+    def gather(self, message: str) -> tuple[str, list[dict[str, Any]]]:
+        text = (message or "").strip()
+        if len(text) < 4:
+            return "", []
+
+        sources: list[dict[str, Any]] = []
+
+        # 1. Read explicit URLs in user message
+        urls = _URL_RE.findall(text)
+        for u in urls[:2]:
+            item = _fetch_url_text(u)
+            if item:
+                sources.append(item)
+
+        # 2. Academic search if requested
+        lower = text.lower()
+        if any(kw in lower for kw in _ACADEMIC_KEYWORDS):
+            sources.extend(_search_openalex(text))
+            sources.extend(_search_arxiv(text))
+
+        # 3. Wikipedia lookup for general factual/topic queries (skip trivial greetings)
+        if not urls and len(text.split()) >= 2:
+            sources.extend(_search_wikipedia(text))
+
+        if not sources:
+            return "", []
+
+        lines = []
+        for idx, s in enumerate(sources[:6], start=1):
+            lines.append(
+                f"[{idx}] ({s['source']}) {s['title']}\nURL: {s.get('url', '')}\nSummary: {s['snippet']}"
+            )
+        return "\n\n".join(lines), sources[:6]
