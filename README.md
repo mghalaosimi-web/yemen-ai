@@ -7,7 +7,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Status-In%20Development-315A85?style=flat-square" alt="In Development" />
   <img src="https://img.shields.io/badge/Runtime%20version-10.2.0-172B4D?style=flat-square" alt="Runtime version 10.2.0" />
-  <img src="https://img.shields.io/badge/Python-3.13-315A85?style=flat-square" alt="Python 3.13 Docker base" />
+  <img src="https://img.shields.io/badge/Python-3.11-315A85?style=flat-square" alt="Python 3.11 Docker base" />
   <img src="https://img.shields.io/badge/FastAPI-%3E%3D0.115-315A85?style=flat-square" alt="FastAPI 0.115 or later" />
   <img src="https://img.shields.io/badge/License-MIT-B69A62?style=flat-square" alt="MIT License" />
 </p>
