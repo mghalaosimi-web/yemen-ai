@@ -121,6 +121,6 @@ def get_evidence(evidence_id: str, actor_id: str, role: str) -> dict[str, Any] |
       row=db.execute("""SELECT e.*,s.title,s.url,s.source_type,s.publisher,s.author,s.published_at
         FROM evidence_chunks e JOIN source_registry s USING(source_id)
         WHERE evidence_id=? AND s.lifecycle_status='active'
-        AND (e.access_scope='public' OR e.owner_id=? OR ?='admin')""",(evidence_id,actor_id,role)).fetchone()
+        AND (e.access_scope='public' OR e.owner_id=?)""",(evidence_id,actor_id)).fetchone()
     if not row:return None
     item=dict(row); item["metadata"]=json.loads(item.pop("metadata_json") or "{}"); return item
