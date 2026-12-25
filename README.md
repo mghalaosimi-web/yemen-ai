@@ -524,6 +524,12 @@ Verify the backup checksum and SQLite integrity before relying on it:
 python scripts/sqlite_backup.py --verify backups/yemen_ai.sqlite3
 ```
 
+Restore to a new destination (existing targets are protected unless `--force` is explicitly supplied):
+
+```bash
+python scripts/sqlite_backup.py --restore backups/yemen_ai.sqlite3 --target data/restored_yemen_ai.db
+```
+
 The database and its `.sha256` sidecar are written with restrictive local permissions. Copy both files to an approved durable location. This utility does not make an ephemeral cloud filesystem persistent and does not upload backups anywhere.
 
 Automatic public seed indexing is disabled by default. To opt in for a deployment that intentionally indexes only repository-managed `knowledge_seed/` content, set `YEMEN_AI_AUTO_TRAIN=true`. Uploaded course/user files are not included in the default public worker scope. The worker remains an in-process helper, not a durable background queue.
