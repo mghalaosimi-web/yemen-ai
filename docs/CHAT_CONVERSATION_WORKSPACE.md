@@ -1,6 +1,6 @@
 # Yemen AI — Chat Conversation Workspace
 
-**Status:** Implementation in progress on `feat/chatgpt-style-conversation-workspace-2026-12-25`  
+**Status:** Merged into `main` and deployed to Render (free plan)  
 **Date:** 2026-12-25
 
 ## Product experience
@@ -31,4 +31,10 @@ This UI change does not alter the free preview limits: guest 8 messages/day, reg
 
 ## Validation
 
-The implementation adds API tests for guest isolation, registered conversation history, guest-to-account migration, and the public chat UI contract. Full CI and the Render deployment must pass before calling the change complete.
+The implementation adds API tests for guest isolation, registered conversation history, guest-to-account migration, exact username-prefix isolation, and the public chat UI contract.
+
+- GitHub Actions: **210 passed, 1 warning**.
+- Render deployment: **Live** on commit `aef5e034f99ea5716c2630929d908b0e0a44d35a`.
+- Production health check: `status=ok`.
+- Public page smoke check: chat composer, new-chat control, conversation list, and settings panel are present.
+- No paid infrastructure, billing integration, or subscription enforcement was added.
