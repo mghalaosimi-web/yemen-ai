@@ -1,6 +1,7 @@
 from __future__ import annotations
 from abc import ABC, abstractmethod
-import os, urllib.request, json
+import os, urllib.request, urllib.error, json
+from backend.ai.circuit_breaker import CircuitBreaker
 
 class AIProvider(ABC):
     name = 'unknown'
@@ -80,6 +81,7 @@ class HybridProvider(AIProvider):
         self.cloud = cloud_provider or OpenAICompatibleProvider()
         self.local = local_provider or OllamaProvider()
         self.fallback = EchoProvider()
+        self.cloud_circuit = CircuitBreaker(failure_threshold=3, reset_timeout=60)
 
     def generate_primary(self, prompt, system=''):
         """Call the configured cloud model without silently switching research directors."""
@@ -88,15 +90,37 @@ class HybridProvider(AIProvider):
         cloud_status = self.cloud.status()
         if not cloud_status.get('configured') or not cloud_status.get('api_key_configured'):
             raise RuntimeError('Gemini primary model or API key is not configured')
-        return self.cloud.generate(prompt, system=system)
+        if not self.cloud_circuit.allow_request():
+            raise RuntimeError('Gemini provider circuit is open; retry after cooldown')
+        try:
+            answer = self.cloud.generate(prompt, system=system)
+            self.cloud_circuit.record_success()
+            return answer
+        except Exception as exc:
+            headers = getattr(exc, 'headers', None)
+            retry_after = headers.get('Retry-After') if headers is not None else None
+            self.cloud_circuit.record_failure(
+                exc,
+                retry_after=retry_after,
+                immediate=getattr(exc, 'code', None) == 429 or getattr(exc, 'status_code', None) == 429,
+            )
+            raise
 
     def generate(self, prompt, system='', context=''):
         effective_prompt = f"{context}\n\n{prompt}" if context else prompt
-        if self.cloud.status().get('configured'):
+        if self.cloud.status().get('configured') and self.cloud_circuit.allow_request():
             try:
-                return self.cloud.generate(effective_prompt, system=system)
-            except Exception:
-                pass
+                answer = self.cloud.generate(effective_prompt, system=system)
+                self.cloud_circuit.record_success()
+                return answer
+            except Exception as exc:
+                headers = getattr(exc, 'headers', None)
+                retry_after = headers.get('Retry-After') if headers is not None else None
+                self.cloud_circuit.record_failure(
+                    exc,
+                    retry_after=retry_after,
+                    immediate=getattr(exc, 'code', None) == 429 or getattr(exc, 'status_code', None) == 429,
+                )
         try:
             return self.local.generate(effective_prompt, system=system)
         except Exception:
@@ -109,5 +133,6 @@ class HybridProvider(AIProvider):
             'mode': 'hybrid_cloud_local',
             'primary_role': 'Gemini' if 'generativelanguage.googleapis.com' in str(getattr(self.cloud, 'base_url', '')) else 'configured_cloud_model',
             'cloud': self.cloud.status(),
+            'cloud_circuit': self.cloud_circuit.status(),
             'local': self.local.status(),
         }
