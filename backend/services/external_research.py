@@ -159,11 +159,21 @@ def _search_openalex(query: str) -> list[dict[str, Any]]:
                     for a in (work.get("authorships") or [])[:3]
                     if a.get("author", {}).get("display_name")
                 )
+                inverted = work.get("abstract_inverted_index") or {}
+                positioned = []
+                for word, positions in inverted.items():
+                    for position in positions:
+                        positioned.append((int(position), word))
+                abstract = " ".join(word for _, word in sorted(positioned)) if positioned else ""
                 results.append({
                     "source": "openalex",
                     "title": f"{title} ({year})" if year else title,
                     "url": doi,
-                    "snippet": f"Authors: {authors or 'N/A'} | Cited by: {work.get('cited_by_count', 0)}",
+                    "snippet": abstract[:1200],
+                    "author": authors,
+                    "publisher": "OpenAlex index",
+                    "published_at": str(year) if year else "",
+                    "metadata": {"cited_by_count": work.get("cited_by_count")},
                 })
     except Exception:
         pass
@@ -222,11 +232,19 @@ def _search_crossref(query: str) -> list[dict[str, Any]]:
                     f"{a.get('given', '')} {a.get('family', '')}".strip()
                     for a in (item.get("author") or [])[:3]
                 )
+                abstract_html = str(item.get("abstract") or "")
+                abstract = BeautifulSoup(abstract_html, "html.parser").get_text(" ", strip=True) if abstract_html else ""
+                date_parts = item.get("published-print", {}).get("date-parts") or item.get("published-online", {}).get("date-parts") or []
+                published_at = "-".join(str(part) for part in date_parts[0]) if date_parts else ""
                 results.append({
                     "source": "crossref",
                     "title": title[:160],
                     "url": url,
-                    "snippet": f"Authors: {authors or 'N/A'} | Publisher: {item.get('publisher', 'N/A')}",
+                    "snippet": abstract[:1200],
+                    "author": authors,
+                    "publisher": str(item.get("publisher") or ""),
+                    "published_at": published_at,
+                    "metadata": {"type": item.get("type", "")},
                 })
     except Exception:
         pass
