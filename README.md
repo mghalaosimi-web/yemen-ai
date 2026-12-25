@@ -21,6 +21,19 @@
 **English:** I, Mohammed Ghaleb Alaosimi, authored and approved this documentation as the owner of these projects. I take responsibility for the information, descriptions, and implementation statuses stated here, and for correcting them as the projects evolve. This document distinguishes source-level implementation from operationally verified behavior and items that still require testing; the presence of code alone is not presented as proof of successful operation or production readiness.
 
 
+
+## Founder & Official Developer Profile
+
+Yemen AI is a project in the **M.GH.AL** software ecosystem. Its owner and project creator is **Mohammed Ghaleb Alaosimi (محمد غالب العصيمي)**, who leads its software design and development. This ownership statement is consistent with the repository owner's declaration above; individual contributions remain attributable through the repository history.
+
+- **Official personal website:** https://mghalaosimi-web.vercel.app/
+- **Professional CV (English):** https://mghalaosimi-web.vercel.app/en/resume
+- **السيرة الذاتية (العربية):** https://mghalaosimi-web.vercel.app/resume
+- **GitHub:** https://github.com/mghalaosimi-web
+- **LinkedIn:** https://www.linkedin.com/in/mohammed-alaosimi-038155443/
+
+The CV is published as a web page with a print-to-PDF option; no unverified standalone PDF download URL is claimed.
+
 ## Project identity
 
 | Field | Value |
