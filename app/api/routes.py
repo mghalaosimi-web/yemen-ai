@@ -256,24 +256,8 @@ def document_quiz(document_id:str,limit:int=8,claims=Depends(get_claims)):
     return result
 
 
-def _optional_claims(request: Request) -> dict:
-    try:
-        from app.services.auth_service import decode_token, COOKIE_NAME
-        token = request.cookies.get(COOKIE_NAME)
-        if not token:
-            auth = request.headers.get('Authorization', '')
-            if auth.lower().startswith('bearer '):
-                token = auth[7:].strip()
-        if token:
-            return decode_token(token)
-    except Exception:
-        pass
-    return {'sub': 'guest', 'role': 'user'}
-
-
 @router.post('/chat')
-def chat(payload:Chat, request: Request):
-    claims = _optional_claims(request)
+def chat(payload:Chat, claims=Depends(get_claims)):
     session_id=f"{claims['sub']}:{payload.session_id}"
     if payload.document_id:
         owned=any(x.get('metadata',{}).get('document_id')==payload.document_id and x.get('metadata',{}).get('owner')==claims['sub'] for x in ai_service.intelligence.rag.store.items)
