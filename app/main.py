@@ -68,6 +68,16 @@ PORTALS = {
     '/knowledge': {'admin', 'developer', 'trainer'},
     '/administration': {'admin'},
     '/operations': {'admin', 'developer'},
+    # Protect direct requests to portal HTML files under the mounted static directory.
+    '/static/02-student-portal.html': {'admin', 'developer', 'trainer', 'user'},
+    '/static/03-ai-assistant.html': {'admin', 'developer', 'trainer', 'user'},
+    '/static/04-training-knowledge.html': {'admin', 'developer', 'trainer'},
+    '/static/05-administration.html': {'admin'},
+    '/static/06-developer-operations.html': {'admin', 'developer'},
+    '/static/user.html': {'admin', 'developer', 'trainer', 'user'},
+    '/static/training.html': {'admin', 'developer', 'trainer'},
+    '/static/developer.html': {'admin', 'developer'},
+    '/static/dashboard.html': {'admin', 'developer'},
 }
 
 
