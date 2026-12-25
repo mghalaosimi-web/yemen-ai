@@ -32,7 +32,7 @@ The `knowledge_seed/` directory is treated as repository-managed public knowledg
 ## Verification status
 
 - [ ] Run full pytest suite on this branch.
-- [ ] Run Docker build and verify the container health check.
+- [ ] Run Docker build and verify the container health check and unprivileged runtime.
 - [ ] Verify `/api/health` in the deployed environment after an explicitly approved deployment.
 - [ ] Test portal redirect and security headers against the running app.
 - [ ] Verify Arabic OCR with actual Tesseract Arabic language data in the built image.
