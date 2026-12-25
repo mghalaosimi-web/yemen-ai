@@ -18,5 +18,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+      - name: Compile Python sources
+        run: python -m compileall -q app backend tests
       - name: Run pytest suite
         run: pytest -q --tb=short
