@@ -56,6 +56,23 @@ class OpenAICompatibleProvider(AIProvider):
     def status(self): return {'provider':self.name,'configured':bool(self.base_url and self.model),'mode':'remote_api','model':self.model,'base_url':self.base_url or None,'api_key_configured':bool(self.api_key)}
 
 
+class GeminiProvider(OpenAICompatibleProvider):
+    """Google Gemini through its official OpenAI-compatible endpoint."""
+    name = 'gemini'
+
+    def __init__(self, base_url=None, api_key=None, model=None):
+        super().__init__(
+            base_url=base_url or os.getenv('GEMINI_API_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta/openai/'),
+            api_key=api_key or os.getenv('GEMINI_API_KEY') or os.getenv('AI_API_KEY', ''),
+            model=model or os.getenv('GEMINI_MODEL') or os.getenv('AI_MODEL', ''),
+        )
+
+    def generate_primary(self, prompt: str, system: str = '') -> str:
+        if not self.status().get('configured'):
+            raise RuntimeError('Gemini base URL and model are required')
+        return self.generate(prompt, system=system)
+
+
 class HybridProvider(AIProvider):
     name = 'hybrid'
 
