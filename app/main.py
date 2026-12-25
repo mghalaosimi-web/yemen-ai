@@ -120,4 +120,24 @@ def user():
 @app.get('/dashboard')
 def dashboard_page():
     return FileResponse(STATIC / 'dashboard.html')
-\n\n@app.get('/student')\ndef student_portal():\n    return FileResponse(STATIC / '02-student-portal.html')\n\n@app.get('/assistant')\ndef assistant_portal():\n    return FileResponse(STATIC / '03-ai-assistant.html')\n\n@app.get('/knowledge')\ndef knowledge_portal():\n    return FileResponse(STATIC / '04-training-knowledge.html')\n\n@app.get('/administration')\ndef administration_portal():\n    return FileResponse(STATIC / '05-administration.html')\n\n@app.get('/operations')\ndef operations_portal():\n    return FileResponse(STATIC / '06-developer-operations.html')\n
+
+
+@app.get('/student')
+def student_portal():
+    return FileResponse(STATIC / '02-student-portal.html')
+
+@app.get('/assistant')
+def assistant_portal():
+    return FileResponse(STATIC / '03-ai-assistant.html')
+
+@app.get('/knowledge')
+def knowledge_portal():
+    return FileResponse(STATIC / '04-training-knowledge.html')
+
+@app.get('/administration')
+def administration_portal():
+    return FileResponse(STATIC / '05-administration.html')
+
+@app.get('/operations')
+def operations_portal():
+    return FileResponse(STATIC / '06-developer-operations.html')
