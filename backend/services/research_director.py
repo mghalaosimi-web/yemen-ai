@@ -14,6 +14,19 @@ class ResearchDirector:
     def plan(self, provider: Any, question: str, *, document_id: str | None = None) -> dict[str, Any]:
         if document_id:
             return {"status":"strict_document_scope","use_external":False,"connectors":[],"query":"","max_sources":0}
+        try:
+            status = provider.status() or {}
+            cloud = status.get("cloud", {}) if isinstance(status, dict) else {}
+            endpoint = str(cloud.get("base_url") or status.get("base_url") or "").lower()
+            provider_name = str(status.get("provider") or "").lower()
+            is_gemini = provider_name == "gemini" or "generativelanguage.googleapis.com" in endpoint
+            configured = bool(cloud.get("configured", status.get("configured", False)))
+            if not is_gemini or not configured:
+                return {"status":"gemini_not_confirmed","use_external":False,"connectors":[],"query":"","max_sources":0,
+                        "director":"Gemini","limitation":"Gemini is not confirmed as the configured primary model; external research was not started."}
+        except Exception:
+            return {"status":"provider_status_unavailable","use_external":False,"connectors":[],"query":"","max_sources":0,
+                    "director":"Gemini","limitation":"Primary model status could not be verified; external research was not started."}
         prompt = (
             "Return ONLY one JSON object. You are the research director for Yemen AI. "
             "Decide if this question needs external research beyond internal knowledge. "
