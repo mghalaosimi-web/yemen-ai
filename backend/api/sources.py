@@ -1,5 +1,5 @@
 from __future__ import annotations
-from fastapi import APIRouter, Depends, HTTPException, Header, Query
+from fastapi import APIRouter, Depends, HTTPException, Header, Query, Cookie
 from pydantic import BaseModel, Field, HttpUrl
 from typing import Optional, Any
 from app.services.auth_service import decode_token
@@ -7,7 +7,7 @@ from backend.services import source_registry
 
 router=APIRouter(prefix="/api/sources",tags=["source-intelligence"])
 
-def claims(authorization: Optional[str]=Header(default=None), yemen_ai_token: Optional[str]=None):
+def claims(authorization: Optional[str]=Header(default=None), yemen_ai_token: Optional[str]=Cookie(default=None)):
     token=authorization[7:] if authorization and authorization.startswith("Bearer ") else yemen_ai_token
     if not token: raise HTTPException(401,"Authentication required")
     return decode_token(token)
