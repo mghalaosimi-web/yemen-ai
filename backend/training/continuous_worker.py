@@ -97,8 +97,8 @@ class ContinuousTrainingWorker:
                         delta = max(0, after - before)
                         chunks_added += delta
                         files_indexed += 1
-                        self._seen_mtimes[key] = mtime
                         self._save_seen_mtime(key, mtime)
+                        self._seen_mtimes[key] = mtime
                     except Exception as exc:
                         errors.append(f'{p.name}: {str(exc)[:120]}')
             self.total_scans += 1
