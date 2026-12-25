@@ -1,0 +1,105 @@
+&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot; width=&quot;1600&quot; height=&quot;980&quot; viewBox=&quot;0 0 1600 980&quot; role=&quot;img&quot; aria-labelledby=&quot;title desc&quot;&gt;
+&lt;title id=&quot;title&quot;&gt;Yemen AI — Unified 10-Plan System Architecture&lt;/title&gt;
+&lt;desc id=&quot;desc&quot;&gt;Master architecture showing how all 10 Yemen AI engineering plans integrate across UI/UX, AI Core, Source Intelligence, Knowledge Management, Model Management, Security &amp; Identity, Notifications, Developer Platform, Infrastructure, and QA.&lt;/desc&gt;
+&lt;defs&gt;
+  &lt;linearGradient id=&quot;bg&quot; x1=&quot;0&quot; y1=&quot;0&quot; x2=&quot;1&quot; y2=&quot;1&quot;&gt;&lt;stop offset=&quot;0&quot; stop-color=&quot;#0B1220&quot;/&gt;&lt;stop offset=&quot;1&quot; stop-color=&quot;#17243A&quot;/&gt;&lt;/linearGradient&gt;
+  &lt;filter id=&quot;shadow&quot; x=&quot;-20%&quot; y=&quot;-20%&quot; width=&quot;140%&quot; height=&quot;140%&quot;&gt;&lt;feDropShadow dx=&quot;0&quot; dy=&quot;8&quot; stdDeviation=&quot;12&quot; flood-color=&quot;#000&quot; flood-opacity=&quot;.24&quot;/&gt;&lt;/filter&gt;
+  &lt;marker id=&quot;arrow&quot; markerWidth=&quot;10&quot; markerHeight=&quot;10&quot; refX=&quot;8&quot; refY=&quot;5&quot; orient=&quot;auto&quot;&gt;&lt;path d=&quot;M0 0 L10 5 L0 10 Z&quot; fill=&quot;#D4AF37&quot;/&gt;&lt;/marker&gt;
+  &lt;style&gt;
+    .h{font:700 32px Arial,sans-serif;fill:#F8FAFC}
+    .sub{font:400 16px Arial,sans-serif;fill:#AAB7C8}
+    .box{fill:#17243A;stroke:#40516B;stroke-width:2;rx:16;filter:url(#shadow)}
+    .goldbox{fill:#202C3D;stroke:#D4AF37;stroke-width:2.5;rx:16;filter:url(#shadow)}
+    .secbox{fill:#1E293B;stroke:#38BDF8;stroke-width:2;rx:16;filter:url(#shadow)}
+    .t{font:700 17px Arial,sans-serif;fill:#F8FAFC;text-anchor:middle}
+    .id{font:700 12px monospace;fill:#D4AF37;text-anchor:middle}
+    .s{font:400 13px Arial,sans-serif;fill:#B9C5D5;text-anchor:middle}
+    .line{fill:none;stroke:#D4AF37;stroke-width:2.5;marker-end:url(#arrow)}
+    .dash{fill:none;stroke:#64748B;stroke-width:2;stroke-dasharray:6 5}
+  &lt;/style&gt;
+&lt;/defs&gt;
+&lt;rect width=&quot;1600&quot; height=&quot;980&quot; fill=&quot;url(#bg)&quot;/&gt;
+&lt;text x=&quot;800&quot; y=&quot;54&quot; class=&quot;h&quot; text-anchor=&quot;middle&quot;&gt;Yemen AI — Unified Master System Architecture (10 Plans • 0 USD Target)&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;84&quot; class=&quot;sub&quot; text-anchor=&quot;middle&quot;&gt;Cross-Plan Integration Topology • Baseline main (v10.2.0) • Target Milestone: 2027-10-10&lt;/text&gt;
+
+&lt;!-- Layer 1: Experience &amp; Channels --&gt;
+&lt;rect x=&quot;60&quot; y=&quot;114&quot; width=&quot;460&quot; height=&quot;98&quot; class=&quot;goldbox&quot;/&gt;
+&lt;text x=&quot;290&quot; y=&quot;140&quot; class=&quot;id&quot;&gt;YAI-UI-PLAN-001 (Existing Reference)&lt;/text&gt;
+&lt;text x=&quot;290&quot; y=&quot;166&quot; class=&quot;t&quot;&gt;UNIFIED UI / UX &amp; ROLE PORTALS&lt;/text&gt;
+&lt;text x=&quot;290&quot; y=&quot;190&quot; class=&quot;s&quot;&gt;RTL/LTR • Light/Dark • Student, Training, Admin, Dev Portals&lt;/text&gt;
+
+&lt;rect x=&quot;570&quot; y=&quot;114&quot; width=&quot;460&quot; height=&quot;98&quot; class=&quot;box&quot;/&gt;
+&lt;text x=&quot;800&quot; y=&quot;140&quot; class=&quot;id&quot;&gt;YAI-DEVELOPER-PLAN-001&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;166&quot; class=&quot;t&quot;&gt;DEVELOPER PLATFORM &amp; API GATEWAY&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;190&quot; class=&quot;s&quot;&gt;OpenAPI Contracts • Scoped API Keys • Webhooks • Export API&lt;/text&gt;
+
+&lt;rect x=&quot;1080&quot; y=&quot;114&quot; width=&quot;460&quot; height=&quot;98&quot; class=&quot;box&quot;/&gt;
+&lt;text x=&quot;1310&quot; y=&quot;140&quot; class=&quot;id&quot;&gt;YAI-NOTIFICATIONS-PLAN-001&lt;/text&gt;
+&lt;text x=&quot;1310&quot; y=&quot;166&quot; class=&quot;t&quot;&gt;NOTIFICATIONS &amp; INTERACTION ENGINE&lt;/text&gt;
+&lt;text x=&quot;1310&quot; y=&quot;190&quot; class=&quot;s&quot;&gt;In-App Inbox • SSE Stream • Job Alerts • Quota Warnings&lt;/text&gt;
+
+&lt;!-- Layer 2: Security &amp; Governance Bar --&gt;
+&lt;rect x=&quot;60&quot; y=&quot;252&quot; width=&quot;1480&quot; height=&quot;84&quot; class=&quot;secbox&quot;/&gt;
+&lt;text x=&quot;800&quot; y=&quot;278&quot; class=&quot;id&quot;&gt;YAI-SECURITY-PLAN-001&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;302&quot; class=&quot;t&quot;&gt;UNIFIED SECURITY, IDENTITY &amp; ACCESS GOVERNANCE&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;324&quot; class=&quot;s&quot;&gt;PBKDF2 Auth • JWT/Token Revocation • RBAC (admin/developer/trainer/user/guest) • SSRF Guard • Tenant/User Isolation • Secret Hygiene&lt;/text&gt;
+
+&lt;path d=&quot;M290 212 V250&quot; class=&quot;line&quot;/&gt;
+&lt;path d=&quot;M800 212 V250&quot; class=&quot;line&quot;/&gt;
+&lt;path d=&quot;M1310 212 V250&quot; class=&quot;line&quot;/&gt;
+
+&lt;!-- Layer 3: Intelligence Core --&gt;
+&lt;rect x=&quot;460&quot; y=&quot;376&quot; width=&quot;680&quot; height=&quot;114&quot; class=&quot;goldbox&quot;/&gt;
+&lt;text x=&quot;800&quot; y=&quot;402&quot; class=&quot;id&quot;&gt;YAI-CORE-PLAN-001&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;428&quot; class=&quot;t&quot;&gt;UNIFIED AI CORE, REASONING &amp; ORCHESTRATION&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;452&quot; class=&quot;s&quot;&gt;Input Understanding • Query Analyzer • Task Decomposer • Answer Planner&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;472&quot; class=&quot;s&quot;&gt;Context &amp; Memory Resolver • Claim Grounding • Response Critic • Bilingual Policy&lt;/text&gt;
+
+&lt;path d=&quot;M800 336 V374&quot; class=&quot;line&quot;/&gt;
+
+&lt;!-- Layer 4: 3 Core Domain Pillars --&gt;
+&lt;rect x=&quot;60&quot; y=&quot;542&quot; width=&quot;460&quot; height=&quot;126&quot; class=&quot;goldbox&quot;/&gt;
+&lt;text x=&quot;290&quot; y=&quot;568&quot; class=&quot;id&quot;&gt;YAI-SOURCE-PLAN-001 (Existing Reference)&lt;/text&gt;
+&lt;text x=&quot;290&quot; y=&quot;594&quot; class=&quot;t&quot;&gt;SOURCE INTELLIGENCE &amp; EVIDENCE&lt;/text&gt;
+&lt;text x=&quot;290&quot; y=&quot;618&quot; class=&quot;s&quot;&gt;Source Registry • Internal / Doc / External Connectors&lt;/text&gt;
+&lt;text x=&quot;290&quot; y=&quot;640&quot; class=&quot;s&quot;&gt;Provenance • Conflict Detection • Citation Validator&lt;/text&gt;
+
+&lt;rect x=&quot;570&quot; y=&quot;542&quot; width=&quot;460&quot; height=&quot;126&quot; class=&quot;box&quot;/&gt;
+&lt;text x=&quot;800&quot; y=&quot;568&quot; class=&quot;id&quot;&gt;YAI-KNOWLEDGE-PLAN-001&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;594&quot; class=&quot;t&quot;&gt;KNOWLEDGE, INGESTION &amp; TRAINING&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;618&quot; class=&quot;s&quot;&gt;Chunking • Local OCR • SQLite RAG + BM25 • Knowledge Graph&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;640&quot; class=&quot;s&quot;&gt;Continuous &amp; Batch Training • Personal &amp; Project Memory&lt;/text&gt;
+
+&lt;rect x=&quot;1080&quot; y=&quot;542&quot; width=&quot;460&quot; height=&quot;126&quot; class=&quot;box&quot;/&gt;
+&lt;text x=&quot;1310&quot; y=&quot;568&quot; class=&quot;id&quot;&gt;YAI-MODELS-PLAN-001&lt;/text&gt;
+&lt;text x=&quot;1310&quot; y=&quot;594&quot; class=&quot;t&quot;&gt;AI MODELS &amp; PROVIDER LIFECYCLE&lt;/text&gt;
+&lt;text x=&quot;1310&quot; y=&quot;618&quot; class=&quot;s&quot;&gt;Hybrid Router: Local Ollama → Free-Tier Cloud → Echo&lt;/text&gt;
+&lt;text x=&quot;1310&quot; y=&quot;640&quot; class=&quot;s&quot;&gt;Quota Guard • Circuit Breaker • Hot Reload • Cost = 0 USD&lt;/text&gt;
+
+&lt;path d=&quot;M620 490 V516 H290 V540&quot; class=&quot;line&quot;/&gt;
+&lt;path d=&quot;M800 490 V540&quot; class=&quot;line&quot;/&gt;
+&lt;path d=&quot;M980 490 V516 H1310 V540&quot; class=&quot;line&quot;/&gt;
+
+&lt;!-- Layer 5: Persistence &amp; Runtime Operations --&gt;
+&lt;rect x=&quot;60&quot; y=&quot;720&quot; width=&quot;720&quot; height=&quot;106&quot; class=&quot;box&quot;/&gt;
+&lt;text x=&quot;420&quot; y=&quot;746&quot; class=&quot;id&quot;&gt;YAI-INFRA-PLAN-001&lt;/text&gt;
+&lt;text x=&quot;420&quot; y=&quot;772&quot; class=&quot;t&quot;&gt;ZERO-COST INFRASTRUCTURE, STORAGE &amp; OPERATIONS&lt;/text&gt;
+&lt;text x=&quot;420&quot; y=&quot;796&quot; class=&quot;s&quot;&gt;Local Docker / Ollama Primary • Render Free / HF Spaces Edge • SQLite + Backup&lt;/text&gt;
+&lt;text x=&quot;420&quot; y=&quot;814&quot; class=&quot;s&quot;&gt;Structured Logging • Health Probes • Disaster Recovery • Ephemeral Disk Guard&lt;/text&gt;
+
+&lt;rect x=&quot;820&quot; y=&quot;720&quot; width=&quot;720&quot; height=&quot;106&quot; class=&quot;box&quot;/&gt;
+&lt;text x=&quot;1180&quot; y=&quot;746&quot; class=&quot;id&quot;&gt;YAI-QA-PLAN-001&lt;/text&gt;
+&lt;text x=&quot;1180&quot; y=&quot;772&quot; class=&quot;t&quot;&gt;TESTING, QUALITY ASSURANCE &amp; VERIFICATION&lt;/text&gt;
+&lt;text x=&quot;1180&quot; y=&quot;796&quot; class=&quot;s&quot;&gt;Pytest Unit/Integration • Playwright E2E • Arabic/English Benchmarks&lt;/text&gt;
+&lt;text x=&quot;1180&quot; y=&quot;814&quot; class=&quot;s&quot;&gt;Security &amp; SSRF Regression • GitHub Actions Public CI (0 USD) • Release Gates&lt;/text&gt;
+
+&lt;path d=&quot;M290 668 V694 H420 V718&quot; class=&quot;line&quot;/&gt;
+&lt;path d=&quot;M800 668 V694 H420&quot; class=&quot;dash&quot;/&gt;
+&lt;path d=&quot;M800 668 V694 H1180 V718&quot; class=&quot;line&quot;/&gt;
+&lt;path d=&quot;M1310 668 V694 H1180&quot; class=&quot;dash&quot;/&gt;
+
+&lt;!-- Footer Bar --&gt;
+&lt;rect x=&quot;60&quot; y=&quot;866&quot; width=&quot;1480&quot; height=&quot;68&quot; class=&quot;goldbox&quot;/&gt;
+&lt;text x=&quot;800&quot; y=&quot;896&quot; class=&quot;t&quot;&gt;MANDATORY ZERO-COST POLICY (0 USD) + GEMINI DEV-ASSISTANT WORKFLOW&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;918&quot; class=&quot;s&quot;&gt;All 10 Plans Verified for 0 USD Operation • Explicit Free-Tier Quota Disclosure • Offline/Local Fallback Required • Secrets Never Committed to Git&lt;/text&gt;
+&lt;/svg&gt;
