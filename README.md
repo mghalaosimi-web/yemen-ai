@@ -487,3 +487,18 @@ For Hybrid mode, the primary Gemini endpoint must use Google's OpenAI-compatible
 The server reads `AI_API_KEY` (or `GEMINI_API_KEY` when the configured endpoint is Google), plus `AI_MODEL`. For explicit Gemini mode, the same endpoint and model are selected through `/api/models/config`. Never commit the key.
 
 **Runtime boundary:** this architecture is implemented in the branch `feat/unified-source-intelligence-evidence`; it is not proof that Render's current environment has a valid Gemini key, model, or endpoint. Verify provider health after deployment before claiming Gemini-led research is live.
+
+
+## Local-first intelligence and Gemini escalation
+
+Yemen AI follows a sequential local-first response policy:
+
+1. Local knowledge retrieval, access checks, ranking, and local reasoning run first for every request.
+2. Greetings and simple conversation are handled locally.
+3. Simple factual questions are answered from curated local knowledge when sufficient evidence is available.
+4. Complex or insufficiently supported questions are escalated to the configured Gemini model with local evidence as context.
+5. External source discovery is reserved for research/current-information requests or high-complexity tasks. Gemini chooses a bounded set of approved connectors; the research helper only executes that plan.
+6. Local retrieval and Gemini are not run in parallel. If Gemini is unavailable, Yemen AI continues with a safe local answer or an explicit abstention.
+7. Selected-document conversations remain strictly limited to the selected document.
+
+The local-first routing code is in `backend/services/response_routing.py`; orchestration is in `backend/services/conversation_orchestrator.py`. This policy reduces unnecessary Gemini requests, but does not by itself certify a concurrency target. Production readiness for 30 concurrent users requires realistic load tests and a shared persistent knowledge store.
