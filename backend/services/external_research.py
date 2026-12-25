@@ -320,7 +320,8 @@ class ExternalResearchAgent:
         lines = [
             f"[{idx}] ({item.get('source', 'external')}) {item.get('title', '')}\n"
             f"URL: {item.get('url', '')}\n"
-            f"Summary: {item.get('snippet', '')}"
+            f"Content inspected: {bool(item.get('content_inspected', False))}\n"
+            f"Evidence excerpt: {item.get('snippet') or 'No source text or abstract was retrieved; metadata only, not supporting evidence.'}"
             for idx, item in enumerate(sources, start=1)
         ]
         return "\n\n".join(lines), sources
