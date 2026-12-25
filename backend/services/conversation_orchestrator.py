@@ -186,7 +186,10 @@ class ConversationOrchestrator:
             meta['routing'] = route['mode']
             meta['routing_reason'] = route['reason']
             provider = 'LocalKnowledgeEngine'
-            status = 'ok' if route['mode'] != 'local_degraded' else 'degraded'
+            status = 'ok'  # Local operation remains healthy even when Gemini is not configured.
+            if route['mode'] == 'local_degraded':
+                meta['gemini_unavailable'] = True
+                meta['answer_limitation'] = 'Local knowledge was used because Gemini is unavailable or not configured.'
         else:
             # Sequential escalation: local retrieval first, Gemini second.
             # External connectors are considered only for research/current-source requests.
