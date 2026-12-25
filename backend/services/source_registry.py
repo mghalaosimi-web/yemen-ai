@@ -4,7 +4,7 @@ This module deliberately reuses the application's existing SQLite database; it c
 no external service and never promotes private user material into shared knowledge.
 """
 from __future__ import annotations
-import hashlib, json, uuid
+import hashlib, json, uuid, urllib.parse
 from datetime import datetime, timezone
 from typing import Any
 from app.data.database import connect
@@ -118,6 +118,59 @@ def list_sources(actor_id: str, role: str, limit: int = 50) -> list[dict[str, An
       item=dict(row); item["metadata"]=json.loads(item.pop("metadata_json") or "{}"); out.append(item)
     return out
 
+
+
+def persist_discovered_sources(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Persist public connector discoveries and their snippets with stable provenance IDs."""
+    persisted = []
+    actor = "system:gemini-research"
+    for item in items[:6]:
+        title = str(item.get("title") or "").strip()[:300]
+        url = str(item.get("url") or "").strip()[:2048]
+        snippet = str(item.get("snippet") or "").strip()[:30000]
+        if not title or not url:
+            continue
+        parsed = urllib.parse.urlsplit(url)
+        canonical = urllib.parse.urlunsplit((parsed.scheme.lower(), parsed.netloc.lower(), parsed.path.rstrip("/"), parsed.query, ""))
+        source_key = canonical or (str(item.get("source") or "") + ":" + title)
+        source_id = "src_" + hashlib.sha256(source_key.encode("utf-8")).hexdigest()[:32]
+        digest = hashlib.sha256(snippet.encode("utf-8")).hexdigest() if snippet else ""
+        source_name = str(item.get("source") or "external")
+        source_type = "academic" if source_name in {"openalex", "arxiv", "crossref"} else ("reference" if source_name.startswith("wikipedia") else "web")
+        metadata = {
+            "connector": source_name,
+            "content_inspected": bool(item.get("content_inspected", False)),
+            "connector_selected_by": item.get("connector_selected_by", "Gemini"),
+            "retrieved_at": item.get("retrieved_at", _now()),
+        }
+        with connect() as db:
+            existing = db.execute("SELECT source_id FROM source_registry WHERE source_id=?", (source_id,)).fetchone()
+            db.execute("""INSERT OR IGNORE INTO source_registry
+                (source_id,title,url,canonical_url,source_type,discovered_at,fetched_at,content_hash,
+                 owner_id,access_scope,verification_status,lifecycle_status,metadata_json)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (source_id,title,url,canonical,source_type,_now(),_now(),digest,"","public","unverified","active",
+                 json.dumps(metadata,ensure_ascii=False)))
+            if snippet:
+                evidence_id = "ev_" + hashlib.sha256((source_id + ":" + digest).encode("utf-8")).hexdigest()[:24]
+                db.execute("""INSERT OR IGNORE INTO evidence_chunks
+                    (evidence_id,source_id,chunk_index,content,content_hash,extraction_method,retrieved_at,
+                     owner_id,access_scope,metadata_json)
+                    VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                    (evidence_id,source_id,0,snippet,digest,"connector_snippet",_now(),"","public",
+                     json.dumps(metadata,ensure_ascii=False)))
+                db.execute("UPDATE source_registry SET fetched_at=?,content_hash=? WHERE source_id=?",
+                           (_now(),digest,source_id))
+            if not existing:
+                db.execute("INSERT INTO source_audit_events VALUES (?,?,?,?,?,?)",
+                           ("evt_"+uuid.uuid4().hex,actor,"source_discovered",source_id,
+                            json.dumps({"connector":source_name},ensure_ascii=False),_now()))
+        enriched = dict(item)
+        enriched["source_id"] = source_id
+        enriched["evidence_id"] = evidence_id if snippet else None
+        enriched["verification_status"] = "unverified"
+        persisted.append(enriched)
+    return persisted
 
 def get_source(source_id: str, actor_id: str, role: str) -> dict[str, Any] | None:
     with connect() as db:
