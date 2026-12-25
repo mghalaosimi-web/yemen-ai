@@ -16,3 +16,13 @@ def test_dashboard_role_gate():
 def test_export_role_gate():
     client.post('/api/auth/logout');login('user');assert client.get('/api/export/activities.csv').status_code==403
     client.post('/api/auth/logout');login('admin');assert client.get('/api/export/activities.csv').status_code==200
+
+
+def test_static_portals_require_role():
+    client.post('/api/auth/logout')
+    assert client.get('/static/05-administration.html', follow_redirects=False).status_code == 303
+    login('user')
+    assert client.get('/static/05-administration.html', follow_redirects=False).status_code == 303
+    client.post('/api/auth/logout')
+    login('admin')
+    assert client.get('/static/05-administration.html').status_code == 200
