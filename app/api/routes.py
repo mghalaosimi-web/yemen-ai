@@ -115,6 +115,15 @@ def register(payload:Register,response:Response,request:Request):
         user_id=create_user(payload.username,hash_password(payload.password),'user')
     except sqlite3.IntegrityError:
         raise HTTPException(409,'اسم المستخدم مستخدم بالفعل')
+    guest_id=request.cookies.get('yemen_ai_guest','')
+    if guest_id and len(guest_id)<=64:
+        old_prefix=f"guest_{guest_id}:"
+        with connect() as c:
+            for table in ('conversations','memories','answer_feedback'):
+                rows=c.execute(f"SELECT DISTINCT session_id FROM {table} WHERE session_id LIKE ?",(old_prefix+'%',)).fetchall()
+                for row in rows:
+                    suffix=row['session_id'][len(old_prefix):]
+                    c.execute(f"UPDATE {table} SET session_id=? WHERE session_id=?",(f"{payload.username}:{suffix}",row['session_id']))
     add_activity('user','self_registration',payload.username)
     token=create_token(payload.username,'user')
     response.set_cookie('yemen_ai_token',token,httponly=True,samesite='lax',secure=COOKIE_SECURE,max_age=TOKEN_TTL_MINUTES*60)
@@ -337,14 +346,58 @@ def chat_feedback(payload:ChatFeedback,claims=Depends(get_claims)):
     add_activity(claims['role'],'chat_feedback',f'rating={payload.rating}')
     return {'id':fid,'saved':True,'learned_correction':learned}
 
+def _conversation_owner(request:Request,claims):
+    if claims:
+        return str(claims['sub']),str(claims['role'])
+    guest_id=request.cookies.get('yemen_ai_guest','')
+    if not guest_id or len(guest_id)>64:
+        raise HTTPException(401,'لا توجد جلسة زائر صالحة.')
+    return 'guest_'+guest_id,'guest'
+
+@router.get('/conversations')
+def list_conversations(request:Request,claims=Depends(get_optional_claims)):
+    if not claims and not request.cookies.get('yemen_ai_guest'):
+        return {'conversations':[]}
+    owner,role=_conversation_owner(request,claims)
+    prefix=f"{owner}:"
+    with connect() as c:
+        rows=c.execute("""
+            SELECT session_id,MAX(id) AS latest_id,MAX(created_at) AS updated_at,COUNT(*) AS message_count,
+            (SELECT content FROM conversations first_message
+             WHERE first_message.session_id=conversations.session_id AND first_message.role='user'
+             ORDER BY id ASC LIMIT 1) AS title
+            FROM conversations
+            WHERE session_id LIKE ?
+            GROUP BY session_id
+            ORDER BY latest_id DESC
+            LIMIT 60
+        """,(prefix+'%',)).fetchall()
+    items=[]
+    for row in rows:
+        full_id=row['session_id']
+        if not full_id.startswith(prefix):
+            continue
+        title=(row['title'] or 'محادثة جديدة').strip()
+        title=title.split('\\n\\n',1)[-1] if title.startswith('[تفضيلات المستخدم:') else title
+        items.append({'id':full_id[len(prefix):],'title':title[:76] or 'محادثة جديدة','updated_at':row['updated_at'],'message_count':row['message_count']})
+    return {'conversations':items}
+
 @router.get('/conversations/{session_id}')
-def history(session_id:str,claims=Depends(get_claims)):
-    sid=f"{claims['sub']}:{session_id}" if claims['role']!='admin' else session_id
-    return conversation_history(sid[:128])
+def history(session_id:str,request:Request,claims=Depends(get_optional_claims)):
+    if not session_id or len(session_id)>128 or ':' in session_id:
+        raise HTTPException(400,'معرّف المحادثة غير صالح.')
+    owner,role=_conversation_owner(request,claims)
+    return conversation_history(f"{owner}:{session_id}"[:160])
+
 @router.delete('/conversations/{session_id}')
-def clear_history(session_id:str,claims=Depends(get_claims)):
-    sid=f"{claims['sub']}:{session_id}" if claims['role']!='admin' else session_id
-    deleted=clear_conversation(sid[:128]); add_activity(claims['role'],'conversation_cleared',sid[:120]); return {'message':'Conversation cleared','deleted':deleted}
+def clear_history(session_id:str,request:Request,claims=Depends(get_optional_claims)):
+    if not session_id or len(session_id)>128 or ':' in session_id:
+        raise HTTPException(400,'معرّف المحادثة غير صالح.')
+    owner,role=_conversation_owner(request,claims)
+    sid=f"{owner}:{session_id}"[:160]
+    deleted=clear_conversation(sid)
+    add_activity(role,'conversation_cleared',sid[:120])
+    return {'message':'Conversation cleared','deleted':deleted}
 @router.get('/seed/status')
 def seed_status_api(claims=Depends(require('admin','developer','trainer'))):
     return seed_status()
