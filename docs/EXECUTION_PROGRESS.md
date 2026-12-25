@@ -56,3 +56,19 @@ This is an incremental implementation record. The plan is **not complete**, and 
 - No changes have been made to `main`.
 - No production deployment has been triggered.
 - Do not merge this branch until CI, security review, and production-impact review are complete.
+
+
+## Gemini-primary orchestration update (2026-12-25)
+
+- Added `backend/services/research_director.py`: Gemini is asked to return a bounded JSON retrieval plan before external discovery.
+- The plan can select only the existing free connectors: URL Reader, Wikipedia, OpenAlex, arXiv, and Crossref. Unknown connector names are discarded.
+- External retrieval is now invoked only when the Gemini plan explicitly enables it. The helper Research Agent executes the selected connectors; it does not independently choose the search strategy.
+- A strict active-document scope bypasses all external research.
+- In Hybrid mode, `generate_primary()` sends planning and final-answer calls directly to the configured Google Gemini endpoint and refuses to silently switch the director to another cloud/local model. If Gemini is unavailable, the request degrades to the existing local reasoning path and external research is not started.
+- Newly discovered public sources and snippets are persisted with stable source/evidence IDs and remain marked `unverified` until a real review process changes their status.
+- Retrieved source text is explicitly treated as untrusted evidence in the final-answer system instructions.
+- Added `tests/test_research_director.py` for connector allowlisting, Gemini endpoint confirmation, strict document scope, and fail-closed planner behavior.
+
+### Verification boundary
+
+The code now expresses the requested Gemini-led control flow, but the actual Render environment cannot be certified from repository source. The runtime provider configuration and secret presence are not readable through the Git repository. No Gemini API key value is accessed or printed. Unit tests have been added but not executed; no live Gemini request or connector health check has yet been run.
