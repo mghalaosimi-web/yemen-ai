@@ -2,7 +2,7 @@
 
 > **Document ID:** `YAI-SOURCE-PLAN-001`  
 > **Version:** `1.0.0`  
-> **Status:** APPROVED ENGINEERING PLAN — IMPLEMENTATION NOT YET VERIFIED  
+> **Status:** APPROVED ENGINEERING PLAN — PARTIAL IMPLEMENTATION IN PROGRESS (2026-12-25)  
 > **Baseline branch:** `main`  
 > **Baseline date:** 2026-12-25  
 > **Owner:** Yemen AI / M.GH.AL  
@@ -10,6 +10,9 @@
 > **Scope:** Source registry, source discovery, retrieval, evidence validation, citations, source governance, user interaction, and operational management.
 
 ---
+
+
+> **Execution note (2026-12-25):** A dedicated implementation branch now contains an initial SQLite source registry, evidence-chunk provenance storage, authenticated source/evidence API routes, unified claim-grounding for external discovery snippets, redirect/response-size hardening for explicit URL fetches, and private-evidence owner checks. These changes are source-level work only; automated tests, deployment, and production behavior have not yet been verified. Do not treat the plan as complete.
 
 ## 1. Executive decision
 
