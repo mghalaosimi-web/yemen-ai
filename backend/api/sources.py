@@ -42,6 +42,12 @@ class EvidenceCreate(BaseModel):
 def sources(limit:int=Query(default=50,ge=1,le=100), identity=Depends(actor)):
     return {"items":source_registry.list_sources(identity[0],identity[1],limit)}
 
+@router.get("/{source_id}")
+def source_detail(source_id:str,identity=Depends(actor)):
+    item=source_registry.get_source(source_id,identity[0],identity[1])
+    if not item:raise HTTPException(404,"Source not found")
+    return item
+
 @router.post("",status_code=201)
 def create_source(payload:SourceCreate, identity=Depends(actor)):
     try:return source_registry.register_source(payload.model_dump(),identity[0],identity[1])
