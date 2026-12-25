@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: yemen-ai-platform
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: YEMEN_AI_ENV
+        value: production
+      - key: YEMEN_AI_COOKIE_SECURE
+        value: "true"
+      - key: YEMEN_AI_VECTOR_STORE
+        value: sqlite
+      - key: AI_PROVIDER
+        value: hybrid
+      - key: AI_API_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: AI_MODEL
+        value: llama-3.3-70b-versatile
+      - key: YEMEN_AI_SECRET_KEY
+        generateValue: true
+      - key: AI_API_KEY
+        sync: false
+      - key: YEMEN_AI_BOOTSTRAP_ADMIN_USER
+        value: admin
+      - key: YEMEN_AI_BOOTSTRAP_ADMIN_PASSWORD
+        sync: false

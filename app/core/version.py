@@ -25,5 +25,5 @@ def get_runtime_identity() -> dict:
         "process_id": os.getpid(),
         "started_at": START_TIME,
         "python_version": f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}",
-        "environment": os.getenv("ENVIRONMENT", "development")
+        "environment": os.getenv("YEMEN_AI_ENV", os.getenv("ENVIRONMENT", "development")).lower()
     }

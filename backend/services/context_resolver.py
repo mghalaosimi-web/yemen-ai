@@ -180,7 +180,11 @@ class ContextResolver:
             ref_resolved = True
 
         # 4. Referential pronouns ("هذا", "ذلك", "ايش قصده", "وش يعني هذا")
-        elif ref_terms or any(x in norm for x in ['هذا', 'هذه', 'ذلك', 'تلك', 'قصده', 'معناه']):
+        # Exclude interrogative definitions ("ما هو X", "ما هي X", "من هو X") where هو/هي is a copula, not a back-reference.
+        elif (
+            (ref_terms or any(x in norm for x in ['هذا', 'هذه', 'ذلك', 'تلك', 'قصده', 'معناه']))
+            and not re.match(r'^(?:ما\s*هو|ماهو|ما\s*هي|ماهي|من\s*هو|من\s*هي|عرف|تعريف|اشرح|حدثني\s+عن|what\s+is|define|explain)\b', norm)
+        ):
             action = 'REFERENCE'
             if state.active_topic and len(tokens(query)) <= 6:
                 if any(x in norm for x in ['معنى', 'قصده', 'يعني']):
@@ -190,7 +194,16 @@ class ContextResolver:
                 ref_resolved = True
 
         # 5. Short implicit follow-ups ("كيف يتعلم؟", "وهل يحتاج بيانات كثيرة؟")
-        elif state.active_topic and len(tokens(query)) <= 6 and intent in {'how', 'why', 'verification', 'question'}:
+        # Never hijack explicit new-topic questions like "ما هو FastAPI؟" or "حدثني عن X".
+        elif (
+            state.active_topic
+            and len(tokens(query)) <= 6
+            and intent in {'how', 'why', 'verification', 'question'}
+            and not re.match(
+                r'^(?:ما\s*هو|ماهو|ما\s*هي|ماهي|عرف|تعريف|اشرح|حدثني\s+عن|تكلم\s+عن|what\s+is|define|explain)\b',
+                norm,
+            )
+        ):
             action = 'FOLLOW_UP'
             topic_tokens = set(tokens(state.active_topic))
             query_tokens = set(tokens(query))

@@ -14,3 +14,5 @@ ALLOWED_UPLOAD_EXTENSIONS={'.txt','.md','.json','.csv','.pdf','.docx'}
 for p in (DATA_DIR,UPLOAD_DIR,EXPORT_DIR): p.mkdir(parents=True,exist_ok=True)
 if ENVIRONMENT=='production' and SECRET_KEY=='development-only-change-me':
     raise RuntimeError('YEMEN_AI_SECRET_KEY must be set in production')
+
+CORS_ORIGINS=[x.strip() for x in os.getenv('YEMEN_AI_CORS_ORIGINS','').split(',') if x.strip()]

@@ -212,20 +212,36 @@ class KnowledgeRouter:
                 elif src == 'VECTOR_STORE':
                     raw = service.rag.context(plan.query, limit=8, min_score=0.03, metadata_filter=doc_filter)
                     for item in raw:
+                        meta = item.get('metadata', {}) or {}
+                        item_owner = meta.get('owner')
+                        if item_owner and item_owner != access_context.user_id:
+                            continue
+                        if meta.get('source_mode') == 'strict' and (
+                            not active_document or meta.get('document_id') != active_document
+                        ):
+                            continue
                         source_hits.append({
                             'text': item.get('text', ''),
                             'hybrid_score': float(item.get('hybrid_score', item.get('score', 0.50))),
-                            'metadata': item.get('metadata', {})
+                            'metadata': meta
                         })
 
                 # ── Source 7: KNOWLEDGE_GRAPH
                 elif src == 'KNOWLEDGE_GRAPH':
                     related_concepts, second_hop = service.control.expand_retrieval(plan.query, service.graph, service.rag, metadata_filter=doc_filter, limit=5)
                     for item in second_hop:
+                        meta = item.get('metadata', {}) or {}
+                        item_owner = meta.get('owner')
+                        if item_owner and item_owner != access_context.user_id:
+                            continue
+                        if meta.get('source_mode') == 'strict' and (
+                            not active_document or meta.get('document_id') != active_document
+                        ):
+                            continue
                         source_hits.append({
                             'text': item.get('text', ''),
                             'hybrid_score': float(item.get('hybrid_score', 0.45)),
-                            'metadata': {**item.get('metadata', {}), 'graph_expanded': True}
+                            'metadata': {**meta, 'graph_expanded': True}
                         })
 
                 # ── Source 8: CONVERSATION_MEMORY
