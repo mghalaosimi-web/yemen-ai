@@ -39,7 +39,16 @@ class OpenAICompatibleProvider(AIProvider):
         payload=json.dumps({'model':self.model,'messages':[{'role':'system','content':system or 'You are Yemen AI.'},{'role':'user','content':prompt}],'temperature':0.4}).encode('utf-8')
         headers={'Content-Type':'application/json'}
         if self.api_key: headers['Authorization']='Bearer '+self.api_key
-        req=urllib.request.Request(self.base_url+'/v1/chat/completions',data=payload,headers=headers,method='POST')
+        endpoint = (
+            self.base_url
+            if self.base_url.endswith('/chat/completions')
+            else (
+                self.base_url + '/chat/completions'
+                if self.base_url.endswith(('/v1', '/openai'))
+                else self.base_url + '/v1/chat/completions'
+            )
+        )
+        req=urllib.request.Request(endpoint,data=payload,headers=headers,method='POST')
         with urllib.request.urlopen(req,timeout=120) as r:data=json.loads(r.read().decode('utf-8'))
         answer=data['choices'][0]['message']['content'].strip()
         if not answer: raise RuntimeError('AI provider returned an empty response')
