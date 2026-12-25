@@ -40,32 +40,58 @@ def _is_safe_public_url(url: str) -> bool:
 
 
 def _fetch_url_text(url: str, max_chars: int = 2500) -> dict[str, Any] | None:
-    if not _is_safe_public_url(url):
-        return None
+    """Fetch a public text page with bounded redirects and response size.
+
+    Every redirect target is revalidated. Automatic redirect following is disabled.
+    """
+    current = url
     try:
-        with httpx.Client(timeout=4.0, follow_redirects=True, headers=_HEADERS) as client:
-            resp = client.get(url)
-            if resp.status_code >= 400:
-                return None
-            ctype = resp.headers.get("content-type", "").lower()
-            if "html" not in ctype and "text" not in ctype:
-                return None
-            soup = BeautifulSoup(resp.text, "html.parser")
-            for tag in soup(["script", "style", "noscript", "nav", "footer", "header"]):
-                tag.decompose()
-            title = (soup.title.string or "").strip() if soup.title and soup.title.string else url
-            text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True)).strip()
-            if not text:
-                return None
-            return {
-                "source": "web_url",
-                "title": title[:160],
-                "url": str(resp.url),
-                "snippet": text[:max_chars],
-            }
+        with httpx.Client(timeout=httpx.Timeout(4.0), follow_redirects=False, headers=_HEADERS) as client:
+            for _ in range(4):
+                if not _is_safe_public_url(current):
+                    return None
+                with client.stream("GET", current) as resp:
+                    if resp.status_code in {301, 302, 303, 307, 308}:
+                        location = resp.headers.get("location")
+                        if not location:
+                            return None
+                        current = urllib.parse.urljoin(current, location)
+                        continue
+                    if resp.status_code >= 400:
+                        return None
+                    ctype = resp.headers.get("content-type", "").lower()
+                    if "html" not in ctype and "text" not in ctype:
+                        return None
+                    declared = resp.headers.get("content-length")
+                    if declared and int(declared) > 2_000_000:
+                        return None
+                    chunks = []
+                    size = 0
+                    for chunk in resp.iter_bytes():
+                        size += len(chunk)
+                        if size > 2_000_000:
+                            return None
+                        chunks.append(chunk)
+                    raw = b"".join(chunks)
+                    body = raw.decode(resp.encoding or "utf-8", errors="replace")
+                    soup = BeautifulSoup(body, "html.parser")
+                    for tag in soup(["script", "style", "noscript", "nav", "footer", "header", "iframe", "object", "embed"]):
+                        tag.decompose()
+                    title = (soup.title.string or "").strip() if soup.title and soup.title.string else current
+                    text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True)).strip()
+                    if not text:
+                        return None
+                    return {
+                        "source": "web_url",
+                        "title": title[:160],
+                        "url": current,
+                        "snippet": text[:max_chars],
+                        "content_inspected": True,
+                        "content_hash": __import__("hashlib").sha256(raw).hexdigest(),
+                    }
+            return None
     except Exception:
         return None
-
 
 def _search_wikipedia(query: str) -> list[dict[str, Any]]:
     results: list[dict[str, Any]] = []
