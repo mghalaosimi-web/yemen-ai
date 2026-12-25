@@ -16,8 +16,7 @@ from backend.api.knowledge_v101 import router as v101_router
 
 router=APIRouter(prefix='/api',tags=['Yemen AI'])
 router.include_router(v101_router)
-
-# Temporary in-process free-tier guards for the public preview. They require no paid infrastructure.
+# Temporary in-process free-preview quotas; no paid infrastructure is required.
 _public_usage_lock=threading.Lock()
 _public_usage={}
 _registration_usage={}
@@ -29,27 +28,21 @@ def _check_public_chat_limit(key:str,daily_limit:int):
     day=datetime.now(timezone.utc).date().isoformat()
     with _public_usage_lock:
         state=_public_usage.setdefault(key,{'day':day,'count':0,'recent':[]})
-        if state['day']!=day:
-            state.update({'day':day,'count':0,'recent':[]})
+        if state['day']!=day: state.update({'day':day,'count':0,'recent':[]})
         state['recent']=[stamp for stamp in state['recent'] if now-stamp<60]
-        if len(state['recent'])>=3:
-            raise HTTPException(429,'تم بلوغ حد الرسائل المؤقت. حاول بعد دقيقة.')
-        if state['count']>=daily_limit:
-            raise HTTPException(429,f'انتهت حصتك المجانية لهذا اليوم ({daily_limit} رسالة). عد غداً أو أنشئ حساباً إذا كنت تستخدم وضع الزائر.')
+        if len(state['recent'])>=3: raise HTTPException(429,'تم بلوغ حد الرسائل المؤقت. حاول بعد دقيقة.')
+        if state['count']>=daily_limit: raise HTTPException(429,f'انتهت حصتك المجانية لهذا اليوم ({daily_limit} رسالة). عد غداً.')
         state['recent'].append(now)
         state['count']+=1
 def _check_registration_limit(ip:str):
     now=time.monotonic()
     with _public_usage_lock:
         attempts=[stamp for stamp in _registration_usage.get(ip,[]) if now-stamp<3600]
-        if len(attempts)>=5:
-            raise HTTPException(429,'محاولات إنشاء الحساب كثيرة. حاول بعد ساعة.')
+        if len(attempts)>=5: raise HTTPException(429,'محاولات إنشاء الحساب كثيرة. حاول بعد ساعة.')
         attempts.append(now)
         _registration_usage[ip]=attempts
-
 class Login(BaseModel): username:str=Field(min_length=1,max_length=64); password:str=Field(min_length=1,max_length=256)
-class Register(BaseModel):
-    username:str=Field(min_length=3,max_length=64,pattern=r'^[A-Za-z0-9_.-]+
+class Register(BaseModel): username:str=Field(min_length=3,max_length=64,pattern=r'^[A-Za-z0-9_.-]+
 class Chat(BaseModel):
     message:str=Field(min_length=1,max_length=MAX_MESSAGE_CHARS)
     session_id:str=Field(default='default',max_length=128)
@@ -127,7 +120,6 @@ def register(payload:Register,response:Response,request:Request):
     response.set_cookie('yemen_ai_token',token,httponly=True,samesite='lax',secure=COOKIE_SECURE,max_age=TOKEN_TTL_MINUTES*60)
     response.delete_cookie('yemen_ai_guest')
     return {'access_token':token,'token_type':'bearer','user':{'id':user_id,'username':payload.username,'role':'user'}}
-
 @router.post('/auth/logout')
 def logout(response:Response,authorization:str|None=Header(default=None),yemen_ai_token:str|None=Cookie(default=None)):
     if authorization and authorization.startswith('Bearer '):
@@ -304,39 +296,25 @@ def document_quiz(document_id:str,limit:int=8,claims=Depends(get_claims)):
 
 
 def get_optional_claims(authorization:str|None=Header(default=None),yemen_ai_token:str|None=Cookie(default=None)):
-    token=None
-    if authorization:
-        if not authorization.startswith('Bearer '):
-            raise HTTPException(401,'Invalid authorization header')
-        token=authorization[7:]
-    else:
-        token=yemen_ai_token
-    if not token:
-        return None
-    try:
-        return decode_token(token)
-    except Exception:
-        raise HTTPException(401,'جلسة الدخول غير صالحة. سجل الدخول مجدداً.')
+    token=authorization[7:] if authorization and authorization.startswith('Bearer ') else yemen_ai_token
+    if authorization and not authorization.startswith('Bearer '): raise HTTPException(401,'Invalid authorization header')
+    if not token: return None
+    try: return decode_token(token)
+    except Exception: raise HTTPException(401,'جلسة الدخول غير صالحة. سجل الدخول مجدداً.')
 
 @router.post('/chat')
 def chat(payload:Chat,request:Request,response:Response,claims=Depends(get_optional_claims)):
     ip=_request_ip(request)
     if claims:
-        owner=str(claims['sub'])
-        role=str(claims['role'])
+        owner=str(claims['sub']); role=str(claims['role']); daily_limit=30
         quota_key=f'user:{owner}:ip:{ip}'
-        daily_limit=30
     else:
         guest_id=request.cookies.get('yemen_ai_guest','')
         if not guest_id or len(guest_id)>64:
             guest_id=uuid.uuid4().hex
             response.set_cookie('yemen_ai_guest',guest_id,httponly=True,samesite='lax',secure=COOKIE_SECURE,max_age=60*60*24*30)
-        owner='guest_'+guest_id
-        role='user'
-        quota_key=f'guest:ip:{ip}'
-        daily_limit=8
-        if payload.document_id:
-            raise HTTPException(401,'أنشئ حساباً مجانياً أولاً لاستخدام المستندات.')
+        owner='guest_'+guest_id; role='user'; daily_limit=8; quota_key=f'guest:ip:{ip}'
+        if payload.document_id: raise HTTPException(401,'أنشئ حساباً مجانياً أولاً لاستخدام المستندات.')
     _check_public_chat_limit(quota_key,daily_limit)
     session_id=f"{owner}:{payload.session_id}"
     if payload.document_id:
@@ -471,8 +449,7 @@ def create_study_course(payload: StudyCourseCreate, claims=Depends(require('admi
     ai_service.intelligence.graph.ingest_text(payload.content, source_ref=f'course:{cid}')
     add_activity(claims['role'], 'study_course_added', f'{payload.subject}:{payload.title}')
     return {'id': cid, 'status': 'indexed', 'subject': payload.subject, 'title': payload.title}
-)
-    password:str=Field(min_length=8,max_length=256)
+); password:str=Field(min_length=8,max_length=256)
 class Chat(BaseModel):
     message:str=Field(min_length=1,max_length=MAX_MESSAGE_CHARS)
     session_id:str=Field(default='default',max_length=128)
