@@ -10,7 +10,7 @@ class FakeGemini:
         self.calls = 0
 
     def status(self):
-        return {"provider": "hybrid", "cloud": {"configured": True, "base_url": self.endpoint}}
+        return {"provider": "hybrid", "cloud": {"configured": True, "api_key_configured": True, "base_url": self.endpoint}}
 
     def generate_primary(self, prompt, system=""):
         self.calls += 1
