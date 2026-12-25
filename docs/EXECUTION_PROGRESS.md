@@ -83,3 +83,16 @@ The code now expresses the requested Gemini-led control flow, but the actual Ren
 - No Render environment variables were changed, no deployment was triggered, and the production service remains on the baseline.
 - The feature branch does not auto-deploy to this service because Render is configured to deploy `main`.
 
+
+
+## Local-first knowledge and Gemini escalation (2026-12-25)
+
+- Added `backend/services/response_routing.py` with deterministic route decisions: strict document-local, simple local conversation, sufficient local knowledge, Gemini escalation, and local degraded mode.
+- Updated `backend/services/conversation_orchestrator.py` so local retrieval and local first-pass reasoning always run before any Gemini request.
+- Simple conversation and locally answerable factual questions no longer call Gemini.
+- Complex or insufficiently supported questions escalate to Gemini sequentially, with local evidence and the first-pass result included as context.
+- External connectors are eligible only for explicit research/current-source requests or high-complexity requests. Gemini remains responsible for selecting the bounded connector set.
+- Gemini outage or missing configuration preserves local operation and returns a degraded local answer rather than blocking all chat.
+- Strict selected-document mode remains isolated and does not invoke Gemini or external connectors.
+- Added `tests/test_local_first_routing.py` for simple local answers, local confidence routing, research escalation, Gemini outage fallback, and strict document scope.
+- This is an architectural implementation update, not proof of production-scale capacity for 30 concurrent users. Load testing, persistent shared knowledge storage, and deployment-level concurrency verification remain required.
