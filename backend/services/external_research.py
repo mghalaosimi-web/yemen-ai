@@ -176,8 +176,39 @@ def _search_arxiv(query: str) -> list[dict[str, Any]]:
     return results
 
 
+def _search_crossref(query: str) -> list[dict[str, Any]]:
+    results: list[dict[str, Any]] = []
+    try:
+        with httpx.Client(timeout=3.5, headers=_HEADERS) as client:
+            resp = client.get(
+                "https://api.crossref.org/works",
+                params={"query": query[:140], "rows": 2},
+            )
+            if resp.status_code != 200:
+                return results
+            for item in resp.json().get("message", {}).get("items", [])[:2]:
+                titles = item.get("title") or []
+                title = (titles[0] if titles else "").strip()
+                if not title:
+                    continue
+                url = item.get("URL") or ""
+                authors = ", ".join(
+                    f"{a.get('given', '')} {a.get('family', '')}".strip()
+                    for a in (item.get("author") or [])[:3]
+                )
+                results.append({
+                    "source": "crossref",
+                    "title": title[:160],
+                    "url": url,
+                    "snippet": f"Authors: {authors or 'N/A'} | Publisher: {item.get('publisher', 'N/A')}",
+                })
+    except Exception:
+        pass
+    return results
+
+
 class ExternalResearchAgent:
-    """Zero-cost external research & URL extraction agent (Wikipedia, OpenAlex, arXiv, URL reader)."""
+    """Zero-cost external research & URL extraction agent (Wikipedia, OpenAlex, arXiv, Crossref, URL reader)."""
 
     def gather(self, message: str) -> tuple[str, list[dict[str, Any]]]:
         text = (message or "").strip()
@@ -198,6 +229,7 @@ class ExternalResearchAgent:
         if any(kw in lower for kw in _ACADEMIC_KEYWORDS):
             sources.extend(_search_openalex(text))
             sources.extend(_search_arxiv(text))
+            sources.extend(_search_crossref(text))
 
         # 3. Wikipedia lookup for general factual/topic queries (skip trivial greetings)
         if not urls and len(text.split()) >= 2:
