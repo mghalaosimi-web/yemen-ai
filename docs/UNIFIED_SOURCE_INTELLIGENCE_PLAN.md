@@ -749,3 +749,10 @@ The Source Intelligence & Evidence System is complete only when:
 7. Only then expand connector coverage and build the full source-management UI.
 
 **Important:** publishing this plan does not mean implementation has started or passed any release gate. Progress must be recorded against commits, tests, and reviewed evidence.
+
+
+---
+
+## Status reconciliation — 2026-12-26
+
+For the current cross-plan implementation state, verified code evidence, CI boundaries, and remaining release gates, see [IMPLEMENTATION_STATUS_2026-12-26.md](IMPLEMENTATION_STATUS_2026-12-26.md). This status addendum supersedes older baseline/status statements in this document where they conflict; it does not mark the plan complete or certify production readiness.
