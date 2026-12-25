@@ -298,6 +298,7 @@ class ConversationOrchestrator:
         meta['retrieval']['attempts'] = retrieval_attempts
         meta['retrieval']['refinement_used'] = refinement_used
         meta['grounding'] = grounding_stats
+        meta['grounded_claims'] = [claim.to_dict() for claim in grounded_claims]
         meta['consistency'] = consistency_report.to_dict()
         meta['confidence_profile'] = service.confidence_profile.to_dict()
         meta['performance'] = {
@@ -323,6 +324,14 @@ class ConversationOrchestrator:
             'score': h.get('hybrid_score', h.get('score', 0)),
             'excerpt': h.get('text', '')[:260]
         } for h in hits[:5]]
+        sources.extend({
+            'source': item.get('source', 'external'),
+            'title': item.get('title', ''),
+            'url': item.get('url', ''),
+            'excerpt': str(item.get('snippet') or '')[:260],
+            'evidence_kind': 'discovery_snippet',
+            'content_inspected': bool(item.get('content_inspected', False))
+        } for item in external_sources[:6])
 
         return {
             'answer': final_answer,
