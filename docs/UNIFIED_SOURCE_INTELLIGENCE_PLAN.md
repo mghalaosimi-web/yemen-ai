@@ -138,20 +138,22 @@ flowchart TD
     N --> O["Feedback, audit and evaluation signals"]
 ```
 
-### 5.2.1 Gemini-primary orchestration contract
+### 5.2.1 Local-first, Gemini-escalation orchestration contract
 
-Gemini is the primary reasoning model and research director. The research helper is an execution agent, not an independent planner.
+The platform's first response authority is its own governed knowledge base and local reasoning stack. Gemini is a specialist escalation engine for questions that cannot be answered adequately from local knowledge, and for complex or research-oriented requests. The two stages run sequentially, not in parallel.
 
-1. The conversation orchestrator sends a bounded planning request to the configured Gemini primary endpoint when the query requires retrieval and is not constrained to a selected document.
-2. Gemini returns a structured plan containing whether external research is needed, the selected connector IDs, a refined query, a short rationale, and a maximum result count.
-3. The backend validates the plan against an allowlist. Unknown connectors, excess result counts, and invalid output are rejected or bounded.
-4. The Research Agent executes only the approved connector list. It does not autonomously fan out to all connectors.
-5. The source registry persists discovered source identities and evidence snippets. Discovery records remain `unverified`; search presence is not source verification.
-6. Gemini receives the normalized evidence and produces the user-facing answer. The claim/evidence validator then checks the answer.
-7. If the Gemini primary endpoint is unavailable or its plan is invalid, external discovery fails closed. The system may use the existing local reasoning fallback for a degraded response, but must not pretend that Gemini conducted research.
-8. Selected-document mode is strict: no external research plan is requested or executed.
+1. Every request first passes through input understanding, access-controlled internal retrieval, ranking, local reasoning, and evidence/conflict analysis.
+2. Simple conversation (greetings, acknowledgements, identity and capability questions) is answered locally without a Gemini request.
+3. A simple factual question is answered from curated local knowledge when the local answer meets the routing confidence threshold and the request does not require deeper research.
+4. If local knowledge is insufficient, or the user asks for deeper/complex analysis, the orchestrator escalates to the configured Gemini primary endpoint. Gemini receives the local evidence and first-pass result as context; it does not replace the local knowledge store.
+5. External research is not automatic. It is eligible only for explicit research/current-source requests or high-complexity requests. When eligible, Gemini returns a bounded JSON plan and chooses connectors from the allowlist. The helper agent executes only those selections.
+6. Gemini does not run in parallel with local retrieval or local answer generation. This avoids duplicate work and unnecessary API calls.
+7. If Gemini is unavailable, the system returns the best safe local answer or a clear abstention/degraded response. It never pretends external research occurred.
+8. Selected-document mode is strict: only evidence from the selected document is allowed; Gemini and external connectors are not called.
+9. Local knowledge is shared only according to its access scope. Personal knowledge, private documents, and conversation memory remain isolated from other users.
+10. Newly discovered sources remain `unverified` until reviewed. Search snippets and bibliographic metadata are not treated as inspected supporting evidence.
 
-The Gemini OpenAI-compatible endpoint currently uses the existing `AI_API_BASE_URL`, `AI_MODEL`, and `AI_API_KEY` server-side settings. For the Google AI Studio OpenAI-compatible endpoint, the base URL must point to `https://generativelanguage.googleapis.com/v1beta/openai/`. The key must remain in Render environment secrets and must never be committed or returned by status endpoints.
+Gemini configuration remains server-side. The Google AI Studio OpenAI-compatible endpoint is `https://generativelanguage.googleapis.com/v1beta/openai/`; the key must never be committed, returned by status endpoints, or exposed to clients.
 
 ### 5.2 Logical components
 
