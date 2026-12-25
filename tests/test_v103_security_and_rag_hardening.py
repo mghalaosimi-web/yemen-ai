@@ -141,6 +141,9 @@ def test_models_config_ssrf_protection():
         )
         assert r.status_code == 400, f"Expected 400 for {bad_url}, got {r.status_code}"
 
+    from backend.api.models import _validate_provider_url
+    assert _validate_provider_url("ollama", "http://localhost:11434") == "http://localhost:11434"
+
 
 def test_chat_activity_log_does_not_store_raw_prompt():
     admin_h = _login("admin")
