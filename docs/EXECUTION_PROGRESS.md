@@ -65,7 +65,7 @@ This is an incremental implementation record. The plan is **not complete**, and 
 - External retrieval is now invoked only when the Gemini plan explicitly enables it. The helper Research Agent executes the selected connectors; it does not independently choose the search strategy.
 - A strict active-document scope bypasses all external research.
 - In Hybrid mode, `generate_primary()` sends planning and final-answer calls directly to the configured Google Gemini endpoint and refuses to silently switch the director to another cloud/local model. If Gemini is unavailable, the request degrades to the existing local reasoning path and external research is not started.
-- Newly discovered public sources and snippets are persisted with stable source/evidence IDs and remain marked `unverified` until a real review process changes their status.
+- Newly discovered public sources and actual abstracts/excerpts are persisted with stable source/evidence IDs and remain marked `unverified` until a real review process changes their status. Bibliographic metadata is no longer treated as supporting evidence when an abstract is unavailable.
 - Retrieved source text is explicitly treated as untrusted evidence in the final-answer system instructions.
 - Added `tests/test_research_director.py` for connector allowlisting, Gemini endpoint confirmation, strict document scope, and fail-closed planner behavior.
 
