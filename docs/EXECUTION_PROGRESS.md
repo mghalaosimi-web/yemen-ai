@@ -72,3 +72,14 @@ This is an incremental implementation record. The plan is **not complete**, and 
 ### Verification boundary
 
 The code now expresses the requested Gemini-led control flow, but the actual Render environment cannot be certified from repository source. The runtime provider configuration and secret presence are not readable through the Git repository. No Gemini API key value is accessed or printed. Unit tests have been added but not executed; no live Gemini request or connector health check has yet been run.
+
+
+## Render configuration audit (read-only, 2026-12-25)
+
+- Located the existing Render service `yemen-ai-platform` in the owner's workspace.
+- Service plan is `free`; configured auto-deploy branch is `main`.
+- The currently live deployment is the unchanged baseline commit `2b5921faa5d14cc5807b596020687595257344a7`.
+- Render reports the environment-variable names `AI_API_BASE_URL`, `AI_API_KEY`, `AI_MODEL`, and `AI_PROVIDER` are present. The Render integration intentionally exposes names only, not secret values. Therefore the actual Gemini endpoint/model/key validity is **not yet verified**.
+- No Render environment variables were changed, no deployment was triggered, and the production service remains on the baseline.
+- The feature branch does not auto-deploy to this service because Render is configured to deploy `main`.
+
