@@ -74,7 +74,7 @@ const closeSidebar=()=>{document.body.classList.remove('menu-open');$('#menuTogg
 $('#sidebarClose')?.addEventListener('click',closeSidebar);
 $('#sidebarBackdrop')?.addEventListener('click',closeSidebar);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeSidebar();$('#settingsPanel').hidden=true;closeAuthModal()}});
-$('#openSettings')?.addEventListener('click',()=>{$('#settingsPanel').hidden=!$('#settingsPanel').hidden});
+$('#openSettings')?.addEventListener('click',()=>{$('#settingsPanel').hidden=!$('#settingsPanel').hidden;closeSidebar()});
 $('#settingsClose')?.addEventListener('click',()=>$('#settingsPanel').hidden=true);
 const newId=()=> 'chat-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
 const messages=$('#messages'),welcome=$('#chatWelcome');
