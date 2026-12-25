@@ -231,3 +231,32 @@ This repository represents its own product and retains its product name, purpose
 - **Environment Configuration**: Copy `.env.example` to `.env`. In production (`YEMEN_AI_ENV=production`), set a strong `YEMEN_AI_SECRET_KEY`, set `YEMEN_AI_COOKIE_SECURE=true`, and configure `YEMEN_AI_CORS_ORIGINS` if cross-origin access is required. Demo accounts are automatically disabled in production.
 - **Authentication & Isolation**: Passwords use per-user 16-byte random salts (`PBKDF2-HMAC-SHA256`, 260,000 iterations), logout revokes active Bearer tokens immediately, `/api/intelligence/*` sessions are strictly scoped per user, and private chat documents are isolated from cross-user RAG and global graph retrieval.
 - **Verification**: Run `pytest -q --tb=short` (verified baseline: `193 passed`). See `docs/COMPLETION_REPORT.md` for the full engineering and security audit.
+
+
+---
+
+## حالة التنفيذ الحالية وخارطة الطريق (Handover Status — Dec 2026)
+
+> هذا القسم مخصص لتوثيق الوضع الفعلي الحالي للمشروع لتسهيل استكمال العمل مع أي وكيل أو مطور لاحقاً.
+
+### 1. النشر الحي والبنية (Production Status)
+- **المنصة الحية:** `https://yemen-ai-platform.onrender.com` (Render Web Service: `yemen-ai-platform`، يعمل بـ Docker على الفرع `main` مع `autoDeploy: yes`).
+- **المتغيرات الحساسة:** مخزنة في Render Environment Variables فقط (غير موجودة في Git):
+  - `YEMEN_AI_ENV=production`, `YEMEN_AI_COOKIE_SECURE=true`, `YEMEN_AI_VECTOR_STORE=sqlite`
+  - `AI_PROVIDER=hybrid`, `AI_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/`, `AI_MODEL=gemini-3.5-flash-lite`
+  - `AI_API_KEY`, `YEMEN_AI_SECRET_KEY`, `YEMEN_AI_BOOTSTRAP_ADMIN_USER`, `YEMEN_AI_BOOTSTRAP_ADMIN_PASSWORD`
+
+### 2. ما تم إنجازه ودمجه في `main`
+- **الترقية الأساسية v10.2.0 (`PR #4`):** الواجهة الرسمية، إصلاحات الأمان P0/P1/P2، عزل RAG في SQLite، إبطال التوكنات، التدريب المستمر، وملفات النشر (`render.yaml`, `Dockerfile`, `.github/workflows/ci.yml`).
+- **تفعيل المحرك الهجين السحابي (`5cc2069`, `b4336ea`):** إصلاح بناء مسار `/chat/completions` في `backend/ai/provider.py` وتمرير `prompt`/`system` في `HybridProvider` ليعمل بسلاسة مع Gemini/Groq.
+- **وكيل البحث الخارجي المجاني (`562b64c`, `4d9c9ec`):** إضافة `backend/services/external_research.py` (`ExternalResearchAgent`) لدمج Wikipedia وOpenAlex وarXiv وCrossref وقارئ الروابط المحمي من SSRF، مع فتح الوضع الحر في `backend/services/conversation_orchestrator.py` عند عدم تفعيل مستند محدد (والالتزام الصارم بالمستند عند تفعيله).
+- **المكتبات المجانية والتصدير المتعدد (`c30821f`, `31bdbe5`):** إضافة مكتبات Office/PDF/Arabic shaping/Data/BM25/Charts/QR في `requirements.txt`، وبناء `backend/services/export_service.py` مع نقطة `POST /api/export/content` لتصدير `docx`, `xlsx`, `pptx`, `pdf`, `qr`.
+- **واجهة العملاء المفتوحة بنمط ChatGPT (`3d8243a`, `ad0a69e`):**
+  - `GET /` يفتح مباشرة على `app/static/user.html` (واجهة محادثة متمركزة RTL مع روابط المصادر وأزرار التصدير أسفل كل رد).
+  - `POST /api/chat` يدعم الزوار (`guest`) مباشرة، مع إتاحة تسجيل الدخول الاختياري عبر `GET /login` (`app/static/index.html`).
+
+### 3. نقاط مقترحة للاستكمال مستقبلاً (Next Steps)
+1. دمج `rank-bm25` و`scikit-learn` (المثبتتين في `requirements.txt`) داخل `backend/rag/service.py` لتعزيز دقة البحث المحلي.
+2. إتاحة `POST /api/export/content` للزوار اختيارياً (عبر `_optional_claims`) إذا رغب المالك بتفعيل تنزيل الملفات قبل تسجيل الدخول.
+3. إضافة توليد الرسوم البيانية (`matplotlib`) من المحادثات وخطط المذاكرة.
+4. تشغيل حزمة الاختبارات الكاملة (`pytest -q --tb=short`) عند إضافة أي ميزات جديدة (تم تعديل `app/main.py` ليقبل كلمات مرور bootstrap من 6+ أحرف في `4520006`).
