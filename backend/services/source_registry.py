@@ -87,9 +87,11 @@ def add_evidence(source_id: str, content: str, actor_id: str, role: str, **meta:
     with connect() as db:
       src = db.execute("SELECT * FROM source_registry WHERE source_id=? AND lifecycle_status='active'", (source_id,)).fetchone()
       if not src: raise LookupError("source not found")
+      if src["access_scope"] == "public" and role not in {"admin", "trainer"}:
+        raise PermissionError("only administrators or trainers may add evidence to shared sources")
       if src["access_scope"] != "public" and src["owner_id"] != actor_id:
         raise PermissionError("source access denied")
-      evidence_id = "ev_"+digest[:24]
+      evidence_id = "ev_"+hashlib.sha256((source_id + ":" + digest).encode("utf-8")).hexdigest()[:24]
       db.execute("""INSERT OR IGNORE INTO evidence_chunks
         (evidence_id,source_id,chunk_index,content,content_hash,page_number,section_path,char_start,char_end,
          extraction_method,language,retrieved_at,owner_id,access_scope,metadata_json)
