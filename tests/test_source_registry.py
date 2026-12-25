@@ -18,6 +18,24 @@ class SourceRegistryTests(unittest.TestCase):
         self.connect_patch.stop()
         self.db.close()
 
+
+    def test_discovered_public_source_is_persisted_as_unverified_with_stable_ids(self):
+        item = {
+            "source": "openalex",
+            "title": "A scholarly work",
+            "url": "https://example.org/work/1",
+            "snippet": "Abstract excerpt used for discovery.",
+            "content_inspected": False,
+            "connector_selected_by": "Gemini",
+        }
+        first = source_registry.persist_discovered_sources([item])[0]
+        second = source_registry.persist_discovered_sources([item])[0]
+        self.assertEqual(first["source_id"], second["source_id"])
+        self.assertEqual(first["evidence_id"], second["evidence_id"])
+        self.assertEqual(first["verification_status"], "unverified")
+        self.assertEqual(source_registry.get_source(first["source_id"], "reader", "user")["source_type"], "academic")
+        self.assertEqual(source_registry.get_evidence(first["evidence_id"], "reader", "user")["content"], item["snippet"])
+
     def test_public_source_and_evidence_are_retrievable(self):
         src = source_registry.register_source({"title": "Official manual", "url": "https://example.org/manual"}, "trainer-a", "trainer")
         ev = source_registry.add_evidence(src["source_id"], "The documented API returns a JSON response.", "trainer-a", "trainer")
