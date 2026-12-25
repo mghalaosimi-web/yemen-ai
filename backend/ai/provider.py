@@ -64,6 +64,12 @@ class HybridProvider(AIProvider):
         self.local = local_provider or OllamaProvider()
         self.fallback = EchoProvider()
 
+    def generate_primary(self, prompt, system=''):
+        """Call the configured cloud model without silently switching research directors."""
+        if not self.cloud.status().get('configured'):
+            raise RuntimeError('Primary cloud model is not configured')
+        return self.cloud.generate(prompt, system=system)
+
     def generate(self, prompt, system='', context=''):
         effective_prompt = f"{context}\n\n{prompt}" if context else prompt
         if self.cloud.status().get('configured'):
@@ -81,6 +87,7 @@ class HybridProvider(AIProvider):
             'provider': self.name,
             'configured': True,
             'mode': 'hybrid_cloud_local',
+            'primary_role': 'Gemini' if 'generativelanguage.googleapis.com' in str(getattr(self.cloud, 'base_url', '')) else 'configured_cloud_model',
             'cloud': self.cloud.status(),
             'local': self.local.status(),
         }
