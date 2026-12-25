@@ -58,7 +58,7 @@ document.body.dataset.authenticated=user?'true':'false';
 const open=$('#openAuth'),logout=$('#logoutBtn');
 if(open)open.hidden=!!user;
 if(logout)logout.hidden=!user;
-if(user)text('accountLabel',user.username);
+if(user){text('accountLabel',user.username);text('activeDoc','إرفاق مستنداتك متاح الآن.')}else{text('accountLabel','زائر');text('activeDoc','يمكنك إرفاق مستند بعد إنشاء حساب.');}
 const day=new Date().toISOString().slice(0,10),key='yai_usage_'+(user?'account':'guest');
 let usage={day,count:0};try{usage=JSON.parse(localStorage.getItem(key)||'{}')}catch{}
 if(usage.day!==day)usage={day,count:0};
@@ -66,7 +66,7 @@ updatePublicQuota(usage.count||0,user?30:8);
 const savedSettings={language:'auto',detail:'balanced',style:'clear'};
 for(const [name,fallback] of Object.entries(savedSettings)){const value=localStorage.getItem('yai_chat_'+name)||fallback;const el=$('#response'+name[0].toUpperCase()+name.slice(1));if(el)el.value=value}
 ['language','detail','style'].forEach(name=>{const el=$('#response'+name[0].toUpperCase()+name.slice(1));el?.addEventListener('change',()=>localStorage.setItem('yai_chat_'+name,el.value))});
-$('#openAuth')?.addEventListener('click',()=>openAuthModal('register'));
+$('#openAuth')?.addEventListener('click',()=>openAuthModal('login'));
 $$('[data-close-auth]').forEach(b=>b.addEventListener('click',closeAuthModal));
 $$('[data-auth-mode]').forEach(b=>b.addEventListener('click',()=>setAuthMode(b.dataset.authMode)));
 $('#registerForm')?.addEventListener('submit',async e=>{e.preventDefault();const b=e.target.querySelector('button[type=submit]');b.disabled=true;text('registerStatus','جارٍ إنشاء الحساب...');try{const d=await api('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#registerUsername').value.trim(),password:$('#registerPassword').value})});if(d.access_token)localStorage.setItem('yemen_ai_token',d.access_token);closeAuthModal();toast('تم إنشاء حسابك المجاني وحفظ محادثاتك');location.reload()}catch(x){text('registerStatus',x.message)}finally{b.disabled=false}});
@@ -90,7 +90,7 @@ $('#conversationList')?.addEventListener('click',async e=>{const remove=e.target
 $('#conversationSearch')?.addEventListener('input',renderHistory);
 $('#newConversation')?.addEventListener('click',()=>{activeConversationId=newId();localStorage.setItem('yemen_ai_session',activeConversationId);showEmpty();closeSidebar();$('#message').focus();renderHistory()});
 $$('[data-prompt]').forEach(b=>b.addEventListener('click',()=>{$('#message').value=b.dataset.prompt;$('#message').focus()}));
-$('#chatStatus').textContent='الزائر: 8 رسائل يومياً · الحساب المجاني: 30 رسالة يومياً';
+$('#chatStatus').textContent=user?'الحساب المجاني: 30 رسالة يومياً':'الزائر: 8 رسائل يومياً';
 await refreshPublicConversationList();
 const current=localStorage.getItem('yemen_ai_session');
 if(current&&historyItems.some(x=>x.id===current)){activeConversationId=current;await loadConversation(current)}else{activeConversationId=newId();localStorage.setItem('yemen_ai_session',activeConversationId);showEmpty();renderHistory()}
