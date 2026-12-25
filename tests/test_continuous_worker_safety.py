@@ -20,7 +20,7 @@ def test_default_worker_only_watches_repository_seed_knowledge(tmp_path):
     assert all("uploads" not in str(path) for path in worker.watch_dirs)
 
 
-def test_explicit_empty_watch_list_is_respected():
+def test_explicit_empty_watch_list_is_respected(tmp_path):
     worker = ContinuousTrainingWorker(_FakeService(), watch_dirs=[], state_db_path=tmp_path / 'worker.db')
     assert worker.watch_dirs == []
 
