@@ -1,0 +1,75 @@
+&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot; width=&quot;1600&quot; height=&quot;760&quot; viewBox=&quot;0 0 1600 760&quot; role=&quot;img&quot; aria-labelledby=&quot;title desc&quot;&gt;
+&lt;title id=&quot;title&quot;&gt;Yemen AI — Zero-Cost Hybrid Infrastructure and Operations Topology&lt;/title&gt;
+&lt;desc id=&quot;desc&quot;&gt;Zero-cost deployment topology showing Local Self-Hosted primary mode (Docker + SQLite + Ollama), Free Cloud Edge mode (Render Free / HF Spaces), External Free DB option, and GitHub Actions CI.&lt;/desc&gt;
+&lt;defs&gt;
+  &lt;linearGradient id=&quot;bg&quot; x1=&quot;0&quot; y1=&quot;0&quot; x2=&quot;1&quot; y2=&quot;1&quot;&gt;&lt;stop offset=&quot;0&quot; stop-color=&quot;#0B1220&quot;/&gt;&lt;stop offset=&quot;1&quot; stop-color=&quot;#17243A&quot;/&gt;&lt;/linearGradient&gt;
+  &lt;filter id=&quot;shadow&quot; x=&quot;-20%&quot; y=&quot;-20%&quot; width=&quot;140%&quot; height=&quot;140%&quot;&gt;&lt;feDropShadow dx=&quot;0&quot; dy=&quot;8&quot; stdDeviation=&quot;12&quot; flood-color=&quot;#000&quot; flood-opacity=&quot;.24&quot;/&gt;&lt;/filter&gt;
+  &lt;marker id=&quot;arrow&quot; markerWidth=&quot;10&quot; markerHeight=&quot;10&quot; refX=&quot;8&quot; refY=&quot;5&quot; orient=&quot;auto&quot;&gt;&lt;path d=&quot;M0 0 L10 5 L0 10 Z&quot; fill=&quot;#D4AF37&quot;/&gt;&lt;/marker&gt;
+  &lt;style&gt;
+    .h{font:700 30px Arial,sans-serif;fill:#F8FAFC}
+    .sub{font:400 16px Arial,sans-serif;fill:#AAB7C8}
+    .box{fill:#17243A;stroke:#40516B;stroke-width:2;rx:16;filter:url(#shadow)}
+    .goldbox{fill:#202C3D;stroke:#D4AF37;stroke-width:2.5;rx:16;filter:url(#shadow)}
+    .t{font:700 17px Arial,sans-serif;fill:#F8FAFC;text-anchor:middle}
+    .s{font:400 13px Arial,sans-serif;fill:#B9C5D5;text-anchor:middle}
+    .line{fill:none;stroke:#D4AF37;stroke-width:2.5;marker-end:url(#arrow)}
+  &lt;/style&gt;
+&lt;/defs&gt;
+&lt;rect width=&quot;1600&quot; height=&quot;760&quot; fill=&quot;url(#bg)&quot;/&gt;
+&lt;text x=&quot;800&quot; y=&quot;54&quot; class=&quot;h&quot; text-anchor=&quot;middle&quot;&gt;YAI-INFRA-PLAN-001 — Zero-Cost Infrastructure &amp; Operations Topology&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;84&quot; class=&quot;sub&quot; text-anchor=&quot;middle&quot;&gt;Dual-Profile Architecture: Local-First Sovereignty (0 USD) + Free Cloud Edge with Explicit Ephemeral-Disk Safeguards&lt;/text&gt;
+
+&lt;!-- Profile A: Local-First --&gt;
+&lt;rect x=&quot;60&quot; y=&quot;130&quot; width=&quot;710&quot; height=&quot;330&quot; class=&quot;goldbox&quot;/&gt;
+&lt;text x=&quot;415&quot; y=&quot;168&quot; class=&quot;t&quot;&gt;PROFILE A: LOCAL / SELF-HOSTED PRIMARY (0 USD — NO QUOTA)&lt;/text&gt;
+&lt;text x=&quot;415&quot; y=&quot;192&quot; class=&quot;s&quot;&gt;Owner PC / Lab Server • Works 100% Offline • Persistent Local Disk&lt;/text&gt;
+
+&lt;rect x=&quot;95&quot; y=&quot;218&quot; width=&quot;300&quot; height=&quot;96&quot; class=&quot;box&quot;/&gt;
+&lt;text x=&quot;245&quot; y=&quot;250&quot; class=&quot;t&quot;&gt;FastAPI + Uvicorn (Docker)&lt;/text&gt;
+&lt;text x=&quot;245&quot; y=&quot;274&quot; class=&quot;s&quot;&gt;Python 3.11-slim + Tesseract OCR&lt;/text&gt;
+&lt;text x=&quot;245&quot; y=&quot;294&quot; class=&quot;s&quot;&gt;Port 8000 • Health /api/health&lt;/text&gt;
+
+&lt;rect x=&quot;435&quot; y=&quot;218&quot; width=&quot;300&quot; height=&quot;96&quot; class=&quot;box&quot;/&gt;
+&lt;text x=&quot;585&quot; y=&quot;250&quot; class=&quot;t&quot;&gt;Local Ollama Runtime&lt;/text&gt;
+&lt;text x=&quot;585&quot; y=&quot;274&quot; class=&quot;s&quot;&gt;127.0.0.1:11434 • qwen2.5 / llama3.2&lt;/text&gt;
+&lt;text x=&quot;585&quot; y=&quot;294&quot; class=&quot;s&quot;&gt;Zero API Cost • Full Data Privacy&lt;/text&gt;
+
+&lt;rect x=&quot;95&quot; y=&quot;340&quot; width=&quot;640&quot; height=&quot;96&quot; class=&quot;box&quot;/&gt;
+&lt;text x=&quot;415&quot; y=&quot;372&quot; class=&quot;t&quot;&gt;Persistent Local Volume (./data:/app/data)&lt;/text&gt;
+&lt;text x=&quot;415&quot; y=&quot;396&quot; class=&quot;s&quot;&gt;SQLite (yemen_ai.db + vector_store.db) • Uploads • Exports&lt;/text&gt;
+&lt;text x=&quot;415&quot; y=&quot;416&quot; class=&quot;s&quot;&gt;Automated Local Encrypted Backup + Git/Offline Archive&lt;/text&gt;
+
+&lt;path d=&quot;M395 266 H433&quot; class=&quot;line&quot;/&gt;
+&lt;path d=&quot;M245 314 V338&quot; class=&quot;line&quot;/&gt;
+
+&lt;!-- Profile B: Free Cloud Edge --&gt;
+&lt;rect x=&quot;830&quot; y=&quot;130&quot; width=&quot;710&quot; height=&quot;330&quot; class=&quot;box&quot;/&gt;
+&lt;text x=&quot;1185&quot; y=&quot;168&quot; class=&quot;t&quot;&gt;PROFILE B: FREE CLOUD DEMO / ACCESS EDGE (0 USD WITH LIMITS)&lt;/text&gt;
+&lt;text x=&quot;1185&quot; y=&quot;192&quot; class=&quot;s&quot;&gt;Public Student Access • Requires Ephemeral-Disk &amp; Cold-Start Mitigation&lt;/text&gt;
+
+&lt;rect x=&quot;865&quot; y=&quot;218&quot; width=&quot;300&quot; height=&quot;96&quot; class=&quot;box&quot;/&gt;
+&lt;text x=&quot;1015&quot; y=&quot;250&quot; class=&quot;t&quot;&gt;Render Free / HF Spaces&lt;/text&gt;
+&lt;text x=&quot;1015&quot; y=&quot;274&quot; class=&quot;s&quot;&gt;Render: 750h/mo, 15m idle spin-down&lt;/text&gt;
+&lt;text x=&quot;1015&quot; y=&quot;294&quot; class=&quot;s&quot;&gt;HF Spaces: 2 vCPU, 16GB RAM (ephemeral)&lt;/text&gt;
+
+&lt;rect x=&quot;1205&quot; y=&quot;218&quot; width=&quot;300&quot; height=&quot;96&quot; class=&quot;box&quot;/&gt;
+&lt;text x=&quot;1355&quot; y=&quot;250&quot; class=&quot;t&quot;&gt;Free-Tier Cloud AI APIs&lt;/text&gt;
+&lt;text x=&quot;1355&quot; y=&quot;274&quot; class=&quot;s&quot;&gt;Gemini Free Tier / Groq Free Tier&lt;/text&gt;
+&lt;text x=&quot;1355&quot; y=&quot;294&quot; class=&quot;s&quot;&gt;Strict RPM/RPD Guard + Echo Fallback&lt;/text&gt;
+
+&lt;rect x=&quot;865&quot; y=&quot;340&quot; width=&quot;640&quot; height=&quot;96&quot; class=&quot;box&quot;/&gt;
+&lt;text x=&quot;1185&quot; y=&quot;372&quot; class=&quot;t&quot;&gt;Cloud Persistence Mitigation (Zero-Cost)&lt;/text&gt;
+&lt;text x=&quot;1185&quot; y=&quot;396&quot; class=&quot;s&quot;&gt;Warning: Render/HF Local Disk Wipes on Redeploy/Sleep!&lt;/text&gt;
+&lt;text x=&quot;1185&quot; y=&quot;416&quot; class=&quot;s&quot;&gt;Target Option: Turso Free (5GB SQLite/libSQL) or Seed Re-hydration&lt;/text&gt;
+
+&lt;path d=&quot;M1165 266 H1203&quot; class=&quot;line&quot;/&gt;
+&lt;path d=&quot;M1015 314 V338&quot; class=&quot;line&quot;/&gt;
+
+&lt;!-- Bottom CI/CD &amp; Observability --&gt;
+&lt;rect x=&quot;60&quot; y=&quot;510&quot; width=&quot;1480&quot; height=&quot;190&quot; class=&quot;goldbox&quot;/&gt;
+&lt;text x=&quot;800&quot; y=&quot;548&quot; class=&quot;t&quot;&gt;CI/CD, OBSERVABILITY &amp; ZERO-COST OPERATIONS LAYER&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;582&quot; class=&quot;s&quot;&gt;GitHub Actions (Public Repo = 0 USD Standard Runners): Pytest + Lint + Security Scan + Link Check&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;610&quot; class=&quot;s&quot;&gt;Gemini Dev-Assistant (Free Tier, Env Key Only): Repo Analysis • PR Review • Test Generation • Never Committed to Git&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;638&quot; class=&quot;s&quot;&gt;Observability: Local JSON Structured Logs + /api/health + /api/admin/runtime + SQLite system_events (0 USD)&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;666&quot; class=&quot;s&quot;&gt;Backup &amp; Restore: Scheduled SQLite .backup() + SHA-256 Checksum + Restore Drill Verified Before Release&lt;/text&gt;
+&lt;/svg&gt;
