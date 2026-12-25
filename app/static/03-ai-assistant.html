@@ -24,7 +24,7 @@
   <div class="chat-main-column">
     <header class="chat-topbar">
       <div class="chat-topbar-start"><button class="chat-icon-button" id="menuToggle" type="button" aria-label="فتح قائمة المحادثات" aria-controls="chatSidebar" aria-expanded="false">☰</button><div class="chat-topbar-title"><strong>Yemen AI</strong><span>مساعدك الذكي</span></div></div>
-      <div class="chat-topbar-actions"><span class="free-label">مجاني للجميع</span><button class="chat-icon-button" id="themeToggle" type="button" aria-label="تغيير المظهر">◐</button></div>
+      <div class="chat-topbar-actions"><button class="chat-icon-button" id="themeToggle" type="button" aria-label="تغيير المظهر">◐</button></div>
     </header>
     <main class="chat-stage" id="chatScrollArea">
       <section class="chat-welcome" id="chatWelcome">
@@ -41,9 +41,9 @@
         <label class="setting-field">أسلوب الإجابة<select id="responseStyle"><option value="clear">واضح ومباشر</option><option value="academic">أكاديمي</option><option value="technical">تقني</option></select></label>
       </section>
       <div class="composer-shell">
-        <div class="composer-tools"><label class="attachment-button" title="يتطلب حساباً مجانياً">＋ إرفاق<input id="fileUpload" type="file" accept=".pdf,.docx,.txt,.md" hidden></label><small id="activeDoc">يمكنك إرفاق مستند بعد إنشاء حساب.</small></div>
+        <div class="composer-tools"><label class="attachment-button" title="إرفاق مستند">＋ إرفاق<input id="fileUpload" type="file" accept=".pdf,.docx,.txt,.md" hidden></label><small id="activeDoc" hidden></small></div>
         <form id="chatForm" class="composer public-composer"><textarea id="message" rows="1" maxlength="12000" placeholder="اسأل Yemen AI..." aria-label="رسالتك" required></textarea><button class="send-button" type="submit" id="sendMessage" aria-label="إرسال الرسالة">↑</button></form>
-        <div class="composer-footnote"><span id="chatStatus">الزائر: 8 رسائل يومياً · الحساب المجاني: 30 رسالة يومياً</span><span>قد تحتاج الإجابات المهمة إلى التحقق.</span></div>
+        <div class="composer-footnote"><span id="chatStatus" hidden></span><span>تحقق من المعلومات المهمة دائماً.</span></div>
       </div>
     </footer>
   </div>
