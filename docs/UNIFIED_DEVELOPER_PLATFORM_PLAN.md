@@ -297,3 +297,9 @@ flowchart LR
 4. **هل يمكن تشغيل الجزء محلياً عند انقطاع الخدمات الخارجية؟** نعم، 100% دون إنترنت.
 5. **هل توجد تكلفة مخفية أو اعتماد على خدمة مدفوعة؟** لا توجد أي تكلفة مخفية.
 6. **هل يستطيع المالك تشغيل النظام دون دفع أي مبلغ؟** نعم، بالكامل.
+
+---
+
+## Status reconciliation — 2026-12-26
+
+For the current cross-plan implementation state, verified code evidence, CI boundaries, and remaining release gates, see [IMPLEMENTATION_STATUS_2026-12-26.md](IMPLEMENTATION_STATUS_2026-12-26.md). This status addendum supersedes older baseline/status statements in this document where they conflict; it does not mark the plan complete or certify production readiness.

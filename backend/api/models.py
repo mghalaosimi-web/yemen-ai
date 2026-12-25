@@ -9,7 +9,7 @@ from app.services.intelligence_provider import get_intelligence
 
 router = APIRouter(prefix='/api/models', tags=['model-control'])
 
-_BLOCKED_HOSTS = {'metadata.google.internal', 'metadata', '0.0.0.0'}
+_BLOCKED_HOSTS = {'metadata.google.internal', 'metadata', '0.0.0.0', 'localhost', 'localhost.localdomain'}
 
 
 def _validate_provider_url(provider: str, base_url: str) -> str:
@@ -20,16 +20,21 @@ def _validate_provider_url(provider: str, base_url: str) -> str:
     if parsed.scheme not in {'http', 'https'} or not parsed.hostname:
         raise HTTPException(400, 'base_url must be a valid http or https URL')
     host = parsed.hostname.lower()
-    if host in _BLOCKED_HOSTS:
+    allow_local_openai = os.getenv('YEMEN_AI_ALLOW_LOCAL_OPENAI', '').lower() == 'true'
+    allow_local_host = provider == 'ollama' or (provider == 'openai-compatible' and allow_local_openai)
+    if (host in _BLOCKED_HOSTS and not (allow_local_host and host in {'localhost', 'localhost.localdomain'})) or (provider != 'ollama' and (host.endswith('.localhost') or host.endswith('.local'))):
         raise HTTPException(400, 'Blocked internal metadata host in base_url')
     try:
         ip = ipaddress.ip_address(host)
-        if ip.is_link_local or ip.is_multicast or ip.is_unspecified:
-            raise HTTPException(400, 'Blocked link-local or unspecified IP in base_url')
-        if provider == 'openai-compatible' and ip.is_loopback and os.getenv('YEMEN_AI_ALLOW_LOCAL_OPENAI', '').lower() != 'true':
+        if ip.is_link_local or ip.is_multicast or ip.is_unspecified or ip.is_reserved:
+            raise HTTPException(400, 'Blocked non-public IP in base_url')
+        if provider != 'ollama' and not ip.is_global:
+            if not (provider == 'openai-compatible' and allow_local_openai and ip.is_loopback):
+                raise HTTPException(400, 'Private or loopback base_url is blocked for remote providers')
+        if provider == 'openai-compatible' and ip.is_loopback and not allow_local_openai:
             raise HTTPException(400, 'Loopback base_url is blocked for openai-compatible provider')
     except ValueError:
-        if provider == 'openai-compatible' and host == 'localhost' and os.getenv('YEMEN_AI_ALLOW_LOCAL_OPENAI', '').lower() != 'true':
+        if provider == 'openai-compatible' and host in {'localhost', 'localhost.localdomain'} and os.getenv('YEMEN_AI_ALLOW_LOCAL_OPENAI', '').lower() != 'true':
             raise HTTPException(400, 'Localhost base_url is blocked for openai-compatible provider')
     return url
 

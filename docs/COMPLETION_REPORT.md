@@ -104,3 +104,10 @@ pytest -q --tb=short
 # 3. التشغيل المحلي
 uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
+
+
+---
+
+## Status reconciliation — 2026-12-26
+
+For the current cross-plan implementation state, verified code evidence, CI boundaries, and remaining release gates, see [IMPLEMENTATION_STATUS_2026-12-26.md](IMPLEMENTATION_STATUS_2026-12-26.md). This status addendum supersedes older baseline/status statements in this document where they conflict; it does not mark the plan complete or certify production readiness.

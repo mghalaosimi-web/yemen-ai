@@ -99,3 +99,10 @@ The code now expresses the requested Gemini-led control flow, but the actual Ren
 - Strict selected-document mode remains isolated and does not invoke Gemini or external connectors.
 - Added `tests/test_local_first_routing.py` for simple local answers, local confidence routing, research escalation, Gemini outage fallback, and strict document scope.
 - This is an architectural implementation update, not proof of production-scale capacity for 30 concurrent users. Load testing, persistent shared knowledge storage, and deployment-level concurrency verification remain required.
+
+
+---
+
+## Status reconciliation — 2026-12-26
+
+For the current cross-plan implementation state, verified code evidence, CI boundaries, and remaining release gates, see [IMPLEMENTATION_STATUS_2026-12-26.md](IMPLEMENTATION_STATUS_2026-12-26.md). This status addendum supersedes older baseline/status statements in this document where they conflict; it does not mark the plan complete or certify production readiness.

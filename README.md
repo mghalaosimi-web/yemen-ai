@@ -7,7 +7,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Status-In%20Development-315A85?style=flat-square" alt="In Development" />
   <img src="https://img.shields.io/badge/Runtime%20version-10.2.0-172B4D?style=flat-square" alt="Runtime version 10.2.0" />
-  <img src="https://img.shields.io/badge/Python-3.13-315A85?style=flat-square" alt="Python 3.13 Docker base" />
+  <img src="https://img.shields.io/badge/Python-3.11-315A85?style=flat-square" alt="Python 3.11 Docker base" />
   <img src="https://img.shields.io/badge/FastAPI-%3E%3D0.115-315A85?style=flat-square" alt="FastAPI 0.115 or later" />
   <img src="https://img.shields.io/badge/License-MIT-B69A62?style=flat-square" alt="MIT License" />
 </p>
@@ -502,3 +502,34 @@ Yemen AI follows a sequential local-first response policy:
 7. Selected-document conversations remain strictly limited to the selected document.
 
 The local-first routing code is in `backend/services/response_routing.py`; orchestration is in `backend/services/conversation_orchestrator.py`. This policy reduces unnecessary Gemini requests, but does not by itself certify a concurrency target. Production readiness for 30 concurrent users requires realistic load tests and a shared persistent knowledge store.
+
+
+## Operations: local SQLite backup and worker controls
+
+Create a consistent local SQLite backup (the command creates the output directory if needed):
+
+```bash
+python scripts/sqlite_backup.py
+```
+
+Choose an explicit destination:
+
+```bash
+python scripts/sqlite_backup.py --source data/yemen_ai.db --output backups/yemen_ai.sqlite3
+```
+
+Verify the backup checksum and SQLite integrity before relying on it:
+
+```bash
+python scripts/sqlite_backup.py --verify backups/yemen_ai.sqlite3
+```
+
+Restore to a new destination (existing targets are protected unless `--force` is explicitly supplied):
+
+```bash
+python scripts/sqlite_backup.py --restore backups/yemen_ai.sqlite3 --target data/restored_yemen_ai.db
+```
+
+The database and its `.sha256` sidecar are written with restrictive local permissions. Copy both files to an approved durable location. This utility does not make an ephemeral cloud filesystem persistent and does not upload backups anywhere.
+
+Automatic public seed indexing is disabled by default. To opt in for a deployment that intentionally indexes only repository-managed `knowledge_seed/` content, set `YEMEN_AI_AUTO_TRAIN=true`. Uploaded course/user files are not included in the default public worker scope. The worker remains an in-process helper, not a durable background queue.
