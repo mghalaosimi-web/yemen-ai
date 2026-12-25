@@ -1,0 +1,6 @@
+# Browser automation and workflow orchestration profile.
+# Playwright also requires browser binaries and Linux system dependencies.
+playwright>=1.49
+prefect>=3.0
+rq>=2.0
+mcp>=1.0
