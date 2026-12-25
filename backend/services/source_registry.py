@@ -142,15 +142,17 @@ def persist_discovered_sources(items: list[dict[str, Any]]) -> list[dict[str, An
             "content_inspected": bool(item.get("content_inspected", False)),
             "connector_selected_by": item.get("connector_selected_by", "Gemini"),
             "retrieved_at": item.get("retrieved_at", _now()),
+            **(item.get("metadata") or {}),
         }
         with connect() as db:
             existing = db.execute("SELECT source_id FROM source_registry WHERE source_id=?", (source_id,)).fetchone()
             db.execute("""INSERT OR IGNORE INTO source_registry
-                (source_id,title,url,canonical_url,source_type,discovered_at,fetched_at,content_hash,
+                (source_id,title,url,canonical_url,source_type,publisher,author,published_at,discovered_at,fetched_at,content_hash,
                  owner_id,access_scope,verification_status,lifecycle_status,metadata_json)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                (source_id,title,url,canonical,source_type,_now(),_now(),digest,"","public","unverified","active",
-                 json.dumps(metadata,ensure_ascii=False)))
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (source_id,title,url,canonical,source_type,str(item.get("publisher") or "")[:300],
+                 str(item.get("author") or "")[:300],str(item.get("published_at") or "")[:80],
+                 _now(),_now(),digest,"","public","unverified","active",json.dumps(metadata,ensure_ascii=False)))
             if snippet:
                 evidence_id = "ev_" + hashlib.sha256((source_id + ":" + digest).encode("utf-8")).hexdigest()[:24]
                 db.execute("""INSERT OR IGNORE INTO evidence_chunks
