@@ -3,7 +3,9 @@ import re
 import math
 from collections import Counter
 from typing import List, Dict, Any, Optional
+import os
 from .store import JsonVectorStore
+from .sqlite_store import SqliteVectorStore
 from .ingest import ingest_file
 from backend.services.local_brain import LocalReasoningEngine
 from backend.services.arabic_normalizer import ArabicNormalizer
@@ -17,7 +19,12 @@ def _norm(text):
 
 class RAGService:
     def __init__(self, store=None):
-        self.store = store or JsonVectorStore()
+        if store is not None:
+            self.store = store
+        elif os.getenv('YEMEN_AI_VECTOR_STORE', 'json').lower() == 'sqlite':
+            self.store = SqliteVectorStore()
+        else:
+            self.store = JsonVectorStore()
         self.normalizer = ArabicNormalizer()
         self.expander = SemanticQueryExpander()
         self.reranker = get_default_reranker()

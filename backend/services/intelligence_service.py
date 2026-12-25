@@ -94,7 +94,11 @@ class IntelligenceService:
 
     def ingest(self, path: str, metadata_base=None):
         items = self.rag.ingest(path, metadata_base=metadata_base)
-        graph_result = self.graph.ingest_text(' '.join(str(x.get('text', '')) for x in items), source_ref=path)
+        meta = metadata_base or {}
+        if meta.get('source_mode') == 'strict' or meta.get('document_id'):
+            graph_result = {'skipped': True, 'reason': 'private_document_isolated'}
+        else:
+            graph_result = self.graph.ingest_text(' '.join(str(x.get('text', '')) for x in items), source_ref=path)
         return {'chunks': len(items), 'items': items, 'graph': graph_result}
 
     def health(self):

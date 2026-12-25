@@ -1,3 +1,6 @@
+import ipaddress
+import os
+from urllib.parse import urlparse
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from app.api.routes import require
@@ -6,9 +9,33 @@ from app.services.intelligence_provider import get_intelligence
 
 router = APIRouter(prefix='/api/models', tags=['model-control'])
 
+_BLOCKED_HOSTS = {'metadata.google.internal', 'metadata', '0.0.0.0'}
+
+
+def _validate_provider_url(provider: str, base_url: str) -> str:
+    url = base_url.strip()
+    if not url:
+        return ''
+    parsed = urlparse(url)
+    if parsed.scheme not in {'http', 'https'} or not parsed.hostname:
+        raise HTTPException(400, 'base_url must be a valid http or https URL')
+    host = parsed.hostname.lower()
+    if host in _BLOCKED_HOSTS:
+        raise HTTPException(400, 'Blocked internal metadata host in base_url')
+    try:
+        ip = ipaddress.ip_address(host)
+        if ip.is_link_local or ip.is_multicast or ip.is_unspecified:
+            raise HTTPException(400, 'Blocked link-local or unspecified IP in base_url')
+        if provider == 'openai-compatible' and ip.is_loopback and os.getenv('YEMEN_AI_ALLOW_LOCAL_OPENAI', '').lower() != 'true':
+            raise HTTPException(400, 'Loopback base_url is blocked for openai-compatible provider')
+    except ValueError:
+        if provider == 'openai-compatible' and host == 'localhost' and os.getenv('YEMEN_AI_ALLOW_LOCAL_OPENAI', '').lower() != 'true':
+            raise HTTPException(400, 'Localhost base_url is blocked for openai-compatible provider')
+    return url
+
 
 class ProviderConfig(BaseModel):
-    provider: str = Field(pattern='^(echo|ollama|openai-compatible)$')
+    provider: str = Field(pattern='^(echo|ollama|openai-compatible|hybrid)$')
     model: str = Field(default='', max_length=200)
     base_url: str = Field(default='', max_length=500)
 
@@ -27,6 +54,8 @@ def update_config(body: ProviderConfig, claims=Depends(require('admin'))):
         data['base_url'] = 'http://127.0.0.1:11434'
     if body.provider == 'openai-compatible' and (not data['model'] or not data['base_url']):
         raise HTTPException(400, 'model and base_url are required for openai-compatible provider')
+    if data['base_url']:
+        data['base_url'] = _validate_provider_url(body.provider, data['base_url'])
     set_setting('ai_provider_config', data)
     runtime = get_intelligence().reload_provider(data)
     add_activity(claims['role'], 'ai_provider_updated', body.provider)

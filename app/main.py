@@ -1,22 +1,34 @@
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
-from app.data.database import initialize_database, ensure_demo_users
-from app.services.auth_service import hash_password, decode_token
+import os
+from app.data.database import initialize_database, ensure_demo_users, ensure_bootstrap_admin
+from app.services.auth_service import hash_password, verify_password, decode_token
 from app.api.routes import router
 from backend.api.intelligence import router as intelligence_router
 from backend.api.training import router as training_router
 from backend.api.models import router as models_router
 from backend.api.graph import router as graph_router
-from app.core.config import APP_VERSION, ENVIRONMENT
+from app.core.config import APP_VERSION, ENVIRONMENT, CORS_ORIGINS
 
 BASE = Path(__file__).resolve().parent
 STATIC = BASE / 'static'
 
 # ── Database & users ──────────────────────────────────────────────────────────
 initialize_database()
-ensure_demo_users(hash_password('YemenAI2026!'), repair_existing=(ENVIRONMENT == 'development'))
+if ENVIRONMENT != 'production':
+    ensure_demo_users(
+        hash_password('YemenAI2026!'),
+        repair_existing=(ENVIRONMENT == 'development'),
+        verify_fn=lambda h: verify_password('YemenAI2026!', h),
+    )
+else:
+    _boot_user = os.getenv('YEMEN_AI_BOOTSTRAP_ADMIN_USER', '').strip()
+    _boot_pass = os.getenv('YEMEN_AI_BOOTSTRAP_ADMIN_PASSWORD', '')
+    if _boot_user and len(_boot_pass) >= 12:
+        ensure_bootstrap_admin(_boot_user, hash_password(_boot_pass))
 
 # ── Canonical IntelligenceService singleton ───────────────────────────────────
 # Import the singleton here so it is created exactly once during startup.
@@ -31,6 +43,14 @@ import_seed_knowledge()
 
 # ── FastAPI application ───────────────────────────────────────────────────────
 app = FastAPI(title='Yemen AI', version=APP_VERSION, description='Yemen AI intelligent platform')
+if CORS_ORIGINS:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=CORS_ORIGINS,
+        allow_credentials=True,
+        allow_methods=['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+        allow_headers=['Authorization', 'Content-Type'],
+    )
 app.include_router(router)
 app.include_router(intelligence_router)
 app.include_router(training_router)

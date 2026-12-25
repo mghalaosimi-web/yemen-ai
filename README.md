@@ -224,3 +224,10 @@ This repository represents its own product and retains its product name, purpose
 <p align="center"><strong>Part of the M.GH.AL Technology Ecosystem</strong></p>
 <p align="center">Developed and maintained by <strong>Mohammed Ghaleb Alaosimi</strong>.</p>
 <p align="center">جزء من منظومة M.GH.AL التقنية — تطوير وصيانة محمد غالب العصيمي.</p>
+
+
+## Security Hardening & Verified Testing (v10.2 Hardened)
+
+- **Environment Configuration**: Copy `.env.example` to `.env`. In production (`YEMEN_AI_ENV=production`), set a strong `YEMEN_AI_SECRET_KEY`, set `YEMEN_AI_COOKIE_SECURE=true`, and configure `YEMEN_AI_CORS_ORIGINS` if cross-origin access is required. Demo accounts are automatically disabled in production.
+- **Authentication & Isolation**: Passwords use per-user 16-byte random salts (`PBKDF2-HMAC-SHA256`, 260,000 iterations), logout revokes active Bearer tokens immediately, `/api/intelligence/*` sessions are strictly scoped per user, and private chat documents are isolated from cross-user RAG and global graph retrieval.
+- **Verification**: Run `pytest -q --tb=short` (verified baseline: `193 passed`). See `docs/COMPLETION_REPORT.md` for the full engineering and security audit.

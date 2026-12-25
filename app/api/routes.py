@@ -7,7 +7,7 @@ import uuid,csv,io
 from app.core.config import UPLOAD_DIR,MAX_UPLOAD_MB,APP_VERSION,MAX_MESSAGE_CHARS,ALLOWED_UPLOAD_EXTENSIONS,TOKEN_TTL_MINUTES,COOKIE_SECURE
 from app.data.database import *
 from app.services.ai_service import ai_service
-from app.services.auth_service import verify_password,create_token,decode_token,hash_password
+from app.services.auth_service import verify_password,create_token,decode_token,hash_password,revoke_token
 from app.services.seed_importer import import_seed_knowledge, seed_status
 from app.services.rate_limiter import limiter as _login_limiter
 from backend.services.document_workspace import DocumentWorkspace
@@ -82,7 +82,13 @@ def login(payload:Login,response:Response,request:Request):
     response.set_cookie('yemen_ai_token',token,httponly=True,samesite='lax',secure=COOKIE_SECURE,max_age=TOKEN_TTL_MINUTES*60)
     return {'access_token':token,'token_type':'bearer','user':{'username':u['username'],'role':u['role']}}
 @router.post('/auth/logout')
-def logout(response:Response):response.delete_cookie('yemen_ai_token');return {'message':'Logged out'}
+def logout(response:Response,authorization:str|None=Header(default=None),yemen_ai_token:str|None=Cookie(default=None)):
+    if authorization and authorization.startswith('Bearer '):
+        revoke_token(authorization[7:])
+    if yemen_ai_token:
+        revoke_token(yemen_ai_token)
+    response.delete_cookie('yemen_ai_token')
+    return {'message':'Logged out'}
 @router.get('/auth/me')
 def me(claims=Depends(get_claims)):return {'username':claims['sub'],'role':claims['role']}
 @router.get('/dashboard')
@@ -176,6 +182,14 @@ async def upload_chat_document(file:UploadFile=File(...),claims=Depends(get_clai
     except Exception as e:
         ai_service.intelligence.rag.store.remove_where(lambda x:x.get('metadata',{}).get('document_id')==doc_id); target.unlink(missing_ok=True); raise HTTPException(400,str(e))
 
+@router.get('/chat/documents/search')
+def document_search(q:str,document_ids:str,limit:int=12,claims=Depends(get_claims)):
+    ids=[x.strip() for x in document_ids.split(',') if x.strip()][:10]
+    if not ids: raise HTTPException(400,'يجب تحديد مستند واحد على الأقل')
+    result=DocumentResearch(ai_service.intelligence.rag.store).search(ids,claims['sub'],q,max(1,min(limit,50)))
+    if result is None: raise HTTPException(404,'أحد المستندات غير موجود أو لا تملك صلاحية الوصول إليه')
+    return result
+
 @router.get('/chat/documents/{document_id}')
 def chat_document_info(document_id:str,claims=Depends(get_claims)):
     items=[x for x in ai_service.intelligence.rag.store.items if x.get('metadata',{}).get('document_id')==document_id and x.get('metadata',{}).get('owner')==claims['sub']]
@@ -241,13 +255,6 @@ def document_quiz(document_id:str,limit:int=8,claims=Depends(get_claims)):
     if not result: raise HTTPException(404,'المستند غير موجود أو لا تملك صلاحية الوصول إليه')
     return result
 
-@router.get('/chat/documents/search')
-def document_search(q:str,document_ids:str,limit:int=12,claims=Depends(get_claims)):
-    ids=[x.strip() for x in document_ids.split(',') if x.strip()][:10]
-    if not ids: raise HTTPException(400,'يجب تحديد مستند واحد على الأقل')
-    result=DocumentResearch(ai_service.intelligence.rag.store).search(ids,claims['sub'],q,max(1,min(limit,50)))
-    if result is None: raise HTTPException(404,'أحد المستندات غير موجود أو لا تملك صلاحية الوصول إليه')
-    return result
 
 @router.post('/chat')
 def chat(payload:Chat,claims=Depends(get_claims)):
@@ -255,7 +262,7 @@ def chat(payload:Chat,claims=Depends(get_claims)):
     if payload.document_id:
         owned=any(x.get('metadata',{}).get('document_id')==payload.document_id and x.get('metadata',{}).get('owner')==claims['sub'] for x in ai_service.intelligence.rag.store.items)
         if not owned: raise HTTPException(404,'المستند غير موجود أو لا تملك صلاحية الوصول إليه')
-    result=ai_service.respond(payload.message,session_id,document_id=payload.document_id,document_owner=claims['sub']);add_activity(claims['role'],'chat',payload.message[:120]);return result
+    result=ai_service.respond(payload.message,session_id,document_id=payload.document_id,document_owner=claims['sub'],user_role=claims['role']);add_activity(claims['role'],'chat',f'message_chars={len(payload.message)}');return result
 @router.post('/chat/feedback')
 def chat_feedback(payload:ChatFeedback,claims=Depends(get_claims)):
     sid=f"{claims['sub']}:{payload.session_id}"
@@ -338,3 +345,26 @@ def setting_update(key:str,payload:SettingUpdate,claims=Depends(require('admin')
 @router.get('/system/events')
 def system_events(claims=Depends(require('admin','developer'))):
     return list_system_events()
+
+
+class StudyCourseCreate(BaseModel):
+    subject: str = Field(min_length=2, max_length=120)
+    title: str = Field(min_length=2, max_length=200)
+    content: str = Field(min_length=5, max_length=50000)
+
+
+@router.get('/study/courses')
+def get_study_courses(subject: str | None = None, claims=Depends(get_claims)):
+    return {'courses': list_study_courses(subject)}
+
+
+@router.post('/study/courses')
+def create_study_course(payload: StudyCourseCreate, claims=Depends(require('admin', 'developer', 'trainer'))):
+    cid = add_study_course(payload.subject.strip(), payload.title.strip(), payload.content.strip(), claims['sub'])
+    ai_service.intelligence.rag.store.add(
+        f"[{payload.subject}] {payload.title}: {payload.content}",
+        {'source': f'course:{payload.subject}', 'course_id': cid, 'title': payload.title, 'owner_scope': 'public'},
+    )
+    ai_service.intelligence.graph.ingest_text(payload.content, source_ref=f'course:{cid}')
+    add_activity(claims['role'], 'study_course_added', f'{payload.subject}:{payload.title}')
+    return {'id': cid, 'status': 'indexed', 'subject': payload.subject, 'title': payload.title}

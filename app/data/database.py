@@ -14,6 +14,8 @@ def initialize_database():
       CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS api_keys(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,key_hash TEXT NOT NULL,active INTEGER DEFAULT 1,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT,username TEXT UNIQUE NOT NULL,password_hash TEXT NOT NULL,role TEXT NOT NULL DEFAULT 'user',created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+      CREATE TABLE IF NOT EXISTS revoked_tokens(jti TEXT PRIMARY KEY,exp INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS study_courses(id INTEGER PRIMARY KEY AUTOINCREMENT,subject TEXT NOT NULL,title TEXT NOT NULL,content TEXT NOT NULL,uploader TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS ingestion_jobs(id INTEGER PRIMARY KEY AUTOINCREMENT,dataset_id INTEGER,filename TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'queued',chunks INTEGER DEFAULT 0,error TEXT DEFAULT '',created_at TEXT DEFAULT CURRENT_TIMESTAMP,completed_at TEXT DEFAULT '');
       CREATE TABLE IF NOT EXISTS system_events(id INTEGER PRIMARY KEY AUTOINCREMENT,level TEXT NOT NULL DEFAULT 'info',event TEXT NOT NULL,details TEXT DEFAULT '',created_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS memories(id INTEGER PRIMARY KEY AUTOINCREMENT,session_id TEXT NOT NULL,memory_type TEXT NOT NULL DEFAULT 'context',content TEXT NOT NULL,importance REAL DEFAULT 0.5,metadata TEXT DEFAULT '{}',created_at TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -81,7 +83,7 @@ def list_users():
     with connect() as c:return [dict(x) for x in c.execute('SELECT id,username,role,created_at FROM users ORDER BY id').fetchall()]
 
 
-def ensure_demo_users(password_hash, repair_existing=False):
+def ensure_demo_users(password_hash, repair_existing=False, verify_fn=None):
     """Create missing demo users and optionally repair prototype credentials.
 
     repair_existing is intended only for local development so an older prototype
@@ -94,8 +96,10 @@ def ensure_demo_users(password_hash, repair_existing=False):
             row=c.execute('SELECT id,password_hash,role FROM users WHERE username=?',(username,)).fetchone()
             if not row:
                 c.execute('INSERT INTO users(username,password_hash,role) VALUES (?,?,?)',(username,password_hash,role))
-            elif repair_existing and row['role']==role and row['password_hash']!=password_hash:
-                c.execute('UPDATE users SET password_hash=? WHERE id=?',(password_hash,row['id']))
+            elif repair_existing and row['role']==role:
+                needs_repair = (not verify_fn(row['password_hash'])) if verify_fn else (row['password_hash']!=password_hash)
+                if needs_repair:
+                    c.execute('UPDATE users SET password_hash=? WHERE id=?',(password_hash,row['id']))
 
 
 def latest_dataset_by_filename(filename):
@@ -264,3 +268,50 @@ def clear_graph():
     with connect() as c:
         e=c.execute('DELETE FROM graph_edges').rowcount; n=c.execute('DELETE FROM graph_nodes').rowcount
     return {'nodes':n,'edges':e}
+
+
+def revoke_jti(jti: str, exp: int, now_ts: int) -> None:
+    with connect() as c:
+        c.execute('DELETE FROM revoked_tokens WHERE exp < ?', (now_ts,))
+        c.execute('INSERT OR REPLACE INTO revoked_tokens(jti, exp) VALUES (?, ?)', (jti, exp))
+
+
+def is_jti_revoked(jti: str) -> bool:
+    with connect() as c:
+        row = c.execute('SELECT 1 FROM revoked_tokens WHERE jti = ?', (jti,)).fetchone()
+        return row is not None
+
+
+def ensure_bootstrap_admin(username: str, password_hash: str) -> bool:
+    """Create the initial production admin only if no admin account exists yet."""
+    with connect() as c:
+        existing_admin = c.execute("SELECT id FROM users WHERE role = 'admin' LIMIT 1").fetchone()
+        if existing_admin:
+            return False
+        existing_user = c.execute('SELECT id FROM users WHERE username = ?', (username,)).fetchone()
+        if existing_user:
+            return False
+        c.execute('INSERT INTO users(username, password_hash, role) VALUES (?, ?, ?)', (username, password_hash, 'admin'))
+        return True
+
+
+def add_study_course(subject: str, title: str, content: str, uploader: str) -> int:
+    with connect() as c:
+        return c.execute(
+            'INSERT INTO study_courses(subject, title, content, uploader) VALUES (?, ?, ?, ?)',
+            (subject, title, content, uploader),
+        ).lastrowid
+
+
+def list_study_courses(subject: str | None = None):
+    with connect() as c:
+        if subject:
+            rows = c.execute(
+                'SELECT id, subject, title, content, uploader, created_at FROM study_courses WHERE subject = ? ORDER BY id DESC',
+                (subject,),
+            ).fetchall()
+        else:
+            rows = c.execute(
+                'SELECT id, subject, title, content, uploader, created_at FROM study_courses ORDER BY id DESC'
+            ).fetchall()
+        return [dict(r) for r in rows]

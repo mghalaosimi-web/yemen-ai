@@ -45,3 +45,32 @@ class OpenAICompatibleProvider(AIProvider):
         if not answer: raise RuntimeError('AI provider returned an empty response')
         return answer
     def status(self): return {'provider':self.name,'configured':bool(self.base_url and self.model),'mode':'remote_api','model':self.model,'base_url':self.base_url or None,'api_key_configured':bool(self.api_key)}
+
+
+class HybridProvider(AIProvider):
+    name = 'hybrid'
+
+    def __init__(self, cloud_provider=None, local_provider=None):
+        self.cloud = cloud_provider or OpenAICompatibleProvider()
+        self.local = local_provider or OllamaProvider()
+        self.fallback = EchoProvider()
+
+    def generate(self, prompt, system='', context=''):
+        if self.cloud.status().get('configured'):
+            try:
+                return self.cloud.generate(prompt, system=system, context=context)
+            except Exception:
+                pass
+        try:
+            return self.local.generate(prompt, system=system, context=context)
+        except Exception:
+            return self.fallback.generate(prompt, system=system, context=context)
+
+    def status(self):
+        return {
+            'provider': self.name,
+            'configured': True,
+            'mode': 'hybrid_cloud_local',
+            'cloud': self.cloud.status(),
+            'local': self.local.status(),
+        }

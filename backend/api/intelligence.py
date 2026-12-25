@@ -14,6 +14,19 @@ from app.data.database import (
 router = APIRouter(prefix='/api/intelligence', tags=['intelligence'])
 
 
+
+def _scoped_session_id(claims: dict, session_id: str) -> str:
+    """Scope session_id to the authenticated user and block cross-user IDOR."""
+    sub = str(claims.get('sub') or '').strip()
+    if not sub:
+        raise HTTPException(401, 'Invalid token subject')
+    if ':' in session_id:
+        prefix, _ = session_id.split(':', 1)
+        if prefix != sub:
+            raise HTTPException(403, 'Access denied to another user session')
+        return session_id
+    return f'{sub}:{session_id}'
+
 def _svc():
     """Return the canonical singleton IntelligenceService."""
     return get_intelligence()
@@ -41,30 +54,39 @@ def health(claims=Depends(get_claims)):
 
 @router.post('/chat')
 def chat(body: ChatRequest, claims=Depends(get_claims)):
-    return _svc().chat(body.message, body.session_id)
+    sid = _scoped_session_id(claims, body.session_id)
+    return _svc().chat(
+        body.message,
+        session_id=sid,
+        user_id=claims['sub'],
+        user_role=claims['role'],
+    )
 
 
 @router.get('/memory/{session_id}')
 def memory(session_id: str, claims=Depends(get_claims)):
+    sid = _scoped_session_id(claims, session_id)
     return {
         'session_id': session_id,
-        'history': conversation_history(session_id, 50),
-        'memories': recent_memories(session_id, 50),
-        'stats': memory_stats(session_id),
+        'history': conversation_history(sid, 50),
+        'memories': recent_memories(sid, 50),
+        'stats': memory_stats(sid),
     }
 
 
 @router.delete('/memory/{session_id}')
 def forget(session_id: str, claims=Depends(get_claims)):
+    sid = _scoped_session_id(claims, session_id)
     return {
-        'cleared_messages': clear_conversation(session_id),
-        'cleared_memories': clear_memories(session_id),
+        'cleared_messages': clear_conversation(sid),
+        'cleared_memories': clear_memories(sid),
     }
 
 
 @router.post('/feedback')
 def feedback(body: FeedbackRequest, claims=Depends(get_claims)):
-    fid = add_answer_feedback(body.session_id, body.message, body.answer, body.rating, body.notes)
+    sid = _scoped_session_id(claims, body.session_id)
+    fid = add_answer_feedback(sid, body.message, body.answer, body.rating, body.notes)
     return {'id': fid, 'status': 'recorded'}
 
 
