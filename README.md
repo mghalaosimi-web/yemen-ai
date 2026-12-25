@@ -416,3 +416,50 @@ This repository represents its own product and retains its product name, purpose
 2. إتاحة `POST /api/export/content` للزوار اختيارياً (عبر `_optional_claims`) إذا رغب المالك بتفعيل تنزيل الملفات قبل تسجيل الدخول.
 3. إضافة توليد الرسوم البيانية (`matplotlib`) من المحادثات وخطط المذاكرة.
 4. تشغيل حزمة الاختبارات الكاملة (`pytest -q --tb=short`) عند إضافة أي ميزات جديدة (تم تعديل `app/main.py` ليقبل كلمات مرور bootstrap من 6+ أحرف في `4520006`).
+
+
+---
+
+## Yemen AI — Master Engineering Plans
+
+> **مرحلة التخطيط المعماري فقط (Planning Phase — Not Implemented):** يجمع هذا القسم فهرس الخطط الهندسية والمعمارية العشر لمنظومة **Yemen AI** وفق شرط إلزامي غير قابل للتفاوض: **صفر تكلفة (`0 USD — ZERO COST`)**، مع استهداف موعد تخطيطي **`2027-10-10`** (وهو هدف تخطيطي وليس ضمان إطلاق). وجود هذه الخطط يمثّل عقداً هندسياً للمراجعة والاعتماد ولا يعني اكتمال التنفيذ أو الجاهزية للإنتاج.
+
+
+
+### 1. فهرس الخطط الهندسية العشر (Master Plans Index)
+
+| # | Document ID | Version | Status | النطاق والوصف المختصر | الوثيقة (ملف ورابط GitHub) |
+|---|---|---|---|---|---|
+| 1 | `YAI-UI-PLAN-001` | `1.0.0` | Approved Baseline (Reference) | إعادة بناء الواجهات والبوابات حسب الدور، RTL/LTR، Light/Dark، الاستجابة، والوصول | [docs/UNIFIED\_UI\_UX\_REBUILD\_PLAN.md](https://www.google.com/search?q=docs%2FUNIFIED_UI_UX_REBUILD_PLAN.md) · [GitHub](https://github.com/mghalaosimi-web/yemen-ai/blob/main/docs/UNIFIED_UI_UX_REBUILD_PLAN.md) |
+| 2 | `YAI-SOURCE-PLAN-001` | `1.0.0` | Approved Baseline (Reference) | منظومة المصادر الموحدة، البحث الذكي، الموصلات، ربط الادعاءات بالأدلة، والتحقق من الاستشهادات | [docs/UNIFIED\_SOURCE\_INTELLIGENCE\_PLAN.md](https://www.google.com/search?q=docs%2FUNIFIED_SOURCE_INTELLIGENCE_PLAN.md) · [GitHub](https://github.com/mghalaosimi-web/yemen-ai/blob/main/docs/UNIFIED_SOURCE_INTELLIGENCE_PLAN.md) |
+| 3 | `YAI-CORE-PLAN-001` | `1.0.0` | Draft — Pending Review | نواة الذكاء الاصطناعي، الاستدلال، تنسيق المحادثات، السياسة اللغوية، وتوحيد التحقق من الادعاءات | [docs/UNIFIED\_AI\_CORE\_PLAN.md](https://www.google.com/search?q=docs%2FUNIFIED_AI_CORE_PLAN.md) · [GitHub](https://www.google.com/search?q=https://github.com/mghalaosimi-web/yemen-ai/blob/main/docs/UNIFIED_AI_CORE_PLAN.md) |
+| 4 | `YAI-KNOWLEDGE-PLAN-001` | `1.0.0` | Draft — Pending Review | إدارة المعرفة، استيعاب الملفات وOCR العربي، الفهرسة الهجينة (SQLite/BM25)، الرسم البياني، والتدريب | [docs/UNIFIED\_KNOWLEDGE\_MANAGEMENT\_PLAN.md](https://www.google.com/search?q=docs%2FUNIFIED_KNOWLEDGE_MANAGEMENT_PLAN.md) · [GitHub](https://www.google.com/search?q=https://github.com/mghalaosimi-web/yemen-ai/blob/main/docs/UNIFIED_KNOWLEDGE_MANAGEMENT_PLAN.md) |
+| 5 | `YAI-SECURITY-PLAN-001` | `1.0.0` | Draft — Pending Review | الأمن والهوية، PBKDF2/Tokens، RBAC، عزل المستخدمين، حماية SSRF، وإدارة الأسرار صفر التكلفة | [docs/UNIFIED\_SECURITY\_IDENTITY\_PLAN.md](https://www.google.com/search?q=docs%2FUNIFIED_SECURITY_IDENTITY_PLAN.md) · [GitHub](https://www.google.com/search?q=https://github.com/mghalaosimi-web/yemen-ai/blob/main/docs/UNIFIED_SECURITY_IDENTITY_PLAN.md) |
+| 6 | `YAI-INFRA-PLAN-001` | `1.0.0` | Draft — Pending Review | البنية التحتية صفر التكلفة (محلي Docker/Ollama + سحابة مجانية)، النسخ الاحتياطي، CI/CD، ومعالجة القرص المؤقت | [docs/UNIFIED\_INFRASTRUCTURE\_OPERATIONS\_PLAN.md](https://www.google.com/search?q=docs%2FUNIFIED_INFRASTRUCTURE_OPERATIONS_PLAN.md) · [GitHub](https://www.google.com/search?q=https://github.com/mghalaosimi-web/yemen-ai/blob/main/docs/UNIFIED_INFRASTRUCTURE_OPERATIONS_PLAN.md) |
+| 7 | `YAI-QA-PLAN-001` | `1.0.0` | Draft — Pending Review | هرم الاختبارات (Pytest، Playwright، الأمان)، التقييم المعياري العربي/الإنجليزي، وبوابات الإصدار في CI | [docs/UNIFIED\_QA\_TESTING\_PLAN.md](https://www.google.com/search?q=docs%2FUNIFIED_QA_TESTING_PLAN.md) · [GitHub](https://www.google.com/search?q=https://github.com/mghalaosimi-web/yemen-ai/blob/main/docs/UNIFIED_QA_TESTING_PLAN.md) |
+| 8 | `YAI-MODELS-PLAN-001` | `1.0.0` | Draft — Pending Review | إدارة النماذج والمزودين (Ollama / Gemini Free / Groq Free / المحلي)، حارس الحصة، قاطع الدائرة، ومساعد Gemini للتطوير | [docs/UNIFIED\_MODEL\_MANAGEMENT\_PLAN.md](https://www.google.com/search?q=docs%2FUNIFIED_MODEL_MANAGEMENT_PLAN.md) · [GitHub](https://www.google.com/search?q=https://github.com/mghalaosimi-web/yemen-ai/blob/main/docs/UNIFIED_MODEL_MANAGEMENT_PLAN.md) |
+| 9 | `YAI-DEVELOPER-PLAN-001` | `1.0.0` | Draft — Pending Review | منصة المطورين، إصدارات API وOpenAPI، غلاف الأخطاء، مفاتيح API المقيدة، وخدمة التصدير المتعدد | [docs/UNIFIED\_DEVELOPER\_PLATFORM\_PLAN.md](https://www.google.com/search?q=docs%2FUNIFIED_DEVELOPER_PLATFORM_PLAN.md) · [GitHub](https://www.google.com/search?q=https://github.com/mghalaosimi-web/yemen-ai/blob/main/docs/UNIFIED_DEVELOPER_PLATFORM_PLAN.md) |
+| 10 | `YAI-NOTIFICATIONS-PLAN-001` | `1.0.0` | Draft — Pending Review | ناقل الأحداث الداخلي، صندوق الإشعارات داخل التطبيق، البث الخفيف SSE/Polling، وتنبيهات المهام والحصص | [docs/UNIFIED\_NOTIFICATIONS\_INTERACTION\_PLAN.md](https://www.google.com/search?q=docs%2FUNIFIED_NOTIFICATIONS_INTERACTION_PLAN.md) · [GitHub](https://www.google.com/search?q=https://github.com/mghalaosimi-web/yemen-ai/blob/main/docs/UNIFIED_NOTIFICATIONS_INTERACTION_PLAN.md) |
+
+### 2. المخططات المعمارية (Architecture Diagrams)
+
+- **المخطط الموحد للمنظومة (10 خطط):** [docs/diagrams/yai-unified-system-architecture.svg](https://www.google.com/search?q=docs%2Fdiagrams%2Fyai-unified-system-architecture.svg)
+- **منظومة ذكاء المصادر (المرجعي):** [docs/diagrams/yai-source-intelligence-architecture.svg](https://www.google.com/search?q=docs%2Fdiagrams%2Fyai-source-intelligence-architecture.svg)
+- **خط أنابيب نواة الذكاء الاصطناعي والاستدلال:** [docs/diagrams/yai-ai-core-pipeline.svg](https://www.google.com/search?q=docs%2Fdiagrams%2Fyai-ai-core-pipeline.svg)
+- **معمارية الأمن وحدود الثقة:** [docs/diagrams/yai-security-trust-boundaries.svg](https://www.google.com/search?q=docs%2Fdiagrams%2Fyai-security-trust-boundaries.svg)
+- **طوبولوجيا البنية التحتية والتشغيل صفر التكلفة:** [docs/diagrams/yai-zero-cost-infra-topology.svg](https://www.google.com/search?q=docs%2Fdiagrams%2Fyai-zero-cost-infra-topology.svg)
+
+### 3. مصفوفة الملكية والتكامل بين الخطط العشر (Cross-Plan Ownership & Integration Matrix)
+
+| المجال / المكون | الخطة المالكة (Owner) | الخطط المعتمدة عليه | العقود وواجهات API المشتركة | قرارات تحتاج توحيداً قبل التنفيذ |
+|---|---|---|---|---|
+| الواجهات والبوابات والتوطين | `YAI-UI-PLAN-001` | جميع الخطط | `ChatResponse`, `ErrorEnvelope`, `/api/auth/me` | سياسة وصول الزوار (`/`) مقابل بوابة الدخول (`/login`) |
+| البحث الخارجي وسجل المصادر والاستشهادات | `YAI-SOURCE-PLAN-001` | `CORE`, `UI`, `QA`, `SECURITY` | `NormalizedEvidence`, `CitationValidator` | توحيد الاستشهاد الخارجي مع `ClaimGrounding` وإلغاء الدرجة الثابتة `1.0` |
+| خط الاستدلال والتنسيق والسياسة اللغوية | `YAI-CORE-PLAN-001` | `UI`, `SOURCE`, `KNOWLEDGE`, `MODELS` | `POST /api/chat`, `POST /api/intelligence/chat` | منع ترقية مخرجات الدردشة تلقائياً إلى `KnowledgeGraph` |
+| الاستيعاب وOCR وRAG والتدريب | `YAI-KNOWLEDGE-PLAN-001` | `CORE`, `SOURCE`, `INFRA`, `NOTIFICATIONS` | `/api/datasets/*`, `/api/chat/documents/*`, `/api/training/*` | مصير `backend/api/knowledge_v101.py` غير المركب + دمج `rank-bm25`/FTS5 + تثبيت `tesseract-ocr` |
+| المصادقة وRBAC والعزل وSSRF والأسرار | `YAI-SECURITY-PLAN-001` | جميع الخطط (9 خطط) | `/api/auth/*`, `portal_gate`, `SafeEgressGuard` | إصلاح توجيه `portal_gate` إلى `/login`، طول كلمة مرور bootstrap (`6` مقابل `12`)، وحد معدل الزوار |
+| الحاويات والتشغيل والنسخ الاحتياطي وCI | `YAI-INFRA-PLAN-001` | جميع الخطط | `Dockerfile`, `render.yaml`, `/api/health`, `ci.yml` | توحيد نسخة Python (`3.11` مقابل `3.13`) + خيار التخزين السحابي الدائم (Turso Free أم مؤقت) |
+| الاختبارات وبوابات الجودة والتقييم الثنائي | `YAI-QA-PLAN-001` | جميع الخطط | `tests/*`, `Playwright`, `GitHub Actions CI` | نسبة التغطية الإلزامية (`75%`) وموعد تشغيل Playwright في CI |
+| النماذج والمزودون وحارس الحصة | `YAI-MODELS-PLAN-001` | `CORE`, `INFRA`, `NOTIFICATIONS`, `SECURITY` | `/api/models/*`, `ZeroCostModelRouter`, `QuotaGuard` | ترتيب التوجيه السحابي (Gemini مقابل Groq) والحد اليومي الاحترازي |
+| بوابة API ومفاتيح المطور والتصدير | `YAI-DEVELOPER-PLAN-001` | `UI`, `SECURITY`, `QA` | `/api/export/content`, `/api/v1/developer/keys`, OpenAPI | إتاحة التصدير للزوار من عدمه + حماية `/docs` في الإنتاج |
+| ناقل الأحداث وصندوق الإشعارات وSSE | `YAI-NOTIFICATIONS-PLAN-001` | `UI`, `KNOWLEDGE`, `MODELS`, `SECURITY` | `/api/v1/notifications/*`, `InternalEventBus` | الاكتفاء بالإشعارات داخل التطبيق أم إضافة قناة خارجية مجانية للمدير لاحقاً |
