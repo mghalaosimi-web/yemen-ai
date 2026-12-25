@@ -65,15 +65,16 @@ class HybridProvider(AIProvider):
         self.fallback = EchoProvider()
 
     def generate(self, prompt, system='', context=''):
+        effective_prompt = f"{context}\n\n{prompt}" if context else prompt
         if self.cloud.status().get('configured'):
             try:
-                return self.cloud.generate(prompt, system=system, context=context)
+                return self.cloud.generate(effective_prompt, system=system)
             except Exception:
                 pass
         try:
-            return self.local.generate(prompt, system=system, context=context)
+            return self.local.generate(effective_prompt, system=system)
         except Exception:
-            return self.fallback.generate(prompt, system=system, context=context)
+            return self.fallback.generate(effective_prompt, system=system)
 
     def status(self):
         return {
