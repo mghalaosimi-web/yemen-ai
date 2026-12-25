@@ -39,6 +39,7 @@ from backend.services.access_control import KnowledgeAccessContext
 from backend.services.intelligence_observability import IntelligenceObservability, IntelligenceTrace
 from backend.services.mismatch_detector import AnswerKnowledgeMismatchDetector
 from backend.services.external_research import ExternalResearchAgent
+from backend.services import source_registry
 
 
 class ConversationOrchestrator:
@@ -178,6 +179,12 @@ class ConversationOrchestrator:
                     external_context, external_sources = ExternalResearchAgent().gather(
                         original_message, plan=research_plan
                     )
+                    external_sources = source_registry.persist_discovered_sources(external_sources)
+                    if external_sources:
+                        external_context += "\n\nRegistry provenance (all newly discovered records remain unverified):\n" + "\n".join(
+                            f"source_id={item.get('source_id')} evidence_id={item.get('evidence_id')} verification={item.get('verification_status')}"
+                            for item in external_sources
+                        )
             if document_id:
                 system = (
                     'You are Yemen AI. Answer in the user language, prefer Arabic for Arabic input. '
@@ -226,13 +233,15 @@ class ConversationOrchestrator:
                 continue
             stable = hashlib.sha256((str(item.get('url') or '') + snippet).encode('utf-8')).hexdigest()[:24]
             external_evidence.append({
-                'id': 'external_' + stable,
+                'id': item.get('evidence_id') or ('external_' + stable),
                 'text': snippet,
                 'hybrid_score': 0.0,
                 'metadata': {
                     'source': item.get('source', 'external'),
                     'title': item.get('title', ''),
                     'url': item.get('url', ''),
+                    'source_id': item.get('source_id'),
+                    'verification_status': item.get('verification_status', 'unverified'),
                     'owner_scope': 'public',
                     'evidence_kind': 'discovery_snippet',
                     'content_inspected': False
@@ -254,7 +263,7 @@ class ConversationOrchestrator:
         evidence = service.control.evidence_trace(search_query, hits)
         if external_sources:
             evidence.extend(
-                {'source': s.get('source'), 'title': s.get('title'), 'url': s.get('url'), 'evidence_kind': 'discovery_snippet', 'content_inspected': bool(s.get('content_inspected', False))}
+                {'source': s.get('source'), 'title': s.get('title'), 'url': s.get('url'), 'source_id': s.get('source_id'), 'evidence_id': s.get('evidence_id'), 'verification_status': s.get('verification_status', 'unverified'), 'evidence_kind': 'discovery_snippet', 'content_inspected': bool(s.get('content_inspected', False))}
                 for s in external_sources
             )
 
@@ -338,6 +347,9 @@ class ConversationOrchestrator:
             'source': item.get('source', 'external'),
             'title': item.get('title', ''),
             'url': item.get('url', ''),
+            'source_id': item.get('source_id'),
+            'evidence_id': item.get('evidence_id'),
+            'verification_status': item.get('verification_status', 'unverified'),
             'excerpt': str(item.get('snippet') or '')[:260],
             'evidence_kind': 'discovery_snippet',
             'content_inspected': bool(item.get('content_inspected', False))
