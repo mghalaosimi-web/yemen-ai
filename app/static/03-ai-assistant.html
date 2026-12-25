@@ -2,41 +2,57 @@
 <html lang="ar" dir="rtl" data-theme="dark">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0B1220">
 <title>Yemen AI | المساعد الذكي</title>
 <link rel="stylesheet" href="/static/css/tokens.css"><link rel="stylesheet" href="/static/css/shell.css"><link rel="stylesheet" href="/static/css/components.css">
 </head>
 <body data-page="assistant" class="public-chat-page">
-<div class="public-chat-app">
-<header class="public-chat-topbar">
-  <a class="public-brand" href="/" aria-label="Yemen AI"><span class="brand-mark">ي</span><span><strong>Yemen AI</strong><small>المساعد الذكي اليمني</small></span></a>
-  <div class="public-top-actions"><span class="free-label">مجاني للجميع · تجربة محدودة</span><button class="icon-button" id="langToggle" type="button">AR / EN</button><button class="icon-button" id="themeToggle" type="button">◐</button><button class="btn-secondary" id="openAuth" type="button">تسجيل الدخول / إنشاء حساب</button><button class="btn-secondary" id="logoutBtn" type="button" hidden>خروج</button></div>
-</header>
-<main class="public-chat-main">
-  <aside class="public-chat-sidebar">
-    <button class="btn-primary" id="newConversation" type="button">＋ محادثة جديدة</button>
-    <section class="free-quota-card"><b>الخطة المجانية</b><strong id="usageCount">0 / 8</strong><small id="usageText">رسائل مجانية للزائر يومياً</small><div class="quota-track"><span id="quotaFill"></span></div></section>
-    <h3>إعدادات المحادثة</h3>
-    <label class="setting-field">لغة الإجابة<select id="responseLanguage"><option value="auto">تلقائي حسب السؤال</option><option value="ar">العربية</option><option value="en">English</option></select></label>
-    <label class="setting-field">مستوى التفصيل<select id="responseDetail"><option value="balanced">متوازن</option><option value="brief">مختصر</option><option value="detailed">مفصل</option></select></label>
-    <label class="setting-field">أسلوب الإجابة<select id="responseStyle"><option value="clear">واضح ومباشر</option><option value="academic">أكاديمي</option><option value="technical">تقني</option></select></label>
-    <div class="sidebar-note">تُطبّق الحدود المجانية على الخادم. لا توجد مدفوعات أو اشتراكات في مرحلة التجربة.</div>
-  </aside>
-  <section class="public-chat-workspace">
-    <div class="chat-welcome" id="chatWelcome"><span class="eyebrow">YEMEN AI · FREE PREVIEW</span><h1>مرحباً، كيف أستطيع مساعدتك؟</h1><p>اسأل، تعلّم، حلّل، واكتب. ابدأ المحادثة مباشرة دون الحاجة إلى إنشاء حساب.</p><div class="prompt-suggestions"><button type="button" data-prompt="اشرح لي مفهوم الذكاء الاصطناعي بطريقة مبسطة.">اشرح مفهوماً</button><button type="button" data-prompt="ساعدني في إعداد خطة تعلم عملية.">خطة تعلم</button><button type="button" data-prompt="راجع هذا الكود واشرح الأخطاء المحتملة.">مراجعة كود</button></div></div>
-    <div class="messages public-messages" id="messages" aria-live="polite"><div class="message">مرحباً بك في Yemen AI. يمكنك إرسال رسالتك الآن، وستظهر حدود الاستخدام المجاني بوضوح.</div></div>
-    <div class="public-composer-wrap">
-      <div class="composer-tools"><label class="attachment-button" title="يتطلب حساباً مجانياً">إرفاق مستند<input id="fileUpload" type="file" accept=".pdf,.docx,.txt,.md" hidden></label><small id="activeDoc">رفع المستندات متاح بعد إنشاء حساب مجاني.</small></div>
-      <form id="chatForm" class="composer public-composer"><textarea id="message" rows="1" maxlength="12000" placeholder="اكتب رسالتك إلى Yemen AI..." aria-label="رسالتك"></textarea><button class="btn-primary" type="submit" id="sendMessage">إرسال</button></form>
-      <div class="composer-footnote"><span id="chatStatus">الزائر: 8 رسائل يومياً · الحساب المجاني: 30 رسالة يومياً</span><span>تحقق من المعلومات المهمة دائماً.</span></div>
+<div class="chat-app">
+  <button class="chat-sidebar-backdrop" id="sidebarBackdrop" type="button" aria-label="إغلاق القائمة"></button>
+  <aside class="chat-sidebar" id="chatSidebar" aria-label="قائمة المحادثات">
+    <div class="chat-sidebar-brand"><a href="/" class="chat-brand"><span class="brand-mark">ي</span><strong>Yemen AI</strong></a><button class="chat-icon-button" id="sidebarClose" type="button" aria-label="إغلاق القائمة">×</button></div>
+    <button class="new-chat-button" id="newConversation" type="button"><span>＋</span> محادثة جديدة</button>
+    <label class="conversation-search"><span>⌕</span><input id="conversationSearch" type="search" placeholder="ابحث في المحادثات" aria-label="ابحث في المحادثات"></label>
+    <div class="conversation-section-title">الأخيرة</div>
+    <nav class="conversation-list" id="conversationList" aria-label="المحادثات السابقة"><p class="conversation-empty">جارٍ تحميل المحادثات...</p></nav>
+    <div class="chat-sidebar-footer">
+      <div class="quota-mini"><div><span>الاستخدام المجاني</span><strong id="usageCount">0 / 8</strong></div><div class="quota-track"><span id="quotaFill"></span></div><small id="usageText">رسائل مجانية للزائر يومياً</small></div>
+      <button class="sidebar-action" id="openSettings" type="button"><span>⚙</span> إعدادات المحادثة</button>
+      <div class="sidebar-account"><span class="account-avatar">ي</span><div><strong id="accountLabel">زائر</strong><small>الخطة المجانية</small></div><button id="openAuth" type="button">دخول</button><button id="logoutBtn" type="button" hidden>خروج</button></div>
     </div>
-  </section>
-</main>
+  </aside>
+  <div class="chat-main-column">
+    <header class="chat-topbar">
+      <div class="chat-topbar-start"><button class="chat-icon-button" id="menuToggle" type="button" aria-label="فتح قائمة المحادثات" aria-controls="chatSidebar" aria-expanded="false">☰</button><div class="chat-topbar-title"><strong>Yemen AI</strong><span>مساعدك الذكي</span></div></div>
+      <div class="chat-topbar-actions"><span class="free-label">مجاني للجميع</span><button class="chat-icon-button" id="themeToggle" type="button" aria-label="تغيير المظهر">◐</button></div>
+    </header>
+    <main class="chat-stage" id="chatScrollArea">
+      <section class="chat-welcome" id="chatWelcome">
+        <div class="welcome-mark">ي</div><h1>بماذا يمكنني مساعدتك؟</h1><p>اسأل، تعلّم، حلّل، واكتب. ابدأ محادثتك الآن.</p>
+        <div class="prompt-suggestions"><button type="button" data-prompt="اشرح لي مفهوم الذكاء الاصطناعي بطريقة مبسطة.">اشرح مفهوماً</button><button type="button" data-prompt="ساعدني في إعداد خطة تعلم عملية.">خطة تعلم</button><button type="button" data-prompt="راجع هذا الكود واشرح الأخطاء المحتملة.">مراجعة كود</button></div>
+      </section>
+      <div class="messages public-messages" id="messages" aria-live="polite" hidden></div>
+    </main>
+    <footer class="chat-composer-area">
+      <section class="chat-settings-panel" id="settingsPanel" hidden aria-label="إعدادات المحادثة">
+        <div class="settings-panel-heading"><strong>إعدادات المحادثة</strong><button id="settingsClose" type="button" aria-label="إغلاق الإعدادات">×</button></div>
+        <label class="setting-field">لغة الإجابة<select id="responseLanguage"><option value="auto">تلقائي حسب السؤال</option><option value="ar">العربية</option><option value="en">English</option></select></label>
+        <label class="setting-field">مستوى التفصيل<select id="responseDetail"><option value="balanced">متوازن</option><option value="brief">مختصر</option><option value="detailed">مفصل</option></select></label>
+        <label class="setting-field">أسلوب الإجابة<select id="responseStyle"><option value="clear">واضح ومباشر</option><option value="academic">أكاديمي</option><option value="technical">تقني</option></select></label>
+      </section>
+      <div class="composer-shell">
+        <div class="composer-tools"><label class="attachment-button" title="يتطلب حساباً مجانياً">＋ إرفاق<input id="fileUpload" type="file" accept=".pdf,.docx,.txt,.md" hidden></label><small id="activeDoc">يمكنك إرفاق مستند بعد إنشاء حساب.</small></div>
+        <form id="chatForm" class="composer public-composer"><textarea id="message" rows="1" maxlength="12000" placeholder="اسأل Yemen AI..." aria-label="رسالتك" required></textarea><button class="send-button" type="submit" id="sendMessage" aria-label="إرسال الرسالة">↑</button></form>
+        <div class="composer-footnote"><span id="chatStatus">الزائر: 8 رسائل يومياً · الحساب المجاني: 30 رسالة يومياً</span><span>قد تحتاج الإجابات المهمة إلى التحقق.</span></div>
+      </div>
+    </footer>
+  </div>
 </div>
 <div class="auth-modal" id="authModal" hidden>
  <div class="auth-modal-backdrop" data-close-auth></div><section class="auth-modal-card" role="dialog" aria-modal="true" aria-labelledby="authTitle">
   <button class="modal-close" type="button" data-close-auth aria-label="إغلاق">×</button>
   <div class="brand"><span class="brand-mark">ي</span><div><strong>Yemen AI</strong><small>حساب مجاني</small></div></div>
-  <h2 id="authTitle">انضم إلى Yemen AI</h2><p class="muted">أنشئ حساباً مجانياً لحفظ استخدامك وفتح ميزات المستندات.</p>
+  <h2 id="authTitle">انضم إلى Yemen AI</h2><p class="muted">أنشئ حساباً مجانياً لحفظ محادثاتك وفتح ميزات المستندات.</p>
   <div class="auth-mode-tabs"><button type="button" class="active" data-auth-mode="register">إنشاء حساب</button><button type="button" data-auth-mode="login">تسجيل الدخول</button></div>
   <form id="registerForm"><label class="field"><span>اسم المستخدم</span><input id="registerUsername" minlength="3" maxlength="64" pattern="[A-Za-z0-9_.-]+" autocomplete="username" required placeholder="اسم مستخدم باللغة الإنجليزية"></label><label class="field"><span>كلمة المرور (8 أحرف على الأقل)</span><input id="registerPassword" type="password" minlength="8" maxlength="256" autocomplete="new-password" required></label><button class="btn-primary auth-submit" type="submit">إنشاء حساب مجاني</button><p id="registerStatus" class="field-error" role="alert"></p></form>
   <form id="loginForm" hidden><label class="field"><span>اسم المستخدم</span><input id="username" autocomplete="username" required></label><label class="field"><span>كلمة المرور</span><input id="password" type="password" autocomplete="current-password" required></label><button class="btn-primary auth-submit" type="submit">تسجيل الدخول</button><p id="loginStatus" class="field-error" role="alert"></p></form>
