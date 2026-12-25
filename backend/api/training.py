@@ -71,6 +71,6 @@ def auto_sync_stop(claims=Depends(require('admin', 'developer', 'trainer'))):
 def ensure_auto_training_started() -> None:
     if os.getenv('PYTEST_CURRENT_TEST'):
         return
-    enabled = os.getenv('YEMEN_AI_AUTO_TRAIN', 'true').strip().lower()
+    enabled = os.getenv('YEMEN_AI_AUTO_TRAIN', 'false').strip().lower()
     if enabled in {'1', 'true', 'yes', 'on'}:
         _get_auto_worker().start()
