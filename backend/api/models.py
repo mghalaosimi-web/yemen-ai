@@ -35,7 +35,7 @@ def _validate_provider_url(provider: str, base_url: str) -> str:
 
 
 class ProviderConfig(BaseModel):
-    provider: str = Field(pattern='^(echo|ollama|openai-compatible|hybrid)$')
+    provider: str = Field(pattern='^(echo|ollama|openai-compatible|hybrid|gemini)$')
     model: str = Field(default='', max_length=200)
     base_url: str = Field(default='', max_length=500)
 
@@ -48,6 +48,10 @@ def config(claims=Depends(require('admin', 'developer'))):
 @router.put('/config')
 def update_config(body: ProviderConfig, claims=Depends(require('admin'))):
     data = body.model_dump()
+    if body.provider == 'gemini' and not data['base_url']:
+        data['base_url'] = 'https://generativelanguage.googleapis.com/v1beta/openai/'
+    if body.provider == 'gemini' and not data['model']:
+        raise HTTPException(400, 'model is required for Gemini')
     if body.provider == 'ollama' and not data['model']:
         data['model'] = 'llama3.2'
     if body.provider == 'ollama' and not data['base_url']:
