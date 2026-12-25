@@ -91,16 +91,77 @@ def verify_backup(backup: Path) -> str:
     return actual
 
 
+def restore_database(backup: Path, target: Path, *, overwrite: bool = False) -> tuple[Path, str]:
+    backup = backup.expanduser().resolve()
+    target = target.expanduser().resolve()
+    if backup == target:
+        raise ValueError("Restore target must differ from the backup file")
+    verify_backup(backup)
+    if target.exists() and not overwrite:
+        raise FileExistsError(f"Restore target already exists: {target}")
+
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary_name = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".restore", dir=target.parent)
+    os.close(fd)
+    temporary = Path(temporary_name)
+    checksum_path = target.with_suffix(target.suffix + ".sha256")
+    checksum_tmp: Path | None = None
+    try:
+        with backup.open("rb") as source, temporary.open("wb") as destination:
+            while chunk := source.read(1024 * 1024):
+                destination.write(chunk)
+            destination.flush()
+            os.fsync(destination.fileno())
+        connection = sqlite3.connect(f"file:{temporary.as_posix()}?mode=ro", uri=True)
+        try:
+            integrity = connection.execute("PRAGMA integrity_check").fetchone()
+        finally:
+            connection.close()
+        if not integrity or integrity[0] != "ok":
+            raise sqlite3.DatabaseError(f"Restored database integrity check failed: {integrity!r}")
+
+        os.chmod(temporary, 0o600)
+        checksum = _sha256(temporary)
+        checksum_fd, checksum_name = tempfile.mkstemp(
+            prefix=f".{checksum_path.name}.", suffix=".tmp", dir=target.parent
+        )
+        checksum_tmp = Path(checksum_name)
+        with os.fdopen(checksum_fd, "w", encoding="ascii") as stream:
+            stream.write(f"{checksum}  {target.name}\\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(checksum_tmp, 0o600)
+        os.replace(temporary, target)
+        os.replace(checksum_tmp, checksum_path)
+        return target, checksum
+    finally:
+        temporary.unlink(missing_ok=True)
+        if checksum_tmp is not None:
+            checksum_tmp.unlink(missing_ok=True)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Create or verify a Yemen AI SQLite backup.")
     parser.add_argument("--source", type=Path, default=DB_PATH, help="Source SQLite database")
     parser.add_argument("--output", type=Path, help="Backup output path")
     parser.add_argument("--verify", type=Path, help="Verify an existing backup and its checksum")
+    parser.add_argument("--restore", type=Path, help="Restore from a verified backup")
+    parser.add_argument("--target", type=Path, help="Restore destination database path")
+    parser.add_argument("--force", action="store_true", help="Allow replacing an existing restore target")
     args = parser.parse_args()
 
+    if args.verify and args.restore:
+        parser.error("--verify and --restore cannot be used together")
     if args.verify:
         digest = verify_backup(args.verify)
         print(f"Backup verified: {args.verify} (sha256={digest})")
+        return 0
+    if args.restore:
+        if not args.target:
+            parser.error("--target is required with --restore")
+        path, digest = restore_database(args.restore, args.target, overwrite=args.force)
+        print(f"Database restored: {path}")
+        print(f"SHA-256: {digest}")
         return 0
 
     output = args.output
