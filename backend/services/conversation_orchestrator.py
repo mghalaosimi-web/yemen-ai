@@ -169,8 +169,15 @@ class ConversationOrchestrator:
         else:
             context_text = '\n\n'.join(h.get('text', '') for h in hits[:5])
             external_context = ''
-            if not document_id:
-                external_context, external_sources = ExternalResearchAgent().gather(original_message)
+            research_plan = {'status': 'not_needed', 'use_external': False, 'connectors': [], 'max_sources': 0}
+            if not document_id and understanding.requires_retrieval:
+                research_plan = service.research_director.plan(
+                    service.provider, original_message, document_id=document_id
+                )
+                if research_plan.get('use_external'):
+                    external_context, external_sources = ExternalResearchAgent().gather(
+                        original_message, plan=research_plan
+                    )
             if document_id:
                 system = (
                     'You are Yemen AI. Answer in the user language, prefer Arabic for Arabic input. '
@@ -193,7 +200,8 @@ class ConversationOrchestrator:
                     f'External research & web sources:\n{external_context or "None."}'
                 )
             try:
-                answer = service.provider.generate(prompt, system=system)
+                primary_generate = getattr(service.provider, 'generate_primary', None)
+                answer = primary_generate(prompt, system=system) if callable(primary_generate) else service.provider.generate(prompt, system=system)
                 meta = {'intent': 'provider', 'confidence': 0.85, 'external_sources': external_sources}
                 provider = provider_name
                 status = 'ok'
@@ -240,6 +248,8 @@ class ConversationOrchestrator:
         grd_ms = round((time.perf_counter() - t_grd_start) * 1000, 2)
 
         meta = dict(meta or {})
+        if 'research_plan' in locals():
+            meta['research_plan'] = research_plan
         conflicts = service.control.conflicts(hits)
         evidence = service.control.evidence_trace(search_query, hits)
         if external_sources:
