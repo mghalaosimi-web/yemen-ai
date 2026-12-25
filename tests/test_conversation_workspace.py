@@ -54,3 +54,15 @@ def test_chat_workspace_exposes_conversation_controls():
     assert page.status_code == 200
     for marker in ('id="menuToggle"', 'id="newConversation"', 'id="conversationList"', 'id="conversationSearch"', 'id="settingsPanel"', 'id="chatForm"'):
         assert marker in page.text
+
+def test_conversation_list_uses_exact_username_prefix():
+    client = TestClient(app)
+    first = "member_" + uuid4().hex[:8]
+    second = "memberX" + first.split("_", 1)[1]
+    assert client.post("/api/auth/register", json={"username": first, "password": "FreeTrial!2026"}).status_code == 200
+    session_id = "chat-" + uuid4().hex[:12]
+    save_message(f"{first}:{session_id}", "user", "محادثة العضو الأول")
+    save_message(f"{second}:{session_id}", "user", "محادثة العضو الثاني")
+    listing = client.get("/api/conversations").json()["conversations"]
+    assert [item["id"] for item in listing] == [session_id]
+    assert client.get(f"/api/conversations/{session_id}").json()[0]["content"] == "محادثة العضو الأول"
