@@ -22,6 +22,11 @@ class ToolRuntimeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             tool_runtime.build_chart([{"x": "a", "y": 1}], "x", "y", "pie")
 
+    def test_chart_returns_plotly_figure_json(self):
+        result = tool_runtime.build_chart([{"x": "A", "y": 2}, {"x": "B", "y": 4}], "x", "y", "bar")
+        self.assertIn("data", result)
+        self.assertIn("layout", result)
+
 
 if __name__ == "__main__":
     unittest.main()
