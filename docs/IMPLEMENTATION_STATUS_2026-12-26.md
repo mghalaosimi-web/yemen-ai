@@ -46,7 +46,7 @@ This document is the cross-plan status index. It separates source-code presence,
 
 ## Critical operational boundaries
 
-1. The continuous worker remains an in-process thread with memory-only modification tracking. It is not a durable job queue and can repeat work after restart.
+1. The continuous worker remains an in-process thread, but indexed-file checkpoints are now stored in SQLite and survive a process restart while that database file persists. This is not a durable job queue, and Render Free redeploys/ephemeral filesystem resets can still remove the database and its checkpoints.
 2. The public seed worker now deliberately excludes user/course uploads. Private ingestion must remain behind authenticated, owner-scoped ingestion paths.
 3. The SQLite backup utility writes a local backup and checksum. It does not make Render Free storage persistent; backups must be copied off the ephemeral instance by an operator or stored on an already-approved durable destination.
 4. No new paid storage, database, broker, API plan, or card requirement has been introduced.
