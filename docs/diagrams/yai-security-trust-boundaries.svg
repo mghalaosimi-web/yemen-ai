@@ -1,0 +1,77 @@
+&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot; width=&quot;1600&quot; height=&quot;760&quot; viewBox=&quot;0 0 1600 760&quot; role=&quot;img&quot; aria-labelledby=&quot;title desc&quot;&gt;
+&lt;title id=&quot;title&quot;&gt;Yemen AI — Security, Identity and Trust Boundaries Architecture&lt;/title&gt;
+&lt;desc id=&quot;desc&quot;&gt;Zero-cost security architecture illustrating authentication, RBAC, user/session isolation, SSRF protection, secret isolation, and audit logging.&lt;/desc&gt;
+&lt;defs&gt;
+  &lt;linearGradient id=&quot;bg&quot; x1=&quot;0&quot; y1=&quot;0&quot; x2=&quot;1&quot; y2=&quot;1&quot;&gt;&lt;stop offset=&quot;0&quot; stop-color=&quot;#0B1220&quot;/&gt;&lt;stop offset=&quot;1&quot; stop-color=&quot;#17243A&quot;/&gt;&lt;/linearGradient&gt;
+  &lt;filter id=&quot;shadow&quot; x=&quot;-20%&quot; y=&quot;-20%&quot; width=&quot;140%&quot; height=&quot;140%&quot;&gt;&lt;feDropShadow dx=&quot;0&quot; dy=&quot;8&quot; stdDeviation=&quot;12&quot; flood-color=&quot;#000&quot; flood-opacity=&quot;.24&quot;/&gt;&lt;/filter&gt;
+  &lt;marker id=&quot;arrow&quot; markerWidth=&quot;10&quot; markerHeight=&quot;10&quot; refX=&quot;8&quot; refY=&quot;5&quot; orient=&quot;auto&quot;&gt;&lt;path d=&quot;M0 0 L10 5 L0 10 Z&quot; fill=&quot;#38BDF8&quot;/&gt;&lt;/marker&gt;
+  &lt;style&gt;
+    .h{font:700 30px Arial,sans-serif;fill:#F8FAFC}
+    .sub{font:400 16px Arial,sans-serif;fill:#AAB7C8}
+    .box{fill:#17243A;stroke:#40516B;stroke-width:2;rx:16;filter:url(#shadow)}
+    .secbox{fill:#1E293B;stroke:#38BDF8;stroke-width:2.5;rx:16;filter:url(#shadow)}
+    .warnbox{fill:#261D2A;stroke:#F59E0B;stroke-width:2;rx:16;filter:url(#shadow)}
+    .t{font:700 17px Arial,sans-serif;fill:#F8FAFC;text-anchor:middle}
+    .s{font:400 13px Arial,sans-serif;fill:#B9C5D5;text-anchor:middle}
+    .line{fill:none;stroke:#38BDF8;stroke-width:2.5;marker-end:url(#arrow)}
+  &lt;/style&gt;
+&lt;/defs&gt;
+&lt;rect width=&quot;1600&quot; height=&quot;760&quot; fill=&quot;url(#bg)&quot;/&gt;
+&lt;text x=&quot;800&quot; y=&quot;54&quot; class=&quot;h&quot; text-anchor=&quot;middle&quot;&gt;YAI-SECURITY-PLAN-001 — Security, Identity &amp; Trust Boundaries&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;84&quot; class=&quot;sub&quot; text-anchor=&quot;middle&quot;&gt;Defense-in-Depth for Multi-Role Portals, Private Documents, External URL Fetching &amp; Zero-Cost Secret Hygiene&lt;/text&gt;
+
+&lt;rect x=&quot;70&quot; y=&quot;128&quot; width=&quot;320&quot; height=&quot;120&quot; class=&quot;box&quot;/&gt;
+&lt;text x=&quot;230&quot; y=&quot;164&quot; class=&quot;t&quot;&gt;UNTRUSTED CLIENTS&lt;/text&gt;
+&lt;text x=&quot;230&quot; y=&quot;190&quot; class=&quot;s&quot;&gt;Guest Browser • Student • Trainer&lt;/text&gt;
+&lt;text x=&quot;230&quot; y=&quot;212&quot; class=&quot;s&quot;&gt;Admin • Developer • API Client&lt;/text&gt;
+&lt;text x=&quot;230&quot; y=&quot;232&quot; class=&quot;s&quot;&gt;HTTPS / TLS Edge Termination&lt;/text&gt;
+
+&lt;rect x=&quot;460&quot; y=&quot;128&quot; width=&quot;440&quot; height=&quot;120&quot; class=&quot;secbox&quot;/&gt;
+&lt;text x=&quot;680&quot; y=&quot;162&quot; class=&quot;t&quot;&gt;EDGE &amp; AUTHENTICATION GATE&lt;/text&gt;
+&lt;text x=&quot;680&quot; y=&quot;188&quot; class=&quot;s&quot;&gt;LoginRateLimiter • PBKDF2-SHA256 (260k, 16B salt)&lt;/text&gt;
+&lt;text x=&quot;680&quot; y=&quot;210&quot; class=&quot;s&quot;&gt;Signed HttpOnly Cookie / Bearer + JTI Revocation&lt;/text&gt;
+&lt;text x=&quot;680&quot; y=&quot;232&quot; class=&quot;s&quot;&gt;Portal Gate Redirect → /login?next=... (Fix Target)&lt;/text&gt;
+
+&lt;rect x=&quot;970&quot; y=&quot;128&quot; width=&quot;560&quot; height=&quot;120&quot; class=&quot;secbox&quot;/&gt;
+&lt;text x=&quot;1250&quot; y=&quot;162&quot; class=&quot;t&quot;&gt;SERVER-SIDE RBAC &amp; OBJECT OWNERSHIP&lt;/text&gt;
+&lt;text x=&quot;1250&quot; y=&quot;188&quot; class=&quot;s&quot;&gt;Roles: admin | developer | trainer | user | guest&lt;/text&gt;
+&lt;text x=&quot;1250&quot; y=&quot;210&quot; class=&quot;s&quot;&gt;Strict Scope Checks: Session Owner, Private Docs, Personal Facts&lt;/text&gt;
+&lt;text x=&quot;1250&quot; y=&quot;232&quot; class=&quot;s&quot;&gt;Scoped API Keys (Hashed at Rest, Never Plaintext)&lt;/text&gt;
+
+&lt;path d=&quot;M390 188 H458&quot; class=&quot;line&quot;/&gt;
+&lt;path d=&quot;M900 188 H968&quot; class=&quot;line&quot;/&gt;
+
+&lt;!-- Middle Trust Boundaries --&gt;
+&lt;rect x=&quot;70&quot; y=&quot;310&quot; width=&quot;460&quot; height=&quot;150&quot; class=&quot;warnbox&quot;/&gt;
+&lt;text x=&quot;300&quot; y=&quot;344&quot; class=&quot;t&quot;&gt;BOUNDARY 1: DOCUMENT &amp; UPLOAD SANDBOX&lt;/text&gt;
+&lt;text x=&quot;300&quot; y=&quot;372&quot; class=&quot;s&quot;&gt;Extension + MIME + Magic-Byte Validation&lt;/text&gt;
+&lt;text x=&quot;300&quot; y=&quot;394&quot; class=&quot;s&quot;&gt;25 MB Cap • Path Traversal Prevention&lt;/text&gt;
+&lt;text x=&quot;300&quot; y=&quot;416&quot; class=&quot;s&quot;&gt;OCR / PDF Resource &amp; Timeout Caps&lt;/text&gt;
+&lt;text x=&quot;300&quot; y=&quot;438&quot; class=&quot;s&quot;&gt;Per-User Isolation in SQLite Vector Store&lt;/text&gt;
+
+&lt;rect x=&quot;570&quot; y=&quot;310&quot; width=&quot;460&quot; height=&quot;150&quot; class=&quot;warnbox&quot;/&gt;
+&lt;text x=&quot;800&quot; y=&quot;344&quot; class=&quot;t&quot;&gt;BOUNDARY 2: EGRESS &amp; SSRF GUARD&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;372&quot; class=&quot;s&quot;&gt;DNS-Time IP Resolution + Redirect Revalidation&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;394&quot; class=&quot;s&quot;&gt;Block Loopback / Private / Link-Local / Metadata IPs&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;416&quot; class=&quot;s&quot;&gt;Applies to ExternalResearchAgent + Model base_url&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;438&quot; class=&quot;s&quot;&gt;Prompt-Injection Isolation (Retrieved = Untrusted Data)&lt;/text&gt;
+
+&lt;rect x=&quot;1070&quot; y=&quot;310&quot; width=&quot;460&quot; height=&quot;150&quot; class=&quot;warnbox&quot;/&gt;
+&lt;text x=&quot;1300&quot; y=&quot;344&quot; class=&quot;t&quot;&gt;BOUNDARY 3: SECRETS &amp; AUDIT&lt;/text&gt;
+&lt;text x=&quot;1300&quot; y=&quot;372&quot; class=&quot;s&quot;&gt;Env Vars Only (Gemini / Groq / Secret Key)&lt;/text&gt;
+&lt;text x=&quot;1300&quot; y=&quot;394&quot; class=&quot;s&quot;&gt;Zero Secrets in Git, Docs, Logs, or UI Responses&lt;/text&gt;
+&lt;text x=&quot;1300&quot; y=&quot;416&quot; class=&quot;s&quot;&gt;Bootstrap Admin Policy (&gt;=12 chars Recommended)&lt;/text&gt;
+&lt;text x=&quot;1300&quot; y=&quot;438&quot; class=&quot;s&quot;&gt;Tamper-Evident Security &amp; Role-Change Audit Log&lt;/text&gt;
+
+&lt;path d=&quot;M1250 248 V280 H300 V308&quot; class=&quot;line&quot;/&gt;
+&lt;path d=&quot;M1250 280 H800 V308&quot; class=&quot;line&quot;/&gt;
+&lt;path d=&quot;M1250 280 H1300 V308&quot; class=&quot;line&quot;/&gt;
+
+&lt;!-- Bottom Compliance &amp; Verification --&gt;
+&lt;rect x=&quot;70&quot; y=&quot;520&quot; width=&quot;1460&quot; height=&quot;180&quot; class=&quot;box&quot;/&gt;
+&lt;text x=&quot;800&quot; y=&quot;558&quot; class=&quot;t&quot;&gt;VERIFIED REPOSITORY BASELINE vs. PRIORITY REMEDIATIONS&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;592&quot; class=&quot;s&quot;&gt;Verified in Code: PBKDF2-SHA256 260k iterations • JTI Revocation Table • LoginRateLimiter • Demo Users Disabled in Production&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;620&quot; class=&quot;s&quot;&gt;Priority Gaps to Remediate: Portal Redirect Bug (/ vs /login) • 6-char Bootstrap Password Relaxation • DNS-Rebinding SSRF Check&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;648&quot; class=&quot;s&quot;&gt;Unused api_keys Table • Legacy v4 Static-Salt Removal Plan • Security Headers Middleware (CSP, X-Frame-Options, HSTS)&lt;/text&gt;
+&lt;text x=&quot;800&quot; y=&quot;676&quot; class=&quot;s&quot;&gt;Zero-Cost Security Tooling: Bandit, pip-audit, Gitleaks/TruffleHog (Open-Source, 0 USD in GitHub Actions Public CI)&lt;/text&gt;
+&lt;/svg&gt;
