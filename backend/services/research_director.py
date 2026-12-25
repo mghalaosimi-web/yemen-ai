@@ -21,7 +21,8 @@ class ResearchDirector:
             provider_name = str(status.get("provider") or "").lower()
             is_gemini = provider_name == "gemini" or "generativelanguage.googleapis.com" in endpoint
             configured = bool(cloud.get("configured", status.get("configured", False)))
-            if not is_gemini or not configured:
+            key_configured = bool(cloud.get("api_key_configured", status.get("api_key_configured", False)))
+            if not is_gemini or not configured or not key_configured:
                 return {"status":"gemini_not_confirmed","use_external":False,"connectors":[],"query":"","max_sources":0,
                         "director":"Gemini","limitation":"Gemini is not confirmed as the configured primary model; external research was not started."}
         except Exception:
