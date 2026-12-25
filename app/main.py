@@ -89,6 +89,11 @@ def favicon():
 
 @app.get('/')
 def home():
+    return FileResponse(STATIC / 'user.html')
+
+
+@app.get('/login')
+def login_page():
     return FileResponse(STATIC / 'index.html')
 
 
