@@ -109,12 +109,20 @@ def list_sources(actor_id: str, role: str, limit: int = 50) -> list[dict[str, An
       rows=db.execute("""SELECT source_id,title,url,canonical_url,source_type,publisher,author,published_at,
         updated_at,discovered_at,fetched_at,language,external_id,content_hash,access_scope,
         verification_status,lifecycle_status,license,metadata_json FROM source_registry
-        WHERE lifecycle_status='active' AND (access_scope='public' OR owner_id=? OR ?='admin')
-        ORDER BY discovered_at DESC LIMIT ?""",(actor_id,role,limit)).fetchall()
+        WHERE lifecycle_status='active' AND (access_scope='public' OR owner_id=?)
+        ORDER BY discovered_at DESC LIMIT ?""",(actor_id,limit)).fetchall()
     out=[]
     for row in rows:
       item=dict(row); item["metadata"]=json.loads(item.pop("metadata_json") or "{}"); out.append(item)
     return out
+
+
+def get_source(source_id: str, actor_id: str, role: str) -> dict[str, Any] | None:
+    with connect() as db:
+      row=db.execute("""SELECT * FROM source_registry WHERE source_id=? AND lifecycle_status='active'
+        AND (access_scope='public' OR owner_id=?)""",(source_id,actor_id)).fetchone()
+    if not row:return None
+    item=dict(row); item["metadata"]=json.loads(item.pop("metadata_json") or "{}"); return item
 
 def get_evidence(evidence_id: str, actor_id: str, role: str) -> dict[str, Any] | None:
     with connect() as db:
