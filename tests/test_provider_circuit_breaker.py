@@ -1,0 +1,94 @@
+from backend.ai.circuit_breaker import CircuitBreaker, parse_retry_after
+from backend.ai.provider import HybridProvider
+
+
+class _Clock:
+    def __init__(self):
+        self.value = 100.0
+
+    def __call__(self):
+        return self.value
+
+
+class _Cloud:
+    name = "fake-cloud"
+
+    def __init__(self, error=None):
+        self.error = error
+        self.calls = 0
+
+    def status(self):
+        return {"provider": self.name, "configured": True, "api_key_configured": True}
+
+    def generate(self, prompt, system=""):
+        self.calls += 1
+        if self.error:
+            raise self.error
+        return "cloud answer"
+
+
+class _Local:
+    name = "fake-local"
+
+    def __init__(self):
+        self.calls = 0
+
+    def status(self):
+        return {"provider": self.name, "configured": True}
+
+    def generate(self, prompt, system=""):
+        self.calls += 1
+        return "local answer"
+
+
+def test_circuit_opens_after_threshold_and_recovers_after_cooldown():
+    clock = _Clock()
+    breaker = CircuitBreaker(failure_threshold=2, reset_timeout=10, clock=clock)
+    breaker.record_failure(RuntimeError("first"))
+    assert breaker.allow_request()
+    breaker.record_failure(RuntimeError("second"))
+    assert not breaker.allow_request()
+    assert breaker.status()["state"] == "open"
+
+    clock.value += 11
+    assert breaker.allow_request()
+    assert breaker.status()["state"] == "closed"
+
+
+def test_http_429_opens_immediately_and_honors_retry_after():
+    clock = _Clock()
+    breaker = CircuitBreaker(failure_threshold=3, reset_timeout=10, clock=clock)
+    breaker.record_failure(RuntimeError("quota"), retry_after="45", immediate=True)
+    assert not breaker.allow_request()
+    assert breaker.status()["retry_after_seconds"] == 45
+
+
+def test_retry_after_supports_http_date_and_invalid_values():
+    assert parse_retry_after("12") == 12
+    assert parse_retry_after("not-a-date") is None
+
+
+def test_hybrid_provider_uses_local_fallback_while_cloud_circuit_is_open():
+    error = RuntimeError("rate limited")
+    error.code = 429
+    error.headers = {"Retry-After": "60"}
+    cloud = _Cloud(error)
+    local = _Local()
+    provider = HybridProvider(cloud_provider=cloud, local_provider=local)
+
+    assert provider.generate("question") == "local answer"
+    assert provider.generate("question again") == "local answer"
+    assert cloud.calls == 1
+    assert local.calls == 2
+    assert provider.status()["cloud_circuit"]["state"] == "open"
+
+
+def test_hybrid_provider_resets_circuit_after_success():
+    cloud = _Cloud()
+    local = _Local()
+    provider = HybridProvider(cloud_provider=cloud, local_provider=local)
+
+    assert provider.generate("question") == "cloud answer"
+    assert provider.status()["cloud_circuit"]["state"] == "closed"
+    assert cloud.calls == 1
+    assert local.calls == 0
