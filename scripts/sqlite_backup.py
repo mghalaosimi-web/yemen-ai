@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import hmac
 import os
 import sqlite3
 import tempfile
@@ -66,7 +67,7 @@ def verify_backup(backup: Path) -> str:
         raise FileNotFoundError("Backup database or its .sha256 sidecar is missing")
     expected = checksum_path.read_text(encoding="ascii").split()[0]
     actual = _sha256(backup)
-    if not hashlib.compare_digest(expected, actual):
+    if not hmac.compare_digest(expected, actual):
         raise ValueError("Backup SHA-256 checksum mismatch")
     with sqlite3.connect(f"file:{backup.as_posix()}?mode=ro", uri=True) as connection:
         integrity = connection.execute("PRAGMA integrity_check").fetchone()
