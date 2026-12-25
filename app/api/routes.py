@@ -3,7 +3,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel,Field
 from pathlib import Path
 from datetime import datetime,timezone
-import uuid,csv,io
+import uuid,csv,io,sqlite3,time,threading
 from app.core.config import UPLOAD_DIR,MAX_UPLOAD_MB,APP_VERSION,MAX_MESSAGE_CHARS,ALLOWED_UPLOAD_EXTENSIONS,TOKEN_TTL_MINUTES,COOKIE_SECURE
 from app.data.database import *
 from app.services.ai_service import ai_service
@@ -16,7 +16,33 @@ from backend.api.knowledge_v101 import router as v101_router
 
 router=APIRouter(prefix='/api',tags=['Yemen AI'])
 router.include_router(v101_router)
+# Temporary in-process free-preview quotas; no paid infrastructure is required.
+_public_usage_lock=threading.Lock()
+_public_usage={}
+_registration_usage={}
+def _request_ip(request:Request)->str:
+    forwarded=request.headers.get('X-Forwarded-For','').split(',')[0].strip()
+    return forwarded or (request.client.host if request.client else 'unknown')
+def _check_public_chat_limit(key:str,daily_limit:int):
+    now=time.monotonic()
+    day=datetime.now(timezone.utc).date().isoformat()
+    with _public_usage_lock:
+        state=_public_usage.setdefault(key,{'day':day,'count':0,'recent':[]})
+        if state['day']!=day: state.update({'day':day,'count':0,'recent':[]})
+        state['recent']=[stamp for stamp in state['recent'] if now-stamp<60]
+        if len(state['recent'])>=3: raise HTTPException(429,'تم بلوغ حد الرسائل المؤقت. حاول بعد دقيقة.')
+        if state['count']>=daily_limit: raise HTTPException(429,f'انتهت حصتك المجانية لهذا اليوم ({daily_limit} رسالة). عد غداً.')
+        state['recent'].append(now)
+        state['count']+=1
+def _check_registration_limit(ip:str):
+    now=time.monotonic()
+    with _public_usage_lock:
+        attempts=[stamp for stamp in _registration_usage.get(ip,[]) if now-stamp<3600]
+        if len(attempts)>=5: raise HTTPException(429,'محاولات إنشاء الحساب كثيرة. حاول بعد ساعة.')
+        attempts.append(now)
+        _registration_usage[ip]=attempts
 class Login(BaseModel): username:str=Field(min_length=1,max_length=64); password:str=Field(min_length=1,max_length=256)
+class Register(BaseModel): username:str=Field(min_length=3,max_length=64,pattern=r'^[A-Za-z0-9_.-]+$'); password:str=Field(min_length=8,max_length=256)
 class Chat(BaseModel):
     message:str=Field(min_length=1,max_length=MAX_MESSAGE_CHARS)
     session_id:str=Field(default='default',max_length=128)
@@ -81,6 +107,19 @@ def login(payload:Login,response:Response,request:Request):
     add_activity(u['role'],'login',u['username']); token=create_token(u['username'],u['role'])
     response.set_cookie('yemen_ai_token',token,httponly=True,samesite='lax',secure=COOKIE_SECURE,max_age=TOKEN_TTL_MINUTES*60)
     return {'access_token':token,'token_type':'bearer','user':{'username':u['username'],'role':u['role']}}
+@router.post('/auth/register')
+def register(payload:Register,response:Response,request:Request):
+    ip=_request_ip(request)
+    _check_registration_limit(ip)
+    try:
+        user_id=create_user(payload.username,hash_password(payload.password),'user')
+    except sqlite3.IntegrityError:
+        raise HTTPException(409,'اسم المستخدم مستخدم بالفعل')
+    add_activity('user','self_registration',payload.username)
+    token=create_token(payload.username,'user')
+    response.set_cookie('yemen_ai_token',token,httponly=True,samesite='lax',secure=COOKIE_SECURE,max_age=TOKEN_TTL_MINUTES*60)
+    response.delete_cookie('yemen_ai_guest')
+    return {'access_token':token,'token_type':'bearer','user':{'id':user_id,'username':payload.username,'role':'user'}}
 @router.post('/auth/logout')
 def logout(response:Response,authorization:str|None=Header(default=None),yemen_ai_token:str|None=Cookie(default=None)):
     if authorization and authorization.startswith('Bearer '):
@@ -256,13 +295,34 @@ def document_quiz(document_id:str,limit:int=8,claims=Depends(get_claims)):
     return result
 
 
+def get_optional_claims(authorization:str|None=Header(default=None),yemen_ai_token:str|None=Cookie(default=None)):
+    token=authorization[7:] if authorization and authorization.startswith('Bearer ') else yemen_ai_token
+    if authorization and not authorization.startswith('Bearer '): raise HTTPException(401,'Invalid authorization header')
+    if not token: return None
+    try: return decode_token(token)
+    except Exception: raise HTTPException(401,'جلسة الدخول غير صالحة. سجل الدخول مجدداً.')
+
 @router.post('/chat')
-def chat(payload:Chat, claims=Depends(get_claims)):
-    session_id=f"{claims['sub']}:{payload.session_id}"
+def chat(payload:Chat,request:Request,response:Response,claims=Depends(get_optional_claims)):
+    ip=_request_ip(request)
+    if claims:
+        owner=str(claims['sub']); role=str(claims['role']); daily_limit=30
+        quota_key=f'user:{owner}:ip:{ip}'
+    else:
+        guest_id=request.cookies.get('yemen_ai_guest','')
+        if not guest_id or len(guest_id)>64:
+            guest_id=uuid.uuid4().hex
+            response.set_cookie('yemen_ai_guest',guest_id,httponly=True,samesite='lax',secure=COOKIE_SECURE,max_age=60*60*24*30)
+        owner='guest_'+guest_id; role='user'; daily_limit=8; quota_key=f'guest:ip:{ip}'
+        if payload.document_id: raise HTTPException(401,'أنشئ حساباً مجانياً أولاً لاستخدام المستندات.')
+    _check_public_chat_limit(quota_key,daily_limit)
+    session_id=f"{owner}:{payload.session_id}"
     if payload.document_id:
-        owned=any(x.get('metadata',{}).get('document_id')==payload.document_id and x.get('metadata',{}).get('owner')==claims['sub'] for x in ai_service.intelligence.rag.store.items)
+        owned=any(x.get('metadata',{}).get('document_id')==payload.document_id and x.get('metadata',{}).get('owner')==owner for x in ai_service.intelligence.rag.store.items)
         if not owned: raise HTTPException(404,'المستند غير موجود أو لا تملك صلاحية الوصول إليه')
-    result=ai_service.respond(payload.message,session_id,document_id=payload.document_id,document_owner=claims['sub'],user_role=claims['role']);add_activity(claims['role'],'chat',f'message_chars={len(payload.message)}');return result
+    result=ai_service.respond(payload.message,session_id,document_id=payload.document_id,document_owner=owner,user_role=role)
+    add_activity('guest' if not claims else role,'chat',f'message_chars={len(payload.message)}')
+    return {**result,'usage':{'tier':'free','daily_limit':daily_limit,'message':'حد مجاني تجريبي؛ يعاد ضبطه يومياً.'}}
 @router.post('/chat/feedback')
 def chat_feedback(payload:ChatFeedback,claims=Depends(get_claims)):
     sid=f"{claims['sub']}:{payload.session_id}"

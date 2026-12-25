@@ -5,7 +5,13 @@ def login(role='admin'):
     r=client.post('/api/auth/login',json={'username':role,'password':'YemenAI2026!'});assert r.status_code==200;return r
 
 def test_health():assert client.get('/api/health').status_code==200
-def test_chat_requires_auth():assert client.post('/api/chat',json={'message':'مرحبا','session_id':'test'}).status_code==401
+def test_chat_is_available_to_guests(monkeypatch):
+    from app.api import routes
+    monkeypatch.setattr(routes.ai_service,'respond',lambda *a,**k:{'reply':'مرحباً من Yemen AI'})
+    guest=TestClient(__import__('app.main',fromlist=['app']).app)
+    r=guest.post('/api/chat',json={'message':'مرحبا','session_id':'guest-test'})
+    assert r.status_code==200 and r.json()['reply']=='مرحباً من Yemen AI'
+    assert r.json()['usage']['tier']=='free'
 def test_chat_authenticated():login('user');r=client.post('/api/chat',json={'message':'مرحبا','session_id':'test'});assert r.status_code==200 and 'reply' in r.json()
 def test_knowledge_requires_role():
     client.post('/api/auth/logout');assert client.post('/api/knowledge',json={'title':'اليمن','content':'بلد عربي'}).status_code==401

@@ -64,13 +64,11 @@ PORTALS = {
     '/user': {'admin', 'developer', 'trainer', 'user'},
     '/dashboard': {'admin', 'developer'},
     '/student': {'admin', 'developer', 'trainer', 'user'},
-    '/assistant': {'admin', 'developer', 'trainer', 'user'},
     '/knowledge': {'admin', 'developer', 'trainer'},
     '/administration': {'admin'},
     '/operations': {'admin', 'developer'},
     # Protect direct requests to portal HTML files under the mounted static directory.
     '/static/02-student-portal.html': {'admin', 'developer', 'trainer', 'user'},
-    '/static/03-ai-assistant.html': {'admin', 'developer', 'trainer', 'user'},
     '/static/04-training-knowledge.html': {'admin', 'developer', 'trainer'},
     '/static/05-administration.html': {'admin'},
     '/static/06-developer-operations.html': {'admin', 'developer'},
@@ -108,13 +106,13 @@ def home(request: Request):
     if token:
         try:
             claims = decode_token(token)
-            role_home = {'admin': '/administration', 'developer': '/operations', 'trainer': '/knowledge', 'user': '/student'}
+            role_home = {'admin': '/administration', 'developer': '/operations', 'trainer': '/knowledge', 'user': '/assistant'}
             destination = role_home.get(claims.get('role'))
             if destination:
                 return RedirectResponse(destination, status_code=303)
         except Exception:
             pass
-    return FileResponse(STATIC / '01-public-auth.html')
+    return FileResponse(STATIC / '03-ai-assistant.html')
 
 
 @app.get('/login')
