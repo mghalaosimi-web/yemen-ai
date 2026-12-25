@@ -41,6 +41,9 @@ def _get_auto_worker() -> ContinuousTrainingWorker:
     return _AUTO_WORKER
 
 
+import os
+
+
 @router.get('/auto-sync/status')
 def auto_sync_status(claims=Depends(require('admin', 'developer', 'trainer'))):
     return _get_auto_worker().status()
@@ -49,3 +52,25 @@ def auto_sync_status(claims=Depends(require('admin', 'developer', 'trainer'))):
 @router.post('/auto-sync/run')
 def auto_sync_run(claims=Depends(require('admin', 'developer', 'trainer'))):
     return _get_auto_worker().scan_once()
+
+
+@router.post('/auto-sync/start')
+def auto_sync_start(claims=Depends(require('admin', 'developer', 'trainer'))):
+    worker = _get_auto_worker()
+    worker.start()
+    return worker.status()
+
+
+@router.post('/auto-sync/stop')
+def auto_sync_stop(claims=Depends(require('admin', 'developer', 'trainer'))):
+    worker = _get_auto_worker()
+    worker.stop()
+    return worker.status()
+
+
+def ensure_auto_training_started() -> None:
+    if os.getenv('PYTEST_CURRENT_TEST'):
+        return
+    enabled = os.getenv('YEMEN_AI_AUTO_TRAIN', 'true').strip().lower()
+    if enabled in {'1', 'true', 'yes', 'on'}:
+        _get_auto_worker().start()

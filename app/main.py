@@ -8,7 +8,7 @@ from app.data.database import initialize_database, ensure_demo_users, ensure_boo
 from app.services.auth_service import hash_password, verify_password, decode_token
 from app.api.routes import router
 from backend.api.intelligence import router as intelligence_router
-from backend.api.training import router as training_router
+from backend.api.training import router as training_router, ensure_auto_training_started
 from backend.api.models import router as models_router
 from backend.api.graph import router as graph_router
 from backend.api.sources import router as sources_router
@@ -44,6 +44,7 @@ _intelligence = get_intelligence()  # warm up the singleton
 # Runs after the singleton exists so imported chunks are immediately live.
 from app.services.seed_importer import import_seed_knowledge  # noqa: E402
 import_seed_knowledge()
+ensure_auto_training_started()
 
 # ── FastAPI application ───────────────────────────────────────────────────────
 app = FastAPI(title='Yemen AI', version=APP_VERSION, description='Yemen AI intelligent platform')
