@@ -63,6 +63,11 @@ PORTALS = {
     '/developer': {'admin', 'developer'},
     '/user': {'admin', 'developer', 'trainer', 'user'},
     '/dashboard': {'admin', 'developer'},
+    '/student': {'admin', 'developer', 'trainer', 'user'},
+    '/assistant': {'admin', 'developer', 'trainer', 'user'},
+    '/knowledge': {'admin', 'developer', 'trainer'},
+    '/administration': {'admin'},
+    '/operations': {'admin', 'developer'},
 }
 
 
@@ -89,12 +94,12 @@ def favicon():
 
 @app.get('/')
 def home():
-    return FileResponse(STATIC / 'user.html')
+    return FileResponse(STATIC / '01-public-auth.html')
 
 
 @app.get('/login')
 def login_page():
-    return FileResponse(STATIC / 'index.html')
+    return FileResponse(STATIC / '01-public-auth.html')
 
 
 @app.get('/training')
@@ -115,3 +120,4 @@ def user():
 @app.get('/dashboard')
 def dashboard_page():
     return FileResponse(STATIC / 'dashboard.html')
+\n\n@app.get('/student')\ndef student_portal():\n    return FileResponse(STATIC / '02-student-portal.html')\n\n@app.get('/assistant')\ndef assistant_portal():\n    return FileResponse(STATIC / '03-ai-assistant.html')\n\n@app.get('/knowledge')\ndef knowledge_portal():\n    return FileResponse(STATIC / '04-training-knowledge.html')\n\n@app.get('/administration')\ndef administration_portal():\n    return FileResponse(STATIC / '05-administration.html')\n\n@app.get('/operations')\ndef operations_portal():\n    return FileResponse(STATIC / '06-developer-operations.html')\n
