@@ -12,7 +12,10 @@ All routes require an authenticated Yemen AI session:
 - `GET /api/tools/catalog` — reports installed Python packages by capability group.
 - `POST /api/tools/analyze` — bounded descriptive analysis for JSON records (up to 10,000 rows).
 - `POST /api/tools/chart` — creates Plotly JSON for bar, line, scatter, histogram, and box charts.
+- `POST /api/tools/analyze-file` — analyzes CSV/XLSX uploads (up to 8 MB and 10,000 rows).
+- `POST /api/tools/chart-file` — builds a Plotly chart directly from an uploaded CSV/XLSX file.
 - `POST /api/tools/ocr` — OCR for PNG/JPEG/WEBP/TIFF images using Tesseract (`ara+eng` by default).
+- The assistant UI exposes these OCR, table-analysis, and interactive-chart actions in its Python tools panel.
 
 These endpoints execute fixed, allow-listed operations. They do not execute arbitrary Python,
 shell commands, user-supplied SQL, or unrestricted browser actions.
