@@ -35,6 +35,13 @@ class SourceRegistryTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             source_registry.register_source({"title": "Unreviewed shared source"}, "alice", "user")
 
+    def test_identical_content_in_different_sources_has_distinct_ids(self):
+        a = source_registry.register_source({"title": "A"}, "trainer-a", "trainer")
+        b = source_registry.register_source({"title": "B"}, "trainer-a", "trainer")
+        first = source_registry.add_evidence(a["source_id"], "same content", "trainer-a", "trainer")
+        second = source_registry.add_evidence(b["source_id"], "same content", "trainer-a", "trainer")
+        self.assertNotEqual(first["evidence_id"], second["evidence_id"])
+
     def test_evidence_hash_is_stable(self):
         src = source_registry.register_source({"title": "Source"}, "trainer-a", "trainer")
         first = source_registry.add_evidence(src["source_id"], "same content", "trainer-a", "trainer")
