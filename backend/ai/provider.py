@@ -66,8 +66,10 @@ class HybridProvider(AIProvider):
 
     def generate_primary(self, prompt, system=''):
         """Call the configured cloud model without silently switching research directors."""
+        if 'generativelanguage.googleapis.com' not in str(getattr(self.cloud, 'base_url', '')).lower():
+            raise RuntimeError('Gemini primary endpoint is not configured; refusing to silently switch the research director')
         if not self.cloud.status().get('configured'):
-            raise RuntimeError('Primary cloud model is not configured')
+            raise RuntimeError('Gemini primary model is not configured')
         return self.cloud.generate(prompt, system=system)
 
     def generate(self, prompt, system='', context=''):
