@@ -16,10 +16,11 @@ This document is the cross-plan status index. It separates source-code presence,
 - Changed automatic worker startup to opt-in using `YEMEN_AI_AUTO_TRAIN=true`; authenticated manual controls remain.
 - Corrected protected portal redirects to `/login?next=...`.
 - Added baseline security response headers and conditional HSTS for production HTTPS.
-- Added a Docker health check using the configured `PORT`.
+- Added a Docker health check using the configured `PORT` and changed the container runtime to an unprivileged `yemenai` user.
 - Added Python source compilation to CI before pytest.
 - Added regression tests for indexing scope, symlink escape, opt-in worker startup, login redirect and headers.
 - Added `scripts/sqlite_backup.py`: online SQLite backup, integrity check, SHA-256 sidecar, restricted local file permissions, and verification command.
+- Added a process-local circuit breaker for hybrid cloud-provider calls. It opens immediately on HTTP 429, honors numeric/date `Retry-After` values, and falls back to the local provider while the cloud circuit is open.
 - Corrected the README runtime badge to match the Python 3.11 Docker image.
 
 ## Cross-plan status
@@ -27,13 +28,13 @@ This document is the cross-plan status index. It separates source-code presence,
 | Plan / domain | Status at this snapshot | What is evidenced | Remaining work |
 |---|---|---|---|
 | AI Core & orchestration | Foundation present; not complete | Local reasoning/RAG/orchestration modules and provider abstraction exist. | End-to-end quality benchmark, timeout/cancellation behavior, and grounded-answer evaluation. |
-| Model/provider lifecycle | Partial | Provider selection, configuration API, hot reload, and basic provider validation exist. | Quota guard, circuit breaker, bounded retries/timeouts, provider health contracts, and free-tier usage tests. |
+| Model/provider lifecycle | Partial | Provider selection, configuration API, hot reload, and basic provider validation exist. | Persistent/distributed quota accounting, broader provider error classification, bounded retries/timeouts, provider health contracts, and free-tier usage tests. |
 | QA & testing | Partial; CI baseline improved | Prior PR head `97488b8` completed compile + pytest successfully in Actions run #96. | Run latest head CI after backup additions; add Playwright, coverage threshold, dependency/security scanning, Docker build and bilingual golden-set evaluation. |
 | Security & identity | Core controls exist; review remains | PBKDF2 salted passwords, token revocation, role gates, scoped memory/documents, provider URL checks, SSRF checks in source fetching. | Review URL validation/DNS behavior for model providers, rate-limit persistence, bootstrap-admin policy, secret rotation and multi-process revocation. |
 | Knowledge management / RAG | Partial | Seed import, scoped retrieval, source metadata and evidence IDs exist. | Durable vector/source storage, restart-safe ingestion idempotency, deletion propagation and multi-user isolation tests across every retrieval path. |
 | Source intelligence | Core implementation present; production quality unverified | Registry, provenance, lifecycle, evidence, connector adapters, claim grounding and retrieval modes exist in source/tests. | Live connector checks, DNS-rebinding/concurrency review, evidence-quality benchmark, source review governance and production telemetry. |
 | Developer platform / Python tools | Core tools present; runtime coverage incomplete | Bounded record analysis, chart generation and image OCR functions are implemented. | Verify each advertised tool against installed optional dependencies; add contract tests, resource limits and safe error reporting. |
-| Infrastructure & operations | Partial | Python 3.11 alignment, OCR system packages already present in Dockerfile, health endpoint, new Docker health check, local SQLite backup/verification utility. | Persistent remote storage is unresolved on Render Free; test restore drills, Docker build, non-root runtime, pinned dependency lock and deployment rollback. |
+| Infrastructure & operations | Partial | Python 3.11 alignment, OCR system packages already present in Dockerfile, health endpoint, Docker health check, unprivileged container user, local SQLite backup/verification utility. | Persistent remote storage is unresolved on Render Free; test restore drills, Docker build, non-root runtime, pinned dependency lock and deployment rollback. |
 | UI/UX | Not fully verified | Static portals and assistant UI exist. | Playwright coverage for Arabic RTL/English LTR, light/dark, 320–1440px, keyboard and WCAG 2.2 AA. |
 
 ## CI evidence and current status
