@@ -168,7 +168,10 @@ class ConversationOrchestrator:
             search_query, hits, history, relevant_memories, grounded_only=bool(document_id)
         )
         local_confidence = float((local_meta or {}).get('confidence', 0.0) or 0.0)
-        provider_status = service.provider.status() if hasattr(service.provider, 'status') else {}
+        try:
+            provider_status = service.provider.status() if hasattr(service.provider, 'status') else {}
+        except Exception:
+            provider_status = {}
         provider_available = (
             getattr(service.provider, 'name', 'echo') != 'echo'
             and bool((provider_status or {}).get('configured', True))
