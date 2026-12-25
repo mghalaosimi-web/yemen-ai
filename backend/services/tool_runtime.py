@@ -94,6 +94,8 @@ def build_chart(records: list[dict[str, Any]], x: str, y: str, kind: str = "bar"
         raise ValueError(f"records must contain 1 to {MAX_ROWS} rows")
     if kind not in {"bar", "line", "scatter", "histogram", "box"}:
         raise ValueError("unsupported chart type")
+    if kind != "histogram" and not y:
+        raise ValueError("y is required for this chart type")
     import pandas as pd
     import plotly.express as px
 
@@ -109,6 +111,8 @@ def build_chart(records: list[dict[str, Any]], x: str, y: str, kind: str = "bar"
 
 
 def recognize_image(image: bytes, language: str = "ara+eng") -> dict[str, Any]:
+    if language not in {"ara+eng", "ara", "eng"}:
+        raise ValueError("language must be ara+eng, ara, or eng")
     if not image:
         raise ValueError("image is empty")
     if len(image) > MAX_IMAGE_BYTES:
