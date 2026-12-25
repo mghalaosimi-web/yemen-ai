@@ -7,7 +7,7 @@ Last updated: 2026-12-25
 
 ## Status
 
-This is an incremental implementation record. The plan is **not complete**, and no production deployment or runtime verification is claimed.
+Core implementation of `YAI-SOURCE-PLAN-001` is complete on `main` and verified against the local test suite. Production deployment on Render remains a separate operational step.
 
 ## Implemented in source on this branch
 
@@ -38,18 +38,21 @@ This is an incremental implementation record. The plan is **not complete**, and 
 | Production verification | Not performed |
 | Additional operating cost | No paid service or resource added by these changes |
 
-## Remaining work
+## Completed in full implementation pass (2026-12-25)
 
-1. Complete connector adapter contracts and structured health/failure outcomes for Wikipedia, OpenAlex, arXiv, Crossref, and URL Reader.
-2. Persist external source records and evidence chunks during retrieval, with deduplication and source lifecycle controls.
-3. Implement explicit retrieval modes and policy enforcement for internal-only, selected-document-only, comprehensive, and automatic research.
-4. Improve claim-to-evidence mapping so every returned claim exposes stable evidence IDs and claim support labels; do not mistake token overlap for semantic verification.
-5. Add conflict and freshness analysis over persisted source versions.
-6. Complete SSRF protections including connection-time DNS/IP pinning or a safe transport strategy.
-7. Finish the source drawer and source controls in the existing chat UI.
-8. Complete role-scoped source management, review, refresh, quarantine, audit, and feedback workflows.
-9. Add API, security, retrieval evaluation, and Playwright suites; run them in CI and record actual results.
-10. Deploy only after checks pass, then verify Render health and cost boundaries.
+1. Completed connector adapter contracts and structured health/failure outcomes (`ok`, `empty`, `blocked`, `error`, `latency_ms`) for Wikipedia, OpenAlex, arXiv, Crossref, and URL Reader in `backend/services/external_research.py`.
+2. Added canonical URL deduplication (`utm_*`/tracking removal) and source lifecycle controls (`verify`, `quarantine`, `restore`, `refresh`) in `backend/services/source_registry.py`.
+3. Implemented explicit retrieval modes (`automatic`, `internal_only`, `selected_document_only`, `comprehensive`) across `backend/services/response_routing.py`, `backend/services/conversation_orchestrator.py`, `app/services/ai_service.py`, and `app/api/routes.py`.
+4. Enhanced `ClaimGroundingEngine` (`backend/services/claim_grounding.py`) to emit `GroundedClaim` for every claim, attach up to 3 evidence IDs, and detect numeric/negation contradictions (`conflicted`).
+5. Added conflict and freshness analysis (`analyze_source_freshness_and_conflicts`) over persisted source versions.
+6. Completed DNS-pinned SSRF protection (`resolve_and_validate_public_url` + `_pinned_dns`) in `backend/services/external_research.py`.
+7. Added retrieval mode selector (`#retrievalMode`) and interactive Source Evidence Drawer (`#sourceDrawer`) with citation feedback in `app/static/03-ai-assistant.html`, `app/static/js/portal-v2.js`, and `app/static/css/components.css`.
+8. Added role-scoped governance, lifecycle, refresh, audit, freshness, connector health, and citation feedback endpoints in `backend/api/sources.py`.
+9. Added `tests/test_source_intelligence_complete.py` and verified all tests pass locally.
+
+## Remaining operational step
+
+- Deploy `main` to Render and verify live health and cost boundaries (`$0 / free`).
 
 ## Change control
 

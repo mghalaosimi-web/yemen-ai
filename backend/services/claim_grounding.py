@@ -65,30 +65,67 @@ class ClaimGroundingEngine:
         grounded_claims: List[GroundedClaim] = []
         verified_sentences: List[str] = []
 
-        all_evidence_tokens = []
+        all_evidence = []
         for h in evidence_hits:
             ev_text = h.get('text', '')
-            tokens = set(self.normalizer.normalize(ev_text).search_tokens)
-            all_evidence_tokens.append((tokens, h.get('id') or h.get('metadata', {}).get('knowledge_id', 'doc_chunk')))
+            norm = self.normalizer.normalize(ev_text)
+            tokens = set(norm.search_tokens)
+            bigrams = set(zip(norm.search_tokens, norm.search_tokens[1:])) if len(norm.search_tokens) > 1 else set()
+            ev_id = str(h.get('id') or h.get('metadata', {}).get('evidence_id') or h.get('metadata', {}).get('knowledge_id') or 'doc_chunk')
+            ev_src_type = str(h.get('metadata', {}).get('source_type') or h.get('metadata', {}).get('source') or 'knowledge')
+            ev_nums = set(re.findall(r'\b\d+(?:\.\d+)?\b', ev_text))
+            all_evidence.append((tokens, bigrams, ev_id, ev_src_type, ev_nums, ev_text))
 
         unsupported_count = 0
+        conflicted_count = 0
+        _NEG_WORDS = {'لا', 'ليس', 'ليست', 'لم', 'لن', 'غير', 'بدون', 'not', 'no', 'never', 'neither', 'none'}
 
         for claim in claims:
-            c_tokens = set(self.normalizer.normalize(claim).search_tokens)
+            c_norm = self.normalizer.normalize(claim)
+            c_tokens = set(c_norm.search_tokens)
             if not c_tokens:
                 verified_sentences.append(claim)
+                grounded_claims.append(GroundedClaim(
+                    claim_text=claim,
+                    status='unsupported',
+                    confidence=0.0,
+                    evidence_ids=[],
+                ))
+                unsupported_count += 1
                 continue
 
-            max_overlap = 0.0
-            matched_evidence_ids = []
+            c_bigrams = set(zip(c_norm.search_tokens, c_norm.search_tokens[1:])) if len(c_norm.search_tokens) > 1 else set()
+            c_nums = set(re.findall(r'\b\d+(?:\.\d+)?\b', claim))
+            c_neg = bool(c_tokens & _NEG_WORDS)
 
-            for ev_tokens, ev_id in all_evidence_tokens:
-                overlap = len(c_tokens & ev_tokens) / max(1, len(c_tokens))
-                if overlap > max_overlap:
-                    max_overlap = overlap
-                    matched_evidence_ids = [str(ev_id)]
+            scored: list[tuple[float, str, str, set[str], set[str]]] = []
+            for ev_tokens, ev_bigrams, ev_id, ev_src_type, ev_nums, _ in all_evidence:
+                tok_overlap = len(c_tokens & ev_tokens) / max(1, len(c_tokens))
+                bi_overlap = (len(c_bigrams & ev_bigrams) / max(1, len(c_bigrams))) if c_bigrams else 0.0
+                score = (0.75 * tok_overlap) + (0.25 * bi_overlap)
+                if score > 0:
+                    scored.append((score, ev_id, ev_src_type, ev_nums, ev_tokens))
 
-            if max_overlap >= 0.45:
+            scored.sort(key=lambda x: x[0], reverse=True)
+            max_overlap = scored[0][0] if scored else 0.0
+            matched_evidence_ids = [item[1] for item in scored[:3] if item[0] >= 0.20]
+            top_src_type = scored[0][2] if scored else 'knowledge'
+
+            has_conflict = False
+            if scored and max_overlap >= 0.25:
+                top_nums = scored[0][3]
+                top_tokens = scored[0][4]
+                if c_nums and top_nums and not (c_nums & top_nums):
+                    has_conflict = True
+                elif c_neg != bool(top_tokens & _NEG_WORDS) and max_overlap >= 0.40:
+                    has_conflict = True
+
+            if has_conflict:
+                status = 'conflicted'
+                confidence = round(max_overlap * 0.5, 2)
+                conflicted_count += 1
+                verified_sentences.append(claim)
+            elif max_overlap >= 0.45:
                 status = 'supported'
                 confidence = min(0.98, max_overlap)
                 verified_sentences.append(claim)
@@ -101,16 +138,22 @@ class ClaimGroundingEngine:
                 confidence = max_overlap
                 unsupported_count += 1
                 if is_document_active:
-                    # In document mode, strictly drop unsupported factual assertions
+                    grounded_claims.append(GroundedClaim(
+                        claim_text=claim,
+                        status=status,
+                        confidence=confidence,
+                        evidence_ids=matched_evidence_ids,
+                        source_type=top_src_type,
+                    ))
                     continue
-                else:
-                    verified_sentences.append(claim)
+                verified_sentences.append(claim)
 
             grounded_claims.append(GroundedClaim(
                 claim_text=claim,
                 status=status,
                 confidence=confidence,
-                evidence_ids=matched_evidence_ids
+                evidence_ids=matched_evidence_ids,
+                source_type=top_src_type,
             ))
 
         final_answer = " ".join(verified_sentences).strip() or draft_answer
@@ -119,6 +162,7 @@ class ClaimGroundingEngine:
             'claim_count': len(claims),
             'grounded_claims': len([c for c in grounded_claims if c.status in {'supported', 'weakly_supported'}]),
             'unsupported_claims': unsupported_count,
+            'conflicted_claims': conflicted_count,
             'abstained': False
         }
 

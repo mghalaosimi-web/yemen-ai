@@ -120,6 +120,28 @@ def list_sources(actor_id: str, role: str, limit: int = 50) -> list[dict[str, An
 
 
 
+def _canonicalize_url(url: str) -> str:
+    raw = str(url or "").strip()
+    if not raw:
+        return ""
+    parsed = urllib.parse.urlsplit(raw)
+    if not parsed.scheme or not parsed.netloc:
+        return raw.rstrip("/")
+    query_pairs = [
+        (k, v)
+        for k, v in urllib.parse.parse_qsl(parsed.query, keep_blank_values=True)
+        if not k.lower().startswith("utm_") and k.lower() not in {"fbclid", "gclid", "mc_cid", "mc_eid"}
+    ]
+    clean_query = urllib.parse.urlencode(sorted(query_pairs))
+    return urllib.parse.urlunsplit((
+        parsed.scheme.lower(),
+        parsed.netloc.lower(),
+        parsed.path.rstrip("/") or "/",
+        clean_query,
+        "",
+    ))
+
+
 def persist_discovered_sources(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Persist public connector discoveries and their snippets with stable provenance IDs."""
     persisted = []
@@ -130,8 +152,7 @@ def persist_discovered_sources(items: list[dict[str, Any]]) -> list[dict[str, An
         snippet = str(item.get("snippet") or "").strip()[:30000]
         if not title or not url:
             continue
-        parsed = urllib.parse.urlsplit(url)
-        canonical = urllib.parse.urlunsplit((parsed.scheme.lower(), parsed.netloc.lower(), parsed.path.rstrip("/"), parsed.query, ""))
+        canonical = _canonicalize_url(url)
         source_key = canonical or (str(item.get("source") or "") + ":" + title)
         source_id = "src_" + hashlib.sha256(source_key.encode("utf-8")).hexdigest()[:32]
         digest = hashlib.sha256(snippet.encode("utf-8")).hexdigest() if snippet else ""
@@ -144,8 +165,9 @@ def persist_discovered_sources(items: list[dict[str, Any]]) -> list[dict[str, An
             "retrieved_at": item.get("retrieved_at", _now()),
             **(item.get("metadata") or {}),
         }
+        evidence_id = None
         with connect() as db:
-            existing = db.execute("SELECT source_id FROM source_registry WHERE source_id=?", (source_id,)).fetchone()
+            existing = db.execute("SELECT source_id, verification_status, lifecycle_status FROM source_registry WHERE source_id=?", (source_id,)).fetchone()
             db.execute("""INSERT OR IGNORE INTO source_registry
                 (source_id,title,url,canonical_url,source_type,publisher,author,published_at,discovered_at,fetched_at,content_hash,
                  owner_id,access_scope,verification_status,lifecycle_status,metadata_json)
@@ -169,23 +191,211 @@ def persist_discovered_sources(items: list[dict[str, Any]]) -> list[dict[str, An
                             json.dumps({"connector":source_name},ensure_ascii=False),_now()))
         enriched = dict(item)
         enriched["source_id"] = source_id
-        enriched["evidence_id"] = evidence_id if snippet else None
-        enriched["verification_status"] = "unverified"
+        enriched["evidence_id"] = evidence_id
+        enriched["verification_status"] = existing["verification_status"] if existing else "unverified"
+        enriched["lifecycle_status"] = existing["lifecycle_status"] if existing else "active"
         persisted.append(enriched)
     return persisted
 
-def get_source(source_id: str, actor_id: str, role: str) -> dict[str, Any] | None:
+def get_source(source_id: str, actor_id: str, role: str, include_inactive: bool = False) -> dict[str, Any] | None:
+    status_clause = "" if include_inactive else "AND lifecycle_status='active'"
     with connect() as db:
-      row=db.execute("""SELECT * FROM source_registry WHERE source_id=? AND lifecycle_status='active'
+      row=db.execute(f"""SELECT * FROM source_registry WHERE source_id=? {status_clause}
         AND (access_scope='public' OR owner_id=?)""",(source_id,actor_id)).fetchone()
     if not row:return None
     item=dict(row); item["metadata"]=json.loads(item.pop("metadata_json") or "{}"); return item
 
 def get_evidence(evidence_id: str, actor_id: str, role: str) -> dict[str, Any] | None:
     with connect() as db:
-      row=db.execute("""SELECT e.*,s.title,s.url,s.source_type,s.publisher,s.author,s.published_at
+      row=db.execute("""SELECT e.*,s.title,s.url,s.source_type,s.publisher,s.author,s.published_at,s.verification_status
         FROM evidence_chunks e JOIN source_registry s USING(source_id)
         WHERE evidence_id=? AND s.lifecycle_status='active'
         AND (e.access_scope='public' OR e.owner_id=?)""",(evidence_id,actor_id)).fetchone()
     if not row:return None
     item=dict(row); item["metadata"]=json.loads(item.pop("metadata_json") or "{}"); return item
+
+
+def verify_source(source_id: str, status: str, actor_id: str, role: str, notes: str = "") -> dict[str, Any]:
+    if role not in {"admin", "trainer"}:
+        raise PermissionError("only administrators or trainers may verify sources")
+    if status not in {"unverified", "verified", "disputed", "rejected"}:
+        raise ValueError("invalid verification_status")
+    with connect() as db:
+        row = db.execute("SELECT * FROM source_registry WHERE source_id=?", (source_id,)).fetchone()
+        if not row:
+            raise LookupError("source not found")
+        if row["access_scope"] != "public" and row["owner_id"] != actor_id:
+            raise PermissionError("source access denied")
+        now = _now()
+        db.execute(
+            "UPDATE source_registry SET verification_status=?, updated_at=? WHERE source_id=?",
+            (status, now, source_id),
+        )
+        db.execute(
+            "INSERT INTO source_audit_events VALUES (?,?,?,?,?,?)",
+            ("evt_" + uuid.uuid4().hex, actor_id, "source_verification_updated", source_id,
+             json.dumps({"status": status, "notes": notes[:300]}, ensure_ascii=False), now),
+        )
+    return {"source_id": source_id, "verification_status": status, "updated_at": now}
+
+
+def set_lifecycle_status(source_id: str, lifecycle_status: str, actor_id: str, role: str, reason: str = "") -> dict[str, Any]:
+    if lifecycle_status not in {"active", "quarantined", "archived"}:
+        raise ValueError("invalid lifecycle_status")
+    with connect() as db:
+        row = db.execute("SELECT * FROM source_registry WHERE source_id=?", (source_id,)).fetchone()
+        if not row:
+            raise LookupError("source not found")
+        if row["access_scope"] == "public" and role not in {"admin", "trainer"}:
+            raise PermissionError("only administrators or trainers may change shared source lifecycle")
+        if row["access_scope"] != "public" and row["owner_id"] != actor_id:
+            raise PermissionError("source access denied")
+        now = _now()
+        db.execute(
+            "UPDATE source_registry SET lifecycle_status=?, updated_at=? WHERE source_id=?",
+            (lifecycle_status, now, source_id),
+        )
+        db.execute(
+            "INSERT INTO source_audit_events VALUES (?,?,?,?,?,?)",
+            ("evt_" + uuid.uuid4().hex, actor_id, f"source_{lifecycle_status}", source_id,
+             json.dumps({"reason": reason[:300]}, ensure_ascii=False), now),
+        )
+    return {"source_id": source_id, "lifecycle_status": lifecycle_status, "updated_at": now}
+
+
+def refresh_source(source_id: str, actor_id: str, role: str) -> dict[str, Any]:
+    if role not in {"admin", "trainer"}:
+        raise PermissionError("only administrators or trainers may refresh sources")
+    with connect() as db:
+        row = db.execute("SELECT * FROM source_registry WHERE source_id=?", (source_id,)).fetchone()
+        if not row:
+            raise LookupError("source not found")
+        if row["access_scope"] != "public" and row["owner_id"] != actor_id:
+            raise PermissionError("source access denied")
+        url = str(row["url"] or "").strip()
+        if not url:
+            raise ValueError("source has no URL to refresh")
+    from backend.services.external_research import _fetch_url_text
+    fetched = _fetch_url_text(url)
+    if not fetched or not fetched.get("snippet"):
+        raise ValueError("failed to fetch refreshed source content")
+    snippet = str(fetched["snippet"])[:30000]
+    new_hash = hashlib.sha256(snippet.encode("utf-8")).hexdigest()
+    changed = new_hash != str(row["content_hash"] or "")
+    now = _now()
+    evidence_id = "ev_" + hashlib.sha256((source_id + ":" + new_hash).encode("utf-8")).hexdigest()[:24]
+    with connect() as db:
+        max_idx_row = db.execute("SELECT COALESCE(MAX(chunk_index), -1) AS m FROM evidence_chunks WHERE source_id=?", (source_id,)).fetchone()
+        next_idx = int(max_idx_row["m"]) + 1 if changed else 0
+        if changed:
+            db.execute("""INSERT OR IGNORE INTO evidence_chunks
+                (evidence_id,source_id,chunk_index,content,content_hash,extraction_method,retrieved_at,
+                 owner_id,access_scope,metadata_json)
+                VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                (evidence_id, source_id, next_idx, snippet, new_hash, "refresh_fetch", now,
+                 row["owner_id"], row["access_scope"], json.dumps({"refreshed": True}, ensure_ascii=False)))
+        db.execute(
+            "UPDATE source_registry SET content_hash=?, fetched_at=?, updated_at=? WHERE source_id=?",
+            (new_hash, now, now, source_id),
+        )
+        db.execute(
+            "INSERT INTO source_audit_events VALUES (?,?,?,?,?,?)",
+            ("evt_" + uuid.uuid4().hex, actor_id, "source_refreshed", source_id,
+             json.dumps({"changed": changed, "content_hash": new_hash}, ensure_ascii=False), now),
+        )
+    return {"source_id": source_id, "refreshed": True, "changed": changed, "evidence_id": evidence_id, "content_hash": new_hash}
+
+
+def list_audit_events(source_id: str, actor_id: str, role: str, limit: int = 50) -> list[dict[str, Any]]:
+    src = get_source(source_id, actor_id, role, include_inactive=True)
+    if not src:
+        raise LookupError("source not found")
+    if src["access_scope"] == "public" and role not in {"admin", "trainer"}:
+        raise PermissionError("only administrators or trainers may view shared source audit logs")
+    with connect() as db:
+        rows = db.execute(
+            "SELECT event_id, actor_id, action, source_id, details_json, created_at FROM source_audit_events WHERE source_id=? ORDER BY created_at DESC LIMIT ?",
+            (source_id, max(1, min(int(limit), 200))),
+        ).fetchall()
+    return [
+        {
+            "event_id": r["event_id"],
+            "actor_id": r["actor_id"],
+            "action": r["action"],
+            "source_id": r["source_id"],
+            "details": json.loads(r["details_json"] or "{}"),
+            "created_at": r["created_at"],
+        }
+        for r in rows
+    ]
+
+
+def submit_citation_feedback(evidence_id: str, reason: str, actor_id: str, answer_id: str = "") -> dict[str, Any]:
+    reason_clean = str(reason or "").strip()
+    if not reason_clean:
+        raise ValueError("feedback reason is required")
+    feedback_id = "fb_" + uuid.uuid4().hex
+    now = _now()
+    with connect() as db:
+        ev = db.execute("SELECT source_id, access_scope, owner_id FROM evidence_chunks WHERE evidence_id=?", (evidence_id,)).fetchone()
+        if not ev or (ev["access_scope"] != "public" and ev["owner_id"] != actor_id):
+            raise LookupError("evidence not found")
+        db.execute(
+            "INSERT INTO citation_feedback VALUES (?,?,?,?,?,?)",
+            (feedback_id, actor_id, str(answer_id or "")[:120], evidence_id, reason_clean[:1000], now),
+        )
+        db.execute(
+            "INSERT INTO source_audit_events VALUES (?,?,?,?,?,?)",
+            ("evt_" + uuid.uuid4().hex, actor_id, "citation_feedback_submitted", ev["source_id"],
+             json.dumps({"evidence_id": evidence_id, "reason": reason_clean[:200]}, ensure_ascii=False), now),
+        )
+    return {"feedback_id": feedback_id, "evidence_id": evidence_id, "created_at": now}
+
+
+def analyze_source_freshness_and_conflicts(
+    source_id: str, actor_id: str, role: str, stale_after_days: int = 30
+) -> dict[str, Any]:
+    src = get_source(source_id, actor_id, role, include_inactive=True)
+    if not src:
+        raise LookupError("source not found")
+    ref_ts = src.get("fetched_at") or src.get("updated_at") or src.get("discovered_at") or ""
+    age_days: float | None = None
+    freshness_status = "unknown"
+    if ref_ts:
+        try:
+            dt = datetime.fromisoformat(ref_ts.replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            age_days = round((datetime.now(timezone.utc) - dt).total_seconds() / 86400.0, 2)
+            if age_days <= max(1, stale_after_days // 3):
+                freshness_status = "fresh"
+            elif age_days <= stale_after_days:
+                freshness_status = "aging"
+            else:
+                freshness_status = "stale"
+        except Exception:
+            freshness_status = "unknown"
+
+    with connect() as db:
+        hashes = db.execute(
+            "SELECT DISTINCT content_hash FROM evidence_chunks WHERE source_id=? AND content_hash <> ''",
+            (source_id,),
+        ).fetchall()
+        sibling_hashes = []
+        if src.get("canonical_url"):
+            sibling_hashes = db.execute(
+                "SELECT DISTINCT content_hash FROM source_registry WHERE canonical_url=? AND content_hash <> ''",
+                (src["canonical_url"],),
+            ).fetchall()
+    distinct_hashes = sorted({r["content_hash"] for r in hashes} | {r["content_hash"] for r in sibling_hashes})
+    return {
+        "source_id": source_id,
+        "freshness_status": freshness_status,
+        "age_days": age_days,
+        "stale_after_days": stale_after_days,
+        "version_count": len(distinct_hashes),
+        "has_conflict": len(distinct_hashes) > 1,
+        "distinct_hashes": distinct_hashes,
+        "verification_status": src.get("verification_status", "unverified"),
+        "lifecycle_status": src.get("lifecycle_status", "active"),
+    }

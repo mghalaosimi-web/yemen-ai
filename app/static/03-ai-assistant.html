@@ -39,6 +39,7 @@
         <label class="setting-field">لغة الإجابة<select id="responseLanguage"><option value="auto">تلقائي حسب السؤال</option><option value="ar">العربية</option><option value="en">English</option></select></label>
         <label class="setting-field">مستوى التفصيل<select id="responseDetail"><option value="balanced">متوازن</option><option value="brief">مختصر</option><option value="detailed">مفصل</option></select></label>
         <label class="setting-field">أسلوب الإجابة<select id="responseStyle"><option value="clear">واضح ومباشر</option><option value="academic">أكاديمي</option><option value="technical">تقني</option></select></label>
+        <label class="setting-field">نطاق البحث والمصادر<select id="retrievalMode"><option value="automatic">تلقائي (محلي أولاً)</option><option value="internal_only">المصادر المحلية فقط</option><option value="selected_document_only">المستند المحدد فقط</option><option value="comprehensive">بحث شامل (مع المصادر الخارجية)</option></select></label>
       </section>
       <div class="composer-shell">
         <div class="composer-tools"><button class="attachment-button" id="pythonToolsToggle" type="button" aria-expanded="false">أدوات التحليل</button><label class="attachment-button" title="إرفاق مستند">＋ إرفاق مستند<input id="fileUpload" type="file" accept=".pdf,.docx,.txt,.md" hidden></label><small id="activeDoc" hidden></small></div><section class="python-tools-panel" id="pythonToolsPanel" hidden aria-label="أدوات Python"><div class="python-tools-heading"><strong>أدوات Python المتاحة</strong><span id="pythonToolsStatus">جارٍ فحص المكتبات...</span></div><div class="python-tool-grid"><section><h3>التعرف على النصوص في الصور</h3><input id="pythonOcrFile" type="file" accept="image/png,image/jpeg,image/webp,image/tiff"><button id="pythonRunOcr" type="button">استخراج النص OCR</button><pre id="pythonOcrResult" aria-live="polite"></pre></section><section><h3>تحليل البيانات والرسوم</h3><input id="pythonDataFile" type="file" accept=".csv,.xlsx"><button id="pythonAnalyzeData" type="button">تحليل الملف</button><div id="pythonDataSummary"></div><div class="python-chart-controls" id="pythonChartControls" hidden><label>المحور X<select id="pythonChartX"></select></label><label>المحور Y<select id="pythonChartY"></select></label><label>نوع الرسم<select id="pythonChartKind"><option value="bar">أعمدة</option><option value="line">خطي</option><option value="scatter">مبعثر</option><option value="histogram">توزيع تكراري</option><option value="box">صندوقي</option></select></label><button id="pythonBuildChart" type="button">إنشاء الرسم التفاعلي</button></div><div id="pythonChart" class="python-chart" aria-live="polite"></div></section></div></section>
@@ -50,6 +51,15 @@
     </footer>
   </div>
 </div>
+<aside class="source-drawer" id="sourceDrawer" hidden aria-label="تفاصيل المصدر والدليل">
+  <div class="source-drawer-head"><strong id="sourceDrawerTitle">تفاصيل المصدر</strong><button class="chat-icon-button" id="sourceDrawerClose" type="button" aria-label="إغلاق لوحة المصدر">×</button></div>
+  <div class="source-drawer-meta" id="sourceDrawerMeta"></div>
+  <p class="source-drawer-excerpt" id="sourceDrawerExcerpt"></p>
+  <div class="source-drawer-actions">
+    <a class="btn-secondary" id="sourceDrawerLink" href="#" target="_blank" rel="noopener noreferrer" hidden>فتح المصدر الأصلي</a>
+    <button class="btn-secondary" id="sourceFeedbackBtn" type="button" hidden>الإبلاغ عن ملاحظة في الدليل</button>
+  </div>
+</aside>
 <div class="auth-modal" id="authModal" hidden>
  <div class="auth-modal-backdrop" data-close-auth></div><section class="auth-modal-card" role="dialog" aria-modal="true" aria-labelledby="authTitle">
   <button class="modal-close" type="button" data-close-auth aria-label="إغلاق">×</button>

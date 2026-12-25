@@ -83,7 +83,7 @@ class IntelligenceService:
         self.provider = get_ai_provider(self.provider_config)
         return self.health()
 
-    def chat(self, message: str, session_id='default', document_id=None, document_owner=None, user_id='owner', user_role='admin'):
+    def chat(self, message: str, session_id='default', document_id=None, document_owner=None, user_id='owner', user_role='admin', retrieval_mode='automatic'):
         return self.orchestrator.process_turn(
             service=self,
             message=message,
@@ -91,7 +91,8 @@ class IntelligenceService:
             document_id=document_id,
             document_owner=document_owner,
             user_id=user_id,
-            user_role=user_role
+            user_role=user_role,
+            retrieval_mode=retrieval_mode,
         )
 
     def ingest(self, path: str, metadata_base=None):

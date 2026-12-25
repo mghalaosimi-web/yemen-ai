@@ -61,7 +61,8 @@ class ConversationOrchestrator:
         document_id: Optional[str] = None,
         document_owner: Optional[str] = None,
         user_id: str = 'owner',
-        user_role: str = 'admin'
+        user_role: str = 'admin',
+        retrieval_mode: str = 'automatic',
     ) -> Dict[str, Any]:
         start_time = time.perf_counter()
         original_message = (message or '').strip()
@@ -182,12 +183,15 @@ class ConversationOrchestrator:
             original_message,
             document_id=document_id,
             provider_available=provider_available,
+            retrieval_mode=retrieval_mode,
         )
+        connector_outcomes: List[Dict[str, Any]] = []
         if route['mode'] in {'document_local', 'local_simple', 'local_knowledge', 'local_degraded'}:
             answer, meta = local_answer, local_meta
             meta = dict(meta or {})
             meta['routing'] = route['mode']
             meta['routing_reason'] = route['reason']
+            meta['retrieval_mode'] = route.get('retrieval_mode', retrieval_mode)
             provider = 'LocalKnowledgeEngine'
             status = 'ok'  # Local operation remains healthy even when Gemini is not configured.
             if route['mode'] == 'local_degraded':
@@ -203,15 +207,16 @@ class ConversationOrchestrator:
                     service.provider, original_message, document_id=document_id
                 )
                 if research_plan.get('use_external'):
-                    external_context, external_sources = ExternalResearchAgent().gather(
+                    external_context, external_sources, connector_outcomes = ExternalResearchAgent().gather_with_report(
                         original_message, plan=research_plan
                     )
+                    research_plan['connector_outcomes'] = connector_outcomes
                     try:
                         external_sources = source_registry.persist_discovered_sources(external_sources)
                     except Exception:
                         research_plan['persistence_status'] = 'failed'
                     if external_sources:
-                        external_context += "\\n\\nRegistry provenance (new records remain unverified):\\n" + "\\n".join(
+                        external_context += "\n\nRegistry provenance (new records remain unverified):\n" + "\n".join(
                             f"source_id={item.get('source_id')} evidence_id={item.get('evidence_id')} verification={item.get('verification_status')}"
                             for item in external_sources
                         )

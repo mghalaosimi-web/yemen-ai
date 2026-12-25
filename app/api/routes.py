@@ -47,6 +47,7 @@ class Chat(BaseModel):
     message:str=Field(min_length=1,max_length=MAX_MESSAGE_CHARS)
     session_id:str=Field(default='default',max_length=128)
     document_id:str|None=Field(default=None,max_length=128)
+    retrieval_mode:str=Field(default='automatic',max_length=40)
 class ChatFeedback(BaseModel):
     message:str=Field(min_length=1,max_length=MAX_MESSAGE_CHARS)
     answer:str=Field(min_length=1,max_length=20000)
@@ -329,7 +330,7 @@ def chat(payload:Chat,request:Request,response:Response,claims=Depends(get_optio
     if payload.document_id:
         owned=any(x.get('metadata',{}).get('document_id')==payload.document_id and x.get('metadata',{}).get('owner')==owner for x in ai_service.intelligence.rag.store.items)
         if not owned: raise HTTPException(404,'المستند غير موجود أو لا تملك صلاحية الوصول إليه')
-    result=ai_service.respond(payload.message,session_id,document_id=payload.document_id,document_owner=owner,user_role=role)
+    result=ai_service.respond(payload.message,session_id,document_id=payload.document_id,document_owner=owner,user_role=role,retrieval_mode=payload.retrieval_mode)
     add_activity('guest' if not claims else role,'chat',f'message_chars={len(payload.message)}')
     return {**result,'usage':{'tier':'free','daily_limit':daily_limit,'message':'حد مجاني تجريبي؛ يعاد ضبطه يومياً.'}}
 @router.post('/chat/feedback')

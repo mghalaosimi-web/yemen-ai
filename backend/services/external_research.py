@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import contextlib
+import hashlib
 import ipaddress
 import re
 import socket
+import time
 import urllib.parse
 import xml.etree.ElementTree as ET
 from typing import Any
@@ -21,74 +24,116 @@ _ACADEMIC_KEYWORDS = (
 _HEADERS = {"User-Agent": "YemenAI-ResearchAgent/10.2 (https://github.com/mghalaosimi-web/yemen-ai)"}
 
 
-def _is_safe_public_url(url: str) -> bool:
+def _is_global_ip(raw_ip: str) -> bool:
     try:
-        parsed = urllib.parse.urlparse(url)
-        if parsed.scheme not in ("http", "https") or not parsed.hostname:
-            return False
-        host = parsed.hostname.lower()
-        if host in ("localhost", "127.0.0.1", "::1") or host.endswith(".local"):
-            return False
-        infos = socket.getaddrinfo(host, None)
-        for info in infos:
-            ip = ipaddress.ip_address(info[4][0])
-            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved:
-                return False
-        return True
-    except Exception:
+        ip = ipaddress.ip_address(raw_ip.split("%")[0])
+        return not (
+            ip.is_private
+            or ip.is_loopback
+            or ip.is_link_local
+            or ip.is_multicast
+            or ip.is_reserved
+            or ip.is_unspecified
+        )
+    except ValueError:
         return False
 
 
-def _fetch_url_text(url: str, max_chars: int = 2500) -> dict[str, Any] | None:
-    """Fetch a public text page with bounded redirects and response size.
+def resolve_and_validate_public_url(url: str) -> tuple[bool, str | None, str | None]:
+    """Validate URL scheme/host and resolve a verified public IP once (anti-DNS-rebinding)."""
+    try:
+        parsed = urllib.parse.urlparse(url)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            return False, None, None
+        host = parsed.hostname.lower()
+        if host in ("localhost", "127.0.0.1", "::1") or host.endswith(".local"):
+            return False, None, None
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+        if not infos:
+            return False, None, None
+        resolved_ips: list[str] = []
+        for info in infos:
+            ip_str = info[4][0]
+            if not _is_global_ip(ip_str):
+                return False, None, None
+            resolved_ips.append(ip_str)
+        return True, resolved_ips[0], host
+    except Exception:
+        return False, None, None
 
-    Every redirect target is revalidated. Automatic redirect following is disabled.
-    """
+
+def _is_safe_public_url(url: str) -> bool:
+    ok, _, _ = resolve_and_validate_public_url(url)
+    return ok
+
+
+@contextlib.contextmanager
+def _pinned_dns(hostname: str, pinned_ip: str):
+    """Pin socket.getaddrinfo for `hostname` to `pinned_ip` for the duration of the request."""
+    orig_getaddrinfo = socket.getaddrinfo
+
+    def _wrapped(host, port, family=0, type=0, proto=0, flags=0):
+        if isinstance(host, str) and host.lower() == hostname.lower():
+            return orig_getaddrinfo(pinned_ip, port, family, type, proto, flags)
+        return orig_getaddrinfo(host, port, family, type, proto, flags)
+
+    socket.getaddrinfo = _wrapped
+    try:
+        yield
+    finally:
+        socket.getaddrinfo = orig_getaddrinfo
+
+
+def _fetch_url_text(url: str, max_chars: int = 2500) -> dict[str, Any] | None:
+    """Fetch a public text page with DNS-pinned SSRF checks, bounded redirects, and size limits."""
     current = url
     try:
         with httpx.Client(timeout=httpx.Timeout(4.0), follow_redirects=False, headers=_HEADERS) as client:
             for _ in range(4):
-                if not _is_safe_public_url(current):
+                safe, pinned_ip, host = resolve_and_validate_public_url(current)
+                if not safe or not pinned_ip or not host:
                     return None
-                with client.stream("GET", current) as resp:
-                    if resp.status_code in {301, 302, 303, 307, 308}:
-                        location = resp.headers.get("location")
-                        if not location:
+                with _pinned_dns(host, pinned_ip):
+                    with client.stream("GET", current) as resp:
+                        if resp.status_code in {301, 302, 303, 307, 308}:
+                            location = resp.headers.get("location")
+                            if not location:
+                                return None
+                            current = urllib.parse.urljoin(current, location)
+                            continue
+                        if resp.status_code >= 400:
                             return None
-                        current = urllib.parse.urljoin(current, location)
-                        continue
-                    if resp.status_code >= 400:
-                        return None
-                    ctype = resp.headers.get("content-type", "").lower()
-                    if "html" not in ctype and "text" not in ctype:
-                        return None
-                    declared = resp.headers.get("content-length")
-                    if declared and int(declared) > 2_000_000:
-                        return None
-                    chunks = []
-                    size = 0
-                    for chunk in resp.iter_bytes():
-                        size += len(chunk)
-                        if size > 2_000_000:
+                        ctype = resp.headers.get("content-type", "").lower()
+                        if "html" not in ctype and "text" not in ctype:
                             return None
-                        chunks.append(chunk)
-                    raw = b"".join(chunks)
-                    body = raw.decode(resp.encoding or "utf-8", errors="replace")
-                    soup = BeautifulSoup(body, "html.parser")
-                    for tag in soup(["script", "style", "noscript", "nav", "footer", "header", "iframe", "object", "embed"]):
-                        tag.decompose()
-                    title = (soup.title.string or "").strip() if soup.title and soup.title.string else current
-                    text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True)).strip()
-                    if not text:
-                        return None
-                    return {
-                        "source": "web_url",
-                        "title": title[:160],
-                        "url": current,
-                        "snippet": text[:max_chars],
-                        "content_inspected": True,
-                        "content_hash": __import__("hashlib").sha256(raw).hexdigest(),
-                    }
+                        declared = resp.headers.get("content-length")
+                        if declared and int(declared) > 2_000_000:
+                            return None
+                        chunks = []
+                        size = 0
+                        for chunk in resp.iter_bytes():
+                            size += len(chunk)
+                            if size > 2_000_000:
+                                return None
+                            chunks.append(chunk)
+                        raw = b"".join(chunks)
+                        body = raw.decode(resp.encoding or "utf-8", errors="replace")
+                        soup = BeautifulSoup(body, "html.parser")
+                        for tag in soup(["script", "style", "noscript", "nav", "footer", "header", "iframe", "object", "embed"]):
+                            tag.decompose()
+                        title = (soup.title.string or "").strip() if soup.title and soup.title.string else current
+                        text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True)).strip()
+                        if not text:
+                            return None
+                        return {
+                            "source": "web_url",
+                            "title": title[:160],
+                            "url": current,
+                            "snippet": text[:max_chars],
+                            "content_inspected": True,
+                            "content_hash": hashlib.sha256(raw).hexdigest(),
+                        }
             return None
     except Exception:
         return None
@@ -256,25 +301,120 @@ class ExternalResearchAgent:
 
     CONNECTORS = ("url_reader", "wikipedia", "openalex", "arxiv", "crossref")
 
+    def __init__(self) -> None:
+        self.last_outcomes: list[dict[str, Any]] = []
+
     def capabilities(self) -> dict[str, Any]:
         return {
             "connectors": list(self.CONNECTORS),
             "requires_api_key": False,
             "paid_services": False,
             "limits": {"max_sources_per_request": 6, "explicit_urls": 2},
+            "ssrf_protection": {"dns_pinning": True, "max_redirects": 4, "max_bytes": 2_000_000},
         }
 
-    def health(self) -> dict[str, Any]:
-        # These public connectors require no account key; reachability is checked per request.
-        return {"status": "configured", "connectors": list(self.CONNECTORS),
-                "live_reachability": "not_checked_until_requested"}
+    def health(self, check_live: bool = False) -> dict[str, Any]:
+        connector_health: dict[str, dict[str, Any]] = {}
+        probe_urls = {
+            "wikipedia": "https://en.wikipedia.org/api/rest_v1/",
+            "openalex": "https://api.openalex.org/works?per-page=1",
+            "arxiv": "https://export.arxiv.org/api/query?search_query=all:ai&max_results=1",
+            "crossref": "https://api.crossref.org/works?rows=1",
+        }
+        for name in self.CONNECTORS:
+            if not check_live or name == "url_reader":
+                connector_health[name] = {
+                    "status": "configured",
+                    "requires_api_key": False,
+                    "ssrf_pinned": name == "url_reader",
+                }
+                continue
+            t0 = time.perf_counter()
+            try:
+                with httpx.Client(timeout=2.5, headers=_HEADERS) as client:
+                    resp = client.get(probe_urls[name])
+                connector_health[name] = {
+                    "status": "healthy" if resp.status_code < 400 else "degraded",
+                    "http_status": resp.status_code,
+                    "latency_ms": round((time.perf_counter() - t0) * 1000, 1),
+                }
+            except Exception as exc:
+                connector_health[name] = {
+                    "status": "unreachable",
+                    "error": type(exc).__name__,
+                    "latency_ms": round((time.perf_counter() - t0) * 1000, 1),
+                }
+        return {
+            "status": "configured" if not check_live else "checked",
+            "connectors": list(self.CONNECTORS),
+            "details": connector_health,
+            "live_reachability": "checked" if check_live else "not_checked_until_requested",
+        }
 
-    def gather(self, message: str, plan: dict[str, Any] | None = None) -> tuple[str, list[dict[str, Any]]]:
+    def _run_connector(self, name: str, text: str, query: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        t0 = time.perf_counter()
+        try:
+            items: list[dict[str, Any]] = []
+            if name == "url_reader":
+                urls = _URL_RE.findall(text)[:2]
+                blocked = 0
+                for url in urls:
+                    if not _is_safe_public_url(url):
+                        blocked += 1
+                        continue
+                    item = _fetch_url_text(url)
+                    if item:
+                        item["content_inspected"] = True
+                        items.append(item)
+                status = "blocked" if blocked and not items else ("ok" if items else "empty")
+                return items, {
+                    "connector": name,
+                    "status": status,
+                    "item_count": len(items),
+                    "blocked_urls": blocked,
+                    "latency_ms": round((time.perf_counter() - t0) * 1000, 1),
+                    "error": None,
+                }
+            if name == "wikipedia":
+                items = _search_wikipedia(query)
+            elif name == "openalex":
+                items = _search_openalex(query)
+            elif name == "arxiv":
+                items = _search_arxiv(query)
+            elif name == "crossref":
+                items = _search_crossref(query)
+            else:
+                return [], {
+                    "connector": name,
+                    "status": "skipped",
+                    "item_count": 0,
+                    "latency_ms": 0.0,
+                    "error": "unknown_connector",
+                }
+            return items, {
+                "connector": name,
+                "status": "ok" if items else "empty",
+                "item_count": len(items),
+                "latency_ms": round((time.perf_counter() - t0) * 1000, 1),
+                "error": None,
+            }
+        except Exception as exc:
+            return [], {
+                "connector": name,
+                "status": "error",
+                "item_count": 0,
+                "latency_ms": round((time.perf_counter() - t0) * 1000, 1),
+                "error": f"{type(exc).__name__}: {str(exc)[:160]}",
+            }
+
+    def gather_with_report(
+        self, message: str, plan: dict[str, Any] | None = None
+    ) -> tuple[str, list[dict[str, Any]], list[dict[str, Any]]]:
         text = (message or "").strip()
         if len(text) < 4:
-            return "", []
+            self.last_outcomes = []
+            return "", [], []
         if plan is None:
-            # Backwards-compatible conservative policy for legacy callers.
             lower = text.lower()
             connectors = []
             if _URL_RE.search(text):
@@ -287,34 +427,26 @@ class ExternalResearchAgent:
             query = text
         else:
             if not plan.get("use_external"):
-                return "", []
+                self.last_outcomes = []
+                return "", [], []
             connectors = [x for x in plan.get("connectors", []) if x in self.CONNECTORS]
             max_sources = max(1, min(int(plan.get("max_sources", 4)), 6))
             query = str(plan.get("query") or text)[:500]
         if not connectors:
-            return "", []
+            self.last_outcomes = []
+            return "", [], []
 
         sources: list[dict[str, Any]] = []
-        if "url_reader" in connectors:
-            for url in _URL_RE.findall(text)[:2]:
-                item = _fetch_url_text(url)
-                if item:
-                    item["content_inspected"] = True
-                    sources.append(item)
+        outcomes: list[dict[str, Any]] = []
+        for name in connectors:
+            items, outcome = self._run_connector(name, text, query)
+            sources.extend(items)
+            outcomes.append(outcome)
 
-        if "wikipedia" in connectors:
-            sources.extend(_search_wikipedia(query))
-        if "openalex" in connectors:
-            sources.extend(_search_openalex(query))
-        if "arxiv" in connectors:
-            sources.extend(_search_arxiv(query))
-        if "crossref" in connectors:
-            sources.extend(_search_crossref(query))
-
-        # Preserve the actual connector selected and whether full source content was inspected.
+        now_iso = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()
         for item in sources:
             item.setdefault("content_inspected", item.get("source", "").startswith("wikipedia_") or item.get("source") == "web_url")
-            item.setdefault("retrieved_at", __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat())
+            item.setdefault("retrieved_at", now_iso)
             item.setdefault("connector_selected_by", "Gemini" if plan else "legacy_policy")
         sources = sources[:max_sources]
         lines = [
@@ -324,4 +456,9 @@ class ExternalResearchAgent:
             f"Evidence excerpt: {item.get('snippet') or 'No source text or abstract was retrieved; metadata only, not supporting evidence.'}"
             for idx, item in enumerate(sources, start=1)
         ]
-        return "\n\n".join(lines), sources
+        self.last_outcomes = outcomes
+        return "\n\n".join(lines), sources, outcomes
+
+    def gather(self, message: str, plan: dict[str, Any] | None = None) -> tuple[str, list[dict[str, Any]]]:
+        context, sources, _ = self.gather_with_report(message, plan=plan)
+        return context, sources
