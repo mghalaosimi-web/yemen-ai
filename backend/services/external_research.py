@@ -40,32 +40,58 @@ def _is_safe_public_url(url: str) -> bool:
 
 
 def _fetch_url_text(url: str, max_chars: int = 2500) -> dict[str, Any] | None:
-    if not _is_safe_public_url(url):
-        return None
+    """Fetch a public text page with bounded redirects and response size.
+
+    Every redirect target is revalidated. Automatic redirect following is disabled.
+    """
+    current = url
     try:
-        with httpx.Client(timeout=4.0, follow_redirects=True, headers=_HEADERS) as client:
-            resp = client.get(url)
-            if resp.status_code >= 400:
-                return None
-            ctype = resp.headers.get("content-type", "").lower()
-            if "html" not in ctype and "text" not in ctype:
-                return None
-            soup = BeautifulSoup(resp.text, "html.parser")
-            for tag in soup(["script", "style", "noscript", "nav", "footer", "header"]):
-                tag.decompose()
-            title = (soup.title.string or "").strip() if soup.title and soup.title.string else url
-            text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True)).strip()
-            if not text:
-                return None
-            return {
-                "source": "web_url",
-                "title": title[:160],
-                "url": str(resp.url),
-                "snippet": text[:max_chars],
-            }
+        with httpx.Client(timeout=httpx.Timeout(4.0), follow_redirects=False, headers=_HEADERS) as client:
+            for _ in range(4):
+                if not _is_safe_public_url(current):
+                    return None
+                with client.stream("GET", current) as resp:
+                    if resp.status_code in {301, 302, 303, 307, 308}:
+                        location = resp.headers.get("location")
+                        if not location:
+                            return None
+                        current = urllib.parse.urljoin(current, location)
+                        continue
+                    if resp.status_code >= 400:
+                        return None
+                    ctype = resp.headers.get("content-type", "").lower()
+                    if "html" not in ctype and "text" not in ctype:
+                        return None
+                    declared = resp.headers.get("content-length")
+                    if declared and int(declared) > 2_000_000:
+                        return None
+                    chunks = []
+                    size = 0
+                    for chunk in resp.iter_bytes():
+                        size += len(chunk)
+                        if size > 2_000_000:
+                            return None
+                        chunks.append(chunk)
+                    raw = b"".join(chunks)
+                    body = raw.decode(resp.encoding or "utf-8", errors="replace")
+                    soup = BeautifulSoup(body, "html.parser")
+                    for tag in soup(["script", "style", "noscript", "nav", "footer", "header", "iframe", "object", "embed"]):
+                        tag.decompose()
+                    title = (soup.title.string or "").strip() if soup.title and soup.title.string else current
+                    text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True)).strip()
+                    if not text:
+                        return None
+                    return {
+                        "source": "web_url",
+                        "title": title[:160],
+                        "url": current,
+                        "snippet": text[:max_chars],
+                        "content_inspected": True,
+                        "content_hash": __import__("hashlib").sha256(raw).hexdigest(),
+                    }
+            return None
     except Exception:
         return None
-
 
 def _search_wikipedia(query: str) -> list[dict[str, Any]]:
     results: list[dict[str, Any]] = []
@@ -133,11 +159,21 @@ def _search_openalex(query: str) -> list[dict[str, Any]]:
                     for a in (work.get("authorships") or [])[:3]
                     if a.get("author", {}).get("display_name")
                 )
+                inverted = work.get("abstract_inverted_index") or {}
+                positioned = []
+                for word, positions in inverted.items():
+                    for position in positions:
+                        positioned.append((int(position), word))
+                abstract = " ".join(word for _, word in sorted(positioned)) if positioned else ""
                 results.append({
                     "source": "openalex",
                     "title": f"{title} ({year})" if year else title,
                     "url": doi,
-                    "snippet": f"Authors: {authors or 'N/A'} | Cited by: {work.get('cited_by_count', 0)}",
+                    "snippet": abstract[:1200],
+                    "author": authors,
+                    "publisher": "OpenAlex index",
+                    "published_at": str(year) if year else "",
+                    "metadata": {"cited_by_count": work.get("cited_by_count")},
                 })
     except Exception:
         pass
@@ -196,11 +232,19 @@ def _search_crossref(query: str) -> list[dict[str, Any]]:
                     f"{a.get('given', '')} {a.get('family', '')}".strip()
                     for a in (item.get("author") or [])[:3]
                 )
+                abstract_html = str(item.get("abstract") or "")
+                abstract = BeautifulSoup(abstract_html, "html.parser").get_text(" ", strip=True) if abstract_html else ""
+                date_parts = item.get("published-print", {}).get("date-parts") or item.get("published-online", {}).get("date-parts") or []
+                published_at = "-".join(str(part) for part in date_parts[0]) if date_parts else ""
                 results.append({
                     "source": "crossref",
                     "title": title[:160],
                     "url": url,
-                    "snippet": f"Authors: {authors or 'N/A'} | Publisher: {item.get('publisher', 'N/A')}",
+                    "snippet": abstract[:1200],
+                    "author": authors,
+                    "publisher": str(item.get("publisher") or ""),
+                    "published_at": published_at,
+                    "metadata": {"type": item.get("type", "")},
                 })
     except Exception:
         pass
@@ -208,39 +252,76 @@ def _search_crossref(query: str) -> list[dict[str, Any]]:
 
 
 class ExternalResearchAgent:
-    """Zero-cost external research & URL extraction agent (Wikipedia, OpenAlex, arXiv, Crossref, URL reader)."""
+    """Bounded helper that executes the connector plan selected by Gemini."""
 
-    def gather(self, message: str) -> tuple[str, list[dict[str, Any]]]:
+    CONNECTORS = ("url_reader", "wikipedia", "openalex", "arxiv", "crossref")
+
+    def capabilities(self) -> dict[str, Any]:
+        return {
+            "connectors": list(self.CONNECTORS),
+            "requires_api_key": False,
+            "paid_services": False,
+            "limits": {"max_sources_per_request": 6, "explicit_urls": 2},
+        }
+
+    def health(self) -> dict[str, Any]:
+        # These public connectors require no account key; reachability is checked per request.
+        return {"status": "configured", "connectors": list(self.CONNECTORS),
+                "live_reachability": "not_checked_until_requested"}
+
+    def gather(self, message: str, plan: dict[str, Any] | None = None) -> tuple[str, list[dict[str, Any]]]:
         text = (message or "").strip()
         if len(text) < 4:
             return "", []
-
-        sources: list[dict[str, Any]] = []
-
-        # 1. Read explicit URLs in user message
-        urls = _URL_RE.findall(text)
-        for u in urls[:2]:
-            item = _fetch_url_text(u)
-            if item:
-                sources.append(item)
-
-        # 2. Academic search if requested
-        lower = text.lower()
-        if any(kw in lower for kw in _ACADEMIC_KEYWORDS):
-            sources.extend(_search_openalex(text))
-            sources.extend(_search_arxiv(text))
-            sources.extend(_search_crossref(text))
-
-        # 3. Wikipedia lookup for general factual/topic queries (skip trivial greetings)
-        if not urls and len(text.split()) >= 2:
-            sources.extend(_search_wikipedia(text))
-
-        if not sources:
+        if plan is None:
+            # Backwards-compatible conservative policy for legacy callers.
+            lower = text.lower()
+            connectors = []
+            if _URL_RE.search(text):
+                connectors.append("url_reader")
+            if any(kw in lower for kw in _ACADEMIC_KEYWORDS):
+                connectors.extend(["openalex", "arxiv", "crossref"])
+            elif len(text.split()) >= 2 and not connectors:
+                connectors.append("wikipedia")
+            max_sources = 6
+            query = text
+        else:
+            if not plan.get("use_external"):
+                return "", []
+            connectors = [x for x in plan.get("connectors", []) if x in self.CONNECTORS]
+            max_sources = max(1, min(int(plan.get("max_sources", 4)), 6))
+            query = str(plan.get("query") or text)[:500]
+        if not connectors:
             return "", []
 
-        lines = []
-        for idx, s in enumerate(sources[:6], start=1):
-            lines.append(
-                f"[{idx}] ({s['source']}) {s['title']}\nURL: {s.get('url', '')}\nSummary: {s['snippet']}"
-            )
-        return "\n\n".join(lines), sources[:6]
+        sources: list[dict[str, Any]] = []
+        if "url_reader" in connectors:
+            for url in _URL_RE.findall(text)[:2]:
+                item = _fetch_url_text(url)
+                if item:
+                    item["content_inspected"] = True
+                    sources.append(item)
+
+        if "wikipedia" in connectors:
+            sources.extend(_search_wikipedia(query))
+        if "openalex" in connectors:
+            sources.extend(_search_openalex(query))
+        if "arxiv" in connectors:
+            sources.extend(_search_arxiv(query))
+        if "crossref" in connectors:
+            sources.extend(_search_crossref(query))
+
+        # Preserve the actual connector selected and whether full source content was inspected.
+        for item in sources:
+            item.setdefault("content_inspected", item.get("source", "").startswith("wikipedia_") or item.get("source") == "web_url")
+            item.setdefault("retrieved_at", __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat())
+            item.setdefault("connector_selected_by", "Gemini" if plan else "legacy_policy")
+        sources = sources[:max_sources]
+        lines = [
+            f"[{idx}] ({item.get('source', 'external')}) {item.get('title', '')}\n"
+            f"URL: {item.get('url', '')}\n"
+            f"Content inspected: {bool(item.get('content_inspected', False))}\n"
+            f"Evidence excerpt: {item.get('snippet') or 'No source text or abstract was retrieved; metadata only, not supporting evidence.'}"
+            for idx, item in enumerate(sources, start=1)
+        ]
+        return "\n\n".join(lines), sources

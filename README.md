@@ -21,6 +21,19 @@
 **English:** I, Mohammed Ghaleb Alaosimi, authored and approved this documentation as the owner of these projects. I take responsibility for the information, descriptions, and implementation statuses stated here, and for correcting them as the projects evolve. This document distinguishes source-level implementation from operationally verified behavior and items that still require testing; the presence of code alone is not presented as proof of successful operation or production readiness.
 
 
+
+## Founder & Official Developer Profile
+
+Yemen AI is a project in the **M.GH.AL** software ecosystem. Its owner and project creator is **Mohammed Ghaleb Alaosimi (محمد غالب العصيمي)**, who leads its software design and development. This ownership statement is consistent with the repository owner's declaration above; individual contributions remain attributable through the repository history.
+
+- **Official personal website:** https://mghalaosimi-web.vercel.app/
+- **Professional CV (English):** https://mghalaosimi-web.vercel.app/en/resume
+- **السيرة الذاتية (العربية):** https://mghalaosimi-web.vercel.app/resume
+- **GitHub:** https://github.com/mghalaosimi-web
+- **LinkedIn:** https://www.linkedin.com/in/mohammed-alaosimi-038155443/
+
+The CV is published as a web page with a print-to-PDF option; no unverified standalone PDF download URL is claimed.
+
 ## Project identity
 
 | Field | Value |
@@ -463,3 +476,29 @@ This repository represents its own product and retains its product name, purpose
 | النماذج والمزودون وحارس الحصة | `YAI-MODELS-PLAN-001` | `CORE`, `INFRA`, `NOTIFICATIONS`, `SECURITY` | `/api/models/*`, `ZeroCostModelRouter`, `QuotaGuard` | ترتيب التوجيه السحابي (Gemini مقابل Groq) والحد اليومي الاحترازي |
 | بوابة API ومفاتيح المطور والتصدير | `YAI-DEVELOPER-PLAN-001` | `UI`, `SECURITY`, `QA` | `/api/export/content`, `/api/v1/developer/keys`, OpenAPI | إتاحة التصدير للزوار من عدمه + حماية `/docs` في الإنتاج |
 | ناقل الأحداث وصندوق الإشعارات وSSE | `YAI-NOTIFICATIONS-PLAN-001` | `UI`, `KNOWLEDGE`, `MODELS`, `SECURITY` | `/api/v1/notifications/*`, `InternalEventBus` | الاكتفاء بالإشعارات داخل التطبيق أم إضافة قناة خارجية مجانية للمدير لاحقاً |
+
+
+## Gemini-led research orchestration
+
+The source-intelligence implementation branch establishes Gemini as the intended primary reasoning model and research director. For retrieval-required questions outside strict selected-document mode, Gemini returns a bounded connector plan. The backend validates that plan and the helper Research Agent executes only the selected free connectors (URL Reader, Wikipedia, OpenAlex, arXiv, and Crossref). Gemini then synthesizes the returned material; source records remain marked unverified until a real review step is completed.
+
+For Hybrid mode, the primary Gemini endpoint must use Google's OpenAI-compatible base URL:
+`https://generativelanguage.googleapis.com/v1beta/openai/`.
+The server reads `AI_API_KEY` (or `GEMINI_API_KEY` when the configured endpoint is Google), plus `AI_MODEL`. For explicit Gemini mode, the same endpoint and model are selected through `/api/models/config`. Never commit the key.
+
+**Runtime boundary:** this architecture is implemented in the branch `feat/unified-source-intelligence-evidence`; it is not proof that Render's current environment has a valid Gemini key, model, or endpoint. Verify provider health after deployment before claiming Gemini-led research is live.
+
+
+## Local-first intelligence and Gemini escalation
+
+Yemen AI follows a sequential local-first response policy:
+
+1. Local knowledge retrieval, access checks, ranking, and local reasoning run first for every request.
+2. Greetings and simple conversation are handled locally.
+3. Simple factual questions are answered from curated local knowledge when sufficient evidence is available.
+4. Complex or insufficiently supported questions are escalated to the configured Gemini model with local evidence as context.
+5. External source discovery is reserved for research/current-information requests or high-complexity tasks. Gemini chooses a bounded set of approved connectors; the research helper only executes that plan.
+6. Local retrieval and Gemini are not run in parallel. If Gemini is unavailable, Yemen AI continues with a safe local answer or an explicit abstention.
+7. Selected-document conversations remain strictly limited to the selected document.
+
+The local-first routing code is in `backend/services/response_routing.py`; orchestration is in `backend/services/conversation_orchestrator.py`. This policy reduces unnecessary Gemini requests, but does not by itself certify a concurrency target. Production readiness for 30 concurrent users requires realistic load tests and a shared persistent knowledge store.

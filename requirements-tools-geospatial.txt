@@ -1,0 +1,2 @@
+# Geospatial analysis stack; isolated from the base image until its native dependencies are verified.
+geopandas>=1.0

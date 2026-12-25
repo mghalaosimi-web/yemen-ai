@@ -11,6 +11,9 @@ from backend.api.intelligence import router as intelligence_router
 from backend.api.training import router as training_router
 from backend.api.models import router as models_router
 from backend.api.graph import router as graph_router
+from backend.api.sources import router as sources_router
+from backend.api.tools import router as tools_router
+from backend.services.source_registry import ensure_schema as ensure_source_schema
 from app.core.config import APP_VERSION, ENVIRONMENT, CORS_ORIGINS
 
 BASE = Path(__file__).resolve().parent
@@ -18,6 +21,7 @@ STATIC = BASE / 'static'
 
 # ── Database & users ──────────────────────────────────────────────────────────
 initialize_database()
+ensure_source_schema()
 if ENVIRONMENT != 'production':
     ensure_demo_users(
         hash_password('YemenAI2026!'),
@@ -56,6 +60,8 @@ app.include_router(intelligence_router)
 app.include_router(training_router)
 app.include_router(models_router)
 app.include_router(graph_router)
+app.include_router(sources_router)
+app.include_router(tools_router)
 app.mount('/static', StaticFiles(directory=STATIC), name='static')
 
 PORTALS = {

@@ -2,7 +2,7 @@
 
 > **Document ID:** `YAI-SOURCE-PLAN-001`  
 > **Version:** `1.0.0`  
-> **Status:** APPROVED ENGINEERING PLAN — IMPLEMENTATION NOT YET VERIFIED  
+> **Status:** APPROVED ENGINEERING PLAN — PARTIAL IMPLEMENTATION IN PROGRESS (2026-12-25)  
 > **Baseline branch:** `main`  
 > **Baseline date:** 2026-12-25  
 > **Owner:** Yemen AI / M.GH.AL  
@@ -10,6 +10,9 @@
 > **Scope:** Source registry, source discovery, retrieval, evidence validation, citations, source governance, user interaction, and operational management.
 
 ---
+
+
+> **Execution note (2026-12-25):** A dedicated implementation branch now contains an initial SQLite source registry, evidence-chunk provenance storage, authenticated source/evidence API routes, unified claim-grounding for external discovery snippets, redirect/response-size hardening for explicit URL fetches, and private-evidence owner checks. These changes are source-level work only; automated tests, deployment, and production behavior have not yet been verified. Do not treat the plan as complete.
 
 ## 1. Executive decision
 
@@ -134,6 +137,23 @@ flowchart TD
     M --> N["Response + source drawer + limitations"]
     N --> O["Feedback, audit and evaluation signals"]
 ```
+
+### 5.2.1 Local-first, Gemini-escalation orchestration contract
+
+The platform's first response authority is its own governed knowledge base and local reasoning stack. Gemini is a specialist escalation engine for questions that cannot be answered adequately from local knowledge, and for complex or research-oriented requests. The two stages run sequentially, not in parallel.
+
+1. Every request first passes through input understanding, access-controlled internal retrieval, ranking, local reasoning, and evidence/conflict analysis.
+2. Simple conversation (greetings, acknowledgements, identity and capability questions) is answered locally without a Gemini request.
+3. A simple factual question is answered from curated local knowledge when the local answer meets the routing confidence threshold and the request does not require deeper research.
+4. If local knowledge is insufficient, or the user asks for deeper/complex analysis, the orchestrator escalates to the configured Gemini primary endpoint. Gemini receives the local evidence and first-pass result as context; it does not replace the local knowledge store.
+5. External research is not automatic. It is eligible only for explicit research/current-source requests or high-complexity requests. When eligible, Gemini returns a bounded JSON plan and chooses connectors from the allowlist. The helper agent executes only those selections.
+6. Gemini does not run in parallel with local retrieval or local answer generation. This avoids duplicate work and unnecessary API calls.
+7. If Gemini is unavailable, the system returns the best safe local answer or a clear abstention/degraded response. It never pretends external research occurred.
+8. Selected-document mode is strict: only evidence from the selected document is allowed; Gemini and external connectors are not called.
+9. Local knowledge is shared only according to its access scope. Personal knowledge, private documents, and conversation memory remain isolated from other users.
+10. Newly discovered sources remain `unverified` until reviewed. Search snippets and bibliographic metadata are not treated as inspected supporting evidence.
+
+Gemini configuration remains server-side. The Google AI Studio OpenAI-compatible endpoint is `https://generativelanguage.googleapis.com/v1beta/openai/`; the key must never be committed, returned by status endpoints, or exposed to clients.
 
 ### 5.2 Logical components
 

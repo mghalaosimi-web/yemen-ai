@@ -19,6 +19,7 @@ from backend.services.task_decomposer import TaskDecomposer
 from backend.services.consistency_engine import EvidenceConsistencyAnalyzer
 from backend.services.claim_grounding import ClaimGroundingEngine
 from backend.services.knowledge_confidence import KnowledgeConfidenceProfile
+from backend.services.research_director import ResearchDirector
 
 
 from backend.services.personal_knowledge_service import PersonalKnowledgeService
@@ -67,6 +68,7 @@ class IntelligenceService:
         # v10.2 Conversation Orchestrator
         from backend.services.conversation_orchestrator import ConversationOrchestrator
         self.orchestrator = ConversationOrchestrator()
+        self.research_director = ResearchDirector()
 
         self.provider_config = {}
         self.reload_provider()
@@ -105,6 +107,7 @@ class IntelligenceService:
         return {
             'provider': self.provider.status(),
             'provider_config': self.provider_config,
+            'research_director': {'name': 'Gemini', 'mode': 'model_planned_connector_execution'},
             'knowledge': self.rag.store.stats(),
             'rag': {'enabled': True, 'threshold': 0.03, 'mode': 'hybrid'},
             'memory': {'enabled': True},

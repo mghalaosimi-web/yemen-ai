@@ -1,0 +1,10 @@
+# Optional heavyweight runtimes. Install only after confirming the host has enough RAM/disk.
+# These packages may pull PyTorch/model runtimes and are intentionally not part of the
+# Render Free base image. Package installation alone does not download model weights.
+faster-whisper>=1.1
+piper-tts>=1.2
+kokoro>=0.9
+easyocr>=1.7
+paddleocr>=2.9
+docling>=2.0
+unstructured>=0.16
