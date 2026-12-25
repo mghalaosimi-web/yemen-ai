@@ -22,3 +22,5 @@ jobs:
         run: python -m compileall -q app backend tests
       - name: Run pytest suite
         run: pytest -q --tb=short
+      - name: Build Docker image
+        run: docker build --pull -t yemen-ai-ci .
