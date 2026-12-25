@@ -1,7 +1,5 @@
 from __future__ import annotations
-import os
 import threading
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
@@ -15,7 +13,7 @@ class ContinuousTrainingWorker:
     def __init__(self, intelligence_service, watch_dirs: List[Path] | None = None, interval_seconds: int = 300):
         self.service = intelligence_service
         root = Path(__file__).resolve().parents[2]
-        self.watch_dirs = watch_dirs or [root / 'knowledge_seed', root / 'data' / 'uploads' / 'courses']
+        self.watch_dirs = list(watch_dirs) if watch_dirs is not None else [root / 'knowledge_seed']
         self.interval_seconds = max(10, int(interval_seconds))
         self._lock = threading.Lock()
         self._seen_mtimes: Dict[str, float] = {}
@@ -34,14 +32,24 @@ class ContinuousTrainingWorker:
             for d in self.watch_dirs:
                 if not d.exists():
                     continue
+                try:
+                    watch_root = d.resolve(strict=True)
+                except OSError as exc:
+                    errors.append(f'{d.name}: {str(exc)[:120]}')
+                    continue
                 for p in sorted(d.rglob('*')):
-                    if not p.is_file() or p.suffix.lower() not in SUPPORTED_EXTS:
-                        continue
-                    key = str(p.resolve())
-                    mtime = p.stat().st_mtime
-                    if self._seen_mtimes.get(key) == mtime:
-                        continue
                     try:
+                        if not p.is_file() or p.suffix.lower() not in SUPPORTED_EXTS:
+                            continue
+                        resolved = p.resolve(strict=True)
+                        # Do not follow file symlinks outside the explicitly watched tree.
+                        if not resolved.is_relative_to(watch_root):
+                            errors.append(f'{p.name}: skipped path outside watch directory')
+                            continue
+                        key = str(resolved)
+                        mtime = resolved.stat().st_mtime
+                        if self._seen_mtimes.get(key) == mtime:
+                            continue
                         before = len(self.service.rag.store.items)
                         self.service.ingest(
                             str(p),
