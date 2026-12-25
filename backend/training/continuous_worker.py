@@ -29,7 +29,8 @@ class ContinuousTrainingWorker:
 
     def _load_seen_mtimes(self) -> Dict[str, float]:
         self.state_db_path.parent.mkdir(parents=True, exist_ok=True)
-        with sqlite3.connect(self.state_db_path, timeout=5) as connection:
+        connection = sqlite3.connect(self.state_db_path, timeout=5)
+        try:
             connection.execute("""
                 CREATE TABLE IF NOT EXISTS training_worker_files (
                     path TEXT PRIMARY KEY,
@@ -38,10 +39,14 @@ class ContinuousTrainingWorker:
                 )
             """)
             rows = connection.execute("SELECT path, mtime FROM training_worker_files").fetchall()
+            connection.commit()
+        finally:
+            connection.close()
         return {str(path): float(mtime) for path, mtime in rows}
 
     def _save_seen_mtime(self, path: str, mtime: float) -> None:
-        with sqlite3.connect(self.state_db_path, timeout=5) as connection:
+        connection = sqlite3.connect(self.state_db_path, timeout=5)
+        try:
             connection.execute(
                 """INSERT INTO training_worker_files(path, mtime, indexed_at)
                    VALUES (?, ?, ?)
@@ -49,6 +54,9 @@ class ContinuousTrainingWorker:
                      mtime=excluded.mtime, indexed_at=excluded.indexed_at""",
                 (path, mtime, datetime.now(timezone.utc).isoformat()),
             )
+            connection.commit()
+        finally:
+            connection.close()
 
     def scan_once(self) -> Dict[str, Any]:
         with self._lock:
