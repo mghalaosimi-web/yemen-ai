@@ -27,7 +27,7 @@ if ENVIRONMENT != 'production':
 else:
     _boot_user = os.getenv('YEMEN_AI_BOOTSTRAP_ADMIN_USER', '').strip()
     _boot_pass = os.getenv('YEMEN_AI_BOOTSTRAP_ADMIN_PASSWORD', '')
-    if _boot_user and len(_boot_pass) >= 12:
+    if _boot_user and len(_boot_pass) >= 6:
         ensure_bootstrap_admin(_boot_user, hash_password(_boot_pass))
 
 # ── Canonical IntelligenceService singleton ───────────────────────────────────
