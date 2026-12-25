@@ -129,6 +129,10 @@ def test_models_config_ssrf_protection():
         "http://metadata.google.internal/computeMetadata/v1/",
         "http://127.0.0.1:8000/v1",
         "http://localhost:8000/v1",
+        "http://10.0.0.1:8080/v1",
+        "http://172.16.0.1:8080/v1",
+        "http://192.168.1.1:8080/v1",
+        "http://[fd00::1]:8080/v1",
     ]:
         r = client.put(
             "/api/models/config",
