@@ -40,21 +40,33 @@ def backup_database(source: Path, output: Path) -> tuple[Path, str]:
     os.close(fd)
     temporary = Path(temporary_name)
     try:
-        with sqlite3.connect(f"file:{source.as_posix()}?mode=ro", uri=True) as source_db:
-            with sqlite3.connect(temporary) as backup_db:
-                source_db.backup(backup_db)
-                integrity = backup_db.execute("PRAGMA integrity_check").fetchone()
-                if not integrity or integrity[0] != "ok":
-                    raise sqlite3.DatabaseError(f"Backup integrity check failed: {integrity!r}")
+        source_db = sqlite3.connect(f"file:{source.as_posix()}?mode=ro", uri=True)
+        backup_db = sqlite3.connect(temporary)
+        try:
+            source_db.backup(backup_db)
+            integrity = backup_db.execute("PRAGMA integrity_check").fetchone()
+            if not integrity or integrity[0] != "ok":
+                raise sqlite3.DatabaseError(f"Backup integrity check failed: {integrity!r}")
+        finally:
+            backup_db.close()
+            source_db.close()
         os.chmod(temporary, 0o600)
         checksum = _sha256(temporary)
-        os.replace(temporary, output)
-
         checksum_path = output.with_suffix(output.suffix + ".sha256")
-        checksum_tmp = checksum_path.with_name(checksum_path.name + ".tmp")
-        checksum_tmp.write_text(f"{checksum}  {output.name}\\n", encoding="ascii")
-        os.chmod(checksum_tmp, 0o600)
-        os.replace(checksum_tmp, checksum_path)
+        checksum_fd, checksum_name = tempfile.mkstemp(
+            prefix=f".{checksum_path.name}.", suffix=".tmp", dir=output.parent
+        )
+        checksum_tmp = Path(checksum_name)
+        try:
+            with os.fdopen(checksum_fd, "w", encoding="ascii") as stream:
+                stream.write(f"{checksum}  {output.name}\\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.chmod(checksum_tmp, 0o600)
+            os.replace(temporary, output)
+            os.replace(checksum_tmp, checksum_path)
+        finally:
+            checksum_tmp.unlink(missing_ok=True)
         return output, checksum
     finally:
         temporary.unlink(missing_ok=True)
@@ -69,8 +81,11 @@ def verify_backup(backup: Path) -> str:
     actual = _sha256(backup)
     if not hmac.compare_digest(expected, actual):
         raise ValueError("Backup SHA-256 checksum mismatch")
-    with sqlite3.connect(f"file:{backup.as_posix()}?mode=ro", uri=True) as connection:
+    connection = sqlite3.connect(f"file:{backup.as_posix()}?mode=ro", uri=True)
+    try:
         integrity = connection.execute("PRAGMA integrity_check").fetchone()
+    finally:
+        connection.close()
     if not integrity or integrity[0] != "ok":
         raise sqlite3.DatabaseError(f"Backup integrity check failed: {integrity!r}")
     return actual
