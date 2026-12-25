@@ -55,7 +55,7 @@ def register_source(data: dict[str, Any], actor_id: str, role: str) -> dict[str,
     if not title: raise ValueError("title is required")
     scope = str(data.get("access_scope") or "public")
     if scope not in {"public", "private", "session"}: raise ValueError("invalid access_scope")
-    if scope != "public" and role not in {"admin", "trainer"}: raise PermissionError("not allowed to register scoped sources")
+    if scope == "public" and role not in {"admin", "trainer"}: raise PermissionError("only administrators or trainers may register shared sources")
     url = str(data.get("url") or "").strip()
     canonical = str(data.get("canonical_url") or url).strip()
     source_id = "src_" + uuid.uuid4().hex
@@ -87,7 +87,7 @@ def add_evidence(source_id: str, content: str, actor_id: str, role: str, **meta:
     with connect() as db:
       src = db.execute("SELECT * FROM source_registry WHERE source_id=? AND lifecycle_status='active'", (source_id,)).fetchone()
       if not src: raise LookupError("source not found")
-      if src["access_scope"] != "public" and src["owner_id"] != actor_id and role != "admin":
+      if src["access_scope"] != "public" and src["owner_id"] != actor_id:
         raise PermissionError("source access denied")
       evidence_id = "ev_"+digest[:24]
       db.execute("""INSERT OR IGNORE INTO evidence_chunks
