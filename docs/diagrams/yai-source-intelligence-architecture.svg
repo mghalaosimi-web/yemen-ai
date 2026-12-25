@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+<title id="title">Yemen AI Source Intelligence Architecture</title>
+<desc id="desc">Architecture from user question through query planning, internal and external source retrieval, evidence normalization, provenance and access control, ranking, claim validation, grounded answer, citations and feedback.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0B1220"/><stop offset="1" stop-color="#17243A"/></linearGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#D4AF37"/><stop offset="1" stop-color="#E8C96A"/></linearGradient>
+  <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000" flood-opacity=".24"/></filter>
+  <marker id="arrow" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto"><path d="M0 0 L12 6 L0 12 Z" fill="#D4AF37"/></marker>
+  <style>
+    .h{font:700 34px Arial,sans-serif;fill:#F8FAFC}.sub{font:400 17px Arial,sans-serif;fill:#AAB7C8}
+    .box{fill:#17243A;stroke:#40516B;stroke-width:2;rx:18;filter:url(#shadow)}
+    .goldbox{fill:#202C3D;stroke:#D4AF37;stroke-width:2.5;rx:18;filter:url(#shadow)}
+    .t{font:700 19px Arial,sans-serif;fill:#F8FAFC;text-anchor:middle}
+    .s{font:400 14px Arial,sans-serif;fill:#B9C5D5;text-anchor:middle}
+    .line{fill:none;stroke:#D4AF37;stroke-width:3;marker-end:url(#arrow)}
+    .pill{fill:#26364D;stroke:#536783;stroke-width:1.5;rx:14}
+  </style>
+</defs>
+<rect width="1600" height="900" fill="url(#bg)"/>
+<text x="800" y="65" class="h" text-anchor="middle">Yemen AI — Source Intelligence &amp; Evidence System</text>
+<text x="800" y="98" class="sub" text-anchor="middle">From user question to traceable, evidence-grounded answers</text>
+
+<rect x="570" y="130" width="460" height="82" class="goldbox"/>
+<text x="800" y="164" class="t">USER QUESTION + CONTEXT</text><text x="800" y="190" class="s">Language • intent • time • geography • source constraints</text>
+<path d="M800 212 V248" class="line"/>
+<rect x="570" y="250" width="460" height="82" class="box"/>
+<text x="800" y="284" class="t">QUERY UNDERSTANDING &amp; POLICY PLANNER</text><text x="800" y="310" class="s">Select mode • decide what to search • apply user constraints</text>
+
+<path d="M800 332 V366 H260 V394" class="line"/>
+<path d="M800 366 V394" class="line"/>
+<path d="M800 366 H1340 V394" class="line"/>
+
+<rect x="70" y="396" width="380" height="108" class="box"/>
+<text x="260" y="432" class="t">INTERNAL KNOWLEDGE</text><text x="260" y="460" class="s">Curated knowledge • local RAG • terminology • graph</text><text x="260" y="482" class="s">Approved project and organization material</text>
+<rect x="610" y="396" width="380" height="108" class="box"/>
+<text x="800" y="432" class="t">USER DOCUMENTS</text><text x="800" y="460" class="s">Selected PDFs • DOCX • OCR • page-level evidence</text><text x="800" y="482" class="s">Strict owner and session scope</text>
+<rect x="1150" y="396" width="380" height="108" class="box"/>
+<text x="1340" y="432" class="t">APPROVED EXTERNAL CONNECTORS</text><text x="1340" y="460" class="s">Academic • official • technical • web search</text><text x="1340" y="482" class="s">Bounded calls • terms • rate limits • failures</text>
+
+<path d="M260 504 V548 H800 V570" class="line"/>
+<path d="M800 504 V570" class="line"/>
+<path d="M1340 504 V548 H800" class="line"/>
+
+<rect x="510" y="572" width="580" height="94" class="box"/>
+<text x="800" y="607" class="t">EVIDENCE NORMALIZATION &amp; GOVERNANCE</text><text x="800" y="635" class="s">Provenance • access control • identity • deduplication • freshness</text>
+<path d="M800 666 V702" class="line"/>
+<rect x="510" y="704" width="580" height="88" class="box"/>
+<text x="800" y="738" class="t">CLAIM / EVIDENCE VALIDATION</text><text x="800" y="766" class="s">Support • contradiction • coverage • uncertainty • citation integrity</text>
+
+<path d="M510 748 H270 V824" class="line"/>
+<path d="M1090 748 H1330 V824" class="line"/>
+<rect x="70" y="826" width="400" height="58" class="goldbox"/>
+<text x="270" y="861" class="t">GROUNDED ANSWER + CITATIONS</text>
+<rect x="1130" y="826" width="400" height="58" class="box"/>
+<text x="1330" y="861" class="t">SOURCE DRAWER • AUDIT • FEEDBACK</text>
+</svg>
