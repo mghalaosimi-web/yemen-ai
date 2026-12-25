@@ -1,8 +1,10 @@
 from __future__ import annotations
 import threading
+import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
+from app.core.config import DB_PATH
 
 SUPPORTED_EXTS = {'.txt', '.md', '.json', '.csv', '.pdf', '.docx'}
 
@@ -10,19 +12,43 @@ SUPPORTED_EXTS = {'.txt', '.md', '.json', '.csv', '.pdf', '.docx'}
 class ContinuousTrainingWorker:
     """Watches knowledge directories and continuously indexes new/updated files into RAG + Graph."""
 
-    def __init__(self, intelligence_service, watch_dirs: List[Path] | None = None, interval_seconds: int = 300):
+    def __init__(self, intelligence_service, watch_dirs: List[Path] | None = None, interval_seconds: int = 300, state_db_path: Path | None = None):
         self.service = intelligence_service
         root = Path(__file__).resolve().parents[2]
         self.watch_dirs = list(watch_dirs) if watch_dirs is not None else [root / 'knowledge_seed']
         self.interval_seconds = max(10, int(interval_seconds))
         self._lock = threading.Lock()
-        self._seen_mtimes: Dict[str, float] = {}
+        self.state_db_path = Path(state_db_path or DB_PATH)
+        self._seen_mtimes: Dict[str, float] = self._load_seen_mtimes()
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
         self.last_run: str | None = None
         self.total_scans: int = 0
         self.total_files_indexed: int = 0
         self.total_chunks_added: int = 0
+
+    def _load_seen_mtimes(self) -> Dict[str, float]:
+        self.state_db_path.parent.mkdir(parents=True, exist_ok=True)
+        with sqlite3.connect(self.state_db_path, timeout=5) as connection:
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS training_worker_files (
+                    path TEXT PRIMARY KEY,
+                    mtime REAL NOT NULL,
+                    indexed_at TEXT NOT NULL
+                )
+            """)
+            rows = connection.execute("SELECT path, mtime FROM training_worker_files").fetchall()
+        return {str(path): float(mtime) for path, mtime in rows}
+
+    def _save_seen_mtime(self, path: str, mtime: float) -> None:
+        with sqlite3.connect(self.state_db_path, timeout=5) as connection:
+            connection.execute(
+                """INSERT INTO training_worker_files(path, mtime, indexed_at)
+                   VALUES (?, ?, ?)
+                   ON CONFLICT(path) DO UPDATE SET
+                     mtime=excluded.mtime, indexed_at=excluded.indexed_at""",
+                (path, mtime, datetime.now(timezone.utc).isoformat()),
+            )
 
     def scan_once(self) -> Dict[str, Any]:
         with self._lock:
@@ -64,6 +90,7 @@ class ContinuousTrainingWorker:
                         chunks_added += delta
                         files_indexed += 1
                         self._seen_mtimes[key] = mtime
+                        self._save_seen_mtime(key, mtime)
                     except Exception as exc:
                         errors.append(f'{p.name}: {str(exc)[:120]}')
             self.total_scans += 1
