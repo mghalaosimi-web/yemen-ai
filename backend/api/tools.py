@@ -1,7 +1,9 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
+import io
+from pathlib import Path
 from app.api.routes import get_claims
 from backend.services import tool_runtime
 
@@ -47,4 +49,55 @@ async def ocr(file: UploadFile = File(...), language: str = "ara+eng", claims=De
     try:
         return tool_runtime.recognize_image(content, language)
     except (ValueError, ImportError, OSError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+async def _read_table_upload(file: UploadFile):
+    name = Path(file.filename or "").name.lower()
+    if not name.endswith((".csv", ".xlsx")):
+        raise HTTPException(status_code=415, detail="Upload a CSV or XLSX file")
+    raw = await file.read(8 * 1024 * 1024 + 1)
+    if len(raw) > 8 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="File exceeds 8 MB")
+    try:
+        import pandas as pd
+        if name.endswith(".csv"):
+            frame = pd.read_csv(io.BytesIO(raw), nrows=10000)
+        else:
+            frame = pd.read_excel(io.BytesIO(raw), nrows=10000)
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail=f"Could not read tabular file: {str(exc)[:180]}") from exc
+    if frame.empty:
+        raise HTTPException(status_code=422, detail="The uploaded table is empty")
+    if len(frame.columns) > 50:
+        raise HTTPException(status_code=422, detail="Maximum columns is 50")
+    return frame
+
+
+@router.post("/analyze-file")
+async def analyze_file(file: UploadFile = File(...), claims=Depends(get_claims)):
+    frame = await _read_table_upload(file)
+    records = frame.astype(object).where(frame.notna(), None).to_dict(orient="records")
+    try:
+        result = tool_runtime.analyze_records(records)
+        result["source_filename"] = Path(file.filename or "dataset").name
+        result["truncated_to_10000_rows"] = len(frame) == 10000
+        return result
+    except (ValueError, ImportError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/chart-file")
+async def chart_file(
+    file: UploadFile = File(...),
+    x: str = Form(..., min_length=1, max_length=200),
+    y: str = Form(default="", max_length=200),
+    kind: str = Form(default="bar", pattern="^(bar|line|scatter|histogram|box)$"),
+    claims=Depends(get_claims),
+):
+    frame = await _read_table_upload(file)
+    records = frame.astype(object).where(frame.notna(), None).to_dict(orient="records")
+    try:
+        return {"chart": tool_runtime.build_chart(records, x, y, kind)}
+    except (ValueError, ImportError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
