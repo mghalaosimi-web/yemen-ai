@@ -20,7 +20,7 @@ def _validate_provider_url(provider: str, base_url: str) -> str:
     if parsed.scheme not in {'http', 'https'} or not parsed.hostname:
         raise HTTPException(400, 'base_url must be a valid http or https URL')
     host = parsed.hostname.lower()
-    if host in _BLOCKED_HOSTS or (provider != 'ollama' and (host.endswith('.localhost') or host.endswith('.local'))):
+    if (host in _BLOCKED_HOSTS and not (provider == 'ollama' and host in {'localhost', 'localhost.localdomain'})) or (provider != 'ollama' and (host.endswith('.localhost') or host.endswith('.local'))):
         raise HTTPException(400, 'Blocked internal metadata host in base_url')
     try:
         ip = ipaddress.ip_address(host)
