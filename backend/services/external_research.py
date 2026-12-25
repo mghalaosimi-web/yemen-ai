@@ -234,39 +234,75 @@ def _search_crossref(query: str) -> list[dict[str, Any]]:
 
 
 class ExternalResearchAgent:
-    """Zero-cost external research & URL extraction agent (Wikipedia, OpenAlex, arXiv, Crossref, URL reader)."""
+    """Bounded helper that executes the connector plan selected by Gemini."""
 
-    def gather(self, message: str) -> tuple[str, list[dict[str, Any]]]:
+    CONNECTORS = ("url_reader", "wikipedia", "openalex", "arxiv", "crossref")
+
+    def capabilities(self) -> dict[str, Any]:
+        return {
+            "connectors": list(self.CONNECTORS),
+            "requires_api_key": False,
+            "paid_services": False,
+            "limits": {"max_sources_per_request": 6, "explicit_urls": 2},
+        }
+
+    def health(self) -> dict[str, Any]:
+        # These public connectors require no account key; reachability is checked per request.
+        return {"status": "configured", "connectors": list(self.CONNECTORS),
+                "live_reachability": "not_checked_until_requested"}
+
+    def gather(self, message: str, plan: dict[str, Any] | None = None) -> tuple[str, list[dict[str, Any]]]:
         text = (message or "").strip()
         if len(text) < 4:
             return "", []
-
-        sources: list[dict[str, Any]] = []
-
-        # 1. Read explicit URLs in user message
-        urls = _URL_RE.findall(text)
-        for u in urls[:2]:
-            item = _fetch_url_text(u)
-            if item:
-                sources.append(item)
-
-        # 2. Academic search if requested
-        lower = text.lower()
-        if any(kw in lower for kw in _ACADEMIC_KEYWORDS):
-            sources.extend(_search_openalex(text))
-            sources.extend(_search_arxiv(text))
-            sources.extend(_search_crossref(text))
-
-        # 3. Wikipedia lookup for general factual/topic queries (skip trivial greetings)
-        if not urls and len(text.split()) >= 2:
-            sources.extend(_search_wikipedia(text))
-
-        if not sources:
+        if plan is None:
+            # Backwards-compatible conservative policy for legacy callers.
+            lower = text.lower()
+            connectors = []
+            if _URL_RE.search(text):
+                connectors.append("url_reader")
+            if any(kw in lower for kw in _ACADEMIC_KEYWORDS):
+                connectors.extend(["openalex", "arxiv", "crossref"])
+            elif len(text.split()) >= 2 and not connectors:
+                connectors.append("wikipedia")
+            max_sources = 6
+            query = text
+        else:
+            if not plan.get("use_external"):
+                return "", []
+            connectors = [x for x in plan.get("connectors", []) if x in self.CONNECTORS]
+            max_sources = max(1, min(int(plan.get("max_sources", 4)), 6))
+            query = str(plan.get("query") or text)[:500]
+        if not connectors:
             return "", []
 
-        lines = []
-        for idx, s in enumerate(sources[:6], start=1):
-            lines.append(
-                f"[{idx}] ({s['source']}) {s['title']}\nURL: {s.get('url', '')}\nSummary: {s['snippet']}"
-            )
-        return "\n\n".join(lines), sources[:6]
+        sources: list[dict[str, Any]] = []
+        if "url_reader" in connectors:
+            for url in _URL_RE.findall(text)[:2]:
+                item = _fetch_url_text(url)
+                if item:
+                    item["content_inspected"] = True
+                    sources.append(item)
+
+        if "wikipedia" in connectors:
+            sources.extend(_search_wikipedia(query))
+        if "openalex" in connectors:
+            sources.extend(_search_openalex(query))
+        if "arxiv" in connectors:
+            sources.extend(_search_arxiv(query))
+        if "crossref" in connectors:
+            sources.extend(_search_crossref(query))
+
+        # Preserve the actual connector selected and whether full source content was inspected.
+        for item in sources:
+            item.setdefault("content_inspected", item.get("source", "").startswith("wikipedia_") or item.get("source") == "web_url")
+            item.setdefault("retrieved_at", __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat())
+            item.setdefault("connector_selected_by", "Gemini" if plan else "legacy_policy")
+        sources = sources[:max_sources]
+        lines = [
+            f"[{idx}] ({item.get('source', 'external')}) {item.get('title', '')}\n"
+            f"URL: {item.get('url', '')}\n"
+            f"Summary: {item.get('snippet', '')}"
+            for idx, item in enumerate(sources, start=1)
+        ]
+        return "\n\n".join(lines), sources
