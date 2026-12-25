@@ -244,7 +244,7 @@ class ConversationOrchestrator:
         evidence = service.control.evidence_trace(search_query, hits)
         if external_sources:
             evidence.extend(
-                {'source': s.get('source'), 'title': s.get('title'), 'url': s.get('url'), 'score': 1.0}
+                {'source': s.get('source'), 'title': s.get('title'), 'url': s.get('url'), 'evidence_kind': 'discovery_snippet', 'content_inspected': bool(s.get('content_inspected', False))}
                 for s in external_sources
             )
 
@@ -255,19 +255,19 @@ class ConversationOrchestrator:
             has_conflict=consistency_report.has_conflict
         )
 
-        if not (cloud_answered and not document_id):
+        if not document_id:
             final_answer, mismatch_repaired, evidence_state = self.mismatch_detector.detect_and_repair(
-                final_answer, hits, understanding.requires_retrieval, is_document_active=bool(document_id)
+                final_answer, grounding_hits, understanding.requires_retrieval, is_document_active=False
             )
             meta['mismatch_repaired'] = mismatch_repaired
             meta['evidence_state'] = evidence_state
 
-            if service.control.should_abstain(calibrated_conf, hits, conflicts) and not document_id and understanding.requires_retrieval and not hits:
+            if service.control.should_abstain(calibrated_conf, grounding_hits, conflicts) and not document_id and understanding.requires_retrieval and not grounding_hits:
                 final_answer = 'لا أملك أدلة محلية كافية للإجابة بثقة على هذا السؤال. أحتاج إلى معرفة أو مصدر محلي إضافي بدل التخمين.'
                 meta['abstained'] = True
         else:
             meta['mismatch_repaired'] = False
-            meta['evidence_state'] = 'cloud_research_agent'
+            meta['evidence_state'] = 'strict_document_scope'
 
         # Step 22: Response Quality Control & Critic
         quality_score = service.critic.evaluate(original_message, final_answer, analysis_adapter, hits, calibrated_conf, is_document_active=bool(document_id))
