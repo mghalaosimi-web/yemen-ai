@@ -30,6 +30,7 @@ Implements the complete closed-loop 25-step intelligence interaction pipeline:
 """
 from __future__ import annotations
 import time
+import hashlib
 from typing import Dict, Any, List, Optional
 from backend.services.input_understanding_engine import InputUnderstandingEngine, InputUnderstandingResult
 from backend.services.context_resolver import ContextResolver, ResolvedContext
@@ -208,14 +209,34 @@ class ConversationOrchestrator:
 
         # Step 20: Claim Grounding Engine
         t_grd_start = time.perf_counter()
-        if cloud_answered and not document_id:
-            final_answer = answer
-            grounded_claims = []
-            grounding_stats = {'mode': 'cloud_open_research', 'external_sources': len(external_sources)}
-        else:
-            final_answer, grounded_claims, grounding_stats = service.grounding_engine.verify_and_ground(
-                answer, hits, is_document_active=bool(document_id), active_document_id=document_id
-            )
+        # External discovery snippets are explicitly marked as uninspected evidence.
+        # They may inform a cautious synthesis, but never receive an artificial relevance score.
+        external_evidence = []
+        for item in external_sources:
+            snippet = str(item.get('snippet') or '').strip()
+            if not snippet:
+                continue
+            stable = hashlib.sha256((str(item.get('url') or '') + snippet).encode('utf-8')).hexdigest()[:24]
+            external_evidence.append({
+                'id': 'external_' + stable,
+                'text': snippet,
+                'hybrid_score': 0.0,
+                'metadata': {
+                    'source': item.get('source', 'external'),
+                    'title': item.get('title', ''),
+                    'url': item.get('url', ''),
+                    'owner_scope': 'public',
+                    'evidence_kind': 'discovery_snippet',
+                    'content_inspected': False
+                }
+            })
+        grounding_hits = list(hits) + external_evidence
+        final_answer, grounded_claims, grounding_stats = service.grounding_engine.verify_and_ground(
+            answer, grounding_hits, is_document_active=bool(document_id), active_document_id=document_id
+        )
+        grounding_stats['mode'] = 'unified_local_and_external'
+        grounding_stats['external_snippets'] = len(external_evidence)
+        grounding_stats['external_content_fully_inspected'] = False
         grd_ms = round((time.perf_counter() - t_grd_start) * 1000, 2)
 
         meta = dict(meta or {})
