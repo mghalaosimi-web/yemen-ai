@@ -476,3 +476,14 @@ This repository represents its own product and retains its product name, purpose
 | النماذج والمزودون وحارس الحصة | `YAI-MODELS-PLAN-001` | `CORE`, `INFRA`, `NOTIFICATIONS`, `SECURITY` | `/api/models/*`, `ZeroCostModelRouter`, `QuotaGuard` | ترتيب التوجيه السحابي (Gemini مقابل Groq) والحد اليومي الاحترازي |
 | بوابة API ومفاتيح المطور والتصدير | `YAI-DEVELOPER-PLAN-001` | `UI`, `SECURITY`, `QA` | `/api/export/content`, `/api/v1/developer/keys`, OpenAPI | إتاحة التصدير للزوار من عدمه + حماية `/docs` في الإنتاج |
 | ناقل الأحداث وصندوق الإشعارات وSSE | `YAI-NOTIFICATIONS-PLAN-001` | `UI`, `KNOWLEDGE`, `MODELS`, `SECURITY` | `/api/v1/notifications/*`, `InternalEventBus` | الاكتفاء بالإشعارات داخل التطبيق أم إضافة قناة خارجية مجانية للمدير لاحقاً |
+
+
+## Gemini-led research orchestration
+
+The source-intelligence implementation branch establishes Gemini as the intended primary reasoning model and research director. For retrieval-required questions outside strict selected-document mode, Gemini returns a bounded connector plan. The backend validates that plan and the helper Research Agent executes only the selected free connectors (URL Reader, Wikipedia, OpenAlex, arXiv, and Crossref). Gemini then synthesizes the returned material; source records remain marked unverified until a real review step is completed.
+
+For Hybrid mode, the primary Gemini endpoint must use Google's OpenAI-compatible base URL:
+`https://generativelanguage.googleapis.com/v1beta/openai/`.
+The server reads `AI_API_KEY` (or `GEMINI_API_KEY` when the configured endpoint is Google), plus `AI_MODEL`. For explicit Gemini mode, the same endpoint and model are selected through `/api/models/config`. Never commit the key.
+
+**Runtime boundary:** this architecture is implemented in the branch `feat/unified-source-intelligence-evidence`; it is not proof that Render's current environment has a valid Gemini key, model, or endpoint. Verify provider health after deployment before claiming Gemini-led research is live.
