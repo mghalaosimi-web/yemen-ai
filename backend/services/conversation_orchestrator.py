@@ -40,6 +40,7 @@ from backend.services.intelligence_observability import IntelligenceObservabilit
 from backend.services.mismatch_detector import AnswerKnowledgeMismatchDetector
 from backend.services.external_research import ExternalResearchAgent
 from backend.services import source_registry
+from backend.services.response_routing import classify_response_route
 
 
 class ConversationOrchestrator:
@@ -167,38 +168,29 @@ class ConversationOrchestrator:
             search_query, hits, history, relevant_memories, grounded_only=bool(document_id)
         )
         local_confidence = float((local_meta or {}).get('confidence', 0.0) or 0.0)
-        research_terms = (
-            'بحث', 'ابحث', 'دراسة', 'دراسات', 'مصادر', 'مراجع', 'استشهاد', 'حديث', 'حاليا',
-            'الآن', 'اخر', 'آخر', '2026', '2025', 'latest', 'current', 'research', 'studies',
-            'sources', 'citations', 'references', 'compare recent'
+        provider_status = service.provider.status() if hasattr(service.provider, 'status') else {}
+        provider_available = (
+            getattr(service.provider, 'name', 'echo') != 'echo'
+            and bool((provider_status or {}).get('configured', True))
         )
-        explicit_research = any(term in original_message.lower() for term in research_terms)
-        deep_request = (
-            understanding.complexity_score >= 0.62
-            or understanding.task_type in {'COMPARISON', 'PROJECT_QUESTION', 'VERIFICATION'}
-            or explicit_research
+        route = classify_response_route(
+            understanding,
+            local_confidence,
+            original_message,
+            document_id=document_id,
+            provider_available=provider_available,
         )
-        local_sufficient = local_confidence >= 0.78 and not deep_request
-
-        if document_id:
-            # Selected-document mode is always strict and never calls Gemini or external connectors.
+        if route['mode'] in {'document_local', 'local_simple', 'local_knowledge', 'local_degraded'}:
             answer, meta = local_answer, local_meta
+            meta = dict(meta or {})
+            meta['routing'] = route['mode']
+            meta['routing_reason'] = route['reason']
             provider = 'LocalKnowledgeEngine'
-            status = 'ok' if local_confidence >= 0.35 else 'degraded'
-        elif not understanding.requires_retrieval:
-            # Greetings, thanks, identity and other simple conversational turns stay local.
-            answer, meta = local_answer, local_meta
-            provider = 'LocalKnowledgeEngine'
-            status = 'ok'
-        elif local_sufficient:
-            # Simple facts already present in curated local knowledge are answered locally.
-            answer, meta = local_answer, local_meta
-            provider = 'LocalKnowledgeEngine'
-            status = 'ok'
+            status = 'ok' if route['mode'] != 'local_degraded' else 'degraded'
         else:
             # Sequential escalation: local retrieval first, Gemini second.
             # External connectors are considered only for research/current-source requests.
-            should_plan_external = explicit_research or understanding.complexity_score >= 0.78
+            should_plan_external = bool(route.get('use_external'))
             external_context = ''
             if should_plan_external:
                 research_plan = service.research_director.plan(
