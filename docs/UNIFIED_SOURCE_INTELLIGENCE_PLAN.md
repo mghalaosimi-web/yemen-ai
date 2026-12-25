@@ -138,6 +138,21 @@ flowchart TD
     N --> O["Feedback, audit and evaluation signals"]
 ```
 
+### 5.2.1 Gemini-primary orchestration contract
+
+Gemini is the primary reasoning model and research director. The research helper is an execution agent, not an independent planner.
+
+1. The conversation orchestrator sends a bounded planning request to the configured Gemini primary endpoint when the query requires retrieval and is not constrained to a selected document.
+2. Gemini returns a structured plan containing whether external research is needed, the selected connector IDs, a refined query, a short rationale, and a maximum result count.
+3. The backend validates the plan against an allowlist. Unknown connectors, excess result counts, and invalid output are rejected or bounded.
+4. The Research Agent executes only the approved connector list. It does not autonomously fan out to all connectors.
+5. The source registry persists discovered source identities and evidence snippets. Discovery records remain `unverified`; search presence is not source verification.
+6. Gemini receives the normalized evidence and produces the user-facing answer. The claim/evidence validator then checks the answer.
+7. If the Gemini primary endpoint is unavailable or its plan is invalid, external discovery fails closed. The system may use the existing local reasoning fallback for a degraded response, but must not pretend that Gemini conducted research.
+8. Selected-document mode is strict: no external research plan is requested or executed.
+
+The Gemini OpenAI-compatible endpoint currently uses the existing `AI_API_BASE_URL`, `AI_MODEL`, and `AI_API_KEY` server-side settings. For the Google AI Studio OpenAI-compatible endpoint, the base URL must point to `https://generativelanguage.googleapis.com/v1beta/openai/`. The key must remain in Render environment secrets and must never be committed or returned by status endpoints.
+
 ### 5.2 Logical components
 
 | Component | Responsibility |
