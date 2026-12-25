@@ -116,7 +116,7 @@ def register(payload:Register,response:Response,request:Request):
     except sqlite3.IntegrityError:
         raise HTTPException(409,'اسم المستخدم مستخدم بالفعل')
     guest_id=request.cookies.get('yemen_ai_guest','')
-    if guest_id and len(guest_id)<=64:
+    if len(guest_id)==32 and all(ch in '0123456789abcdef' for ch in guest_id):
         old_prefix=f"guest_{guest_id}:"
         with connect() as c:
             for table in ('conversations','memories','answer_feedback'):
@@ -319,7 +319,7 @@ def chat(payload:Chat,request:Request,response:Response,claims=Depends(get_optio
         quota_key=f'user:{owner}:ip:{ip}'
     else:
         guest_id=request.cookies.get('yemen_ai_guest','')
-        if not guest_id or len(guest_id)>64:
+        if len(guest_id)!=32 or not all(ch in '0123456789abcdef' for ch in guest_id):
             guest_id=uuid.uuid4().hex
             response.set_cookie('yemen_ai_guest',guest_id,httponly=True,samesite='lax',secure=COOKIE_SECURE,max_age=60*60*24*30)
         owner='guest_'+guest_id; role='user'; daily_limit=8; quota_key=f'guest:ip:{ip}'
@@ -350,7 +350,7 @@ def _conversation_owner(request:Request,claims):
     if claims:
         return str(claims['sub']),str(claims['role'])
     guest_id=request.cookies.get('yemen_ai_guest','')
-    if not guest_id or len(guest_id)>64:
+    if len(guest_id)!=32 or not all(ch in '0123456789abcdef' for ch in guest_id):
         raise HTTPException(401,'لا توجد جلسة زائر صالحة.')
     return 'guest_'+guest_id,'guest'
 
@@ -367,11 +367,11 @@ def list_conversations(request:Request,claims=Depends(get_optional_claims)):
              WHERE first_message.session_id=conversations.session_id AND first_message.role='user'
              ORDER BY id ASC LIMIT 1) AS title
             FROM conversations
-            WHERE session_id LIKE ?
+            WHERE substr(session_id,1,?) = ?
             GROUP BY session_id
             ORDER BY latest_id DESC
             LIMIT 60
-        """,(prefix+'%',)).fetchall()
+        """,(len(prefix),prefix)).fetchall()
     items=[]
     for row in rows:
         full_id=row['session_id']
