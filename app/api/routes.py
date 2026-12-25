@@ -378,7 +378,7 @@ def list_conversations(request:Request,claims=Depends(get_optional_claims)):
         if not full_id.startswith(prefix):
             continue
         title=(row['title'] or 'محادثة جديدة').strip()
-        title=title.split('\\n\\n',1)[-1] if title.startswith('[تفضيلات المستخدم:') else title
+        title=title.split('\n\n',1)[-1] if title.startswith('[تفضيلات المستخدم:') else title
         items.append({'id':full_id[len(prefix):],'title':title[:76] or 'محادثة جديدة','updated_at':row['updated_at'],'message_count':row['message_count']})
     return {'conversations':items}
 
