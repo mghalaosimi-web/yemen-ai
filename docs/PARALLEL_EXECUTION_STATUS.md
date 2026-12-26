@@ -80,3 +80,17 @@ Health: https://yemen-ai-platform.onrender.com/api/health
 - PR #47 adds bounded threadpool document ingestion, MIME checks, and worker-thread tests; CI is pending/in progress.
 - PR #45 documentation CI was successful before this appended update and will rerun for the updated commit.
 - PR #43, #42 are merged; #44, #46, #47 remain open. No final closure claim is made.
+
+
+## Execution update — 2026-12-26 20:45 UTC
+
+- PR #47 merged as 1e968d927a18a8e7d94207e7bcf51ed0d689a281. Render deploy dep-dco2dvh5efls73ec8vbg reached Live. Health returned status=ok, version=10.2.0, build_id=build_v10_2_1798317864 at 20:44:39Z.
+- PR #48 merged as cb646f9a53fb4b922c3c6380bd40c608b7b4def1. Its full CI passed, including the new Playwright test and Docker build.
+- PR #44 had already merged and deployed; its full CI passed.
+- PR #46 current head 39af2dfd: compile, Ruff, security lint, pytest and Playwright passed; Docker build in progress. It combines the data-analysis and tool-registry work and supersedes PRs #35 and #41 after merge.
+- PR #49: exact-subject private-memory isolation; pytest and Playwright passed; Docker build in progress.
+- PR #50: Office export RTL and artifact tests; pytest and Playwright passed; Docker build in progress.
+- PR #51: session-scoped feedback corrections; CI running.
+- Recent Render metrics showed low observed CPU samples and roughly 65–75 MB memory across recent instances, but the sample is sparse and is not a load test. HTTP latency/request series were empty in that query.
+- PR #45 documentation update itself previously passed full CI; this new documentation commit will be revalidated.
+- No final engineering closure is claimed.
