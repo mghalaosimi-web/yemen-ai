@@ -3,6 +3,7 @@ import json, csv, re
 from .chunker import chunk_text
 
 TEXT_EXTENSIONS = {".txt", ".md", ".csv", ".json", ".py", ".html", ".htm", ".pdf", ".docx", ".pptx", ".xlsx"}
+IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff"}
 
 
 def _clean(text: str) -> str:
@@ -26,10 +27,36 @@ def _ocr_pdf_page(page, page_number: int):
         return "", False
 
 
+def _ocr_image_file(path: Path):
+    """OCR one bounded image into page-aware Arabic/English document text."""
+    try:
+        import pytesseract
+        from PIL import Image
+
+        with Image.open(path) as image:
+            image.verify()
+        with Image.open(path) as image:
+            if image.width * image.height > 20_000_000:
+                raise ValueError("Image exceeds the 20 megapixel OCR limit")
+            text = pytesseract.image_to_string(
+                image.convert("RGB"), lang="ara+eng", timeout=20
+            )
+        text = _clean(text)
+        if not text:
+            raise ValueError("OCR did not detect readable text in the image")
+        return [(1, text, {"ocr": True, "language": "ara+eng"})]
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise ValueError(f"Could not OCR image: {exc}") from exc
+
+
 def read_document_pages(path: str):
     p = Path(path); suffix = p.suffix.lower()
-    if suffix not in TEXT_EXTENSIONS:
+    if suffix not in TEXT_EXTENSIONS | IMAGE_EXTENSIONS:
         raise ValueError(f"Unsupported ingestion type: {suffix}")
+    if suffix in IMAGE_EXTENSIONS:
+        return _ocr_image_file(p)
 
     if suffix == '.pdf':
         # PyMuPDF is preferred because it gives stable page-level extraction and rendering.
@@ -165,5 +192,7 @@ def ingest_file(path, store, metadata_base=None):
                   'chunk':global_chunk,'page_chunk':chunk_index,'ocr':bool(extra.get('ocr',False))}
             if extra.get('sheet'):
                 meta['sheet'] = str(extra['sheet'])
+            if extra.get('language'):
+                meta['language'] = str(extra['language'])
             results.append(store.add(chunk,meta)); global_chunk+=1
     return results
