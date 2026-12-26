@@ -16,11 +16,11 @@ def make_client():
 
 
 def test_csv_upload_analysis_reports_statistics_and_missing_values():
-    with make_client() as client:
-        response = client.post(
-            "/api/tools/analyze-file",
-            files={"file": ("sample.csv", b"name,value\nA,1\nB,\nC,3\n", "text/csv")},
-        )
+    client = make_client()
+    response = client.post(
+        "/api/tools/analyze-file",
+        files={"file": ("sample.csv", b"name,value\nA,1\nB,\nC,3\n", "text/csv")},
+    )
     assert response.status_code == 200
     result = response.json()
     assert result["rows"] == 3
@@ -37,56 +37,56 @@ def test_xlsx_upload_analysis_reads_workbook():
     sheet.append(["B", 9])
     payload = BytesIO()
     workbook.save(payload)
-    with make_client() as client:
-        response = client.post(
-            "/api/tools/analyze-file",
-            files={"file": ("sample.xlsx", payload.getvalue(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
-        )
+    client = make_client()
+    response = client.post(
+        "/api/tools/analyze-file",
+        files={"file": ("sample.xlsx", payload.getvalue(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+    )
     assert response.status_code == 200
     assert response.json()["rows"] == 2
     assert response.json()["numeric_summary"]["amount"]["mean"] == 7.0
 
 
 def test_csv_upload_can_generate_interactive_chart():
-    with make_client() as client:
-        response = client.post(
-            "/api/tools/chart-file",
-            data={"x": "category", "y": "amount", "kind": "line"},
-            files={"file": ("sample.csv", b"category,amount\nA,2\nB,4\n", "text/csv")},
-        )
+    client = make_client()
+    response = client.post(
+        "/api/tools/chart-file",
+        data={"x": "category", "y": "amount", "kind": "line"},
+        files={"file": ("sample.csv", b"category,amount\nA,2\nB,4\n", "text/csv")},
+    )
     assert response.status_code == 200
     assert response.json()["chart"]["data"]
     assert response.json()["chart"]["layout"]
 
 
 def test_table_upload_rejects_unsupported_extension():
-    with make_client() as client:
-        response = client.post(
-            "/api/tools/analyze-file",
-            files={"file": ("payload.exe", b"not a table", "application/octet-stream")},
-        )
+    client = make_client()
+    response = client.post(
+        "/api/tools/analyze-file",
+        files={"file": ("payload.exe", b"not a table", "application/octet-stream")},
+    )
     assert response.status_code == 415
 
 
 def test_table_upload_rejects_more_than_fifty_columns():
     header = ",".join(f"c{i}" for i in range(51))
     row = ",".join("1" for _ in range(51))
-    with make_client() as client:
-        response = client.post(
-            "/api/tools/analyze-file",
-            files={"file": ("wide.csv", f"{header}\n{row}\n".encode(), "text/csv")},
-        )
+    client = make_client()
+    response = client.post(
+        "/api/tools/analyze-file",
+        files={"file": ("wide.csv", f"{header}\n{row}\n".encode(), "text/csv")},
+    )
     assert response.status_code == 422
     assert "Maximum columns" in response.json()["detail"]
 
 
 def test_table_upload_reports_real_row_truncation():
     rows = "name,value\n" + "".join(f"item{i},{i}\n" for i in range(10001))
-    with make_client() as client:
-        response = client.post(
-            "/api/tools/analyze-file",
-            files={"file": ("large.csv", rows.encode(), "text/csv")},
-        )
+    client = make_client()
+    response = client.post(
+        "/api/tools/analyze-file",
+        files={"file": ("large.csv", rows.encode(), "text/csv")},
+    )
     assert response.status_code == 200
     result = response.json()
     assert result["rows"] == 10000
@@ -94,14 +94,14 @@ def test_table_upload_reports_real_row_truncation():
 
 
 def test_ocr_rejects_unsupported_media_type_and_corrupt_image():
-    with make_client() as client:
-        unsupported = client.post(
-            "/api/tools/ocr",
-            files={"file": ("payload.pdf", b"pdf", "application/pdf")},
-        )
-        corrupt = client.post(
-            "/api/tools/ocr",
-            files={"file": ("broken.png", b"not an image", "image/png")},
-        )
+    client = make_client()
+    unsupported = client.post(
+        "/api/tools/ocr",
+        files={"file": ("payload.pdf", b"pdf", "application/pdf")},
+    )
+    corrupt = client.post(
+        "/api/tools/ocr",
+        files={"file": ("broken.png", b"not an image", "image/png")},
+    )
     assert unsupported.status_code == 415
     assert corrupt.status_code == 422
