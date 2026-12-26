@@ -684,7 +684,7 @@
       return `<span class="msg-text-line" dir="auto">${line}</span>`;
     });
     let out = lines.join('<br>');
-    blocks.forEach((b, i) => { out = out.replace(`@@CODEBLOCK_${i}@@`, b); });
+    blocks.forEach((b, i) => { out = out.replace(`@@CODEBLOCK_${i}@@`, b); out = out.replace(`@@TABLEBLOCK_${i}@@`, b); });
     return out;
   }
 
