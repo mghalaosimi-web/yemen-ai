@@ -187,3 +187,131 @@ img, svg { max-inline-size: 100%; }
   .doc-viewer-toolbar { align-items: flex-start; }
   .doc-viewer-controls { justify-content: flex-end; }
 }
+
+/* Student mobile navigation: persistent access to study essentials and tools. */
+@media (max-width: 1023px) {
+  .student-bottom-nav {
+    min-height: calc(68px + env(safe-area-inset-bottom));
+    justify-content: stretch;
+    gap: 2px;
+    padding: 5px 8px calc(5px + env(safe-area-inset-bottom));
+    box-shadow: 0 -8px 24px rgb(15 23 42 / 8%);
+  }
+
+  .student-bottom-nav a,
+  .student-bottom-nav button {
+    position: relative;
+    align-content: center;
+    justify-content: center;
+    min-height: 54px;
+    border-radius: 12px;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.25;
+    gap: 4px;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .student-bottom-nav a b,
+  .student-bottom-nav button b {
+    display: block;
+    font-size: 19px;
+    line-height: 1;
+    font-weight: 700;
+  }
+
+  .student-bottom-nav a span,
+  .student-bottom-nav button span {
+    display: block;
+    white-space: nowrap;
+  }
+
+  .student-bottom-nav a[aria-current="page"] {
+    color: var(--primary, #1e3a8a);
+    background: color-mix(in srgb, var(--primary, #1e3a8a) 9%, transparent);
+  }
+
+  .student-bottom-nav a:focus-visible,
+  .student-bottom-nav button:focus-visible,
+  .student-more-drawer a:focus-visible,
+  .student-drawer-upload:focus-visible {
+    outline: 3px solid var(--accent, #e5850a);
+    outline-offset: 2px;
+  }
+
+  .student-more-drawer {
+    width: min(100% - 24px, 440px);
+    max-width: 440px;
+    margin: auto 12px 12px;
+    padding: 16px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 20px;
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .student-more-drawer::backdrop {
+    background: rgb(15 23 42 / 48%);
+    backdrop-filter: blur(3px);
+  }
+
+  .student-more-drawer .mobile-nav-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .student-more-drawer .mobile-nav-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding-top: 12px;
+  }
+
+  .student-more-drawer .mobile-nav-list a,
+  .student-drawer-upload {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    background: var(--bg-surface, var(--bg-elevated));
+    color: var(--text-primary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.5;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .student-drawer-upload {
+    grid-column: 1 / -1;
+    justify-content: center;
+    border-color: color-mix(in srgb, var(--primary, #1e3a8a) 28%, var(--border-subtle));
+    color: var(--primary, #1e3a8a);
+  }
+}
+
+@media (max-width: 360px) {
+  .student-bottom-nav {
+    padding-inline: 4px;
+    gap: 0;
+  }
+
+  .student-bottom-nav a,
+  .student-bottom-nav button {
+    font-size: 9px;
+  }
+
+  .student-more-drawer .mobile-nav-list {
+    grid-template-columns: 1fr;
+  }
+}
+
