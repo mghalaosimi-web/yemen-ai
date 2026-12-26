@@ -199,6 +199,72 @@ def analyze_records(records: list[dict[str, Any]]) -> dict[str, Any]:
             ],
         }
 
+    grouped_summary: dict[str, Any] = {}
+    if not numeric.empty:
+        for column in categorical.columns:
+            grouped = frame.groupby(column, dropna=False, sort=False)
+            group_rows = []
+            for group_value, subset in grouped:
+                if len(group_rows) >= 20:
+                    break
+                numeric_values: dict[str, Any] = {}
+                for numeric_column in numeric.columns:
+                    values = subset[numeric_column].dropna()
+                    numeric_values[str(numeric_column)] = {
+                        "count": int(values.count()),
+                        "mean": float(values.mean()) if not values.empty else None,
+                        "median": float(values.median()) if not values.empty else None,
+                    }
+                group_rows.append({
+                    "group": None if pd.isna(group_value) else str(group_value),
+                    "rows": int(len(subset)),
+                    "numeric": numeric_values,
+                })
+            grouped_summary[str(column)] = {
+                "groups": group_rows,
+                "truncated": int(grouped.ngroups) > 20,
+            }
+
+    time_trends: dict[str, Any] = {}
+    for date_column in frame.columns:
+        if date_column in numeric.columns:
+            continue
+        raw_dates = frame[date_column]
+        if pd.api.types.is_datetime64_any_dtype(raw_dates):
+            parsed_dates = pd.to_datetime(raw_dates, errors="coerce", utc=True)
+        else:
+            date_strings = raw_dates.astype(str)
+            if not date_strings.str.contains(r"[-/:T]", regex=True).any():
+                continue
+            parsed_dates = pd.to_datetime(raw_dates, errors="coerce", utc=True)
+        valid_dates = parsed_dates.notna()
+        if int(valid_dates.sum()) < 3 or float(valid_dates.mean()) < 0.8:
+            continue
+        for numeric_column in numeric.columns:
+            points = pd.DataFrame({
+                "date": parsed_dates,
+                "value": numeric[numeric_column],
+            }).dropna().sort_values("date")
+            series = points.groupby("date")["value"].mean().sort_index()
+            if len(series) < 3:
+                continue
+            first_value = float(series.iloc[0])
+            last_value = float(series.iloc[-1])
+            direction = (
+                "increasing" if last_value > first_value
+                else "decreasing" if last_value < first_value
+                else "stable"
+            )
+            time_trends[f"{date_column}:{numeric_column}"] = {
+                "date_column": str(date_column),
+                "value_column": str(numeric_column),
+                "points": int(len(series)),
+                "method": "first_vs_last_mean",
+                "direction": direction,
+                "start_value": first_value,
+                "end_value": last_value,
+            }
+
     correlation = (
         json.loads(numeric.corr().to_json())
         if len(numeric.columns) > 1
@@ -215,6 +281,8 @@ def analyze_records(records: list[dict[str, Any]]) -> dict[str, Any]:
         "duplicate_rows": int(frame.duplicated().sum()),
         "outlier_summary": outlier_summary,
         "categorical_summary": categorical_summary,
+        "grouped_summary": grouped_summary,
+        "time_trends": time_trends,
         "correlation": correlation,
         "sample": json.loads(frame.head(10).to_json(orient="records", date_format="iso")),
     }
