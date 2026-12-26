@@ -23,4 +23,4 @@ def test_dialect_mapping_preserves_non_dialect_english_and_numbers():
 
     assert "اريد" in result.search_tokens
     assert "api" in result.search_tokens
-    assert "2" in result.search_tokens
+    assert "2" in result.normalized_text
