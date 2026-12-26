@@ -142,29 +142,53 @@ class AutomaticToolRouter:
             # execute this capability; never pretend that analysis took place.
             return None
 
-        lines = [
-            "حللتُ الجدول المرفق محلياً باستخدام أداة تحليل البيانات.",
-            f"- عدد الصفوف: {result['rows']}.",
-            f"- عدد الأعمدة: {len(result['columns'])}.",
-            f"- أسماء الأعمدة: {', '.join(result['columns'])}.",
-        ]
+        is_arabic = bool(re.search(r"[\\u0600-\\u06ff]", original))
         numeric = result.get("numeric_summary") or {}
-        if numeric:
-            lines.append("\n**ملخص الأعمدة الرقمية**")
-            for column, stats in numeric.items():
-                lines.append(
-                    f"- **{column}:** المتوسط {_format_number(stats.get('mean'))}، "
-                    f"الأدنى {_format_number(stats.get('min'))}، "
-                    f"الأعلى {_format_number(stats.get('max'))}."
-                )
-        else:
-            lines.append("- لم يتضمن الجدول أعمدة رقمية قابلة للتلخيص الإحصائي.")
         missing = {key: value for key, value in result.get("missing_values", {}).items() if value}
-        if missing:
-            lines.append("\n**القيم المفقودة**")
-            lines.extend(f"- {column}: {count}." for column, count in missing.items())
+        if is_arabic:
+            lines = [
+                "حللتُ الجدول المرفق محلياً باستخدام أداة تحليل البيانات.",
+                f"- عدد الصفوف: {result['rows']}.",
+                f"- عدد الأعمدة: {len(result['columns'])}.",
+                f"- أسماء الأعمدة: {', '.join(result['columns'])}.",
+            ]
+            if numeric:
+                lines.append("\\n**ملخص الأعمدة الرقمية**")
+                for column, stats in numeric.items():
+                    lines.append(
+                        f"- **{column}:** المتوسط {_format_number(stats.get('mean'))}، "
+                        f"الأدنى {_format_number(stats.get('min'))}، "
+                        f"الأعلى {_format_number(stats.get('max'))}."
+                    )
+            else:
+                lines.append("- لم يتضمن الجدول أعمدة رقمية قابلة للتلخيص الإحصائي.")
+            if missing:
+                lines.append("\\n**القيم المفقودة**")
+                lines.extend(f"- {column}: {count}." for column, count in missing.items())
+            else:
+                lines.append("- لا توجد قيم مفقودة في الجدول.")
         else:
-            lines.append("- لا توجد قيم مفقودة في الجدول.")
+            lines = [
+                "Analyzed the supplied table locally using the deterministic data-analysis tool.",
+                f"- Rows: {result['rows']}.",
+                f"- Columns: {len(result['columns'])}.",
+                f"- Column names: {', '.join(result['columns'])}.",
+            ]
+            if numeric:
+                lines.append("\\n**Numeric column summary**")
+                for column, stats in numeric.items():
+                    lines.append(
+                        f"- **{column}:** mean {_format_number(stats.get('mean'))}, "
+                        f"minimum {_format_number(stats.get('min'))}, "
+                        f"maximum {_format_number(stats.get('max'))}."
+                    )
+            else:
+                lines.append("- No numeric columns were available for statistical summary.")
+            if missing:
+                lines.append("\\n**Missing values**")
+                lines.extend(f"- {column}: {count}." for column, count in missing.items())
+            else:
+                lines.append("- No missing values were found.")
 
         answer = "\n".join(lines)
         evidence = json.dumps(
