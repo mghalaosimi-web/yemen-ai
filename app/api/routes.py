@@ -477,12 +477,11 @@ def chat(payload:Chat,request:Request,response:Response,claims=Depends(get_optio
 def chat_feedback(payload:ChatFeedback,claims=Depends(get_claims)):
     sid=f"{claims['sub']}:{payload.session_id}"
     fid=add_answer_feedback(sid,payload.message,payload.answer,payload.rating,payload.notes.strip())
-    # Explicit correction notes are preserved as local knowledge only when the user gives a poor
-    # rating and actually supplies a correction. This avoids blindly learning every preference.
+    # Keep corrections inside this authenticated user's conversation. Global RAG/knowledge
+    # writes would allow one account's private feedback to influence every other account.
     learned=False
     if payload.rating<=2 and len(payload.notes.strip())>=12:
-        kid=add_knowledge('تصحيح محادثة: '+payload.message[:120],payload.notes.strip(),'user_correction')
-        ai_service.intelligence.rag.store.add(payload.notes.strip(),{'source':'user_correction','knowledge_id':kid,'title':'تصحيح محادثة','training_artifact':'feedback_correction'})
+        save_memory(sid, "user_correction", payload.notes.strip(), 0.75)
         learned=True
     add_activity(claims['role'],'chat_feedback',f'rating={payload.rating}')
     return {'id':fid,'saved':True,'learned_correction':learned}
