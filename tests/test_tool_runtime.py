@@ -37,6 +37,13 @@ class ToolRuntimeTests(unittest.TestCase):
         self.assertIn("requirements", item)
         self.assertIn(item["status"], {"available", "installed_not_exposed", "not_installed"})
 
+    def test_catalog_documents_automatic_chat_tool_routing(self):
+        result = tool_runtime.catalog()
+        routing = result["automatic_chat_routing"]
+        self.assertTrue(routing["enabled"])
+        self.assertIn("tabular_analysis", routing["tools"])
+        self.assertFalse(routing["manual_tool_selection_required"])
+
     def test_ocr_rejects_unsupported_language_before_engine_call(self):
         with self.assertRaises(ValueError):
             tool_runtime.recognize_image(b"not-an-image", "fra")
