@@ -119,6 +119,14 @@ def catalog() -> dict[str, Any]:
         "data": "CSV/XLSX analysis is bounded to 8 MB, 10,000 rows and 50 columns.",
         "security": "No arbitrary Python or Shell execution is exposed to chat users.",
     }
+    result["automatic_chat_routing"] = {
+        "enabled": True,
+        "tools": ["tabular_analysis"],
+        "trigger": "Explicit analysis request plus a recognizable Markdown table or fenced CSV/TSV block in the message.",
+        "mode": "local_deterministic",
+        "manual_tool_selection_required": False,
+        "limitations": "Only inline tables are auto-routed. Uploaded files continue through their dedicated authenticated document/tool endpoints.",
+    }
     return result
 
 
