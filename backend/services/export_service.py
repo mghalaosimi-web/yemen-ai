@@ -137,11 +137,10 @@ def generate_export_bytes(fmt: str, title: str, content: str) -> Tuple[bytes, st
             shaped = _shape_ar(text)
             for segment in simpleSplit(shaped, font_name, font_size, max_width):
                 if y < 55:
-                    pdf.showPage()
-                    page_number += 1
-                    y = height - 48
                     pdf.setFont(body_font, 9)
                     pdf.drawCentredString(width / 2, 25, str(page_number))
+                    pdf.showPage()
+                    page_number += 1
                     y = height - 48
                 pdf.setFont(font_name, font_size)
                 pdf.drawRightString(right_margin, y, segment)
