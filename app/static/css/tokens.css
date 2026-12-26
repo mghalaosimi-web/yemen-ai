@@ -20,8 +20,8 @@
 
   /* Text */
   --text-primary: #0F2958;
-  --text-secondary: #64748B;
-  --text-muted: #94A3B8;
+  --text-secondary: #52637A;
+  --text-muted: #52637A;
 
   /* Brand & Accents */
   --accent-primary: #1E3A8A;
@@ -131,7 +131,7 @@
   /* Text */
   --text-primary: #F8FAFC;
   --text-secondary: #AAB7C8;
-  --text-muted: #64748B;
+  --text-muted: #AAB7C8;
 
   /* Brand & Accents */
   --accent-primary: #D4AF37;
