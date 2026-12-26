@@ -676,7 +676,7 @@
     s = s.replace(/`([^`]+)`/g, '<bdi dir="ltr"><code class="msg-inline-code">$1</code></bdi>');
     s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
     const lines = s.split('\n').map((line) => {
-      if (/^@@CODEBLOCK_\d+@@$/.test(line)) return line;
+      if (/^@@(?:CODE|TABLE)BLOCK_\d+@@$/.test(line)) return line;
       if (/^###\s+/.test(line)) return `<h4 class="msg-heading" dir="auto">${line.replace(/^###\s+/, '')}</h4>`;
       if (/^##\s+/.test(line)) return `<h3 class="msg-heading" dir="auto">${line.replace(/^##\s+/, '')}</h3>`;
       if (/^#\s+/.test(line)) return `<h3 class="msg-heading" dir="auto">${line.replace(/^#\s+/, '')}</h3>`;
