@@ -4,7 +4,7 @@ ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 # System tools required by OCR, graph rendering and audio metadata/decoding.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    tesseract-ocr tesseract-ocr-ara tesseract-ocr-eng \
+    tesseract-ocr tesseract-ocr-ara tesseract-ocr-eng fonts-dejavu-core \
     graphviz ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
