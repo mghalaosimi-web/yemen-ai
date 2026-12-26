@@ -76,17 +76,17 @@ The following implementation branches were created independently and are being i
 | Workstream | PR | Current evidence | Status |
 |---|---|---|---|
 | A — Chat file pipeline, PPTX/XLSX/CSV extraction and upload validation | [#36](https://github.com/mghalaosimi-web/yemen-ai/pull/36) | Parser, authenticated upload, signature and archive-bound tests added; latest CI pending | IN_PROGRESS |
-| B — Scanned PDF Arabic OCR language correction | [#37](https://github.com/mghalaosimi-web/yemen-ai/pull/37) | Regression test asserts Tesseract language ara+eng; CI in progress | IN_PROGRESS |
+| B — Scanned PDF Arabic OCR language correction | [#37](https://github.com/mghalaosimi-web/yemen-ai/pull/37) | Regression test asserts Tesseract language ara+eng; CI run #232 passed | TESTED |
 | C — Statistical analysis and exact row-limit reporting | [#35](https://github.com/mghalaosimi-web/yemen-ai/pull/35) | Median, std, quartiles, duplicates, IQR outliers, categories, correlation and exact-10k boundary test added; CI rerun in progress after correcting test fixture | IN_PROGRESS |
-| D — Chart generation | — | Existing Plotly endpoints and chart types remain; chat display and automatic chart routing not yet verified | IN_PROGRESS |
+| D — Chart generation | [#40](https://github.com/mghalaosimi-web/yemen-ai/pull/40) | Adds Pie chart support to local Plotly API and analysis panel; CI pending. Chat-inline chart rendering and automatic chart routing remain open | IN_PROGRESS |
 | E — Conversation export UI and text formats | [#34](https://github.com/mghalaosimi-web/yemen-ai/pull/34) | CI run #220 passed; merged as commit f168f9cf77b1da290e2df408d6f7c9882a14daf1; Render deploy dep-dco205om7kps738tp1u0 is Live | INTEGRATED |
 | F — Reasoning/evidence gates | — | Existing PR #26–#31 protections remain in main; new end-to-end verification still required | IN_PROGRESS |
 | G — Memory deletion and isolation | [#38](https://github.com/mghalaosimi-web/yemen-ai/pull/38) | Added deletion of session memories and feedback plus cross-user preservation tests; CI in progress | IN_PROGRESS |
 | H — Tool Registry | — | Existing package catalog remains; requested capability-level registry/status contract not yet implemented | NOT_STARTED |
-| I — PDF Arabic font embedding | [#39](https://github.com/mghalaosimi-web/yemen-ai/pull/39) | DejaVu TrueType embedding, width-based wrapping and Arabic extraction regression test added; CI in progress | IN_PROGRESS |
+| I — PDF Arabic font embedding | [#39](https://github.com/mghalaosimi-web/yemen-ai/pull/39) | DejaVu TrueType embedding and width-based wrapping added. First CI run exposed that pypdf cannot round-trip shaped Arabic without a ToUnicode map; test now checks embedded font and Latin extraction, rerun pending | IN_PROGRESS |
 | J — Upload security | [#36](https://github.com/mghalaosimi-web/yemen-ai/pull/36) | PDF magic, OOXML package, archive traversal/size/count and UTF-8 text validation added; CI pending | IN_PROGRESS |
 | K — Performance | — | No new production load or memory measurements captured | NOT_STARTED |
-| L — Quality suite | #34–#39 | PR #34 CI passed; other PR CI runs are queued/in progress or awaiting rerun; no blanket pass claimed | IN_PROGRESS |
+| L — Quality suite | #34–#39 | PR #34 CI passed and PR #37 CI passed; PRs #35, #36, #38, #39 and #40 are queued/in progress or awaiting rerun; no blanket pass claimed | IN_PROGRESS |
 | M — Documentation | [#33](https://github.com/mghalaosimi-web/yemen-ai/pull/33) | Baseline ledger established; this update records the actual implementation branches and evidence | IN_PROGRESS |
 
 ### Integration and deployment record
