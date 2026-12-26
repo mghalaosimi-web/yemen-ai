@@ -639,20 +639,21 @@
     const blocks = [];
     let s = String(raw || '').replace(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
       const idx = blocks.length;
-      blocks.push(`<div class="msg-code-wrap"><div class="msg-code-bar"><span>${esc(lang || 'code')}</span><button type="button" class="msg-copy-btn" data-copy-code>${esc(t('نسخ', 'Copy'))}</button></div><pre class="msg-code"><code>${esc(code.trim())}</code></pre></div>`);
+      blocks.push(`<div class="msg-code-wrap"><div class="msg-code-bar"><span>${esc(lang || 'code')}</span><button type="button" class="msg-copy-btn" data-copy-code>${esc(t('نسخ', 'Copy'))}</button></div><pre class="msg-code" dir="ltr"><code>${esc(code.trim())}</code></pre></div>`);
       return `@@CODEBLOCK_${idx}@@`;
     });
     s = esc(s);
-    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a class="msg-link" href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-    s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a class="msg-link" href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
-    s = s.replace(/`([^`]+)`/g, '<code class="msg-inline-code">$1</code>');
+    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a class="msg-link" dir="auto" href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a class="msg-link" dir="ltr" href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
+    s = s.replace(/`([^`]+)`/g, '<bdi dir="ltr"><code class="msg-inline-code">$1</code></bdi>');
     s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
     const lines = s.split('\n').map((line) => {
-      if (/^###\s+/.test(line)) return `<h4 class="msg-heading">${line.replace(/^###\s+/, '')}</h4>`;
-      if (/^##\s+/.test(line)) return `<h3 class="msg-heading">${line.replace(/^##\s+/, '')}</h3>`;
-      if (/^#\s+/.test(line)) return `<h3 class="msg-heading">${line.replace(/^#\s+/, '')}</h3>`;
-      if (/^[-*]\s+/.test(line)) return `<div class="msg-list-item">• ${line.replace(/^[-*]\s+/, '')}</div>`;
-      return line;
+      if (/^@@CODEBLOCK_\d+@@$/.test(line)) return line;
+      if (/^###\s+/.test(line)) return `<h4 class="msg-heading" dir="auto">${line.replace(/^###\s+/, '')}</h4>`;
+      if (/^##\s+/.test(line)) return `<h3 class="msg-heading" dir="auto">${line.replace(/^##\s+/, '')}</h3>`;
+      if (/^#\s+/.test(line)) return `<h3 class="msg-heading" dir="auto">${line.replace(/^#\s+/, '')}</h3>`;
+      if (/^[-*]\s+/.test(line)) return `<div class="msg-list-item" dir="auto">• ${line.replace(/^[-*]\s+/, '')}</div>`;
+      return `<span class="msg-text-line" dir="auto">${line}</span>`;
     });
     let out = lines.join('<br>');
     blocks.forEach((b, i) => { out = out.replace(`@@CODEBLOCK_${i}@@`, b); });
@@ -925,7 +926,7 @@
     const drawMsg = (role, content) => {
       if (!messages) return;
       const kind = role === 'user' ? 'user' : 'assistant';
-      messages.insertAdjacentHTML('beforeend', `<article class="message ${kind}"><div class="message-content">${kind === 'assistant' ? formatRichMessage(cleanPrompt(content)) : esc(cleanPrompt(content))}</div>${kind === 'assistant' ? `<div class="msg-actions"><button type="button" class="msg-copy-btn" data-copy-reply>${esc(t('نسخ الرد', 'Copy reply'))}</button></div>` : ''}</article>`);
+      messages.insertAdjacentHTML('beforeend', `<article class="message ${kind}"><div class="message-content" dir="auto">${kind === 'assistant' ? formatRichMessage(cleanPrompt(content)) : esc(cleanPrompt(content))}</div>${kind === 'assistant' ? `<div class="msg-actions"><button type="button" class="msg-copy-btn" data-copy-reply>${esc(t('نسخ الرد', 'Copy reply'))}</button></div>` : ''}</article>`);
     };
     const showEmpty = () => { if (messages) { messages.innerHTML = ''; messages.hidden = true; } if (welcome) welcome.hidden = false; };
     const showConv = (items) => {
@@ -1017,7 +1018,7 @@
           const ext = s.url && /^https?:\/\//i.test(s.url) ? ` <a class="msg-link" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t('فتح المصدر الأصلي', 'Open original source'))}">↗</a>` : '';
           return `<button type="button" class="source-chip-btn citation-chip" data-source-idx="${idx}">${esc(`[${i + 1}] ${s.title || s.source || t('مصدر', 'Source')}${s.page ? ` · ${t('ص', 'p.')} ${s.page}` : ''}`)}</button>${ext}`;
         }).join('')}</div></details>` : '';
-        messages.insertAdjacentHTML('beforeend', `<article class="message assistant"><div class="message-content">${formatRichMessage(d.reply || d.detail || t('لم يصل رد نصي.', 'No text reply.'))}</div>${sources}<div class="msg-actions"><button type="button" class="msg-copy-btn" data-copy-reply>${esc(t('نسخ الرد', 'Copy reply'))}</button></div></article>`);
+        messages.insertAdjacentHTML('beforeend', `<article class="message assistant"><div class="message-content" dir="auto">${formatRichMessage(d.reply || d.detail || t('لم يصل رد نصي.', 'No text reply.'))}</div>${sources}<div class="msg-actions"><button type="button" class="msg-copy-btn" data-copy-reply>${esc(t('نسخ الرد', 'Copy reply'))}</button></div></article>`);
         const curDay = new Date().toISOString().slice(0, 10), key = `yai_usage_${document.body.dataset.authenticated === 'true' ? 'account' : 'guest'}`;
         let u = { day: curDay, count: 0 }; try { u = JSON.parse(localStorage.getItem(key) || '{}'); } catch {}
         if (u.day !== curDay) u = { day: curDay, count: 0 }; u.count = (u.count || 0) + 1; localStorage.setItem(key, JSON.stringify(u));
