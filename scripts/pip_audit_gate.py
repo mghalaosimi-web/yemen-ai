@@ -11,7 +11,6 @@ import json
 import subprocess
 import sys
 from datetime import date, datetime, timezone
-from typing import Any
 
 PILLOW_ADVISORY_IDS = {"GHSA-rr9w-vmjp-9cg9", "CVE-2026-137940"}
 PILLOW_VERSION = "13.0.0"
