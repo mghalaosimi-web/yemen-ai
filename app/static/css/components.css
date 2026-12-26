@@ -1896,3 +1896,11 @@ html[dir="ltr"] .slide-drawer {
   font-size: 11px;
   border-top: 1px solid var(--border-subtle);
 }
+
+
+/* Charts generated from the active CSV/XLSX attachment inside the conversation. */
+.message-chart{margin-block:1rem;padding:.75rem;border:1px solid var(--border,#d7dce5);border-radius:12px;max-width:100%;overflow:hidden;background:var(--surface,#fff)}
+.message-chart-title{margin:0 0 .5rem;font-size:.9rem;font-weight:700;color:var(--text,#172033);overflow-wrap:anywhere}
+.message-chart-plot{width:100%;min-height:320px;max-width:100%;direction:ltr}
+.message-chart-fallback{max-width:100%;overflow-x:auto}
+.message-chart-fallback .msg-table{min-width:260px}
