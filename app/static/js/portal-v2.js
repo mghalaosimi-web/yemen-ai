@@ -643,16 +643,17 @@
       return `@@CODEBLOCK_${idx}@@`;
     });
     s = esc(s);
-    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a class="msg-link" href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a class="msg-link" dir="auto" href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
     s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a class="msg-link" href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
-    s = s.replace(/`([^`]+)`/g, '<code class="msg-inline-code">$1</code>');
+    s = s.replace(/`([^`]+)`/g, '<bdi dir="ltr"><code class="msg-inline-code">$1</code></bdi>');
     s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
     const lines = s.split('\n').map((line) => {
-      if (/^###\s+/.test(line)) return `<h4 class="msg-heading">${line.replace(/^###\s+/, '')}</h4>`;
-      if (/^##\s+/.test(line)) return `<h3 class="msg-heading">${line.replace(/^##\s+/, '')}</h3>`;
-      if (/^#\s+/.test(line)) return `<h3 class="msg-heading">${line.replace(/^#\s+/, '')}</h3>`;
-      if (/^[-*]\s+/.test(line)) return `<div class="msg-list-item">• ${line.replace(/^[-*]\s+/, '')}</div>`;
-      return line;
+      if (/^@@CODEBLOCK_\d+@@$/.test(line)) return line;
+      if (/^###\s+/.test(line)) return `<h4 class="msg-heading" dir="auto">${line.replace(/^###\s+/, '')}</h4>`;
+      if (/^##\s+/.test(line)) return `<h3 class="msg-heading" dir="auto">${line.replace(/^##\s+/, '')}</h3>`;
+      if (/^#\s+/.test(line)) return `<h3 class="msg-heading" dir="auto">${line.replace(/^#\s+/, '')}</h3>`;
+      if (/^[-*]\s+/.test(line)) return `<div class="msg-list-item" dir="auto">• ${line.replace(/^[-*]\s+/, '')}</div>`;
+      return `<span class="msg-text-line" dir="auto">${line}</span>`;
     });
     let out = lines.join('<br>');
     blocks.forEach((b, i) => { out = out.replace(`@@CODEBLOCK_${i}@@`, b); });
