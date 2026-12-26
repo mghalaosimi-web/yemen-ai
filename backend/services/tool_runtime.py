@@ -23,43 +23,101 @@ def _available(module: str) -> bool:
 
 
 def catalog() -> dict[str, Any]:
+    """Describe installed packages separately from capabilities exposed by public tool routes."""
+    import shutil
+    import subprocess
+
     groups = {
         "visualization": {
-            "plotly": "plotly", "matplotlib": "matplotlib", "seaborn": "seaborn",
-            "altair": "altair", "bokeh": "bokeh", "networkx": "networkx",
-            "graphviz": "graphviz",
+            "plotly": ("plotly", "إنشاء رسوم تفاعلية من ملفات CSV وXLSX.", "يتطلب pandas وPlotly؛ تُحمّل مكتبة العرض من مسار الخادم المحلي."),
+            "matplotlib": ("matplotlib", "إنشاء رسوم ثابتة وتحليلات مرئية.", "مثبتة وحدها لا تكفي؛ لا يوجد مسار عام يشغلها حالياً."),
+            "seaborn": ("seaborn", "رسوم إحصائية مبنية على Matplotlib.", "تتطلب Matplotlib وبيانات مناسبة؛ لا يوجد مسار عام مخصص لها."),
+            "altair": ("altair", "تصوير البيانات التصريحي.", "تتطلب Vega-Lite renderer؛ لا يوجد مسار عام مخصص لها."),
+            "bokeh": ("bokeh", "تصوير تفاعلي للبيانات.", "تتطلب BokehJS؛ لا يوجد مسار عام مخصص لها."),
+            "networkx": ("networkx", "تحليل الشبكات والرسوم البيانية.", "تتطلب بيانات شبكة؛ لا يوجد مسار عام مخصص لها."),
+            "graphviz": ("graphviz", "تخطيط الرسوم والعلاقات.", "يتطلب برنامج dot من Graphviz؛ لا يوجد مسار عام مخصص لها."),
         },
         "data_science": {
-            "pandas": "pandas", "polars": "polars", "duckdb": "duckdb",
-            "numpy": "numpy", "scipy": "scipy", "statsmodels": "statsmodels",
-            "scikit_learn": "sklearn", "sympy": "sympy",
+            "pandas": ("pandas", "تحليل CSV وXLSX والإحصاءات والقيم المفقودة.", "يتطلب openpyxl لقراءة XLSX؛ حدود الرفع 8 MB و10,000 صف و50 عموداً."),
+            "polars": ("polars", "معالجة جداول البيانات بكفاءة.", "لا يوجد مسار عام يربط Polars حالياً."),
+            "duckdb": ("duckdb", "استعلامات تحليلية على البيانات.", "لا يوجد مسار SQL عام مخصص لها."),
+            "numpy": ("numpy", "الحسابات والمصفوفات العددية.", "تُستخدم تبعياً لبعض حزم التحليل؛ لا يوجد زر تشغيل عام مستقل."),
+            "scipy": ("scipy", "الخوارزميات العلمية والإحصائية.", "لا يوجد مسار عام مخصص لها."),
+            "statsmodels": ("statsmodels", "النمذجة الإحصائية.", "لا يوجد مسار عام مخصص لها."),
+            "scikit_learn": ("sklearn", "التعلم الآلي التقليدي.", "لا يوجد مسار عام لتدريب أو تشغيل نماذج المستخدم."),
+            "sympy": ("sympy", "الجبر الرمزي والحسابات الرياضية.", "لا يوجد مسار عام مخصص لها."),
         },
         "geospatial": {
-            "shapely": "shapely", "pyproj": "pyproj", "folium": "folium",
-            "geopy": "geopy", "geopandas": "geopandas",
+            "shapely": ("shapely", "معالجة الأشكال الهندسية المكانية.", "لا يوجد مسار GIS عام مخصص لها."),
+            "pyproj": ("pyproj", "تحويل الإحداثيات وأنظمة الإسقاط.", "لا يوجد مسار GIS عام مخصص لها."),
+            "folium": ("folium", "إنشاء خرائط Leaflet.", "لا يوجد مسار خرائط عام مخصص لها."),
+            "geopy": ("geopy", "عمليات الترميز الجغرافي.", "يتطلب مزود ترميز جغرافي؛ لا يوجد مسار عام مخصص لها."),
+            "geopandas": ("geopandas", "تحليل البيانات الجغرافية.", "تتطلب محركات GIS إضافية؛ لا يوجد مسار عام مخصص لها."),
         },
         "image_audio": {
-            "pillow": "PIL", "opencv": "cv2", "scikit_image": "skimage",
-            "pytesseract": "pytesseract", "librosa": "librosa",
-            "soundfile": "soundfile", "faster_whisper": "faster_whisper",
-            "piper": "piper", "kokoro": "kokoro", "easyocr": "easyocr",
-            "paddleocr": "paddleocr",
+            "pillow": ("PIL", "قراءة الصور والتحقق من سلامتها قبل OCR.", "تُستخدم مع pytesseract وTesseract."),
+            "opencv": ("cv2", "معالجة الصور والرؤية الحاسوبية.", "لا يوجد مسار عام مخصص لها."),
+            "scikit_image": ("skimage", "معالجة الصور العلمية.", "لا يوجد مسار عام مخصص لها."),
+            "pytesseract": ("pytesseract", "استخراج النص من الصور عبر Tesseract.", "يتطلب برنامج Tesseract وبيانات اللغتين ara وeng."),
+            "librosa": ("librosa", "تحليل الإشارات والخصائص الصوتية.", "لا يوجد مسار تفريغ صوتي عام مخصص لها."),
+            "soundfile": ("soundfile", "قراءة وكتابة ملفات الصوت.", "لا يوجد مسار صوتي عام مخصص لها."),
+            "faster_whisper": ("faster_whisper", "تفريغ الصوت باستخدام Whisper.", "غير مثبت افتراضياً؛ يتطلب أوزان نموذج وموارد CPU/RAM، ولا يوجد endpoint مفعّل."),
+            "piper": ("piper", "تحويل النص إلى كلام محلياً.", "يتطلب نموذج صوت محلياً؛ لا يوجد endpoint مفعّل."),
+            "kokoro": ("kokoro", "تحويل النص إلى كلام.", "يتطلب أوزان النموذج؛ لا يوجد endpoint مفعّل."),
+            "easyocr": ("easyocr", "OCR متعدد اللغات.", "يتطلب أوزان النماذج؛ لا يوجد endpoint مفعّل."),
+            "paddleocr": ("paddleocr", "OCR متعدد اللغات.", "يتطلب نماذج Paddle؛ لا يوجد endpoint مفعّل."),
         },
         "automation_documents": {
-            "playwright": "playwright", "apscheduler": "apscheduler",
-            "prefect": "prefect", "rq": "rq", "docling": "docling",
-            "unstructured": "unstructured", "mcp": "mcp",
+            "playwright": ("playwright", "أتمتة المتصفح والاختبارات.", "يتطلب تثبيت browser binaries؛ لا يُعرض كأداة متصفح عامة للمستخدم."),
+            "apscheduler": ("apscheduler", "جدولة المهام داخل التطبيق.", "المكتبة وحدها لا تشغل جدولة مستمرة؛ لا يوجد مسار عام لها."),
+            "prefect": ("prefect", "تنسيق تدفقات العمل.", "لا يوجد worker أو deployment مفعّل."),
+            "rq": ("rq", "طوابير المهام.", "يتطلب Redis وworker؛ لا توجد خدمة خلفية مفعّلة."),
+            "docling": ("docling", "استخراج المستندات وتحويلها.", "يتطلب نماذج وموارد إضافية؛ لا يوجد مسار عام مربوط به."),
+            "unstructured": ("unstructured", "استخراج محتوى المستندات.", "قد يتطلب أدوات نظام إضافية؛ لا يوجد مسار عام مربوط به."),
+            "mcp": ("mcp", "بروتوكول توصيل الأدوات.", "لا يوجد خادم MCP عام مفعّل."),
+            "openpyxl": ("openpyxl", "قراءة ملفات Excel بصيغة XLSX.", "يُستخدم عبر pandas في مسار تحليل الملفات."),
         },
     }
-    result = {
-        group: {name: {"installed": _available(module)} for name, module in packages.items()}
-        for group, packages in groups.items()
+
+    ocr_runtime = False
+    tesseract = shutil.which("tesseract")
+    if tesseract and _available("PIL") and _available("pytesseract"):
+        try:
+            import pytesseract
+            languages = set(pytesseract.get_languages(config=""))
+            ocr_runtime = {"ara", "eng"}.issubset(languages)
+        except Exception:
+            ocr_runtime = False
+
+    pandas_ready = _available("pandas")
+    xlsx_ready = pandas_ready and _available("openpyxl")
+    plotly_ready = pandas_ready and _available("plotly")
+    exposed = {
+        "pandas": pandas_ready,
+        "openpyxl": xlsx_ready,
+        "plotly": plotly_ready,
+        "PIL": ocr_runtime,
+        "pytesseract": ocr_runtime,
     }
+    result: dict[str, Any] = {}
+    for group, packages in groups.items():
+        result[group] = {}
+        for name, (module, purpose, requirements) in packages.items():
+            installed = _available(module)
+            available = installed and exposed.get(module, False)
+            result[group][name] = {
+                "installed": installed,
+                "available": available,
+                "purpose": purpose,
+                "requirements": requirements,
+                "status": "available" if available else ("installed_not_exposed" if installed else "not_installed"),
+            }
     result["runtime_notes"] = {
-        "speech_models": "Package presence does not mean an Arabic voice/model is installed.",
-        "browser": "Playwright requires browser binaries and system dependencies.",
-        "ocr": "Arabic OCR requires the tesseract-ocr-ara language data.",
-        "automation": "No arbitrary shell or unrestricted browser execution is exposed.",
+        "speech_models": "Package presence does not mean an Arabic speech model is installed or a transcription endpoint is active.",
+        "browser": "Playwright is used by CI tests; arbitrary user browser automation is not exposed.",
+        "ocr": "OCR is available only when Tesseract and both ara/eng language packs are detected.",
+        "data": "CSV/XLSX analysis is bounded to 8 MB, 10,000 rows and 50 columns.",
+        "security": "No arbitrary Python or Shell execution is exposed to chat users.",
     }
     return result
 
