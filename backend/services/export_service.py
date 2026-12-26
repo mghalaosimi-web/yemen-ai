@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import io
 from typing import Tuple
 
@@ -24,6 +25,22 @@ def generate_export_bytes(fmt: str, title: str, content: str) -> Tuple[bytes, st
     fmt = (fmt or "docx").strip().lower()
     clean_title = (title or "Yemen AI Export").strip()[:120]
     clean_content = (content or "").strip()
+
+    if fmt in {"txt", "text"}:
+        text = f"{clean_title}\n\n{clean_content}" if clean_content else clean_title
+        return text.encode("utf-8"), "text/plain; charset=utf-8", "yemen-ai-export.txt"
+
+    if fmt in {"md", "markdown"}:
+        markdown = f"# {clean_title}\n\n{clean_content}" if clean_content else f"# {clean_title}\n"
+        return markdown.encode("utf-8"), "text/markdown; charset=utf-8", "yemen-ai-export.md"
+
+    if fmt == "csv":
+        buf = io.StringIO(newline="")
+        writer = csv.writer(buf, lineterminator="\n")
+        writer.writerow(["content"])
+        for line in clean_content.splitlines():
+            writer.writerow([line])
+        return buf.getvalue().encode("utf-8"), "text/csv; charset=utf-8", "yemen-ai-export.csv"
 
     if fmt == "docx":
         doc = Document()
