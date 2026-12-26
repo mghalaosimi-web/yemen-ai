@@ -140,20 +140,153 @@ def analyze_records(records: list[dict[str, Any]]) -> dict[str, Any]:
     frame = pd.DataFrame.from_records(records)
     if frame.empty or len(frame.columns) > MAX_COLUMNS:
         raise ValueError(f"maximum columns is {MAX_COLUMNS}")
+
     numeric = frame.select_dtypes(include="number")
-    summary = {}
+    numeric_summary = json.loads(numeric.describe().to_json()) if not numeric.empty else {}
+    numeric_statistics: dict[str, Any] = {}
+    outlier_summary: dict[str, Any] = {}
+
+    for column in numeric.columns:
+        values = numeric[column].dropna()
+        if values.empty:
+            numeric_statistics[str(column)] = {
+                "count": 0, "mean": None, "median": None, "std": None,
+                "min": None, "max": None,
+            }
+            outlier_summary[str(column)] = {
+                "method": "iqr_1_5", "count": 0,
+                "lower_bound": None, "upper_bound": None,
+            }
+            continue
+
+        def finite_number(value: Any) -> float | None:
+            return float(value) if pd.notna(value) else None
+
+        q1 = float(values.quantile(0.25))
+        q3 = float(values.quantile(0.75))
+        iqr = q3 - q1
+        lower = q1 - 1.5 * iqr
+        upper = q3 + 1.5 * iqr
+        outliers = values[(values < lower) | (values > upper)]
+
+        numeric_statistics[str(column)] = {
+            "count": int(values.count()),
+            "mean": finite_number(values.mean()),
+            "median": finite_number(values.median()),
+            "std": finite_number(values.std()),
+            "min": finite_number(values.min()),
+            "max": finite_number(values.max()),
+            "q1": q1,
+            "q3": q3,
+        }
+        outlier_summary[str(column)] = {
+            "method": "iqr_1_5",
+            "count": int(outliers.count()),
+            "lower_bound": lower,
+            "upper_bound": upper,
+        }
+
+    categorical_summary: dict[str, Any] = {}
+    categorical = frame.select_dtypes(exclude="number")
+    for column in categorical.columns:
+        values = frame[column].dropna()
+        counts = values.astype(str).value_counts().head(5)
+        categorical_summary[str(column)] = {
+            "unique_count": int(values.nunique()),
+            "top_values": [
+                {"value": str(value), "count": int(count)}
+                for value, count in counts.items()
+            ],
+        }
+
+    grouped_summary: dict[str, Any] = {}
     if not numeric.empty:
-        summary = json.loads(numeric.describe().to_json())
+        for column in list(categorical.columns)[:5]:
+            grouped = frame.groupby(column, dropna=False, sort=False)
+            group_rows = []
+            for group_value, subset in grouped:
+                if len(group_rows) >= 20:
+                    break
+                numeric_values: dict[str, Any] = {}
+                for numeric_column in list(numeric.columns)[:10]:
+                    values = subset[numeric_column].dropna()
+                    numeric_values[str(numeric_column)] = {
+                        "count": int(values.count()),
+                        "mean": float(values.mean()) if not values.empty else None,
+                        "median": float(values.median()) if not values.empty else None,
+                    }
+                group_rows.append({
+                    "group": None if pd.isna(group_value) else str(group_value),
+                    "rows": int(len(subset)),
+                    "numeric": numeric_values,
+                })
+            grouped_summary[str(column)] = {
+                "groups": group_rows,
+                "truncated": int(grouped.ngroups) > 20 or len(numeric.columns) > 10,
+            }
+
+    time_trends: dict[str, Any] = {}
+    date_candidates = [column for column in frame.columns if column not in numeric.columns][:5]
+    for date_column in date_candidates:
+        if date_column in numeric.columns:
+            continue
+        raw_dates = frame[date_column]
+        if pd.api.types.is_datetime64_any_dtype(raw_dates):
+            parsed_dates = pd.to_datetime(raw_dates, errors="coerce", utc=True)
+        else:
+            date_strings = raw_dates.astype(str)
+            if not date_strings.str.contains(r"[-/:T]", regex=True).any():
+                continue
+            parsed_dates = pd.to_datetime(raw_dates, errors="coerce", utc=True)
+        valid_dates = parsed_dates.notna()
+        if int(valid_dates.sum()) < 3 or float(valid_dates.mean()) < 0.8:
+            continue
+        for numeric_column in list(numeric.columns)[:10]:
+            points = pd.DataFrame({
+                "date": parsed_dates,
+                "value": numeric[numeric_column],
+            }).dropna().sort_values("date")
+            series = points.groupby("date")["value"].mean().sort_index()
+            if len(series) < 3:
+                continue
+            first_value = float(series.iloc[0])
+            last_value = float(series.iloc[-1])
+            direction = (
+                "increasing" if last_value > first_value
+                else "decreasing" if last_value < first_value
+                else "stable"
+            )
+            time_trends[f"{date_column}:{numeric_column}"] = {
+                "date_column": str(date_column),
+                "value_column": str(numeric_column),
+                "points": int(len(series)),
+                "method": "first_vs_last_mean",
+                "direction": direction,
+                "start_value": first_value,
+                "end_value": last_value,
+            }
+
+    correlation = (
+        json.loads(numeric.corr().to_json())
+        if len(numeric.columns) > 1
+        else {}
+    )
     missing = {str(k): int(v) for k, v in frame.isna().sum().items()}
     return {
         "rows": int(len(frame)),
         "columns": [str(c) for c in frame.columns],
         "dtypes": {str(k): str(v) for k, v in frame.dtypes.items()},
         "missing_values": missing,
-        "numeric_summary": summary,
+        "numeric_summary": numeric_summary,
+        "numeric_statistics": numeric_statistics,
+        "duplicate_rows": int(frame.duplicated().sum()),
+        "outlier_summary": outlier_summary,
+        "categorical_summary": categorical_summary,
+        "grouped_summary": grouped_summary,
+        "time_trends": time_trends,
+        "correlation": correlation,
         "sample": json.loads(frame.head(10).to_json(orient="records", date_format="iso")),
     }
-
 
 def build_chart(records: list[dict[str, Any]], x: str, y: str, kind: str = "bar") -> dict[str, Any]:
     if not records or len(records) > MAX_ROWS:
