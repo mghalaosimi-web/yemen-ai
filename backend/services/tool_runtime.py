@@ -140,20 +140,84 @@ def analyze_records(records: list[dict[str, Any]]) -> dict[str, Any]:
     frame = pd.DataFrame.from_records(records)
     if frame.empty or len(frame.columns) > MAX_COLUMNS:
         raise ValueError(f"maximum columns is {MAX_COLUMNS}")
+
     numeric = frame.select_dtypes(include="number")
-    summary = {}
-    if not numeric.empty:
-        summary = json.loads(numeric.describe().to_json())
+    numeric_summary = json.loads(numeric.describe().to_json()) if not numeric.empty else {}
+    numeric_statistics: dict[str, Any] = {}
+    outlier_summary: dict[str, Any] = {}
+
+    for column in numeric.columns:
+        values = numeric[column].dropna()
+        if values.empty:
+            numeric_statistics[str(column)] = {
+                "count": 0, "mean": None, "median": None, "std": None,
+                "min": None, "max": None,
+            }
+            outlier_summary[str(column)] = {
+                "method": "iqr_1_5", "count": 0,
+                "lower_bound": None, "upper_bound": None,
+            }
+            continue
+
+        def finite_number(value: Any) -> float | None:
+            return float(value) if pd.notna(value) else None
+
+        q1 = float(values.quantile(0.25))
+        q3 = float(values.quantile(0.75))
+        iqr = q3 - q1
+        lower = q1 - 1.5 * iqr
+        upper = q3 + 1.5 * iqr
+        outliers = values[(values < lower) | (values > upper)]
+
+        numeric_statistics[str(column)] = {
+            "count": int(values.count()),
+            "mean": finite_number(values.mean()),
+            "median": finite_number(values.median()),
+            "std": finite_number(values.std()),
+            "min": finite_number(values.min()),
+            "max": finite_number(values.max()),
+            "q1": q1,
+            "q3": q3,
+        }
+        outlier_summary[str(column)] = {
+            "method": "iqr_1_5",
+            "count": int(outliers.count()),
+            "lower_bound": lower,
+            "upper_bound": upper,
+        }
+
+    categorical_summary: dict[str, Any] = {}
+    categorical = frame.select_dtypes(exclude="number")
+    for column in categorical.columns:
+        values = frame[column].dropna()
+        counts = values.astype(str).value_counts().head(5)
+        categorical_summary[str(column)] = {
+            "unique_count": int(values.nunique()),
+            "top_values": [
+                {"value": str(value), "count": int(count)}
+                for value, count in counts.items()
+            ],
+        }
+
+    correlation = (
+        json.loads(numeric.corr().to_json())
+        if len(numeric.columns) > 1
+        else {}
+    )
     missing = {str(k): int(v) for k, v in frame.isna().sum().items()}
     return {
         "rows": int(len(frame)),
         "columns": [str(c) for c in frame.columns],
         "dtypes": {str(k): str(v) for k, v in frame.dtypes.items()},
         "missing_values": missing,
-        "numeric_summary": summary,
+        "numeric_summary": numeric_summary,
+        "numeric_statistics": numeric_statistics,
+        "duplicate_rows": int(frame.duplicated().sum()),
+        "outlier_summary": outlier_summary,
+        "categorical_summary": categorical_summary,
+        "correlation": correlation,
         "sample": json.loads(frame.head(10).to_json(orient="records", date_format="iso")),
     }
-
 
 def build_chart(records: list[dict[str, Any]], x: str, y: str, kind: str = "bar") -> dict[str, Any]:
     if not records or len(records) > MAX_ROWS:
