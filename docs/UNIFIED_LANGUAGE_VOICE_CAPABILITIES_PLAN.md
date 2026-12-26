@@ -835,4 +835,35 @@ The expected experience is simple: the user speaks or writes naturally; Yemen AI
 - [Unified Knowledge Management](UNIFIED_KNOWLEDGE_MANAGEMENT_PLAN.md)
 - [Unified Security & Identity](UNIFIED_SECURITY_IDENTITY_PLAN.md)
 - [Unified QA & Testing](UNIFIED_QA_TESTING_PLAN.md)
-- [Unified UI/UX Rebuild](UNIFIED_UI_UX_REBUILD_PLAN.md)
+- [Unified UI/UX Rebuild](UNIFIED_UI_UX_REBUILD_PLAN.md)## 29. Current execution evidence — 2026-12-26
+
+### Merged into main
+
+- PR #42 — authenticated chat image upload and Arabic/English OCR.
+- PR #43 — safe, responsive Markdown table rendering.
+- PR #44 — admin-only access to global private personal-context and training endpoints.
+- PR #47 — worker-pool offload, two-job ingestion bound, declared MIME and file-signature validation.
+- PR #48 — Playwright coverage for safe responsive Markdown tables.
+- PR #49 — exact-subject isolation for private personal facts.
+- PR #50 — RTL metadata and artifact integrity tests for DOCX, XLSX and PPTX.
+- PR #51 — session-scoped feedback corrections; no global RAG writes.
+- PR #52 — expanded dataset statistics and live Tool Registry.
+
+Earlier merged PRs #34 and #36–#40 provide text exports, chat document ingestion, scanned-PDF OCR, conversation deletion, PDF Arabic fonts and Pie Chart support.
+
+### Active validation
+
+- PR #53 — automatic in-chat charts from active CSV/XLSX attachments. An earlier head passed compile/lint/pytest but failed Playwright because the CSV/XLSX extension check prevented automatic analysis. The extension check and async wait path were corrected in current head 6fb3893a; fresh full CI is queued.
+
+### Remaining acceptance work
+
+1. Complete PR #53 Playwright and Docker checks; merge only if both pass.
+2. Verify the chart workflow with real authenticated CSV/XLSX attachments in production and confirm the fallback table.
+3. Persist/restorable chart artifacts across conversation reloads if required by product behavior.
+4. Complete per-user long-term memory consent, retrieval, deletion and migration beyond session-local memory.
+5. Complete export formatting for Markdown tables and charts across PDF/DOCX/XLSX/PPTX.
+6. Complete broad SSRF, CSRF, XSS, rate-limit, secret-redaction and dependency-vulnerability review.
+7. Measure sustained CPU, memory, latency and concurrency under controlled load; current Render metrics are sparse low-traffic samples.
+8. Run authenticated production smoke tests for every integrated capability.
+
+**Status: IN PROGRESS / NOT CLOSED.**
