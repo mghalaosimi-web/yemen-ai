@@ -166,8 +166,12 @@ def delete_knowledge(knowledge_id):
         cur=c.execute('DELETE FROM knowledge WHERE id=?',(knowledge_id,)); return cur.rowcount
 
 def clear_conversation(session_id):
+    """Delete a conversation and all session-derived memory/feedback for the same owner-scoped ID."""
     with connect() as c:
-        cur=c.execute('DELETE FROM conversations WHERE session_id=?',(session_id,)); return cur.rowcount
+        cur = c.execute('DELETE FROM conversations WHERE session_id=?', (session_id,))
+        c.execute('DELETE FROM memories WHERE session_id=?', (session_id,))
+        c.execute('DELETE FROM answer_feedback WHERE session_id=?', (session_id,))
+        return cur.rowcount
 
 
 def create_user_safe(username,password_hash,role='user'):
