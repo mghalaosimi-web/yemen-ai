@@ -115,7 +115,7 @@ def test_csv_upload_can_generate_pie_chart():
         files={
             "file": (
                 "sample.csv",
-                b"category,amount\\nA,2\\nB,4\\n",
+                b"category,amount\nA,2\nB,4\n",
                 "text/csv",
             )
         },
