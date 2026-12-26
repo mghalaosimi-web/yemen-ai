@@ -42,8 +42,10 @@ def test_conversation_delete_is_scoped_to_authenticated_user():
     bob_session = "bob:shared-session"
     save_message(alice_session, "user", "Alice private message")
     save_memory(alice_session, "context", "Alice private memory", 0.9)
+    add_answer_feedback(alice_session, "Question", "Answer", 3)
     save_message(bob_session, "user", "Bob private message")
     save_memory(bob_session, "context", "Bob private memory", 0.9)
+    add_answer_feedback(bob_session, "Question", "Answer", 4)
 
     client = TestClient(app)
     client.headers.update(
@@ -54,5 +56,7 @@ def test_conversation_delete_is_scoped_to_authenticated_user():
     assert response.status_code == 200
     assert conversation_history(alice_session) == []
     assert recent_memories(alice_session) == []
+    assert memory_stats(alice_session) == {"memories": 0, "feedback": 0}
     assert conversation_history(bob_session)[0]["content"] == "Bob private message"
     assert recent_memories(bob_session)[0]["content"] == "Bob private memory"
+    assert memory_stats(bob_session) == {"memories": 1, "feedback": 1}
