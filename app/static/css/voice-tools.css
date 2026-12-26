@@ -40,3 +40,65 @@
  .voice-tools{gap:8px}
  .voice-tools .voice-auto-label{font-size:10px}
 }
+
+
+/* Yemen AI public composer — unified, accessible and responsive */
+.chat-composer-area{position:relative;z-index:20;padding:12px clamp(12px,3vw,28px) max(12px,env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,var(--bg-main) 18%)}
+.composer-shell{position:relative;width:min(100%,920px);margin-inline:auto;display:grid;gap:9px}
+.composer-shell .public-composer{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0;padding:12px 13px 9px;border:1px solid var(--border-strong);border-radius:24px;background:var(--bg-surface);box-shadow:0 5px 22px rgb(15 23 42 / 7%);transition:border-color .16s ease,box-shadow .16s ease}
+.composer-shell .public-composer:focus-within{border-color:var(--accent-primary);box-shadow:0 0 0 3px var(--accent-soft),0 7px 24px rgb(15 23 42 / 8%)}
+.public-composer textarea{display:block;width:100%;min-width:0;min-height:34px;max-height:180px;resize:none;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;color:var(--text-primary);padding:6px 3px;font:inherit;font-size:15px;line-height:1.65}
+.public-composer textarea::placeholder{color:var(--text-muted);opacity:1}
+.composer-action-row,.composer-action-group,.composer-send-group{display:flex;align-items:center;gap:5px;min-width:0}
+.composer-action-row{justify-content:space-between;min-height:42px}
+.composer-action-group{flex-wrap:nowrap}
+.composer-send-group{margin-inline-start:auto}
+.composer-action-button,.public-composer .send-button{display:inline-flex;align-items:center;justify-content:center;flex:0 0 40px;width:40px;height:40px;min-width:40px;min-height:40px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--text-secondary);cursor:pointer;transition:background .15s ease,color .15s ease,transform .15s ease}
+.composer-action-button:hover,.composer-action-button[aria-expanded=true]{background:var(--bg-elevated);color:var(--text-primary)}
+.composer-action-button:focus-visible,.public-composer .send-button:focus-visible,.composer-menu-item:focus-visible{outline:3px solid var(--accent-primary);outline-offset:2px}
+.composer-action-button svg,.public-composer .send-button svg{display:block;pointer-events:none}
+.composer-add-button{font-size:26px;font-weight:400;line-height:1}
+.composer-attach-button{cursor:pointer}
+.composer-mic-button.is-recording{background:var(--status-error-bg);color:var(--status-error-text);animation:yai-mic-pulse 1.35s ease-in-out infinite}
+.public-composer .send-button{background:var(--accent-primary);color:#fff;box-shadow:0 2px 8px rgb(30 58 138 / 22%)}
+.public-composer .send-button:hover{background:var(--accent-primary);filter:brightness(1.08);transform:translateY(-1px)}
+.public-composer .send-button:disabled{opacity:.48;cursor:wait;transform:none}
+.composer-auto-speak{max-width:160px;font-size:10px;line-height:1.35}
+.composer-auto-speak input{accent-color:var(--accent-primary)}
+.composer-menu{position:absolute;inset-inline-start:0;bottom:calc(100% + 10px);z-index:50;width:min(290px,calc(100vw - 28px));padding:7px;border:1px solid var(--border-strong);border-radius:15px;background:var(--bg-elevated);box-shadow:var(--shadow-lg);display:grid;gap:3px}
+.composer-menu[hidden]{display:none!important}
+.composer-menu-item{display:flex;align-items:center;width:100%;min-height:42px;padding:9px 11px;border:0;border-radius:9px;background:transparent;color:var(--text-primary);font:inherit;font-size:13px;text-align:start;text-decoration:none;cursor:pointer}
+.composer-menu-item:hover{background:var(--bg-surface);color:var(--accent-primary)}
+.composer-menu-export{display:flex;align-items:center;gap:7px;padding:7px 8px;border-top:1px solid var(--border-subtle);font-size:11px;color:var(--text-secondary)}
+.composer-menu-export .export-select{min-width:0;max-width:100px}
+.active-document-chip{display:block;padding:6px 10px;border:1px solid var(--border-subtle);border-radius:10px;background:var(--bg-surface);color:var(--text-secondary);font-size:11px;overflow-wrap:anywhere}
+.active-document-chip[hidden]{display:none}
+.composer-shell>.voice-status{display:block;padding-inline:5px;font-size:11px;line-height:1.6;color:var(--text-secondary)}
+.composer-shell>.voice-status[hidden]{display:none}
+.composer-shell>.voice-status[data-state=error]{color:var(--status-error-text)}
+.composer-footnote{display:flex;justify-content:space-between;gap:10px;width:100%;padding-inline:5px;color:var(--text-muted);font-size:10px}
+.composer-shell .voice-audio-panel{margin:0;grid-template-columns:minmax(0,1fr) auto}
+.composer-shell .python-tools-panel{max-height:min(42vh,360px);overflow:auto;padding:12px}
+.prompt-suggestions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:min(100%,620px);margin:20px auto 0}
+.prompt-suggestions button{min-height:48px;padding:10px 14px;border:1px solid var(--border-subtle);border-radius:13px;background:var(--bg-surface);color:var(--text-primary);font:inherit;font-size:13px;text-align:start;cursor:pointer;transition:border-color .15s ease,background .15s ease,transform .15s ease}
+.prompt-suggestions button:hover{border-color:var(--accent-primary);background:var(--bg-elevated);transform:translateY(-1px)}
+@media(max-width:600px){
+ .chat-composer-area{padding:8px 10px max(10px,env(safe-area-inset-bottom))}
+ .composer-shell .public-composer{padding:9px 9px 7px;border-radius:21px}
+ .composer-action-button,.public-composer .send-button{width:38px;height:38px;min-width:38px;min-height:38px;flex-basis:38px}
+ .composer-action-row{gap:2px}
+ .composer-action-group{gap:1px}
+ .composer-auto-speak{max-width:112px;font-size:9px}
+ .prompt-suggestions{gap:7px;margin-top:16px}
+ .prompt-suggestions button{min-height:44px;padding:8px 10px;font-size:12px}
+ .composer-shell .voice-audio-panel{grid-template-columns:1fr}
+}
+@media(max-width:360px){
+ .composer-shell .public-composer{padding-inline:7px}
+ .composer-action-button,.public-composer .send-button{width:36px;height:36px;min-width:36px;min-height:36px;flex-basis:36px}
+ .composer-action-group{gap:0}
+ .composer-auto-speak{max-width:92px;font-size:8px}
+}
+@media(prefers-reduced-motion:reduce){.composer-action-button,.public-composer .send-button,.prompt-suggestions button{transition:none}.composer-mic-button.is-recording{animation:none}}
+
+.doc-viewer-pane[hidden]{display:none!important}

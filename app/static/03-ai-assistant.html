@@ -119,7 +119,7 @@
           </svg>
         </button>
         <button class="chat-icon-button lang-toggle" id="langToggle" type="button" aria-label="تغيير اللغة والاتجاه">العربية / EN</button>
-        <button class="btn-secondary doc-viewer-toggle" id="docViewerToggle" type="button" aria-controls="docViewerPane" aria-expanded="true">عرض المستند</button>
+        <button class="btn-secondary doc-viewer-toggle" id="docViewerToggle" type="button" aria-controls="docViewerPane" aria-expanded="false">عرض المستند</button>
       </div>
     </header>
 
@@ -138,11 +138,12 @@
               </svg>
             </div>
             <h1>بماذا يمكنني مساعدتك؟</h1>
-            <p>اسأل، تعلّم، حلّل، واكتب مع ربط الإجابات بالمستندات والمصادر الموثقة.</p>
+            <p>اسأل، تعلّم، حلّل، واكتب. ابدأ محادثتك الآن.</p>
             <div class="prompt-suggestions">
               <button type="button" data-prompt="اشرح لي مفهوم الذكاء الاصطناعي بطريقة مبسطة.">اشرح مفهوماً</button>
               <button type="button" data-prompt="ساعدني في إعداد خطة تعلم عملية.">خطة تعلم</button>
               <button type="button" data-prompt="راجع هذا الكود واشرح الأخطاء المحتملة.">مراجعة كود</button>
+              <button type="button" data-open-analysis>أدوات التحليل</button>
             </div>
           </section>
           <div class="messages public-messages" id="messages" aria-live="polite" hidden></div>
@@ -186,25 +187,10 @@
           </section>
 
           <div class="composer-shell">
-            <div class="composer-tools">
-              <button class="attachment-button" id="pythonToolsToggle" type="button" aria-expanded="false">أدوات التحليل</button>
-              <input id="fileUpload" type="file" accept=".pdf,.docx,.txt,.md" hidden>
-              <small id="activeDoc" hidden></small>
-              <div class="export-tools">
-                <select id="exportFormat" class="export-select" aria-label="صيغة التصدير">
-                  <option value="docx">DOCX</option>
-                  <option value="xlsx">XLSX</option>
-                  <option value="pptx">PPTX</option>
-                  <option value="pdf">PDF</option>
-                  <option value="qr">QR</option>
-                </select>
-                <button class="attachment-button" id="exportChatBtn" type="button">تصدير</button>
-              </div>
-            </div>
 
-            <section class="python-tools-panel" id="pythonToolsPanel" hidden aria-label="أدوات Python">
+            <section class="python-tools-panel" id="pythonToolsPanel" hidden aria-label="أدوات التحليل">
               <div class="python-tools-heading">
-                <strong>أدوات Python المتاحة</strong>
+                <strong>أدوات التحليل وPython</strong>
                 <span id="pythonToolsStatus">جارٍ فحص المكتبات...</span>
               </div>
               <div class="python-tool-grid">
@@ -224,10 +210,8 @@
                     <label>المحور Y<select id="pythonChartY"></select></label>
                     <label>نوع الرسم
                       <select id="pythonChartKind">
-                        <option value="bar">أعمدة</option>
-                        <option value="line">خطي</option>
-                        <option value="scatter">مبعثر</option>
-                        <option value="histogram">توزيع تكراري</option>
+                        <option value="bar">أعمدة</option><option value="line">خطي</option>
+                        <option value="scatter">مبعثر</option><option value="histogram">توزيع تكراري</option>
                         <option value="box">صندوقي</option>
                       </select>
                     </label>
@@ -238,12 +222,23 @@
               </div>
             </section>
 
-            <div class="voice-tools" aria-label="خيارات الصوت">
-              <label class="voice-file-label" for="voiceFileInput">＋ إرفاق ملف صوتي</label>
-              <input id="voiceFileInput" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm" hidden>
-              <label class="voice-auto-label"><input id="voiceAutoSpeak" type="checkbox"> قراءة الردود تلقائياً</label>
-              <span class="voice-status" id="voiceStatus" role="status" aria-live="polite" hidden></span>
+            <div class="composer-menu" id="composerMenu" hidden role="menu" aria-label="إجراءات المحادثة">
+              <label class="composer-menu-item" for="fileUpload" role="menuitem">إرفاق مستند</label>
+              <label class="composer-menu-item" for="voiceFileInput" role="menuitem">اختيار ملف صوتي للمعاينة فقط</label>
+              <button class="composer-menu-item" id="composerAnalysisAction" type="button" role="menuitem">أدوات التحليل وOCR</button>
+              <div class="composer-menu-export">
+                <label for="exportFormat">تصدير المحادثة</label>
+                <select id="exportFormat" class="export-select" aria-label="صيغة التصدير">
+                  <option value="docx">DOCX</option><option value="xlsx">XLSX</option>
+                  <option value="pptx">PPTX</option><option value="pdf">PDF</option><option value="qr">QR</option>
+                </select>
+                <button class="composer-menu-item" id="exportChatBtn" type="button">تصدير</button>
+              </div>
             </div>
+
+            <input id="fileUpload" type="file" accept=".pdf,.docx,.txt,.md" hidden>
+            <input id="voiceFileInput" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm" hidden>
+            <small id="activeDoc" class="active-document-chip" hidden></small>
 
             <section class="voice-audio-panel" id="voiceAudioPanel" hidden aria-label="معاينة الملف الصوتي">
               <div class="voice-audio-meta">
@@ -258,29 +253,41 @@
             </section>
 
             <form id="chatForm" class="composer public-composer">
-              <label class="composer-inline-attach" for="fileUpload" title="إرفاق مستند" aria-label="إرفاق مستند">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-              </label>
-              <textarea id="message" rows="1" maxlength="12000" placeholder="اكتب رسالتك أو تحدث إلى Yemen AI..." aria-label="رسالتك" required></textarea>
-              <button class="voice-tool-button composer-mic-button" id="voiceRecordButton" type="button" aria-label="بدء التسجيل الصوتي" aria-pressed="false" title="تسجيل صوتي">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg>
-              </button>
-              <button class="send-button" type="submit" id="sendMessage" aria-label="إرسال الرسالة" title="إرسال الرسالة">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-              </button>
+              <textarea id="message" rows="1" maxlength="12000" placeholder="اكتب رسالتك أو تحدث إلى Yemen AI..." aria-label="رسالتك"></textarea>
+              <div class="composer-action-row">
+                <div class="composer-action-group">
+                  <button class="composer-action-button composer-add-button" id="composerAddButton" type="button" aria-label="إضافة مرفق أو أداة" aria-expanded="false" aria-controls="composerMenu" title="إضافة">＋</button>
+                  <label class="composer-action-button composer-attach-button" for="fileUpload" title="إرفاق مستند" aria-label="إرفاق مستند">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.4 11.1-8.9 8.9a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>
+                  </label>
+                  <button class="composer-action-button composer-mic-button voice-tool-button" id="voiceRecordButton" type="button" aria-label="بدء التسجيل الصوتي" aria-pressed="false" title="تسجيل صوتي">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg>
+                  </button>
+                  <button class="composer-action-button composer-analysis-button" id="pythonToolsToggle" type="button" aria-label="أدوات التحليل" aria-expanded="false" aria-controls="pythonToolsPanel" title="أدوات التحليل">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5M4 19h17M8 15l3-4 3 2 5-7"/></svg>
+                  </button>
+                </div>
+                <div class="composer-send-group">
+                  <label class="voice-auto-label composer-auto-speak"><input id="voiceAutoSpeak" type="checkbox"> قراءة الردود تلقائياً</label>
+                  <button class="send-button" type="submit" id="sendMessage" aria-label="إرسال الرسالة" title="إرسال الرسالة">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                  </button>
+                </div>
+              </div>
             </form>
 
+            <div class="voice-status" id="voiceStatus" role="status" aria-live="polite" hidden></div>
             <div class="composer-footnote">
               <span id="chatStatus" hidden></span>
               <span>تحقق من المعلومات المهمة دائماً.</span>
             </div>
-          </div>
+          </div>>
         </footer>
       </div>
 
       <div class="split-resizer" id="splitResizer" role="separator" aria-orientation="vertical" aria-label="تغيير عرض لوحة المستند" tabindex="0"></div>
 
-      <aside class="doc-viewer-pane" id="docViewerPane" aria-label="عارض المستند">
+      <aside class="doc-viewer-pane" id="docViewerPane" aria-label="عارض المستند" hidden>
         <div class="doc-viewer-toolbar">
           <strong class="doc-viewer-title" id="viewerDocTitle">عارض المستند</strong>
           <div class="doc-viewer-controls">
