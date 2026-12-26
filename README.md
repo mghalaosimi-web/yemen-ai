@@ -549,3 +549,30 @@ The full handover-ready plan covers automatic intent routing, bounded task plann
 **Read the complete engineering plan:** [docs/UNIFIED_LANGUAGE_VOICE_CAPABILITIES_PLAN.md](docs/UNIFIED_LANGUAGE_VOICE_CAPABILITIES_PLAN.md) · [Open on GitHub](https://github.com/mghalaosimi-web/yemen-ai/blob/docs/yemen-ai-unified-language-voice-capabilities-plan-2026-12-26/docs/UNIFIED_LANGUAGE_VOICE_CAPABILITIES_PLAN.md)
 
 **Mandatory rule:** the plan is a target, not proof that features work. Agents must inspect current source and tests, reuse existing components, implement on feature branches, and verify actual runtime behavior before claiming completion.
+
+
+## Engineering execution snapshot — 2026-12-26
+
+The following is a dated implementation snapshot, not a declaration that Yemen AI is finished.
+
+### Merged and deployed in this execution
+
+- Authenticated chat document uploads now include PPTX, XLSX and CSV parsing in addition to existing PDF, DOCX, TXT and Markdown support.
+- Arabic OCR for scanned PDFs and uploaded images is integrated with the existing Tesseract runtime. The container build verifies Arabic and English language data.
+- Markdown tables render as semantic, escaped, responsive tables in assistant replies. A Playwright regression test covers Arabic cells, HTML-looking hostile content, and a 320px viewport.
+- Global private knowledge and training-report endpoints are restricted to administrator access until per-user ownership is implemented.
+- CPU-heavy document validation and ingestion run in the worker pool with a two-job in-process concurrency bound; declared MIME, file signatures and package structure are validated.
+- PDF Arabic font embedding and Pie Chart support are integrated.
+
+### Active validation — not yet merged
+
+- PR #46: expanded statistics and live capability registry. Pytest, Playwright and security lint have passed on the current PR head; Docker build is still running.
+- PR #49: exact-subject isolation for private personal facts. Pytest and Playwright have passed; Docker build is still running.
+- PR #50: RTL metadata and artifact-integrity tests for DOCX, XLSX and PPTX. Pytest and Playwright have passed; Docker build is still running.
+- PR #51: keep feedback corrections in the authenticated conversation session rather than global knowledge. CI is running.
+
+### Production evidence
+
+At 2026-12-26 20:44:39 UTC, the Render health endpoint returned status=ok, version=10.2.0, pipeline=canonical_v10_2 and build_id=build_v10_2_1798317864. This verifies service health, not every feature's end-to-end behavior.
+
+The project remains IN DEVELOPMENT. Do not interpret the existence of an endpoint, a merged change, or a healthy health check as proof that every user workflow is production-complete.
