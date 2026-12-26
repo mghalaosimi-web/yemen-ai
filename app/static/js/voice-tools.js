@@ -91,13 +91,42 @@ const beginRecording=async()=>{
   stream=await requestMicrophone();
   chunks=[];finalTranscript='';recognitionError='';finalizationPromise=null;finalizeResolve=null;finalizationComplete=false;transcriptInserted=false;finalSegments=new Set();recognitionRestarts=0;
   if($('voiceTranscriptPreview'))$('voiceTranscriptPreview').textContent='';
-  recorder=new MediaRecorder(stream);
+  const audioTracks=stream.getAudioTracks();
+  if(!stream.active||!audioTracks.length||audioTracks.every(track=>track.readyState!=='live'||track.enabled===false)){
+   throw Error('الميكروفون غير جاهز للتسجيل. تحقق من إذن الميكروفون ومن عدم استخدامه بواسطة تطبيق آخر.');
+  }
+  const mimeCandidates=['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/mp4'];
+  const supportedMime=mimeCandidates.find(type=>typeof MediaRecorder.isTypeSupported!=='function'||MediaRecorder.isTypeSupported(type));
+  recorder=new MediaRecorder(stream,supportedMime?{mimeType:supportedMime}:undefined);
   recorder.ondataavailable=event=>{if(event.data?.size)chunks.push(event.data)};
-  recorder.onerror=event=>{recognitionError=event.error?.message||'حدث خطأ أثناء تسجيل الصوت.';setStatus(recognitionError,true)};
+  recorder.onerror=event=>{
+   const detail=event.error?.message||event.error?.name||'خطأ غير معروف';
+   recognitionError='حدث خطأ في مسجل الصوت: '+detail;
+   setStatus(recognitionError,true);
+  };
   recorder.onstop=()=>{void finalizeRecording()};
-  recorder.start(250);setRecordingUI(true);startRecognition();
+  try{
+   if(recorder.state!=='inactive')throw new DOMException('Recorder is not inactive','InvalidStateError');
+   recorder.start(250);
+  }catch(startError){
+   const name=startError?.name||'';
+   const explanation=name==='NotSupportedError'
+    ?'صيغة التسجيل الصوتي غير مدعومة في هذا المتصفح.'
+    :name==='InvalidStateError'
+     ?'مسجل الصوت قيد التشغيل بالفعل. أوقف التسجيل الحالي ثم حاول مجدداً.'
+     :name==='SecurityError'
+      ?'المتصفح منع بدء التسجيل لأسباب أمنية. افتح الموقع عبر HTTPS واسمح بالميكروفون.'
+      :'لم يتمكن المتصفح من تشغيل مسجل الصوت. أغلق أي تسجيل آخر، وتحقق من إذن الميكروفون ثم حاول مجدداً.';
+   recorder=null;
+   throw Error(explanation);
+  }
+  setRecordingUI(true);startRecognition();
   setStatus(SpeechRecognition?'جارٍ التسجيل والتفريغ الصوتي. اضغط إرسال عند الانتهاء.':'جارٍ التسجيل محلياً. التفريغ غير متاح في هذا المتصفح.',!SpeechRecognition);
- }catch(error){stopTracks();setRecordingUI(false);setStatus(error.message||'تعذر الوصول إلى الميكروفون. تحقق من إذن المتصفح.',true)}
+ }catch(error){
+  try{if(recorder&&recorder.state==='recording')recorder.stop()}catch{}
+  recorder=null;chunks=[];stopTracks();setRecordingUI(false);
+  setStatus(error.message||'تعذر الوصول إلى الميكروفون. تحقق من إذن المتصفح.',true);
+ }
  finally{starting=false}
 };
 const startRecording=()=>{if(startPromise)return startPromise;startPromise=beginRecording().finally(()=>{startPromise=null});return startPromise};
