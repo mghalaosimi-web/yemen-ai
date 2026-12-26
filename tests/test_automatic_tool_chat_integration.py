@@ -1,8 +1,10 @@
+from unittest.mock import patch
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.services.ai_service import ai_service
 from app.services.auth_service import create_token
 
 
@@ -16,11 +18,24 @@ def test_chat_automatically_executes_local_analysis_for_inline_markdown_table():
 | أ | ٢ |
 | ب | ٤ |
 """
-    response = client.post(
-        "/api/chat",
-        headers={"Authorization": f"Bearer {token}"},
-        json={"message": message, "session_id": uuid4().hex},
-    )
+    intelligence = ai_service.intelligence
+    with (
+        patch.object(
+            intelligence.orchestrator.router,
+            "execute_retrieval",
+            side_effect=AssertionError("explicit local table analysis must skip knowledge retrieval"),
+        ),
+        patch.object(
+            intelligence.brain,
+            "answer",
+            side_effect=AssertionError("explicit local table analysis must not invoke the general answer engine"),
+        ),
+    ):
+        response = client.post(
+            "/api/chat",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"message": message, "session_id": uuid4().hex},
+        )
 
     assert response.status_code == 200
     payload = response.json()
