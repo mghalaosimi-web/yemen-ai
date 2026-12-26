@@ -2,19 +2,13 @@ from backend.services.tool_runtime import analyze_records
 
 
 def test_analysis_reports_median_duplicates_and_iqr_outliers():
-    result = analyze_records(
-        [
-            {"group": "A", "amount": 1},
-            {"group": "A", "amount": 2},
-            {"group": "B", "amount": 3},
-            {"group": "B", "amount": 100},
-            {"group": "B", "amount": 100},
-        ]
-    )
+    values = [1, 2, 3, 4, 5, 6, 7, 8, 100, 100]
+    records = [{"group": "A", "amount": value} for value in values]
+    result = analyze_records(records)
 
     stats = result["numeric_statistics"]["amount"]
-    assert stats["median"] == 3
-    assert stats["mean"] == 41.2
+    assert stats["median"] == 5.5
+    assert stats["mean"] == 23.6
     assert result["duplicate_rows"] == 1
     assert result["outlier_summary"]["amount"]["method"] == "iqr_1_5"
     assert result["outlier_summary"]["amount"]["count"] == 2
