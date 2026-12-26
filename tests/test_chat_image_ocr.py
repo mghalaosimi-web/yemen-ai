@@ -96,3 +96,17 @@ def test_chat_document_ingestion_runs_outside_event_loop_and_uses_worker_thread(
     assert response.status_code == 200
     assert response.json()["chunks"] == 1
     assert response.json()["pages"] == 1
+
+
+def test_chat_upload_rejects_declared_mime_mismatch(tmp_path):
+    from PIL import Image
+
+    path = tmp_path / "valid.png"
+    Image.new("RGB", (8, 8), color="white").save(path, format="PNG")
+
+    try:
+        _validate_chat_document_upload(path, ".png", "application/pdf")
+    except ValueError as exc:
+        assert "MIME" in str(exc)
+    else:
+        raise AssertionError("A mismatched declared MIME type must be rejected")
