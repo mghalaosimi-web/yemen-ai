@@ -820,7 +820,7 @@
     if (usage.day !== day) usage = { day, count: 0 };
     updatePublicQuota(usage.count || 0, user ? 30 : 8);
 
-    for (const [name, fallback] of Object.entries({ language: 'auto', detail: 'balanced', style: 'clear' })) {
+    for (const [name, fallback] of Object.entries({ language: 'auto', detail: 'balanced', style: 'clear', retrievalMode: 'automatic' })) {
       const el = $(`#response${name[0].toUpperCase()}${name.slice(1)}`);
       if (el) { el.value = localStorage.getItem(`yai_chat_${name}`) || fallback; el.addEventListener('change', () => localStorage.setItem(`yai_chat_${name}`, el.value)); }
     }
@@ -876,7 +876,9 @@
       try {
         const d = await api('/api/chat/documents', { method: 'POST', body: fd });
         const active = $('#activeDoc'); if (active) { active.hidden = false; active.textContent = `${d.filename} · ${d.pages || '—'} ${t('صفحة', 'pages')}`; }
-        toast(t('تم رفع المستند وقراءته بنجاح', 'Document uploaded and indexed'), 'success');
+        activeDocumentId = d.document_id || null;
+        const retrieval = $('#retrievalMode'); if (retrieval) { retrieval.value = 'selected_document_only'; localStorage.setItem('yai_chat_retrievalMode', retrieval.value); }
+        toast(t('تم رفع المستند وقراءته. ستعتمد الإجابات الآن على هذا المستند.', 'Document indexed. Replies will now use this document as their source.'), 'success');
         if (d.document_id) await docViewer.loadDocument(d.document_id);
       } catch (err) { toast(err.message, 'error'); } finally { e.target.value = ''; }
     });
@@ -932,7 +934,7 @@
     });
     $('#conversationSearch')?.addEventListener('input', renderHistory);
     $('#newConversation')?.addEventListener('click', () => { window.YemenAIVoice?.stopSpeaking(); activeConversationId = newId(); localStorage.setItem('yemen_ai_session', activeConversationId); showEmpty(); closeSidebar(); $('#message')?.focus(); renderHistory(); });
-    $$('[data-prompt]').forEach((b) => b.addEventListener('click', () => { const m = $('#message'); if (!m) return; m.value = b.dataset.prompt; m.style.height = 'auto'; m.style.height = `${Math.min(m.scrollHeight, 180)}px`; m.focus(); }));
+    $('[data-prompt]').forEach((b) => b.addEventListener('click', () => { const m = $('#message'); if (!m || !b.dataset.prompt) return; m.value = b.dataset.prompt; m.dispatchEvent(new Event('input', { bubbles: true })); $('#chatForm')?.requestSubmit(); }));
 
     $('#chatForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
