@@ -908,8 +908,24 @@
 
     $('#chatForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const msgEl = $('#message'), q = (msgEl?.value || '').trim();
-      if (!q || !messages) return;
+      const msgEl = $('#message');
+      const sendButton = $('#sendMessage');
+      if (!msgEl || !messages || sendButton?.dataset.sending === 'true') return;
+      if (sendButton) { sendButton.dataset.sending = 'true'; sendButton.disabled = true; }
+      try {
+        if (window.YemenAIVoice?.isRecording()) {
+          if ($('#voiceStatus')) { $('#voiceStatus').textContent = t('جارٍ إنهاء التسجيل وتفريغ الكلام...', 'Finishing recording and transcribing...'); $('#voiceStatus').hidden = false; }
+          await window.YemenAIVoice.stopAndGetTranscript();
+        }
+      } catch (voiceError) {
+        toast(voiceError.message || t('تعذر إنهاء التسجيل الصوتي.', 'Unable to finish the voice recording.'), 'error');
+      }
+      const q = (msgEl.value || '').trim();
+      if (!q) {
+        if (window.YemenAIVoice?.hasPendingAudio()) toast(t('لم يتم العثور على نص لإرساله. تأكد من وضوح الصوت أو اكتب رسالتك.', 'No transcribed text was found. Check the audio or type a message.'), 'warn');
+        if (sendButton) { sendButton.disabled = false; delete sendButton.dataset.sending; }
+        return;
+      }
       const lang = $('#responseLanguage')?.value || 'auto', detail = $('#responseDetail')?.value || 'balanced', style = $('#responseStyle')?.value || 'clear', mode = $('#retrievalMode')?.value || 'automatic';
       const L = { ar: 'أجب باللغة العربية.', en: 'Answer in English.', auto: 'استخدم لغة السؤال.' };
       const D = { brief: 'اجعل الإجابة مختصرة.', balanced: 'وازن بين الوضوح والتفصيل.', detailed: 'قدّم إجابة مفصلة ومنظمة.' };
@@ -919,7 +935,8 @@
       localStorage.setItem('yemen_ai_session', activeConversationId);
       if (welcome) welcome.hidden = true; messages.hidden = false;
       messages.insertAdjacentHTML('beforeend', `<article class="message user"><div class="message-content">${esc(q)}</div></article><article class="message assistant" id="pending"><div class="message-content">${esc(t('جارٍ إعداد الرد...', 'Thinking...'))}</div></article>`);
-      msgEl.value = ''; msgEl.style.height = 'auto'; if ($('#sendMessage')) $('#sendMessage').disabled = true;
+      msgEl.value = ''; msgEl.style.height = 'auto'; msgEl.dispatchEvent(new Event('input', { bubbles: true }));
+      window.YemenAIVoice?.clearAfterSend();
       try {
         const d = await api('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: prompt, session_id: activeConversationId, document_id: activeDocumentId && mode === 'selected_document_only' ? activeDocumentId : null, retrieval_mode: mode }) });
         $('#pending')?.remove();
@@ -939,7 +956,11 @@
         const p = $('#pending .message-content');
         if (p) { p.textContent = err.message; p.parentElement?.classList.add('error'); p.parentElement?.removeAttribute('id'); }
         toast(err.message, 'error');
-      } finally { if ($('#sendMessage')) $('#sendMessage').disabled = false; msgEl.focus(); $('#chatScrollArea')?.scrollTo({ top: $('#chatScrollArea').scrollHeight, behavior: 'smooth' }); }
+      } finally {
+        if (sendButton) { sendButton.disabled = false; delete sendButton.dataset.sending; }
+        msgEl.focus();
+        $('#chatScrollArea')?.scrollTo({ top: $('#chatScrollArea').scrollHeight, behavior: 'smooth' });
+      }
     });
     $('#message')?.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#chatForm')?.requestSubmit(); } });
     $('#message')?.addEventListener('input', (e) => { e.target.style.height = 'auto'; e.target.style.height = `${Math.min(e.target.scrollHeight, 180)}px`; });

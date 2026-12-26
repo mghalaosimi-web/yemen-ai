@@ -188,9 +188,7 @@
           <div class="composer-shell">
             <div class="composer-tools">
               <button class="attachment-button" id="pythonToolsToggle" type="button" aria-expanded="false">أدوات التحليل</button>
-              <label class="attachment-button" title="إرفاق مستند">＋ إرفاق مستند
-                <input id="fileUpload" type="file" accept=".pdf,.docx,.txt,.md" hidden>
-              </label>
+              <input id="fileUpload" type="file" accept=".pdf,.docx,.txt,.md" hidden>
               <small id="activeDoc" hidden></small>
               <div class="export-tools">
                 <select id="exportFormat" class="export-select" aria-label="صيغة التصدير">
@@ -240,8 +238,7 @@
               </div>
             </section>
 
-            <div class="voice-tools" aria-label="أدوات الصوت">
-              <button class="voice-tool-button" id="voiceRecordButton" type="button" aria-pressed="false">تسجيل صوتي</button>
+            <div class="voice-tools" aria-label="خيارات الصوت">
               <label class="voice-file-label" for="voiceFileInput">＋ إرفاق ملف صوتي</label>
               <input id="voiceFileInput" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm" hidden>
               <label class="voice-auto-label"><input id="voiceAutoSpeak" type="checkbox"> قراءة الردود تلقائياً</label>
@@ -261,8 +258,16 @@
             </section>
 
             <form id="chatForm" class="composer public-composer">
-              <textarea id="message" rows="1" maxlength="12000" placeholder="اسأل Yemen AI..." aria-label="رسالتك" required></textarea>
-              <button class="send-button" type="submit" id="sendMessage" aria-label="إرسال الرسالة">↑</button>
+              <label class="composer-inline-attach" for="fileUpload" title="إرفاق مستند" aria-label="إرفاق مستند">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              </label>
+              <textarea id="message" rows="1" maxlength="12000" placeholder="اكتب رسالتك أو تحدث إلى Yemen AI..." aria-label="رسالتك" required></textarea>
+              <button class="voice-tool-button composer-mic-button" id="voiceRecordButton" type="button" aria-label="بدء التسجيل الصوتي" aria-pressed="false" title="تسجيل صوتي">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg>
+              </button>
+              <button class="send-button" type="submit" id="sendMessage" aria-label="إرسال الرسالة" title="إرسال الرسالة">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+              </button>
             </form>
 
             <div class="composer-footnote">
