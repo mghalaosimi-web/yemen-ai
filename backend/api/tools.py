@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, Response
 from pydantic import BaseModel, Field
 import io
 from pathlib import Path
@@ -23,6 +23,21 @@ class ChartInput(RecordsInput):
 @router.get("/catalog")
 def tools_catalog(claims=Depends(get_claims)):
     return tool_runtime.catalog()
+
+
+@router.get("/plotly.js")
+def plotly_bundle(claims=Depends(get_claims)):
+    """Serve the chart renderer from the installed package, without a third-party CDN."""
+    try:
+        from plotly.offline import get_plotlyjs
+        bundle = get_plotlyjs()
+    except ImportError as exc:
+        raise HTTPException(status_code=503, detail="Interactive chart renderer is not installed") from exc
+    return Response(
+        content=bundle,
+        media_type="application/javascript",
+        headers={"Cache-Control": "private, max-age=86400"},
+    )
 
 
 @router.post("/analyze")
