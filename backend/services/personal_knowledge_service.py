@@ -162,17 +162,22 @@ class PersonalKnowledgeService:
             return PersonalFact.from_row(row) if row else None
 
     def search_personal_context(self, query: str, user_id: str = "owner", limit: int = 5) -> List[Dict[str, Any]]:
-        facts = self.search_facts(query, visibility="private")
+        # Private facts are owned by their subject. Never treat the legacy
+        # "owner" subject as globally visible to every authenticated account.
+        facts = self.search_facts(
+            query,
+            visibility="private",
+            subject=user_id,
+        )
         return [
             {
-                "category": f.domain,
-                "content": f"{f.predicate}: {f.object}",
-                "confidence": f.confidence,
-                "subject": f.subject,
-                "user_id": user_id
+                "category": fact.domain,
+                "content": f"{fact.predicate}: {fact.object}",
+                "confidence": fact.confidence,
+                "subject": fact.subject,
+                "user_id": user_id,
             }
-            for f in facts[:limit]
-            if f.subject == user_id or f.subject == "owner" or user_id == "admin" or user_id == "owner"
+            for fact in facts[: max(0, limit)]
         ]
 
     def upsert_personal_context(self, user_id: str, category: str, content: str) -> PersonalFact:
@@ -185,7 +190,7 @@ class PersonalKnowledgeService:
             "visibility": "private"
         })
 
-    def search_facts(self, query: str, domain: Optional[str] = None, visibility: str = "private") -> List[PersonalFact]:
+    def search_facts(self, query: str, domain: Optional[str] = None, visibility: str = "private", subject: Optional[str] = None) -> List[PersonalFact]:
         q = f"%{query.strip()}%"
         sql = "SELECT * FROM personal_facts WHERE status='active' AND (subject LIKE ? OR predicate LIKE ? OR object LIKE ?)"
         params = [q, q, q]
@@ -196,6 +201,9 @@ class PersonalKnowledgeService:
         if visibility:
             sql += " AND visibility=?"
             params.append(visibility)
+        if subject is not None:
+            sql += " AND subject=?"
+            params.append(subject)
 
         sql += " ORDER BY id DESC"
         with connect() as c:
