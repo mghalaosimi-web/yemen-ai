@@ -107,7 +107,8 @@ def test_new_conversation_and_tools_panel_are_interactive(browser_page):
     assert browser_page.locator("#pythonToolsToggle").get_attribute("aria-expanded") == "true"
 
 
-def test_voice_send_finishes_recording_and_posts_final_transcript_once(browser_page):
+@pytest.mark.parametrize('typed_message', ['', 'رسالة مكتوبة أثناء التسجيل'])
+def test_voice_send_finishes_recording_and_posts_final_transcript_once(browser_page, typed_message):
     calls = []
     mock_chat(browser_page, calls)
     browser_page.add_init_script(
@@ -140,10 +141,14 @@ def test_voice_send_finishes_recording_and_posts_final_transcript_once(browser_p
     )
     browser_page.reload(wait_until="networkidle")
     browser_page.locator("#voiceRecordButton").click()
+    if typed_message:
+        browser_page.locator("#message").fill(typed_message)
     browser_page.locator("#sendMessage").click()
     browser_page.get_by_text("E2E assistant reply").wait_for(timeout=15000)
     assert len(calls) == 1
     assert "مرحبا هذا اختبار صوتي" in calls[0]["message"]
+    if typed_message:
+        assert typed_message in calls[0]["message"]
     assert browser_page.locator("#voiceRecordButton").get_attribute("aria-pressed") == "false"
 
 
@@ -153,3 +158,52 @@ def test_mobile_composer_remains_available(browser_page, width):
     assert browser_page.locator("#message").is_visible()
     assert browser_page.locator("#sendMessage").is_visible()
     assert browser_page.locator("#voiceRecordButton").is_visible()
+
+
+def test_failed_chat_api_preserves_composer_text(browser_page):
+    browser_page.route(
+        "**/api/chat",
+        lambda route: route.fulfill(
+            status=503,
+            content_type="application/json",
+            body=json.dumps({"detail": "simulated backend failure"}),
+        ),
+    )
+    browser_page.locator("#message").fill("رسالة يجب الاحتفاظ بها عند فشل API")
+    browser_page.locator("#sendMessage").click()
+    browser_page.get_by_text("simulated backend failure").wait_for(timeout=15000)
+    assert browser_page.locator("#message").input_value() == "رسالة يجب الاحتفاظ بها عند فشل API"
+
+
+def test_unsupported_document_upload_shows_real_error(browser_page):
+    browser_page.evaluate("document.body.dataset.authenticated = 'true'")
+    browser_page.route(
+        "**/api/chat/documents",
+        lambda route: route.fulfill(
+            status=415,
+            content_type="application/json",
+            body=json.dumps({"detail": "Only PDF, DOCX, TXT and MD are supported"}),
+        ),
+    )
+    browser_page.locator("#fileUpload").set_input_files(
+        {"name": "unsupported.exe", "mimeType": "application/octet-stream", "buffer": b"not a document"}
+    )
+    browser_page.get_by_text("Only PDF, DOCX, TXT and MD are supported").wait_for(timeout=10000)
+
+
+def test_document_delete_resets_active_retrieval_scope(browser_page, app_url):
+    document_id = "doc-e2e"
+    def document_route(route):
+        request = route.request
+        if request.method == "DELETE":
+            route.fulfill(status=200, content_type="application/json", body=json.dumps({"removed": 2, "files_removed": 1}))
+        elif request.url.endswith("/outline"):
+            route.fulfill(status=200, content_type="application/json", body=json.dumps({"filename": "guide.txt", "pages": 1, "outline": [{"page": 1, "summary": "Document text"}]}))
+        else:
+            route.fulfill(status=200, content_type="application/json", body=json.dumps({"document_id": document_id, "filename": "guide.txt", "pages": 1, "chunks": 2}))
+    browser_page.route(f"**/api/chat/documents/{document_id}**", document_route)
+    browser_page.on("dialog", lambda dialog: dialog.accept())
+    browser_page.goto(app_url + f"/assistant?doc={document_id}", wait_until="networkidle")
+    browser_page.locator("#viewerDeleteBtn").click()
+    browser_page.wait_for_function("document.getElementById('activeDoc').hidden === true")
+    assert browser_page.locator("#retrievalMode").input_value() == "automatic"
