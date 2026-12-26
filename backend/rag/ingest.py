@@ -82,7 +82,7 @@ def read_document_pages(path: str):
                         lines.append(" | ".join(values))
                 text = _clean("\\n".join(lines))
                 if text:
-                    pages.append((sheet_number, text, {"ocr": False}))
+                    pages.append((sheet_number, text, {"ocr": False, "sheet": sheet.title}))
             if not pages:
                 raise ValueError("XLSX contains no readable cells")
             return pages
@@ -163,5 +163,7 @@ def ingest_file(path, store, metadata_base=None):
         for chunk_index,chunk in enumerate(chunks):
             meta={**metadata_base,'source':metadata_base.get('source',p.name),'page':page,
                   'chunk':global_chunk,'page_chunk':chunk_index,'ocr':bool(extra.get('ocr',False))}
+            if extra.get('sheet'):
+                meta['sheet'] = str(extra['sheet'])
             results.append(store.add(chunk,meta)); global_chunk+=1
     return results
