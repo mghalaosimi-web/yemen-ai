@@ -178,32 +178,53 @@ class ConversationOrchestrator:
         # Step 8: Task Decomposition
         decomposed_task = service.decomposer.decompose(search_query, is_document_active=bool(document_id))
 
-        # Step 9 & 10: Create KnowledgeSearchPlan & Multi-Source Retrieval
+        # Step 9 & 10: Select an automatic local tool before knowledge retrieval.
+        # Tool requests with explicit structured input do not pay the latency cost of
+        # unrelated knowledge searches; document-scoped requests never enter this path.
         t_ret_start = time.perf_counter()
         retrieval_attempts = 1
         refinement_used = False
+        tool_execution = None
+        if not document_id:
+            tool_execution = service.automatic_tool_router.execute(original_message)
 
-        search_plan: KnowledgeSearchPlan = self.router.plan_search(
-            query=search_query,
-            task_type=understanding.task_type,
-            intent=understanding.intent,
-            active_document=document_id,
-            user_id=user_id
-        )
-
-        retrieval_res: MultiSourceRetrievalResult = self.router.execute_retrieval(
-            service=service,
-            plan=search_plan,
-            access_context=access_context,
-            history=history,
-            memories=memories,
-            active_document=document_id
-        )
+        if tool_execution:
+            search_plan = KnowledgeSearchPlan(
+                query=search_query,
+                sources=[],
+                priority_order=[],
+                max_results=0,
+                requires_evidence=False,
+            )
+            retrieval_res = MultiSourceRetrievalResult(
+                plan=search_plan,
+                searched_sources=[],
+                hits=[],
+                results_per_source={},
+                top_evidence=[],
+                confidence=0.98,
+            )
+        else:
+            search_plan: KnowledgeSearchPlan = self.router.plan_search(
+                query=search_query,
+                task_type=understanding.task_type,
+                intent=understanding.intent,
+                active_document=document_id,
+                user_id=user_id
+            )
+            retrieval_res: MultiSourceRetrievalResult = self.router.execute_retrieval(
+                service=service,
+                plan=search_plan,
+                access_context=access_context,
+                history=history,
+                memories=memories,
+                active_document=document_id
+            )
 
         hits = retrieval_res.hits
 
         # Step 11 & 12: Bounded Query Refinement Loop (Attempt 2)
-        if len(hits) == 0 and understanding.requires_retrieval and not document_id:
+        if not tool_execution and len(hits) == 0 and understanding.requires_retrieval and not document_id:
             retrieval_attempts = 2
             refinement_used = True
             refined_query = f"{search_query} {' '.join(e.term for e in expansions[:3])}".strip()
@@ -213,12 +234,6 @@ class ConversationOrchestrator:
                 hits = refined_res.hits
 
         ret_ms = round((time.perf_counter() - t_ret_start) * 1000, 2)
-
-        # Automatic local tools run only for explicit, supported requests. Strict
-        # document conversations remain inside their selected-document evidence scope.
-        tool_execution = None
-        if not document_id:
-            tool_execution = service.automatic_tool_router.execute(original_message)
 
         # Step 14: Evidence Consistency Analysis
         consistency_report = service.consistency_analyzer.analyze(hits)
