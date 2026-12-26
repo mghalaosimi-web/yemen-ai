@@ -83,3 +83,26 @@ def test_chat_document_upload_accepts_pptx(tmp_path):
     assert result["filename"] == "chat-upload.pptx"
     assert result["pages"] == 1
     assert result["chunks"] >= 1
+
+
+def test_xlsx_extraction_preserves_sheet_order_and_rows(tmp_path):
+    from openpyxl import Workbook
+
+    workbook = Workbook()
+    first = workbook.active
+    first.title = "Overview"
+    first.append(["Metric", "Value"])
+    first.append(["Users", 12])
+    second = workbook.create_sheet("Details")
+    second.append(["Name", "Status"])
+    second.append(["Yemen AI", "Active"])
+
+    path = tmp_path / "research.xlsx"
+    workbook.save(path)
+
+    pages = read_document_pages(str(path))
+
+    assert [page for page, _, _ in pages] == [1, 2]
+    assert "Metric | Value" in pages[0][1]
+    assert "Users | 12" in pages[0][1]
+    assert "Yemen AI | Active" in pages[1][1]
