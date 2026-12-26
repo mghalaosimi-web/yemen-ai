@@ -866,9 +866,7 @@
       $('#pythonToolsToggle')?.click();
     });
     $('[data-open-analysis]').forEach((button) => button.addEventListener('click', () => {
-      $('#pythonToolsPanel').hidden = false;
-      $('#pythonToolsToggle')?.setAttribute('aria-expanded', 'true');
-      $('#pythonToolsToggle')?.click();
+      if ($('#pythonToolsPanel')?.hidden) $('#pythonToolsToggle')?.click();
     }));
 
     $('#fileUpload')?.addEventListener('change', async (e) => {
