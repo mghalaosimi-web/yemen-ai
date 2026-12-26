@@ -70,12 +70,17 @@ const finalizeRecording=async()=>{
  }catch(error){stopTracks();setRecordingUI(false);setStatus(error.message||'تعذر إنهاء التسجيل.',true)}
  finally{finalizationComplete=true;if(finalizeResolve){finalizeResolve(finalTranscript.trim());finalizeResolve=null}}
 };
-const stopRecording=()=>{
- if(starting)return ensureFinalization();
+const stopRecording=async()=>{
+ if(starting&&startPromise)await startPromise;
+ if(finalizationPromise&&!finalizationComplete)await finalizationPromise;
+ if(!recording&&(!recorder||recorder.state==='inactive'))return finalTranscript.trim();
  setRecordingUI(false);stopRequested=true;
- if(recorder&&recorder.state!=='inactive'){ensureFinalization();try{recorder.stop()}catch{void finalizeRecording()}}
- else if(!finalizationPromise){stopTracks();void stopRecognition()}
- return finalizationPromise||Promise.resolve(finalTranscript.trim());
+ if(recorder&&recorder.state!=='inactive'){
+  const done=ensureFinalization();
+  try{recorder.stop()}catch{await finalizeRecording()}
+  await done;
+ }else if(!finalizationPromise){stopTracks();await stopRecognition()}
+ return finalTranscript.trim();
 };
 const beginRecording=async()=>{
  if(starting||recording)return;
@@ -116,9 +121,15 @@ const clearAfterSend=()=>{
 };
 const hasPendingAudio=()=>Boolean(finalTranscript.trim()||$('voiceAudioPanel')&&!$('voiceAudioPanel').hidden);
 window.YemenAIVoice={isRecording:()=>recording||starting||Boolean(finalizationPromise&&!finalizationComplete),isFinalizing:()=>Boolean(finalizationPromise&&!finalizationComplete),stopAndGetTranscript,clearAfterSend,hasPendingAudio,stopSpeaking};
-recordButton.addEventListener('click',async()=>{if(!recording){await startRecording();return}setStatus('جارٍ إنهاء التسجيل والتفريغ...');try{const transcript=await stopAndGetTranscript();if((message.value||'').trim()||transcript)$('chatForm')?.requestSubmit();else setStatus(recognitionError||'لم يتم التعرف على كلام واضح. حاول مرة أخرى.',true)}catch(error){setStatus(error.message||'تعذر إنهاء التسجيل الصوتي.',true)}});
+recordButton.addEventListener('click',async()=>{
+ if(starting){setStatus('جارٍ إلغاء بدء التسجيل...');try{await stopRecording()}catch(error){setStatus(error.message||'تعذر إلغاء بدء التسجيل.',true)}return}
+ if(!recording){await startRecording();return}
+ setStatus('جارٍ إنهاء التسجيل والتفريغ...');
+ try{const transcript=await stopAndGetTranscript();if((message.value||'').trim()||transcript)$('chatForm')?.requestSubmit();else setStatus(recognitionError||'لم يتم التعرف على كلام واضح. حاول مرة أخرى.',true)}
+ catch(error){setStatus(error.message||'تعذر إنهاء التسجيل الصوتي.',true)}
+});
 $('voiceFileInput')?.addEventListener('change',event=>{const file=event.target.files?.[0];if(!file)return;if(!file.type.startsWith('audio/')){setStatus('اختر ملفاً صوتياً صالحاً.',true);event.target.value='';return}showAudio(file);if($('voiceAudioName'))$('voiceAudioName').textContent=file.name;setStatus('تم اختيار الملف للمعاينة المحلية فقط؛ لا يُرفع إلى الخادم تلقائياً.')});
-$('voiceClearAudio')?.addEventListener('click',()=>{if(recording)stopRecording();clearAfterSend()});
+$('voiceClearAudio')?.addEventListener('click',async()=>{if(recording||starting)await stopRecording();clearAfterSend()});
 $('voiceInsertTranscript')?.addEventListener('click',()=>{const transcript=$('voiceTranscriptPreview')?.textContent.trim();if(transcript){transcriptInserted=false;appendTranscript(transcript);setStatus('أُضيف النص المفرغ إلى مربع الرسالة.')}});
 recordButton.addEventListener('keydown',event=>{if(event.key==='Escape'&&recording)stopRecording()});
 const speakArticle=(article,button)=>{
@@ -126,12 +137,21 @@ const speakArticle=(article,button)=>{
  if(recording||starting){setStatus('أوقف التسجيل قبل تشغيل القراءة الصوتية.',true);return}
  stopSpeaking();const textContent=(article.querySelector('.message-content')?.textContent||'').trim();if(!textContent)return;
  const utterance=new SpeechSynthesisUtterance(textContent);utterance.lang=/[\u0600-\u06ff]/.test(textContent)?'ar-SA':'en-US';utterance.rate=1;
+ const voices=window.speechSynthesis.getVoices?.()||[];
+ const languagePrefix=utterance.lang.split('-')[0].toLowerCase();
+ const matchingVoice=voices.find(voice=>(voice.lang||'').toLowerCase().startsWith(languagePrefix));
+ if(matchingVoice)utterance.voice=matchingVoice;
+ else if(languagePrefix==='ar'){
+  const fallbackVoice=voices.find(voice=>voice.default)||voices[0];
+  if(fallbackVoice)utterance.voice=fallbackVoice;
+  setStatus('لا يوجد صوت عربي مثبت في الجهاز؛ سيحاول المتصفح استخدام الصوت الافتراضي.',false);
+ }
  utterance.onend=()=>{if(button){button.textContent='استمع للرد';button.setAttribute('aria-pressed','false')}};
  utterance.onerror=()=>{if(button){button.textContent='استمع للرد';button.setAttribute('aria-pressed','false')}setStatus('تعذرت القراءة الصوتية؛ تحقق من الأصوات المثبتة في الجهاز.',true)};
  if(button){button.textContent='إيقاف القراءة';button.setAttribute('aria-pressed','true')}window.speechSynthesis.speak(utterance)
 };
 const attachSpeakButtons=root=>{root.querySelectorAll('.message.assistant:not(.voice-ready)').forEach(article=>{if(article.id==='pending'||!article.querySelector('.message-content'))return;article.classList.add('voice-ready');const button=document.createElement('button');button.type='button';button.className='voice-speak-button';button.textContent='استمع للرد';button.addEventListener('click',()=>{if(button.getAttribute('aria-pressed')==='true'){stopSpeaking();return}speakArticle(article,button)});article.append(button);if($('voiceAutoSpeak')?.checked&&!recording)speakArticle(article,button)})};
 const messageRoot=$('messages');if(messageRoot){new MutationObserver(()=>attachSpeakButtons(messageRoot)).observe(messageRoot,{childList:true,subtree:true});attachSpeakButtons(messageRoot)}
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&recording)stopRecording()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&(recording||starting))void stopRecording()});
 window.addEventListener('beforeunload',()=>{stopRequested=true;try{recognition?.abort()}catch{}stopSpeaking();if(recorder&&recorder.state!=='inactive'){try{recorder.stop()}catch{}}stopTracks();if(audioUrl)URL.revokeObjectURL(audioUrl)});
 })();
