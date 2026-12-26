@@ -175,7 +175,7 @@ def test_keyboard_focus_and_text_spacing_reflow(live_server):
                             focusVisible: el.matches(":focus-visible")
                         };
                     }""")
-                    assert state["visible"], f"{path}: keyboard focus landed on a non-visible element"
+                    assert state["visible"], f"{path}: keyboard focus landed on a non-visible element: {state}"
                     assert state["focusVisible"], f"{path}: keyboard focus is not exposed as focus-visible"
                     focused_controls += 1
                 assert focused_controls == 12
