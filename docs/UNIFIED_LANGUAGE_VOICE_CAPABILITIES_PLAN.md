@@ -836,3 +836,38 @@ The expected experience is simple: the user speaks or writes naturally; Yemen AI
 - [Unified Security & Identity](UNIFIED_SECURITY_IDENTITY_PLAN.md)
 - [Unified QA & Testing](UNIFIED_QA_TESTING_PLAN.md)
 - [Unified UI/UX Rebuild](UNIFIED_UI_UX_REBUILD_PLAN.md)
+
+
+---
+
+## 29. Current execution evidence — 2026-12-26
+
+This section records the implementation state observed during the parallel engineering execution. It does not change the target architecture above and does not mark unmerged PRs as complete.
+
+### Merged into main
+
+- PR #42 — authenticated image upload and Arabic/English OCR with image-signature and pixel bounds.
+- PR #43 — safe Markdown table rendering with responsive overflow.
+- PR #44 — admin-only boundary for global private personal-context and training data.
+- PR #47 — worker-pool offload and two-job concurrency bound for document ingestion; declared MIME validation.
+- PR #48 — Playwright browser test for safe Markdown table rendering at mobile width.
+
+### In active validation
+
+- PR #46 — expanded data statistics and capability registry; full Python tests, lint, security lint and Playwright passed on the current head; Docker build pending.
+- PR #49 — private personal facts filtered by exact subject; Python tests and Playwright passed; Docker build pending.
+- PR #50 — DOCX/PPTX/XLSX RTL metadata and artifact reopening tests; Python tests and Playwright passed; Docker build pending.
+- PR #51 — feedback corrections retained only in the authenticated session; CI running.
+
+### Explicit remaining work
+
+1. Complete the Docker builds and merge only the validated PR heads.
+2. Verify CSV/XLSX analysis outputs, chart types and source traceability against real uploaded datasets.
+3. Complete automatic chart generation and chart rendering directly inside the conversation.
+4. Complete user-scoped long-term memory, consent, deletion and retrieval controls beyond session-local memory.
+5. Complete end-to-end artifact verification for PDF, DOCX, XLSX and PPTX, including tables, charts and Arabic mixed-direction text.
+6. Complete security review for SSRF, CSRF, rate limiting, secret redaction, dependency vulnerabilities and all account-scoped APIs.
+7. Measure performance under controlled load; recent Render CPU/memory samples are only low-traffic observations and are not a load test.
+8. Run authenticated production smoke tests for every integrated capability.
+
+**Status: IN PROGRESS.** The production health endpoint is healthy, but the master engineering acceptance criteria remain open.
