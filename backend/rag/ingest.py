@@ -2,7 +2,7 @@ from pathlib import Path
 import json, csv, re
 from .chunker import chunk_text
 
-TEXT_EXTENSIONS = {".txt", ".md", ".csv", ".json", ".py", ".html", ".htm", ".pdf", ".docx"}
+TEXT_EXTENSIONS = {".txt", ".md", ".csv", ".json", ".py", ".html", ".htm", ".pdf", ".docx", ".pptx"}
 
 
 def _clean(text: str) -> str:
@@ -62,6 +62,35 @@ def read_document_pages(path: str):
                 return pages
             except ValueError: raise
             except Exception as e: raise ValueError(f'Could not read PDF: {e}')
+
+    if suffix == '.pptx':
+        try:
+            from pptx import Presentation
+
+            presentation = Presentation(str(p))
+            pages = []
+            for slide_number, slide in enumerate(presentation.slides, 1):
+                parts = []
+                for shape in slide.shapes:
+                    if getattr(shape, "has_text_frame", False):
+                        value = shape.text.strip()
+                        if value:
+                            parts.append(value)
+                    if getattr(shape, "has_table", False):
+                        for row in shape.table.rows:
+                            cells = [cell.text.strip() for cell in row.cells]
+                            if any(cells):
+                                parts.append(" | ".join(cells))
+                text = _clean("\\n".join(parts))
+                if text:
+                    pages.append((slide_number, text, {"ocr": False}))
+            if not pages:
+                raise ValueError("PPTX contains no readable text")
+            return pages
+        except ValueError:
+            raise
+        except Exception as e:
+            raise ValueError(f"Could not read PPTX: {e}")
 
     if suffix == '.docx':
         try:
