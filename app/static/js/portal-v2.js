@@ -821,7 +821,7 @@
     updatePublicQuota(usage.count || 0, user ? 30 : 8);
 
     for (const [name, fallback] of Object.entries({ language: 'auto', detail: 'balanced', style: 'clear', retrievalMode: 'automatic' })) {
-      const el = $(`#response${name[0].toUpperCase()}${name.slice(1)}`);
+      const el = name === 'retrievalMode' ? $('#retrievalMode') : $(`#response${name[0].toUpperCase()}${name.slice(1)}`);
       if (el) { el.value = localStorage.getItem(`yai_chat_${name}`) || fallback; el.addEventListener('change', () => localStorage.setItem(`yai_chat_${name}`, el.value)); }
     }
     $('#openAuth')?.addEventListener('click', () => openAuthModal('login'));
@@ -864,6 +864,11 @@
     $('#composerAnalysisAction')?.addEventListener('click', () => {
       setComposerMenu(false);
       $('#pythonToolsToggle')?.click();
+    });
+    $('#composerSettingsAction')?.addEventListener('click', () => {
+      setComposerMenu(false);
+      const panel = $('#settingsPanel'); if (panel) panel.hidden = false;
+      closeSidebar();
     });
     $('[data-open-analysis]').forEach((button) => button.addEventListener('click', () => {
       if ($('#pythonToolsPanel')?.hidden) $('#pythonToolsToggle')?.click();
