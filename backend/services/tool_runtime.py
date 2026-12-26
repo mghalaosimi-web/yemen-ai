@@ -198,7 +198,11 @@ def registry() -> dict[str, Any]:
             "limits": {"file_bytes": 8 * 1024 * 1024, "rows": MAX_ROWS, "columns": MAX_COLUMNS},
             "dependencies": ["pandas", "openpyxl for XLSX", "plotly"],
             "status": status_for(
-                [("data_science", "pandas"), ("visualization", "plotly")],
+                [
+                    ("data_science", "pandas"),
+                    ("automation_documents", "openpyxl"),
+                    ("visualization", "plotly"),
+                ],
                 api_only=True,
             ),
             "automatically_routable": False,
