@@ -105,3 +105,25 @@ def test_ocr_rejects_unsupported_media_type_and_corrupt_image():
     )
     assert unsupported.status_code == 415
     assert corrupt.status_code == 422
+
+
+def test_capability_registry_reports_real_routes_status_and_access():
+    client = make_client()
+    response = client.get("/api/tools/registry")
+
+    assert response.status_code == 200
+    registry = response.json()
+    tools = {item["name"]: item for item in registry["tools"]}
+    assert {
+        "AVAILABLE",
+        "UNAVAILABLE",
+        "NOT_INSTALLED",
+        "NOT_CONFIGURED",
+        "UNSUPPORTED",
+        "API_ONLY",
+        "AUTOMATICALLY_ROUTABLE",
+    } == set(registry["status_values"])
+    assert tools["analyze_file"]["method"] == "POST /api/tools/analyze-file"
+    assert tools["analyze_file"]["permission"] == "authenticated"
+    assert tools["analyze_file"]["automatically_routable"] is True
+    assert tools["arbitrary_python_execution"]["status"] == "UNSUPPORTED"
