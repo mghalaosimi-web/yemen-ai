@@ -98,3 +98,9 @@ code{background:var(--surface-soft);padding:4px 8px;border-radius:6px;color:var(
 /* Training portal: accessible eyebrow contrast in both color schemes. */
 body:not(.dark) .page-hero .eyebrow { color: #75551f; }
 body.dark .page-hero .eyebrow { color: #c7a05a; }
+
+/* Developer portal: WCAG AA contrast for small brass eyebrow labels. */
+body:not(.dark) .dev-identity .eyebrow,
+body:not(.dark) #graphOverview .eyebrow { color: #75551f; }
+body.dark .dev-identity .eyebrow,
+body.dark #graphOverview .eyebrow { color: #c7a05a; }
