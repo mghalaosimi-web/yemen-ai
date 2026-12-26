@@ -943,6 +943,7 @@
       const f = e.target.files?.[0]; if (!f) return;
       activeChatTableFile = /\.(csv|xlsx)$/i.test(f.name) ? f : null;
       activeChatTableAnalysis = null;
+      resolveActiveChatTableAnalysis?.(null);
       resolveActiveChatTableAnalysis = null;
       activeChatTableAnalysisPromise = activeChatTableFile ? new Promise((resolve) => { resolveActiveChatTableAnalysis = resolve; }) : Promise.resolve(null);
       const fd = new FormData(); fd.append('file', f);
