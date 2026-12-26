@@ -52,6 +52,7 @@ B,4
 
     assert result is not None
     assert analyze.call_args.args[0] == [{"name": "A", "value": 2}, {"name": "B", "value": 4}]
+    assert result["answer"].startswith("Analyzed the supplied table locally")
 
 
 def test_table_without_explicit_analysis_intent_is_not_executed():
