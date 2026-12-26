@@ -10,7 +10,11 @@ import openpyxl
 import qrcode
 from bidi.algorithm import get_display
 from docx import Document
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 from pptx import Presentation
+from pptx.enum.text import PP_ALIGN
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.utils import simpleSplit
 from reportlab.pdfbase import pdfmetrics
@@ -58,6 +62,30 @@ def _contains_arabic(text: str) -> bool:
     )
 
 
+
+def _apply_docx_rtl(paragraph) -> None:
+    paragraph.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    p_pr = paragraph._p.get_or_add_pPr()
+    bidi = OxmlElement("w:bidi")
+    bidi.set(qn("w:val"), "1")
+    p_pr.append(bidi)
+    for run in paragraph.runs:
+        r_pr = run._r.get_or_add_rPr()
+        rtl = OxmlElement("w:rtl")
+        rtl.set(qn("w:val"), "1")
+        r_pr.append(rtl)
+
+
+def _apply_pptx_rtl(text_frame) -> None:
+    text_frame._txBody.bodyPr.set("rtlCol", "1")
+    for paragraph in text_frame.paragraphs:
+        paragraph.alignment = PP_ALIGN.RIGHT
+        p_pr = paragraph._p.get_or_add_pPr()
+        p_pr.set("rtl", "1")
+        for run in paragraph.runs:
+            run._r.get_or_add_rPr().set("rtl", "1")
+
+
 def generate_export_bytes(fmt: str, title: str, content: str) -> Tuple[bytes, str, str]:
     fmt = (fmt or "docx").strip().lower()
     clean_title = (title or "Yemen AI Export").strip()[:120]
@@ -81,10 +109,12 @@ def generate_export_bytes(fmt: str, title: str, content: str) -> Tuple[bytes, st
 
     if fmt == "docx":
         doc = Document()
-        doc.add_heading(clean_title, level=1)
+        heading = doc.add_heading(clean_title, level=1)
+        _apply_docx_rtl(heading)
         for para in clean_content.splitlines():
             if para.strip():
-                doc.add_paragraph(para.strip())
+                paragraph = doc.add_paragraph(para.strip())
+                _apply_docx_rtl(paragraph)
         buf = io.BytesIO()
         doc.save(buf)
         return buf.getvalue(), "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "yemen-ai-export.docx"
@@ -98,6 +128,14 @@ def generate_export_bytes(fmt: str, title: str, content: str) -> Tuple[bytes, st
         for idx, line in enumerate(clean_content.splitlines(), start=1):
             if line.strip():
                 ws.append([idx, line.strip()])
+        ws.sheet_view.rightToLeft = True
+        for row in ws.iter_rows():
+            for cell in row:
+                cell.alignment = openpyxl.styles.Alignment(
+                    horizontal="right",
+                    vertical="top",
+                    wrap_text=True,
+                )
         buf = io.BytesIO()
         wb.save(buf)
         return buf.getvalue(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "yemen-ai-export.xlsx"
@@ -110,8 +148,10 @@ def generate_export_bytes(fmt: str, title: str, content: str) -> Tuple[bytes, st
         for i in range(0, len(lines), chunk_size):
             slide = prs.slides.add_slide(slide_layout)
             slide.shapes.title.text = clean_title if i == 0 else f"{clean_title} ({i // chunk_size + 1})"
+            _apply_pptx_rtl(slide.shapes.title.text_frame)
             tf = slide.placeholders[1].text_frame
             tf.text = "\n".join(lines[i : i + chunk_size])
+            _apply_pptx_rtl(tf)
         buf = io.BytesIO()
         prs.save(buf)
         return buf.getvalue(), "application/vnd.openxmlformats-officedocument.presentationml.presentation", "yemen-ai-export.pptx"
