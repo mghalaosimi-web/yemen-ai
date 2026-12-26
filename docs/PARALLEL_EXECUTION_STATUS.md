@@ -1,0 +1,71 @@
+# Yemen AI — Parallel Execution Status
+
+Snapshot: 2026-12-26 20:33 UTC  
+Repository: https://github.com/mghalaosimi-web/yemen-ai  
+Production: https://yemen-ai-platform.onrender.com/  
+Health: https://yemen-ai-platform.onrender.com/api/health
+
+> Evidence ledger only. A merged PR, green CI run, and healthy service are separate evidence types. No feature is marked production-verified without a dedicated functional smoke test.
+
+## Production baseline
+
+- Main integration line includes commit a4a405fa61c934559d3849f5c8caafd95da1018a (PR #40 merge).
+- Live health endpoint returned status=ok, project=Yemen AI, version=10.2.0, pipeline=canonical_v10_2, build_id=build_v10_2_1798317057 at 2026-12-26T20:32:38Z.
+- This verifies service health and deployed identity at check time, not every feature's end-to-end behavior.
+- Render Free remains the target. No paid resource was created.
+
+## Merged changes
+
+| PR | Scope | State |
+|---|---|---|
+| #34 | CSV, Markdown and TXT export formats | MERGED |
+| #36 | PowerPoint extraction in authenticated chat documents | MERGED |
+| #37 | Arabic OCR for scanned PDF pages | MERGED |
+| #38 | Conversation memory and feedback deletion | MERGED |
+| #39 | Arabic-capable PDF font embedding | MERGED |
+| #40 | Pie chart support | MERGED |
+
+## Active workstreams
+
+| Workstream | PR | Status | Evidence and remaining work |
+|---|---:|---|---|
+| A — Chat file pipeline | #36, #42 | IN_PROGRESS | PPTX extraction merged. Image upload/OCR under CI. Confirm CSV/XLSX upload-to-chat analysis after integration. |
+| B — OCR | #37, #42 | IN_PROGRESS | Scanned-PDF Arabic OCR fix merged. Image OCR under CI with signature and pixel bounds. Dockerfile installs ara/eng language packs and checks them during build; production OCR fixtures remain outstanding. |
+| C — Data analysis | #35 | IN_PROGRESS | CI #263 passed. Adds median, std, quartiles, duplicates, IQR outliers, categorical frequencies, correlation and row-limit semantics. PR mergeable=false; resolve conflict and rerun CI. |
+| D — Charts | #40 | INTEGRATED | Pie chart merged. Automatic chart orchestration and in-chat visualization remain unverified. |
+| E — Response composer | #43 | IN_PROGRESS | Safe escaped Markdown table renderer, responsive overflow and 200-row cap; CI #270 in progress. Review parser interactions and XSS behavior. |
+| F — Evidence/reasoning | #26–#31 | IN_PROGRESS | Prior safety, strict document scope and normalization changes merged. Full route-by-route evidence audit remains open. |
+| G — Memory/privacy | #38, #44 | IN_PROGRESS | Conversation deletion merged. PR #44 restricts global private profile/training endpoints to admins pending per-user storage. CI queued. |
+| H — Tool registry | #41 | IN_PROGRESS | Live registry endpoint and UI added; CI #267 passed. PR mergeable=false; resolve conflict and rerun checks. |
+| I — Export | #34, #39 | IN_PROGRESS | CSV/MD/TXT merged; PDF Arabic font embedding merged. Reopen and inspect PDF/DOCX/XLSX/PPTX artifacts for RTL and tables. |
+| J — Security | #36, #42, #44 | IN_PROGRESS | Upload validation merged; image signature/pixel checks under CI; global private endpoints restricted in PR #44. Full SSRF/CSRF/rate-limit/session audit remains open. |
+| K — Performance | — | NOT_STARTED | No measured Render CPU/RAM/load/concurrency report captured. |
+| L — Tests/quality | #35, #41–#44 | IN_PROGRESS | #35 and #41 CI successful; #42/#43 running; #44 queued. No blanket pass claimed. |
+| M — Documentation | this PR | IN_PROGRESS | Status ledger and non-closure report added. Update as evidence changes. |
+
+## PR and CI snapshot
+
+- PR #35: open draft; CI #263 successful; mergeable=false.
+- PR #41: open, non-draft; CI #267 successful; mergeable=false.
+- PR #42: open draft; CI #268 in progress.
+- PR #43: open draft; CI #270 in progress.
+- PR #44: open draft; CI #273 queued.
+- PR #33 is an earlier baseline-only documentation PR and is superseded by this refreshed ledger if this PR merges.
+
+## Integration policy
+
+1. Do not merge unresolved conflicts or unreviewed security-sensitive changes.
+2. Resolve mergeability for #35 and #41, then rerun full CI on updated heads.
+3. Wait for #42 and #43 CI; fix root causes rather than weakening tests.
+4. Review #44 and verify regular-user 403 and admin 200 tests before merge.
+5. After each merge, verify CI, deployment identity, Render Live state and health.
+6. Health confirms liveness only; feature behavior requires dedicated authenticated smoke tests.
+
+## Constraints and remaining blockers
+
+- No parallel subagent runtime was exposed. Work was split into independent Git branches and PRs; no unlaunched agents are claimed.
+- Local shell execution was unavailable. GitHub Actions is the executable test environment.
+- No paid APIs, hosting, databases or add-on services were introduced.
+- Per-user personal-knowledge storage and migration remain open.
+- Performance measurements and complete security review remain open.
+- Final closure criteria are unmet. Do not label the project complete until feature, security, test, integration and production checks have evidence.
