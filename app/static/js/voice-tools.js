@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const message=$('message'),recordButton=$('voiceRecordButton');
 if(!message||!recordButton)return;
 const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-let recognition=null,recorder=null,stream=null,chunks=[],recording=false,starting=false,startPromise=null;
+let recognition=null,recorder=null,stream=null,chunks=[],recording=false,starting=false,startPromise=null,localTranscriberPromise=null;
 let finalTranscript='',audioUrl=null,finalizationPromise=null,finalizeResolve=null,recognitionError='';
 let stopRequested=false,transcriptInserted=false,finalSegments=new Set(),recognitionRestarts=0,finalizationComplete=false;
 const STOP_TIMEOUT_MS=1800,PERMISSION_TIMEOUT_MS=15000;
@@ -34,8 +34,17 @@ const requestMicrophone=async()=>{
   if(!accepted)pending.then(lateStream=>lateStream.getTracks().forEach(track=>track.stop())).catch(()=>{});
  }
 };
+const transcribeLocally=async blob=>{
+ if(!blob?.size)throw Error('ملف الصوت فارغ ولا يمكن تفريغه.');
+ if(!localTranscriberPromise){
+  localTranscriberPromise=import('/static/js/local-transcriber.js').then(module=>module.transcribeAudioBlob);
+  localTranscriberPromise=localTranscriberPromise.catch(error=>{localTranscriberPromise=null;throw error});
+ }
+ const transcribe=await localTranscriberPromise;
+ return String(await transcribe(blob,language())||'').trim();
+};
 const startRecognition=()=>{
- if(!SpeechRecognition){recognitionError='التفريغ المباشر غير مدعوم في هذا المتصفح؛ التسجيل محفوظ محلياً ولا يوجد مسار تفريغ خادمي مهيأ حالياً.';return}
+ if(!SpeechRecognition){recognitionError='التعرف الصوتي المباشر غير متاح؛ سيُستخدم التفريغ المحلي بعد إيقاف التسجيل.';return}
  try{
   const current=new SpeechRecognition();recognition=current;current.lang=language();current.continuous=true;current.interimResults=true;current.maxAlternatives=1;
   current.onresult=event=>{
@@ -75,9 +84,19 @@ const finalizeRecording=async()=>{
   const mime=recorder?.mimeType||chunks[0]?.type||'audio/webm';const blob=new Blob(chunks,{type:mime});
   if(blob.size)showAudio(blob);
   stopTracks();setRecordingUI(false);
+  if(!finalTranscript.trim()&&blob.size){
+   try{
+    setStatus('لم ينتج المتصفح نصاً؛ جارٍ تحميل نموذج التفريغ المحلي وتشغيله على جهازك...');
+    const localText=await transcribeLocally(blob);
+    if(localText)finalTranscript=localText;
+    else recognitionError='لم يتمكن نموذج التفريغ المحلي من استخراج كلام واضح من التسجيل.';
+   }catch(error){
+    recognitionError='تعذر التفريغ المحلي: '+(error.message||'تحقق من اتصال الإنترنت لتنزيل النموذج لأول مرة ثم أعد المحاولة.');
+   }
+  }
   const transcript=finalTranscript.trim();
-  if(transcript){appendTranscript(transcript);setStatus('اكتمل التفريغ. أُضيف النص إلى الرسالة ويمكنك إرسالها.')}
-  else setStatus(recognitionError||'تم حفظ التسجيل محلياً، لكن لم يتوفر نص مفرغ. لا يوجد حالياً مسار تفريغ خادمي احتياطي مهيأ.',true);
+  if(transcript){appendTranscript(transcript);setStatus('اكتمل التفريغ الصوتي وأُضيف النص إلى الرسالة. يمكنك مراجعته ثم إرساله.')}
+  else setStatus(recognitionError||'حُفظ التسجيل محلياً، لكن لم يتم التعرف على كلام واضح. يمكنك إعادة المحاولة أو اختيار ملف صوتي لتفريغه.',true);
  }catch(error){stopTracks();setRecordingUI(false);setStatus(error.message||'تعذر إنهاء التسجيل.',true)}
  finally{finalizationComplete=true;if(finalizeResolve){finalizeResolve(finalTranscript.trim());finalizeResolve=null}}
 };
@@ -135,7 +154,7 @@ const beginRecording=async()=>{
    throw Error(explanation);
   }
   setRecordingUI(true);startRecognition();
-  setStatus(SpeechRecognition?'جارٍ التسجيل والتفريغ الصوتي. اضغط إرسال عند الانتهاء.':'جارٍ التسجيل محلياً. التفريغ غير متاح في هذا المتصفح.',!SpeechRecognition);
+  setStatus(SpeechRecognition?'جارٍ التسجيل والتفريغ المباشر. اضغط إرسال عند الانتهاء.':'جارٍ التسجيل. سيُجرى التفريغ محلياً على جهازك بعد إيقاف التسجيل.',false);
  }catch(error){
   try{if(recorder&&recorder.state==='recording')recorder.stop()}catch{}
   recorder=null;chunks=[];stopTracks();setRecordingUI(false);
@@ -171,7 +190,23 @@ recordButton.addEventListener('click',async()=>{
  try{const transcript=await stopAndGetTranscript();if((message.value||'').trim()||transcript)$('chatForm')?.requestSubmit();else setStatus(recognitionError||'لم يتم التعرف على كلام واضح. حاول مرة أخرى.',true)}
  catch(error){setStatus(error.message||'تعذر إنهاء التسجيل الصوتي.',true)}
 });
-$('voiceFileInput')?.addEventListener('change',event=>{const file=event.target.files?.[0];if(!file)return;if(!file.type.startsWith('audio/')){setStatus('اختر ملفاً صوتياً صالحاً.',true);event.target.value='';return}showAudio(file);if($('voiceAudioName'))$('voiceAudioName').textContent=file.name;setStatus('تم اختيار الملف للمعاينة المحلية فقط؛ لا يُرفع إلى الخادم تلقائياً.')});
+$('voiceFileInput')?.addEventListener('change',event=>{const file=event.target.files?.[0];if(!file)return;if(!file.type.startsWith('audio/')){setStatus('اختر ملفاً صوتياً صالحاً.',true);event.target.value='';return}showAudio(file);finalTranscript='';if($('voiceAudioName'))$('voiceAudioName').textContent=file.name;if($('voiceTranscriptPreview'))$('voiceTranscriptPreview').textContent='';setStatus('تم اختيار الملف. اضغط «تفريغ محلياً» لتحويله إلى نص على جهازك.')});
+$('voiceTranscribeButton')?.addEventListener('click',async()=>{
+ const file=$('voiceFileInput')?.files?.[0],player=$('voiceAudioPreview');
+ const source=file||((player?.src&&audioUrl)?null:null);
+ const button=$('voiceTranscribeButton');
+ if(!file){setStatus('اختر ملفاً صوتياً أولاً، أو سجّل صوتاً جديداً.',true);return}
+ if(button)button.disabled=true;
+ setStatus('جارٍ تحميل نموذج Whisper المحلي أو استخدام النسخة المحفوظة...');
+ try{
+  const text=await transcribeLocally(file);
+  if(!text)throw Error('لم يتم العثور على كلام واضح في الملف.');
+  finalTranscript=text;
+  if($('voiceTranscriptPreview'))$('voiceTranscriptPreview').textContent=text;
+  setStatus('اكتمل التفريغ محلياً. راجع النص ثم أضفه إلى الرسالة.');
+ }catch(error){setStatus('تعذر تفريغ الملف: '+(error.message||'تحقق من الاتصال وتنزيل النموذج.'),true)}
+ finally{if(button)button.disabled=false}
+});
 $('voiceClearAudio')?.addEventListener('click',async()=>{if(recording||starting)await stopRecording();clearAfterSend()});
 $('voiceInsertTranscript')?.addEventListener('click',()=>{const transcript=$('voiceTranscriptPreview')?.textContent.trim();if(transcript){transcriptInserted=false;appendTranscript(transcript);setStatus('أُضيف النص المفرغ إلى مربع الرسالة.')}});
 recordButton.addEventListener('keydown',event=>{if(event.key==='Escape'&&recording)stopRecording()});

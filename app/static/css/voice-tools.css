@@ -102,3 +102,6 @@
 @media(prefers-reduced-motion:reduce){.composer-action-button,.public-composer .send-button,.prompt-suggestions button{transition:none}.composer-mic-button.is-recording{animation:none}}
 
 .doc-viewer-pane[hidden]{display:none!important}
+
+.voice-audio-actions button:disabled{opacity:.55;cursor:wait}
+.voice-privacy-note{display:block;color:var(--text-muted);font-size:10px;line-height:1.6}
