@@ -56,7 +56,7 @@ Target: Render Free / runtime 10.2.0
 
 ## Active PR
 
-- PR #53 — automatic in-chat charts from CSV/XLSX. Current head: 410978f1db4cc7b0e42da83f499480a5ee501553. Compile, Ruff, security lint and pytest passed; Playwright and Docker pending.
+- PR #53 — automatic in-chat charts from CSV/XLSX. Current head: 6fb3893a0c5d9a6a8ae4af14d1ba004ba81faf38. Earlier head passed compile/lint/pytest but failed Playwright because the CSV/XLSX extension regex prevented automatic analysis. The regex and upload/analysis wait path were fixed; fresh full CI is queued.
 
 ## Superseded PR cleanup
 
