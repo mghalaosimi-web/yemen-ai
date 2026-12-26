@@ -9,6 +9,11 @@ SUMMARY = {
     "numeric_summary": {
         "value": {"mean": 3.0, "min": 2.0, "max": 4.0}
     },
+    "numeric_statistics": {
+        "value": {"mean": 3.0, "median": 3.0, "std": 1.41, "min": 2.0, "max": 4.0}
+    },
+    "duplicate_rows": 1,
+    "outlier_summary": {"value": {"count": 1}},
     "missing_values": {"name": 0, "value": 0},
 }
 
@@ -33,6 +38,9 @@ def test_markdown_table_is_analyzed_only_after_explicit_arabic_request():
     records = analyze.call_args.args[0]
     assert records == [{"الاسم": "أ", "القيمة": 2}, {"الاسم": "ب", "القيمة": 4}]
     assert "المتوسط 3" in result["answer"]
+    assert "الوسيط 3" in result["answer"]
+    assert "الصفوف المكررة: 1" in result["answer"]
+    assert "القيم الشاذة 1" in result["answer"]
 
 
 def test_csv_code_block_is_parsed_without_executing_user_code():
