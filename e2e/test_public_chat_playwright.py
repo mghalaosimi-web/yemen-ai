@@ -135,7 +135,10 @@ def test_voice_send_finishes_recording_and_posts_final_transcript_once(browser_p
         Object.defineProperty(window, 'MediaRecorder', { configurable: true, value: FakeRecorder });
         Object.defineProperty(navigator, 'mediaDevices', {
           configurable: true,
-          value: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) }
+          value: { getUserMedia: async () => {
+            const track = { readyState: 'live', enabled: true, stop() { this.readyState = 'ended'; } };
+            return { active: true, getAudioTracks: () => [track], getTracks: () => [track] };
+          } }
         });
         """
     )
@@ -238,9 +241,10 @@ def test_send_during_permission_wait_uses_bounded_recognition_shutdown(browser_p
         Object.defineProperty(navigator, 'mediaDevices', {
           configurable: true,
           value: {
-            getUserMedia: () => new Promise(resolve => setTimeout(() => resolve({
-              getTracks: () => [{ stop() { window.__microphoneTrackStopped = true; } }]
-            }), 120))
+            getUserMedia: () => new Promise(resolve => setTimeout(() => {
+              const track = { readyState: 'live', enabled: true, stop() { this.readyState = 'ended'; window.__microphoneTrackStopped = true; } };
+              resolve({ active: true, getAudioTracks: () => [track], getTracks: () => [track] });
+            }, 120))
           }
         });
         """
