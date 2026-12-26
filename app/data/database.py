@@ -113,8 +113,14 @@ def save_message(session_id,role,content):
 def conversation_history(session_id,limit=20):
     with connect() as c:return [dict(x) for x in c.execute('SELECT * FROM conversations WHERE session_id=? ORDER BY id DESC LIMIT ?',(session_id,limit)).fetchall()][::-1]
 def stats():
+    queries = {
+        'datasets': 'SELECT COUNT(*) n FROM datasets',
+        'activities': 'SELECT COUNT(*) n FROM activities',
+        'knowledge': 'SELECT COUNT(*) n FROM knowledge',
+        'messages': 'SELECT COUNT(*) n FROM conversations',
+    }
     with connect() as c:
-      return {k:c.execute(f'SELECT COUNT(*) n FROM {t}').fetchone()['n'] for k,t in {'datasets':'datasets','activities':'activities','knowledge':'knowledge','messages':'conversations'}.items()}
+        return {name: c.execute(query).fetchone()['n'] for name, query in queries.items()}
 
 
 def get_user(username):
