@@ -502,7 +502,7 @@ def test_requested_chart_from_active_csv_is_rendered_inside_chat(browser_page):
         {
             "name": "sales.csv",
             "mimeType": "text/csv",
-            "buffer": b"month,sales\\nJan,10\\nFeb,20",
+            "buffer": b"month,sales\nJan,10\nFeb,20",
         }
     )
     browser_page.locator("#activeDoc").filter(has_text="sales.csv").wait_for(timeout=15000)
