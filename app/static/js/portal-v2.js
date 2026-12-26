@@ -210,6 +210,8 @@
   let activeDocumentId = null;
   let activeChatTableFile = null;
   let activeChatTableAnalysis = null;
+  let activeChatTableAnalysisPromise = Promise.resolve(null);
+  let resolveActiveChatTableAnalysis = null;
   let refreshPublicConversationList = async () => {};
 
   const me = async () => {
@@ -941,6 +943,7 @@
       const f = e.target.files?.[0]; if (!f) return;
       activeChatTableFile = /\.(csv|xlsx)$/i.test(f.name) ? f : null;
       activeChatTableAnalysis = null;
+      activeChatTableAnalysisPromise = activeChatTableFile ? new Promise((resolve) => { resolveActiveChatTableAnalysis = resolve; }) : Promise.resolve(null);
       const fd = new FormData(); fd.append('file', f);
       try {
         const d = await api('/api/chat/documents', { method: 'POST', body: fd });
@@ -950,11 +953,13 @@
         toast(t('تم رفع المستند وقراءته. ستعتمد الإجابات الآن على هذا المستند.', 'Document indexed. Replies will now use this document as their source.'), 'success');
         if (d.document_id) await docViewer.loadDocument(d.document_id);
 
-        if (/\\.(csv|xlsx)$/i.test(f.name)) {
+        if (/\.(csv|xlsx)$/i.test(f.name)) {
           try {
             const analysisForm = new FormData(); analysisForm.append('file', f);
             const analysis = await api('/api/tools/analyze-file', { method: 'POST', body: analysisForm });
             activeChatTableAnalysis = analysis;
+            resolveActiveChatTableAnalysis?.(analysis);
+            resolveActiveChatTableAnalysis = null;
             const lines = [
               `### ${t('تحليل الملف', 'File analysis')}: ${analysis.source_filename || f.name}`,
               `- ${t('عدد الصفوف', 'Rows')}: ${analysis.rows}`,
@@ -970,10 +975,12 @@
             drawMsg('assistant', lines.join('\n'));
           } catch (analysisError) {
             activeChatTableAnalysis = null;
+            resolveActiveChatTableAnalysis?.(null);
+            resolveActiveChatTableAnalysis = null;
             toast(t('تم إرفاق الملف، لكن تعذر إكمال التحليل التلقائي: ', 'File attached, but automatic analysis failed: ') + analysisError.message, 'warn');
           }
         }
-      } catch (err) { toast(err.message, 'error'); } finally { e.target.value = ''; }
+      } catch (err) { resolveActiveChatTableAnalysis?.(null); resolveActiveChatTableAnalysis = null; activeChatTableAnalysis = null; toast(err.message, 'error'); } finally { e.target.value = ''; }
     });
 
     const newId = () => `chat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -1186,11 +1193,15 @@
         messages.insertAdjacentHTML('beforeend', `<article class="message assistant"><div class="message-content" dir="auto">${formatRichMessage(d.reply || d.detail || t('لم يصل رد نصي.', 'No text reply.'))}</div>${sources}<div class="msg-actions"><button type="button" class="msg-copy-btn" data-copy-reply>${esc(t('نسخ الرد', 'Copy reply'))}</button></div></article>`);
         const chartRequested = /\b(chart|plot|graph)\b|رسم|مخطط|بياني/.test(q.toLowerCase());
         if (chartRequested) {
-          if (activeChatTableFile && activeChatTableAnalysis) {
+          const requestedFile = activeChatTableFile;
+          const pendingAnalysis = activeChatTableAnalysisPromise;
+          const resolvedAnalysis = activeChatTableAnalysis || await pendingAnalysis;
+          if (requestedFile && requestedFile === activeChatTableFile && resolvedAnalysis) {
+            activeChatTableAnalysis = resolvedAnalysis;
             try { await appendChatChart(messages.lastElementChild, q); }
             catch (chartError) { toast(t('تعذر إنشاء الرسم: ', 'Could not create chart: ') + chartError.message, 'warn'); }
           } else {
-            toast(t('أرفق ملف CSV أو XLSX أولاً لإنشاء رسم من بياناته.', 'Attach a CSV or XLSX file first to create a chart from its data.'), 'warn');
+            toast(t('أرفق ملف CSV أو XLSX أولاً وانتظر اكتمال تحليله لإنشاء رسم من بياناته.', 'Attach a CSV or XLSX file and wait for its analysis before creating a chart.'), 'warn');
           }
         }
         const curDay = new Date().toISOString().slice(0, 10), key = `yai_usage_${document.body.dataset.authenticated === 'true' ? 'account' : 'guest'}`;
