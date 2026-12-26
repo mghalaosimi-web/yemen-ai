@@ -69,3 +69,14 @@ Health: https://yemen-ai-platform.onrender.com/api/health
 - Per-user personal-knowledge storage and migration remain open.
 - Performance measurements and complete security review remain open.
 - Final closure criteria are unmet. Do not label the project complete until feature, security, test, integration and production checks have evidence.
+
+
+## Execution update — 2026-12-26 20:37 UTC
+
+- PR #42 merged as fee2e50b89e0715d044062bd344a5548c47c306a. Render deploy dep-dco29kfb9u1s73ei05l0 reached Live; production /api/health returned status=ok, version=10.2.0, build_id=build_v10_2_1798317327 at 20:36:33Z.
+- PR #43 merged as 73281a3c6f9484416fda2854cc9dc7cdcc3a2423. Its Render deploy dep-dco2aim1egvs73b3b7k0 was build_in_progress at the last check; no live claim yet.
+- PR #46 now combines the latest-main rebased data-analysis work with PR #41's capability registry to avoid the old overlapping branches. The new head is b189e6d7... at the last check; CI is in progress. PRs #35 and #41 are superseded but remain open pending the combined PR's successful validation.
+- PR #44's admin-only boundary for global personal-context and training endpoints is in CI; pytest had passed, Playwright E2E was still running.
+- PR #47 adds bounded threadpool document ingestion, MIME checks, and worker-thread tests; CI is pending/in progress.
+- PR #45 documentation CI was successful before this appended update and will rerun for the updated commit.
+- PR #43, #42 are merged; #44, #46, #47 remain open. No final closure claim is made.
