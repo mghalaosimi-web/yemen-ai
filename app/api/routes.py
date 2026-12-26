@@ -213,7 +213,7 @@ def knowledge_add(payload:Knowledge,claims=Depends(require('admin','developer','
 @router.post('/chat/documents')
 async def upload_chat_document(file:UploadFile=File(...),claims=Depends(get_claims)):
     safe=Path(file.filename or '').name; ext=Path(safe).suffix.lower()
-    if ext not in {'.pdf','.docx','.txt','.md'}: raise HTTPException(400,'يدعم المساعد PDF وDOCX وTXT وMD فقط')
+    if ext not in {'.pdf','.docx','.txt','.md','.pptx'}: raise HTTPException(400,'يدعم المساعد PDF وDOCX وPPTX وTXT وMD فقط')
     doc_id=uuid.uuid4().hex
     target=UPLOAD_DIR/f'chat_{claims["sub"]}_{doc_id}_{safe}'; size=0
     try:
