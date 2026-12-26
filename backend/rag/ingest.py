@@ -2,7 +2,7 @@ from pathlib import Path
 import json, csv, re
 from .chunker import chunk_text
 
-TEXT_EXTENSIONS = {".txt", ".md", ".csv", ".json", ".py", ".html", ".htm", ".pdf", ".docx", ".pptx"}
+TEXT_EXTENSIONS = {".txt", ".md", ".csv", ".json", ".py", ".html", ".htm", ".pdf", ".docx", ".pptx", ".xlsx"}
 
 
 def _clean(text: str) -> str:
@@ -62,6 +62,34 @@ def read_document_pages(path: str):
                 return pages
             except ValueError: raise
             except Exception as e: raise ValueError(f'Could not read PDF: {e}')
+
+    if suffix == '.xlsx':
+        try:
+            from openpyxl import load_workbook
+
+            workbook = load_workbook(str(p), read_only=True, data_only=True)
+            pages = []
+            for sheet_number, sheet in enumerate(workbook.worksheets, 1):
+                if sheet.max_column and sheet.max_column > 50:
+                    raise ValueError("XLSX exceeds the 50-column document limit")
+                lines = []
+                for row_number, row in enumerate(sheet.iter_rows(values_only=True), 1):
+                    if row_number > 10000:
+                        raise ValueError("XLSX exceeds the 10000-row document limit")
+                    values = ["" if value is None else str(value) for value in row[:50]]
+                    if any(value.strip() for value in values):
+                        lines.append(" | ".join(values))
+                text = _clean("\\n".join(lines))
+                if text:
+                    pages.append((sheet_number, text, {"ocr": False}))
+            workbook.close()
+            if not pages:
+                raise ValueError("XLSX contains no readable cells")
+            return pages
+        except ValueError:
+            raise
+        except Exception as e:
+            raise ValueError(f"Could not read XLSX: {e}")
 
     if suffix == '.pptx':
         try:
