@@ -644,7 +644,7 @@
     });
     s = esc(s);
     s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a class="msg-link" dir="auto" href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-    s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a class="msg-link" href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
+    s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a class="msg-link" dir="ltr" href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
     s = s.replace(/`([^`]+)`/g, '<bdi dir="ltr"><code class="msg-inline-code">$1</code></bdi>');
     s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
     const lines = s.split('\n').map((line) => {
