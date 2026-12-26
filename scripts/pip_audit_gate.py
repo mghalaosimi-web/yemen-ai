@@ -11,6 +11,7 @@ import json
 import subprocess
 import sys
 from datetime import date, datetime, timezone
+from pathlib import Path
 
 PILLOW_ADVISORY_IDS = {"GHSA-rr9w-vmjp-9cg9", "CVE-2026-137940"}
 PILLOW_VERSION = "13.0.0"
@@ -70,7 +71,33 @@ def evaluate_audit(status: int, output: str, today: date) -> tuple[int, str]:
     return 1, details or "pip-audit failed without listing vulnerabilities."
 
 
+
+def find_imagemath_usage(root: Path) -> list[str]:
+    """Keep the Pillow exception valid only while runtime code avoids ImageMath."""
+    matches = []
+    for area in ("app", "backend"):
+        source_root = root / area
+        if not source_root.exists():
+            continue
+        for source in source_root.rglob("*.py"):
+            try:
+                if "ImageMath" in source.read_text(encoding="utf-8"):
+                    matches.append(str(source.relative_to(root)))
+            except (OSError, UnicodeError):
+                matches.append(str(source.relative_to(root)))
+    return matches
+
 def main() -> int:
+    repository_root = Path(__file__).resolve().parents[1]
+    imagemath_references = find_imagemath_usage(repository_root)
+    if imagemath_references:
+        print(
+            "Pillow exception is no longer valid; ImageMath references found: "
+            + ", ".join(imagemath_references),
+            file=sys.stderr,
+        )
+        return 1
+
     command = [
         sys.executable,
         "-m",
