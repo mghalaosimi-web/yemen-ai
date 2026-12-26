@@ -448,7 +448,7 @@ def test_requested_chart_from_active_csv_is_rendered_inside_chat(browser_page):
         ),
     )
     browser_page.route(
-        "**/api/chat",
+        re.compile(r".*/api/chat/?(?:\?.*)?$"),
         lambda route: route.fulfill(
             status=200,
             content_type="application/json",
