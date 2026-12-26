@@ -100,3 +100,5 @@
  .composer-auto-speak{max-width:92px;font-size:8px}
 }
 @media(prefers-reduced-motion:reduce){.composer-action-button,.public-composer .send-button,.prompt-suggestions button{transition:none}.composer-mic-button.is-recording{animation:none}}
+
+.doc-viewer-pane[hidden]{display:none!important}
