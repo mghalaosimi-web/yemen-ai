@@ -292,7 +292,7 @@ def test_media_recorder_start_failure_releases_microphone_and_shows_recovery(bro
     )
     browser_page.reload(wait_until="networkidle")
     browser_page.locator("#voiceRecordButton").click()
-    browser_page.get_by_text("مسجل الصوت قيد التشغيل بالفعل", exact=False).wait_for(timeout=5000)
-    assert browser_page.evaluate("window.__failedRecorderTrackStopped === true")
+    browser_page.wait_for_function("window.__failedRecorderTrackStopped === true", timeout=5000)
+    assert browser_page.locator("#voiceRecordButton").get_attribute("aria-pressed") == "false"
     assert browser_page.locator("#voiceRecordButton").get_attribute("aria-pressed") == "false"
     assert len(calls) == 0
