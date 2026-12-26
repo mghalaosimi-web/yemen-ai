@@ -3,7 +3,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel,Field
 from pathlib import Path
 from datetime import datetime,timezone
-import uuid,csv,io,sqlite3,time,threading
+import uuid,csv,io,sqlite3,time,threading,re
 from app.core.config import UPLOAD_DIR,MAX_UPLOAD_MB,APP_VERSION,MAX_MESSAGE_CHARS,ALLOWED_UPLOAD_EXTENSIONS,TOKEN_TTL_MINUTES,COOKIE_SECURE
 from app.data.database import *
 from app.services.ai_service import ai_service
@@ -154,7 +154,7 @@ def add_dataset(name:str,description:str='',claims=Depends(require('admin','deve
     i=create_dataset(name.strip(),description);add_activity(claims['role'],'dataset_created',name);return {'id':i,'message':'Dataset created successfully'}
 @router.post('/datasets/upload')
 async def upload_dataset(name:str=Form(...),description:str=Form(''),file:UploadFile=File(...),claims=Depends(require('admin','developer','trainer'))):
-    safe=Path(file.filename or '').name; ext=Path(safe).suffix.lower()
+    safe=Path((file.filename or '').replace('\\','/')).name; ext=Path(safe).suffix.lower()
     if not safe or ext not in ALLOWED_UPLOAD_EXTENSIONS:raise HTTPException(400,'Unsupported file type')
     target=UPLOAD_DIR/f'{uuid.uuid4().hex}_{safe}'; size=0
     try:
@@ -248,10 +248,34 @@ def chat_document_info(document_id:str,claims=Depends(get_claims)):
     ocr_pages=sorted({x.get('metadata',{}).get('page') for x in items if x.get('metadata',{}).get('ocr')})
     return {'document_id':document_id,'filename':meta.get('source'),'chunks':len(items),'pages':len(pages),'page_numbers':pages,'ocr_pages':ocr_pages,'strict_source':True}
 
+def _remove_owned_chat_document(store, owner:str, document_id:str, upload_dir:Path=UPLOAD_DIR)->dict:
+    """Remove only the selected owner's indexed chunks and matching uploaded file."""
+    if not re.fullmatch(r'[0-9a-f]{32}', document_id or ''):
+        raise HTTPException(404,'المستند غير موجود أو لا تملك صلاحية الوصول إليه')
+    owned=any(
+        item.get('metadata',{}).get('document_id')==document_id
+        and item.get('metadata',{}).get('owner')==owner
+        for item in store.items
+    )
+    if not owned:
+        raise HTTPException(404,'المستند غير موجود أو لا تملك صلاحية الوصول إليه')
+    prefix=f'chat_{owner}_{document_id}_'
+    files=[p for p in upload_dir.iterdir() if p.is_file() and p.name.startswith(prefix)] if upload_dir.exists() else []
+    try:
+        for file_path in files:
+            file_path.unlink(missing_ok=True)
+    except OSError as exc:
+        raise HTTPException(500,'تعذر حذف ملف المستند من التخزين. لم يتم حذف فهرسه.') from exc
+    removed=store.remove_where(
+        lambda item: item.get('metadata',{}).get('document_id')==document_id
+        and item.get('metadata',{}).get('owner')==owner
+    )
+    return {'removed':removed,'files_removed':len(files)}
+
+
 @router.delete('/chat/documents/{document_id}')
 def remove_chat_document(document_id:str,claims=Depends(get_claims)):
-    removed=ai_service.intelligence.rag.store.remove_where(lambda x:x.get('metadata',{}).get('document_id')==document_id and x.get('metadata',{}).get('owner')==claims['sub'])
-    return {'removed':removed}
+    return _remove_owned_chat_document(ai_service.intelligence.rag.store,str(claims['sub']),document_id)
 
 @router.get('/chat/documents')
 def list_chat_documents(claims=Depends(get_claims)):

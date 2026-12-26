@@ -28,5 +28,30 @@ class ToolRuntimeTests(unittest.TestCase):
         self.assertIn("layout", result)
 
 
+    def test_catalog_distinguishes_installed_from_available(self):
+        result = tool_runtime.catalog()
+        item = result["data_science"]["pandas"]
+        self.assertIn("installed", item)
+        self.assertIn("available", item)
+        self.assertIn("purpose", item)
+        self.assertIn("requirements", item)
+        self.assertIn(item["status"], {"available", "installed_not_exposed", "not_installed"})
+
+    def test_ocr_rejects_unsupported_language_before_engine_call(self):
+        with self.assertRaises(ValueError):
+            tool_runtime.recognize_image(b"not-an-image", "fra")
+
+    def test_chart_supports_all_documented_types(self):
+        records = [{"x": "A", "y": 2}, {"x": "B", "y": 4}, {"x": "C", "y": 3}]
+        for kind in ("bar", "line", "scatter", "histogram", "box"):
+            with self.subTest(kind=kind):
+                result = tool_runtime.build_chart(records, "x", "" if kind == "histogram" else "y", kind)
+                self.assertIn("data", result)
+                self.assertIn("layout", result)
+
+    def test_chart_rejects_missing_columns(self):
+        with self.assertRaises(ValueError):
+            tool_runtime.build_chart([{"x": "A", "y": 2}], "missing", "y", "bar")
+
 if __name__ == "__main__":
     unittest.main()

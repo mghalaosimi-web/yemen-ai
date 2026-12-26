@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, Response
 from pydantic import BaseModel, Field
 import io
 from pathlib import Path
@@ -23,6 +23,21 @@ class ChartInput(RecordsInput):
 @router.get("/catalog")
 def tools_catalog(claims=Depends(get_claims)):
     return tool_runtime.catalog()
+
+
+@router.get("/plotly.js")
+def plotly_bundle(claims=Depends(get_claims)):
+    """Serve the chart renderer from the installed package, without a third-party CDN."""
+    try:
+        from plotly.offline import get_plotlyjs
+        bundle = get_plotlyjs()
+    except ImportError as exc:
+        raise HTTPException(status_code=503, detail="Interactive chart renderer is not installed") from exc
+    return Response(
+        content=bundle,
+        media_type="application/javascript",
+        headers={"Cache-Control": "private, max-age=86400"},
+    )
 
 
 @router.post("/analyze")
@@ -62,15 +77,19 @@ async def _read_table_upload(file: UploadFile):
     try:
         import pandas as pd
         if name.endswith(".csv"):
-            frame = pd.read_csv(io.BytesIO(raw), nrows=10000)
+            frame = pd.read_csv(io.BytesIO(raw), nrows=tool_runtime.MAX_ROWS + 1)
         else:
-            frame = pd.read_excel(io.BytesIO(raw), nrows=10000)
+            frame = pd.read_excel(io.BytesIO(raw), nrows=tool_runtime.MAX_ROWS + 1)
     except Exception as exc:
         raise HTTPException(status_code=422, detail=f"Could not read tabular file: {str(exc)[:180]}") from exc
     if frame.empty:
         raise HTTPException(status_code=422, detail="The uploaded table is empty")
-    if len(frame.columns) > 50:
-        raise HTTPException(status_code=422, detail="Maximum columns is 50")
+    if len(frame.columns) > tool_runtime.MAX_COLUMNS:
+        raise HTTPException(status_code=422, detail=f"Maximum columns is {tool_runtime.MAX_COLUMNS}")
+    frame.attrs["truncated_to_max_rows"] = len(frame) > tool_runtime.MAX_ROWS
+    if frame.attrs["truncated_to_max_rows"]:
+        frame = frame.iloc[:tool_runtime.MAX_ROWS].copy()
+        frame.attrs["truncated_to_max_rows"] = True
     return frame
 
 
@@ -98,6 +117,6 @@ async def chart_file(
     frame = await _read_table_upload(file)
     records = frame.astype(object).where(frame.notna(), None).to_dict(orient="records")
     try:
-        return {"chart": tool_runtime.build_chart(records, x, y, kind)}
+        return {"chart": tool_runtime.build_chart(records, x, y, kind), "rows": len(frame), "truncated_to_10000_rows": bool(frame.attrs.get("truncated_to_max_rows", False))}
     except (ValueError, ImportError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

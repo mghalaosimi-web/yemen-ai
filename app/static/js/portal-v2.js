@@ -775,7 +775,7 @@
   function initDocViewer() {
     const pane = $('#docViewerPane'), body = $('#viewerDocBody');
     const zoomOut = $('#viewerZoomOut'), zoomIn = $('#viewerZoomIn'), zoomLabel = $('#viewerZoomLabel');
-    const fsBtn = $('#viewerFullscreenBtn'), closeBtn = $('#viewerCloseBtn'), toggleBtn = $('#docViewerToggle');
+    const fsBtn = $('#viewerFullscreenBtn'), closeBtn = $('#viewerCloseBtn'), toggleBtn = $('#docViewerToggle'), deleteBtn = $('#viewerDeleteBtn');
     if (!pane) return { loadDocument: async () => {} };
     let zoom = 100;
     const setZoom = (v) => { zoom = Math.max(60, Math.min(200, v)); if (body) body.style.fontSize = `${zoom}%`; if (zoomLabel) zoomLabel.textContent = `${zoom}%`; };
@@ -786,6 +786,37 @@
     zoomIn?.addEventListener('click', () => setZoom(zoom + 10));
     fsBtn?.addEventListener('click', () => fsBtn.setAttribute('aria-pressed', String(pane.classList.toggle('is-fullscreen'))));
     closeBtn?.addEventListener('click', () => setOpen(false));
+    deleteBtn?.addEventListener('click', async () => {
+      const documentId = activeDocumentId;
+      if (!documentId || deleteBtn.disabled) return;
+      const confirmed = await confirmAction(
+        t('حذف المستند', 'Remove document'),
+        t('سيتم حذف الملف المرفوع وفهرسه من مساحة حسابك. لا يمكن التراجع عن هذا الإجراء.', 'The uploaded file and its index will be removed from your account. This cannot be undone.'),
+        t('حذف المستند', 'Remove document')
+      );
+      if (!confirmed) return;
+      deleteBtn.disabled = true;
+      try {
+        await api(`/api/chat/documents/${encodeURIComponent(documentId)}`, { method: 'DELETE' });
+        if (activeDocumentId === documentId) activeDocumentId = null;
+        const active = $('#activeDoc'); if (active) { active.hidden = true; active.textContent = ''; }
+        const retrieval = $('#retrievalMode');
+        if (retrieval?.value === 'selected_document_only') {
+          retrieval.value = 'automatic';
+          localStorage.setItem('yai_chat_retrievalMode', 'automatic');
+        }
+        if (body) body.innerHTML = `<div class="empty">${esc(t('تم حذف المستند من مساحة حسابك.', 'Document removed from your workspace.'))}</div>`;
+        text('viewerDocTitle', t('عارض المستند', 'Document viewer'));
+        text('topbarDocName', t('لا يوجد مستند محدد', 'No document selected'));
+        text('viewerPageLabel', '—');
+        setOpen(false);
+        toast(t('تم حذف المستند وملفه وفهرسه.', 'Document, uploaded file and index removed.'), 'success');
+      } catch (error) {
+        toast(error.message || t('تعذر حذف المستند.', 'Unable to remove document.'), 'error');
+      } finally {
+        deleteBtn.disabled = false;
+      }
+    });
     toggleBtn?.addEventListener('click', () => setOpen(pane.hidden));
     const loadDocument = async (docId) => {
       if (!docId) return;
