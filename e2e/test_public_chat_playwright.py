@@ -315,6 +315,8 @@ def test_local_whisper_fallback_transcribes_recording_without_browser_speech_api
     )
     browser_page.add_init_script(
         """
+        Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: undefined });
+        Object.defineProperty(window, 'webkitSpeechRecognition', { configurable: true, value: undefined });
         class FakeRecorder {
           constructor() { this.state = 'inactive'; this.mimeType = 'audio/webm'; }
           start() { this.state = 'recording'; }

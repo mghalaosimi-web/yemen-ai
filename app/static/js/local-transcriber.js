@@ -12,7 +12,6 @@ async function getTranscriber() {
       env.allowLocalModels = false;
       if (env.backends?.onnx?.wasm) env.backends.onnx.wasm.numThreads = 1;
       return pipeline('automatic-speech-recognition', MODEL_ID, {
-        device: 'wasm',
         dtype: 'q8',
       });
     })().catch((error) => {

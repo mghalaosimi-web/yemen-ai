@@ -193,7 +193,6 @@ recordButton.addEventListener('click',async()=>{
 $('voiceFileInput')?.addEventListener('change',event=>{const file=event.target.files?.[0];if(!file)return;if(!file.type.startsWith('audio/')){setStatus('اختر ملفاً صوتياً صالحاً.',true);event.target.value='';return}showAudio(file);finalTranscript='';if($('voiceAudioName'))$('voiceAudioName').textContent=file.name;if($('voiceTranscriptPreview'))$('voiceTranscriptPreview').textContent='';setStatus('تم اختيار الملف. اضغط «تفريغ محلياً» لتحويله إلى نص على جهازك.')});
 $('voiceTranscribeButton')?.addEventListener('click',async()=>{
  const file=$('voiceFileInput')?.files?.[0],player=$('voiceAudioPreview');
- const source=file||((player?.src&&audioUrl)?null:null);
  const button=$('voiceTranscribeButton');
  if(!file){setStatus('اختر ملفاً صوتياً أولاً، أو سجّل صوتاً جديداً.',true);return}
  if(button)button.disabled=true;
