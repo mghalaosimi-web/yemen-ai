@@ -201,14 +201,14 @@ def analyze_records(records: list[dict[str, Any]]) -> dict[str, Any]:
 
     grouped_summary: dict[str, Any] = {}
     if not numeric.empty:
-        for column in categorical.columns:
+        for column in list(categorical.columns)[:5]:
             grouped = frame.groupby(column, dropna=False, sort=False)
             group_rows = []
             for group_value, subset in grouped:
                 if len(group_rows) >= 20:
                     break
                 numeric_values: dict[str, Any] = {}
-                for numeric_column in numeric.columns:
+                for numeric_column in list(numeric.columns)[:10]:
                     values = subset[numeric_column].dropna()
                     numeric_values[str(numeric_column)] = {
                         "count": int(values.count()),
@@ -222,11 +222,12 @@ def analyze_records(records: list[dict[str, Any]]) -> dict[str, Any]:
                 })
             grouped_summary[str(column)] = {
                 "groups": group_rows,
-                "truncated": int(grouped.ngroups) > 20,
+                "truncated": int(grouped.ngroups) > 20 or len(numeric.columns) > 10,
             }
 
     time_trends: dict[str, Any] = {}
-    for date_column in frame.columns:
+    date_candidates = [column for column in frame.columns if column not in numeric.columns][:5]
+    for date_column in date_candidates:
         if date_column in numeric.columns:
             continue
         raw_dates = frame[date_column]
@@ -240,7 +241,7 @@ def analyze_records(records: list[dict[str, Any]]) -> dict[str, Any]:
         valid_dates = parsed_dates.notna()
         if int(valid_dates.sum()) < 3 or float(valid_dates.mean()) < 0.8:
             continue
-        for numeric_column in numeric.columns:
+        for numeric_column in list(numeric.columns)[:10]:
             points = pd.DataFrame({
                 "date": parsed_dates,
                 "value": numeric[numeric_column],
