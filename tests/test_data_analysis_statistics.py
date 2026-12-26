@@ -29,3 +29,19 @@ def test_analysis_reports_categorical_distribution_and_correlations():
         "count": 2,
     }
     assert result["correlation"]["x"]["y"] == 1.0
+    assert result["grouped_summary"]["group"]["groups"][0]["numeric"]["x"]["mean"] == 1.5
+
+
+def test_analysis_detects_direction_of_date_based_numeric_trends():
+    result = analyze_records(
+        [
+            {"date": "2025-01-01", "visitors": 10},
+            {"date": "2025-01-02", "visitors": 20},
+            {"date": "2025-01-03", "visitors": 30},
+        ]
+    )
+
+    trend = result["time_trends"]["date:visitors"]
+    assert trend["direction"] == "increasing"
+    assert trend["points"] == 3
+    assert trend["method"] == "first_vs_last_mean"
