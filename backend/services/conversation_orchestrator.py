@@ -481,7 +481,7 @@ class ConversationOrchestrator:
             meta['evidence_state'] = 'strict_document_scope'
 
         # Step 22: Response Quality Control & Critic
-        quality_score = service.critic.evaluate(original_message, final_answer, analysis_adapter, hits, calibrated_conf, is_document_active=bool(document_id))
+        quality_score = service.critic.evaluate(original_message, final_answer, analysis_adapter, grounding_hits, calibrated_conf, is_document_active=bool(document_id))
         quality_gate_triggered = service.critic.has_forbidden_leak(final_answer)
         if quality_gate_triggered:
             # A diagnostic-only critic is insufficient for prompt/context leakage.
@@ -490,7 +490,7 @@ class ConversationOrchestrator:
                 final_answer = 'تعذّر تقديم إجابة آمنة على هذا الطلب. أعد صياغة سؤالك وسأحاول مساعدتك.'
             else:
                 final_answer = 'I could not produce a safe response to that request. Please rephrase it and try again.'
-            quality_score = service.critic.evaluate(original_message, final_answer, analysis_adapter, hits, calibrated_conf, is_document_active=bool(document_id))
+            quality_score = service.critic.evaluate(original_message, final_answer, analysis_adapter, grounding_hits, calibrated_conf, is_document_active=bool(document_id))
         meta['quality_gate'] = {
             'triggered': quality_gate_triggered,
             'action': 'replaced_unsafe_draft' if quality_gate_triggered else 'passed',
