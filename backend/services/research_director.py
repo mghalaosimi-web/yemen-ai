@@ -28,7 +28,7 @@ class ResearchDirector:
         except Exception:
             return {"status":"provider_status_unavailable","use_external":False,"connectors":[],"query":"","max_sources":0,
                     "director":"Gemini","limitation":"Primary model status could not be verified; external research was not started."}
-        prompt = "\\n".join([
+        prompt = "\n".join([
             "Return ONLY one JSON object. You are the research director for Yemen AI.",
             "Decide if this question needs external research beyond internal knowledge.",
             "Choose only useful connectors from: url_reader, wikipedia, openalex, arxiv, crossref.",
