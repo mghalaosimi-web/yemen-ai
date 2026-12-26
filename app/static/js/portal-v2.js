@@ -917,6 +917,28 @@
         const retrieval = $('#retrievalMode'); if (retrieval) { retrieval.value = 'selected_document_only'; localStorage.setItem('yai_chat_retrievalMode', retrieval.value); }
         toast(t('تم رفع المستند وقراءته. ستعتمد الإجابات الآن على هذا المستند.', 'Document indexed. Replies will now use this document as their source.'), 'success');
         if (d.document_id) await docViewer.loadDocument(d.document_id);
+
+        if (/\\.(csv|xlsx)$/i.test(f.name)) {
+          try {
+            const analysisForm = new FormData(); analysisForm.append('file', f);
+            const analysis = await api('/api/tools/analyze-file', { method: 'POST', body: analysisForm });
+            const lines = [
+              `### ${t('تحليل الملف', 'File analysis')}: ${analysis.source_filename || f.name}`,
+              `- ${t('عدد الصفوف', 'Rows')}: ${analysis.rows}`,
+              `- ${t('عدد الأعمدة', 'Columns')}: ${analysis.columns.length}`,
+              `- ${t('الأعمدة', 'Column names')}: ${analysis.columns.join('، ')}`,
+              `- ${t('الصفوف المكررة', 'Duplicate rows')}: ${analysis.duplicate_rows ?? 0}`,
+              `- ${t('القيم المفقودة', 'Missing values')}: ${Object.entries(analysis.missing_values || {}).map(([name, count]) => `${name}: ${count}`).join('، ')}`,
+              ...Object.entries(analysis.numeric_statistics || {}).map(([name, stats]) =>
+                `- ${name}: ${t('المتوسط', 'mean')}=${stats.mean ?? '—'}, ${t('الوسيط', 'median')}=${stats.median ?? '—'}, ${t('الانحراف المعياري', 'std')}=${stats.std ?? '—'}, ${t('القيم الشاذة', 'outliers')}=${analysis.outlier_summary?.[name]?.count ?? 0}`
+              ),
+              analysis.truncated_to_10000_rows ? t('ملاحظة: تم الاقتصار على أول 10,000 صف.', 'Note: Analysis is limited to the first 10,000 rows.') : ''
+            ].filter(Boolean);
+            drawMsg('assistant', lines.join('\\n'));
+          } catch (analysisError) {
+            toast(t('تم إرفاق الملف، لكن تعذر إكمال التحليل التلقائي: ', 'File attached, but automatic analysis failed: ') + analysisError.message, 'warn');
+          }
+        }
       } catch (err) { toast(err.message, 'error'); } finally { e.target.value = ''; }
     });
 
