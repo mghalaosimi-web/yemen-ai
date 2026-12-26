@@ -158,7 +158,7 @@ def analyze_records(records: list[dict[str, Any]]) -> dict[str, Any]:
 def build_chart(records: list[dict[str, Any]], x: str, y: str, kind: str = "bar") -> dict[str, Any]:
     if not records or len(records) > MAX_ROWS:
         raise ValueError(f"records must contain 1 to {MAX_ROWS} rows")
-    if kind not in {"bar", "line", "scatter", "histogram", "box"}:
+    if kind not in {"bar", "line", "scatter", "histogram", "box", "pie"}:
         raise ValueError("unsupported chart type")
     if kind != "histogram" and not y:
         raise ValueError("y is required for this chart type")
@@ -168,11 +168,14 @@ def build_chart(records: list[dict[str, Any]], x: str, y: str, kind: str = "bar"
     frame = pd.DataFrame.from_records(records)
     if x not in frame.columns or (kind != "histogram" and y not in frame.columns):
         raise ValueError("requested chart columns do not exist")
-    constructors = {
-        "bar": px.bar, "line": px.line, "scatter": px.scatter,
-        "histogram": px.histogram, "box": px.box,
-    }
-    figure = constructors[kind](frame, x=x, y=None if kind == "histogram" else y)
+    if kind == "pie":
+        figure = px.pie(frame, names=x, values=y)
+    else:
+        constructors = {
+            "bar": px.bar, "line": px.line, "scatter": px.scatter,
+            "histogram": px.histogram, "box": px.box,
+        }
+        figure = constructors[kind](frame, x=x, y=None if kind == "histogram" else y)
     return json.loads(figure.to_json())
 
 
