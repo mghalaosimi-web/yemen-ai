@@ -7,6 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     tesseract-ocr tesseract-ocr-ara tesseract-ocr-eng fonts-dejavu-core \
     graphviz ffmpeg \
     && rm -rf /var/lib/apt/lists/*
+RUN tesseract --list-langs 2>/dev/null | grep -qx ara && tesseract --list-langs 2>/dev/null | grep -qx eng
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .

@@ -2,7 +2,7 @@ from pathlib import Path
 import json, csv, re
 from .chunker import chunk_text
 
-TEXT_EXTENSIONS = {".txt", ".md", ".csv", ".json", ".py", ".html", ".htm", ".pdf", ".docx"}
+TEXT_EXTENSIONS = {".txt", ".md", ".csv", ".json", ".py", ".html", ".htm", ".pdf", ".docx", ".pptx", ".xlsx"}
 
 
 def _clean(text: str) -> str:
@@ -63,6 +63,66 @@ def read_document_pages(path: str):
             except ValueError: raise
             except Exception as e: raise ValueError(f'Could not read PDF: {e}')
 
+    if suffix == '.xlsx':
+        workbook = None
+        try:
+            from openpyxl import load_workbook
+
+            workbook = load_workbook(str(p), read_only=True, data_only=True)
+            pages = []
+            for sheet_number, sheet in enumerate(workbook.worksheets, 1):
+                if sheet.max_column and sheet.max_column > 50:
+                    raise ValueError("XLSX exceeds the 50-column document limit")
+                lines = []
+                for row_number, row in enumerate(sheet.iter_rows(values_only=True), 1):
+                    if row_number > 10000:
+                        raise ValueError("XLSX exceeds the 10000-row document limit")
+                    values = ["" if value is None else str(value) for value in row[:50]]
+                    if any(value.strip() for value in values):
+                        lines.append(" | ".join(values))
+                text = _clean("\\n".join(lines))
+                if text:
+                    pages.append((sheet_number, text, {"ocr": False, "sheet": sheet.title}))
+            if not pages:
+                raise ValueError("XLSX contains no readable cells")
+            return pages
+        except ValueError:
+            raise
+        except Exception as e:
+            raise ValueError(f"Could not read XLSX: {e}")
+        finally:
+            if workbook is not None:
+                workbook.close()
+
+    if suffix == '.pptx':
+        try:
+            from pptx import Presentation
+
+            presentation = Presentation(str(p))
+            pages = []
+            for slide_number, slide in enumerate(presentation.slides, 1):
+                parts = []
+                for shape in slide.shapes:
+                    if getattr(shape, "has_text_frame", False):
+                        value = shape.text.strip()
+                        if value:
+                            parts.append(value)
+                    if getattr(shape, "has_table", False):
+                        for row in shape.table.rows:
+                            cells = [cell.text.strip() for cell in row.cells]
+                            if any(cells):
+                                parts.append(" | ".join(cells))
+                text = _clean("\\n".join(parts))
+                if text:
+                    pages.append((slide_number, text, {"ocr": False}))
+            if not pages:
+                raise ValueError("PPTX contains no readable text")
+            return pages
+        except ValueError:
+            raise
+        except Exception as e:
+            raise ValueError(f"Could not read PPTX: {e}")
+
     if suffix == '.docx':
         try:
             from docx import Document
@@ -103,5 +163,7 @@ def ingest_file(path, store, metadata_base=None):
         for chunk_index,chunk in enumerate(chunks):
             meta={**metadata_base,'source':metadata_base.get('source',p.name),'page':page,
                   'chunk':global_chunk,'page_chunk':chunk_index,'ocr':bool(extra.get('ocr',False))}
+            if extra.get('sheet'):
+                meta['sheet'] = str(extra['sheet'])
             results.append(store.add(chunk,meta)); global_chunk+=1
     return results

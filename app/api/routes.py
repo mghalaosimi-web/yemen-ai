@@ -1,9 +1,9 @@
 from fastapi import APIRouter,HTTPException,UploadFile,File,Form,Header,Response,Cookie,Request,Depends
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel,Field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from datetime import datetime,timezone
-import uuid,csv,io,sqlite3,time,threading,re
+import uuid,csv,io,sqlite3,time,threading,re,zipfile
 from app.core.config import UPLOAD_DIR,MAX_UPLOAD_MB,APP_VERSION,MAX_MESSAGE_CHARS,ALLOWED_UPLOAD_EXTENSIONS,TOKEN_TTL_MINUTES,COOKIE_SECURE
 from app.data.database import *
 from app.services.ai_service import ai_service
@@ -210,10 +210,59 @@ def knowledge_add(payload:Knowledge,claims=Depends(require('admin','developer','
     ai_service.intelligence.rag.store.add(payload.content,{'source':payload.source,'knowledge_id':i,'title':payload.title,'training_artifact':'manual_knowledge'})
     add_activity(claims['role'],'knowledge_added',payload.title)
     return {'id':i,'message':'Knowledge added and indexed','indexed':True}
+def _validate_chat_document_upload(path: Path, ext: str) -> None:
+    """Validate document signatures and bound OOXML archive expansion before parsing."""
+    ext = (ext or "").lower()
+    if ext == ".pdf":
+        with path.open("rb") as handle:
+            header = handle.read(1024)
+        if b"%PDF-" not in header:
+            raise ValueError("The uploaded file does not have a valid PDF signature")
+        return
+
+    office_parts = {
+        ".docx": "word/document.xml",
+        ".pptx": "ppt/presentation.xml",
+        ".xlsx": "xl/workbook.xml",
+    }
+    if ext in office_parts:
+        try:
+            with zipfile.ZipFile(path) as archive:
+                entries = archive.infolist()
+                if len(entries) > 2000:
+                    raise ValueError("Office document contains too many archive entries")
+                total_size = sum(entry.file_size for entry in entries)
+                if total_size > 64 * 1024 * 1024:
+                    raise ValueError("Office document expands beyond the 64 MB safety limit")
+                for entry in entries:
+                    name = entry.filename.replace("\\", "/")
+                    parsed = PurePosixPath(name)
+                    if parsed.is_absolute() or ".." in parsed.parts:
+                        raise ValueError("Office document contains an unsafe archive path")
+                names = {entry.filename for entry in entries}
+                if "[Content_Types].xml" not in names or office_parts[ext] not in names:
+                    raise ValueError("The uploaded file is not a valid Office document")
+        except zipfile.BadZipFile as exc:
+            raise ValueError("The uploaded Office document is not a valid ZIP package") from exc
+        return
+
+    if ext in {".txt", ".md", ".csv"}:
+        raw = path.read_bytes()
+        if b"\x00" in raw:
+            raise ValueError("Text documents must not contain binary null bytes")
+        try:
+            raw.decode("utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise ValueError("Text documents must use UTF-8 encoding") from exc
+        return
+
+    raise ValueError("Unsupported chat document format")
+
+
 @router.post('/chat/documents')
 async def upload_chat_document(file:UploadFile=File(...),claims=Depends(get_claims)):
     safe=Path(file.filename or '').name; ext=Path(safe).suffix.lower()
-    if ext not in {'.pdf','.docx','.txt','.md'}: raise HTTPException(400,'يدعم المساعد PDF وDOCX وTXT وMD فقط')
+    if ext not in {'.pdf','.docx','.pptx','.xlsx','.csv','.txt','.md'}: raise HTTPException(400,'يدعم المساعد PDF وDOCX وPPTX وXLSX وCSV وTXT وMD')
     doc_id=uuid.uuid4().hex
     target=UPLOAD_DIR/f'chat_{claims["sub"]}_{doc_id}_{safe}'; size=0
     try:
@@ -222,6 +271,10 @@ async def upload_chat_document(file:UploadFile=File(...),claims=Depends(get_clai
                 size+=len(chunk)
                 if size>MAX_UPLOAD_MB*1024*1024: raise HTTPException(413,'الملف كبير جدًا')
                 f.write(chunk)
+        try:
+            _validate_chat_document_upload(target, ext)
+        except ValueError as exc:
+            raise HTTPException(415, str(exc)) from exc
         result=ai_service.intelligence.ingest(str(target),metadata_base={'source':safe,'document_id':doc_id,'owner':claims['sub'],'source_mode':'strict'})
         if not result['chunks']: raise HTTPException(400,'لم يتم استخراج محتوى قابل للاستخدام من الملف')
         add_activity(claims['role'],'chat_document_uploaded',safe)
