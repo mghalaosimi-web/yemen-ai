@@ -20,7 +20,7 @@ def _ocr_pdf_page(page, page_number: int):
         pix = page.get_pixmap(matrix=__import__('fitz').Matrix(2, 2), alpha=False)
         image = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
         # Arabic + English supports mixed university and technical documents.
-        text = pytesseract.image_to_string(image, lang='Arabic+eng')
+        text = pytesseract.image_to_string(image, lang='ara+eng')
         return _clean(text), True
     except Exception:
         return "", False
