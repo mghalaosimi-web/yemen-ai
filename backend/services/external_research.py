@@ -7,7 +7,7 @@ import re
 import socket
 import time
 import urllib.parse
-import xml.etree.ElementTree as ET
+from defusedxml import ElementTree as ET
 from typing import Any
 
 import httpx

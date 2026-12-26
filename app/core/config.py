@@ -7,12 +7,13 @@ from app.core.version import APP_VERSION
 ENVIRONMENT=os.getenv('YEMEN_AI_ENV','development').lower()
 MAX_UPLOAD_MB=int(os.getenv('YEMEN_AI_MAX_UPLOAD_MB','25'))
 MAX_MESSAGE_CHARS=int(os.getenv('YEMEN_AI_MAX_MESSAGE_CHARS','4000'))
-SECRET_KEY=os.getenv('YEMEN_AI_SECRET_KEY','development-only-change-me')
+DEV_KEY_PLACEHOLDER='development-only-change-me'
+SECRET_KEY=os.getenv('YEMEN_AI_SECRET_KEY',DEV_KEY_PLACEHOLDER)
 TOKEN_TTL_MINUTES=int(os.getenv('YEMEN_AI_TOKEN_TTL_MINUTES','120'))
 COOKIE_SECURE=os.getenv('YEMEN_AI_COOKIE_SECURE','true' if ENVIRONMENT=='production' else 'false').lower()=='true'
 ALLOWED_UPLOAD_EXTENSIONS={'.txt','.md','.json','.csv','.pdf','.docx'}
 for p in (DATA_DIR,UPLOAD_DIR,EXPORT_DIR): p.mkdir(parents=True,exist_ok=True)
-if ENVIRONMENT=='production' and SECRET_KEY=='development-only-change-me':
+if ENVIRONMENT=='production' and SECRET_KEY==DEV_KEY_PLACEHOLDER:
     raise RuntimeError('YEMEN_AI_SECRET_KEY must be set in production')
 
 CORS_ORIGINS=[x.strip() for x in os.getenv('YEMEN_AI_CORS_ORIGINS','').split(',') if x.strip()]
