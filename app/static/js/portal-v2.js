@@ -208,6 +208,10 @@
   // ---------------------------------------------------------------------------
   let activeConversationId = null;
   let activeDocumentId = null;
+  let activeChatTableFile = null;
+  let activeChatTableAnalysis = null;
+  let activeChatTableAnalysisPromise = Promise.resolve(null);
+  let resolveActiveChatTableAnalysis = null;
   let refreshPublicConversationList = async () => {};
 
   const me = async () => {
@@ -937,6 +941,11 @@
     $('#fileUpload')?.addEventListener('change', async (e) => {
       if (document.body.dataset.authenticated !== 'true') { e.target.value = ''; openAuthModal('register'); toast(t('أنشئ حساباً مجانياً أولاً لإرفاق المستندات', 'Sign in first to upload documents'), 'warn'); return; }
       const f = e.target.files?.[0]; if (!f) return;
+      activeChatTableFile = /\.(csv|xlsx)$/i.test(f.name) ? f : null;
+      activeChatTableAnalysis = null;
+      resolveActiveChatTableAnalysis?.(null);
+      resolveActiveChatTableAnalysis = null;
+      activeChatTableAnalysisPromise = activeChatTableFile ? new Promise((resolve) => { resolveActiveChatTableAnalysis = resolve; }) : Promise.resolve(null);
       const fd = new FormData(); fd.append('file', f);
       try {
         const d = await api('/api/chat/documents', { method: 'POST', body: fd });
@@ -946,10 +955,13 @@
         toast(t('تم رفع المستند وقراءته. ستعتمد الإجابات الآن على هذا المستند.', 'Document indexed. Replies will now use this document as their source.'), 'success');
         if (d.document_id) await docViewer.loadDocument(d.document_id);
 
-        if (/\\.(csv|xlsx)$/i.test(f.name)) {
+        if (/\.(csv|xlsx)$/i.test(f.name)) {
           try {
             const analysisForm = new FormData(); analysisForm.append('file', f);
             const analysis = await api('/api/tools/analyze-file', { method: 'POST', body: analysisForm });
+            activeChatTableAnalysis = analysis;
+            resolveActiveChatTableAnalysis?.(analysis);
+            resolveActiveChatTableAnalysis = null;
             const lines = [
               `### ${t('تحليل الملف', 'File analysis')}: ${analysis.source_filename || f.name}`,
               `- ${t('عدد الصفوف', 'Rows')}: ${analysis.rows}`,
@@ -964,10 +976,13 @@
             ].filter(Boolean);
             drawMsg('assistant', lines.join('\n'));
           } catch (analysisError) {
+            activeChatTableAnalysis = null;
+            resolveActiveChatTableAnalysis?.(null);
+            resolveActiveChatTableAnalysis = null;
             toast(t('تم إرفاق الملف، لكن تعذر إكمال التحليل التلقائي: ', 'File attached, but automatic analysis failed: ') + analysisError.message, 'warn');
           }
         }
-      } catch (err) { toast(err.message, 'error'); } finally { e.target.value = ''; }
+      } catch (err) { resolveActiveChatTableAnalysis?.(null); resolveActiveChatTableAnalysis = null; activeChatTableAnalysis = null; toast(err.message, 'error'); } finally { e.target.value = ''; }
     });
 
     const newId = () => `chat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -977,6 +992,115 @@
       if (!messages) return;
       const kind = role === 'user' ? 'user' : 'assistant';
       messages.insertAdjacentHTML('beforeend', `<article class="message ${kind}"><div class="message-content" dir="auto">${kind === 'assistant' ? formatRichMessage(cleanPrompt(content)) : esc(cleanPrompt(content))}</div>${kind === 'assistant' ? `<div class="msg-actions"><button type="button" class="msg-copy-btn" data-copy-reply>${esc(t('نسخ الرد', 'Copy reply'))}</button></div>` : ''}</article>`);
+    };
+    const ensureChatPlotly = () => {
+      if (window.Plotly) return Promise.resolve(true);
+      return new Promise((resolve) => {
+        const script = document.createElement('script');
+        script.src = '/api/tools/plotly.js';
+        script.onload = () => resolve(!!window.Plotly);
+        script.onerror = () => resolve(false);
+        document.head.append(script);
+      });
+    };
+    const appendChartFallback = (host, figure) => {
+      const trace = figure?.data?.[0] || {};
+      const labels = trace.labels || trace.x || [];
+      const values = trace.values || trace.y || [];
+      const table = document.createElement('table');
+      table.className = 'msg-table';
+      const head = document.createElement('thead');
+      const headerRow = document.createElement('tr');
+      const leftHead = document.createElement('th');
+      leftHead.textContent = trace.labels ? t('الفئة', 'Category') : t('المحور الأفقي', 'X axis');
+      headerRow.append(leftHead);
+      if (values.length) {
+        const rightHead = document.createElement('th');
+        rightHead.textContent = t('القيمة', 'Value');
+        headerRow.append(rightHead);
+      }
+      head.append(headerRow);
+      const body = document.createElement('tbody');
+      const count = Math.min(labels.length, 100);
+      for (let index = 0; index < count; index += 1) {
+        const row = document.createElement('tr');
+        const labelCell = document.createElement('td');
+        labelCell.textContent = String(labels[index] ?? '');
+        row.append(labelCell);
+        if (values.length) {
+          const valueCell = document.createElement('td');
+          valueCell.textContent = String(values[index] ?? '');
+          row.append(valueCell);
+        }
+        body.append(row);
+      }
+      table.append(head, body);
+      const wrapper = document.createElement('div');
+      wrapper.className = 'msg-table-wrap message-chart-fallback';
+      wrapper.append(table);
+      host.replaceChildren(wrapper);
+    };
+    const appendChatChart = async (article, promptText) => {
+      if (!activeChatTableFile || !activeChatTableAnalysis) return;
+      const analysis = activeChatTableAnalysis;
+      const numeric = Object.keys(analysis.numeric_statistics || analysis.numeric_summary || {});
+      const columns = analysis.columns || [];
+      const lower = String(promptText || '').toLowerCase();
+      const kind = /\b(pie|donut)\b|دائري|دائرة/.test(lower) ? 'pie'
+        : /\bscatter\b|انتشار/.test(lower) ? 'scatter'
+        : /\bhistogram\b|مدرج/.test(lower) ? 'histogram'
+        : /\bbox(?:\s*plot)?\b|صندوقي/.test(lower) ? 'box'
+        : /\bline\b|خطي|اتجاه/.test(lower) ? 'line'
+        : 'bar';
+      let x = '';
+      let y = '';
+      if (kind === 'histogram') {
+        x = numeric[0] || '';
+      } else if (kind === 'scatter') {
+        x = numeric[0] || '';
+        y = numeric[1] || '';
+      } else {
+        x = columns.find((column) => !numeric.includes(column)) || columns[0] || '';
+        y = numeric.find((column) => column !== x) || '';
+      }
+      if (!x || (kind !== 'histogram' && !y)) {
+        throw new Error(t('لا توجد أعمدة مناسبة لإنشاء الرسم من الملف الحالي.', 'The active file has no suitable columns for this chart.'));
+      }
+      const body = new FormData();
+      body.append('file', activeChatTableFile);
+      body.append('x', x);
+      body.append('y', y);
+      body.append('kind', kind);
+      const result = await api('/api/tools/chart-file', { method: 'POST', body });
+      const content = article.querySelector('.message-content');
+      if (!content) return;
+      const section = document.createElement('section');
+      section.className = 'message-chart';
+      const title = document.createElement('p');
+      title.className = 'message-chart-title';
+      title.textContent = t('رسم من الملف: ', 'Chart from file: ') + activeChatTableFile.name;
+      const host = document.createElement('div');
+      host.className = 'message-chart-plot';
+      host.setAttribute('role', 'img');
+      host.setAttribute('aria-label', t('رسم بياني مستخرج من الملف المرفق', 'Chart generated from the attached file'));
+      section.append(title, host);
+      content.append(section);
+      if (await ensureChatPlotly()) {
+        try {
+          const layout = {
+            ...(result.chart.layout || {}),
+            font: { ...(result.chart.layout?.font || {}), family: 'Tahoma, Arial, sans-serif' },
+            autosize: true,
+            xaxis: { ...(result.chart.layout?.xaxis || {}), automargin: true },
+            yaxis: { ...(result.chart.layout?.yaxis || {}), automargin: true },
+          };
+          await window.Plotly.newPlot(host, result.chart.data, layout, { responsive: true, displaylogo: false });
+        } catch {
+          appendChartFallback(host, result.chart);
+        }
+      } else {
+        appendChartFallback(host, result.chart);
+      }
     };
     const showEmpty = () => { if (messages) { messages.innerHTML = ''; messages.hidden = true; } if (welcome) welcome.hidden = false; };
     const showConv = (items) => {
@@ -1069,6 +1193,21 @@
           return `<button type="button" class="source-chip-btn citation-chip" data-source-idx="${idx}">${esc(`[${i + 1}] ${s.title || s.source || t('مصدر', 'Source')}${s.page ? ` · ${t('ص', 'p.')} ${s.page}` : ''}`)}</button>${ext}`;
         }).join('')}</div></details>` : '';
         messages.insertAdjacentHTML('beforeend', `<article class="message assistant"><div class="message-content" dir="auto">${formatRichMessage(d.reply || d.detail || t('لم يصل رد نصي.', 'No text reply.'))}</div>${sources}<div class="msg-actions"><button type="button" class="msg-copy-btn" data-copy-reply>${esc(t('نسخ الرد', 'Copy reply'))}</button></div></article>`);
+        const chartIntentText = q.toLowerCase();
+        const chartNegated = /لا\s*(?:أريد|اريد|ترسم|تنشئ|تعمل)|بدون.{0,12}(?:رسم|مخطط)|\b(?:no|don't|do not|without)\b.{0,24}\b(?:chart|plot|graph)\b/.test(chartIntentText);
+        const chartRequested = !chartNegated && (/\b(chart|plot|graph)\b|رسم|مخطط|بياني/.test(chartIntentText));
+        if (chartRequested) {
+          const requestedFile = activeChatTableFile;
+          const pendingAnalysis = activeChatTableAnalysisPromise;
+          const resolvedAnalysis = activeChatTableAnalysis || await pendingAnalysis;
+          if (requestedFile && requestedFile === activeChatTableFile && resolvedAnalysis) {
+            activeChatTableAnalysis = resolvedAnalysis;
+            try { await appendChatChart(messages.lastElementChild, q); }
+            catch (chartError) { toast(t('تعذر إنشاء الرسم: ', 'Could not create chart: ') + chartError.message, 'warn'); }
+          } else {
+            toast(t('أرفق ملف CSV أو XLSX أولاً وانتظر اكتمال تحليله لإنشاء رسم من بياناته.', 'Attach a CSV or XLSX file and wait for its analysis before creating a chart.'), 'warn');
+          }
+        }
         const curDay = new Date().toISOString().slice(0, 10), key = `yai_usage_${document.body.dataset.authenticated === 'true' ? 'account' : 'guest'}`;
         let u = { day: curDay, count: 0 }; try { u = JSON.parse(localStorage.getItem(key) || '{}'); } catch {}
         if (u.day !== curDay) u = { day: curDay, count: 0 }; u.count = (u.count || 0) + 1; localStorage.setItem(key, JSON.stringify(u));

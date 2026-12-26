@@ -413,3 +413,107 @@ def test_markdown_table_renders_safely_and_scrolls_on_mobile(browser_page):
     browser_page.set_viewport_size({"width": 320, "height": 844})
     wrapper = content.locator(".msg-table-wrap")
     assert wrapper.evaluate("(node) => node.scrollWidth > node.clientWidth")
+
+
+def test_requested_chart_from_active_csv_is_rendered_inside_chat(browser_page):
+    browser_page.on("console", lambda message: print("BROWSER CONSOLE:", message.text))
+    browser_page.on("pageerror", lambda error: print("BROWSER PAGE ERROR:", error))
+    browser_page.on("request", lambda request: print("BROWSER REQUEST:", request.method, request.url))
+    browser_page.on("requestfailed", lambda request: print("BROWSER REQUEST FAILED:", request.url, request.failure))
+    browser_page.evaluate("document.body.dataset.authenticated = 'true'")
+
+    browser_page.route(
+        "**/api/chat/documents",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({"filename": "sales.csv", "pages": 1, "chunks": 1}),
+        ),
+    )
+    browser_page.route(
+        "**/api/tools/analyze-file",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps(
+                {
+                    "rows": 2,
+                    "columns": ["month", "sales"],
+                    "numeric_statistics": {"sales": {"mean": 15, "median": 15}},
+                    "numeric_summary": {},
+                    "missing_values": {"month": 0, "sales": 0},
+                    "duplicate_rows": 0,
+                    "outlier_summary": {"sales": {"count": 0}},
+                }
+            ),
+        ),
+    )
+
+    chart_calls = []
+
+    def chart_route(route):
+        chart_calls.append(route.request.post_data or "")
+        route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps(
+                {
+                    "chart": {
+                        "data": [{"type": "bar", "x": ["Jan", "Feb"], "y": [10, 20]}],
+                        "layout": {"title": "sales.csv"},
+                    }
+                }
+            ),
+        )
+
+    browser_page.route("**/api/tools/chart-file", chart_route)
+    browser_page.route(
+        "**/api/tools/plotly.js",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/javascript",
+            body=(
+                "window.Plotly = { newPlot: async (host) => { "
+                "host.dataset.plotRendered = 'true'; return []; } };"
+            ),
+        ),
+    )
+
+    def chat_reply_route(route):
+        path = route.request.url.split("?", 1)[0].rstrip("/")
+        if route.request.method == "POST" and path.endswith("/api/chat"):
+            route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps(
+                    {
+                        "reply": "سأعرض الرسم من بيانات الملف.",
+                        "sources": [],
+                        "usage": {"daily_limit": 30},
+                    }
+                ),
+            )
+        else:
+            route.fallback()
+
+    browser_page.route("**/api/chat**", chat_reply_route)
+
+    browser_page.locator("#fileUpload").set_input_files(
+        {
+            "name": "sales.csv",
+            "mimeType": "text/csv",
+            "buffer": b"month,sales\nJan,10\nFeb,20",
+        }
+    )
+    browser_page.locator("#activeDoc").filter(has_text="sales.csv").wait_for(timeout=15000)
+    browser_page.locator("#message").fill("ارسم مخططاً بيانياً للمبيعات")
+    browser_page.locator("#sendMessage").click()
+    browser_page.get_by_text("سأعرض الرسم من بيانات الملف.", exact=False).wait_for(timeout=15000)
+
+    assert len(chart_calls) == 1, browser_page.locator("body").inner_text()
+    assert "month" in chart_calls[0] and "sales" in chart_calls[0]
+    assert "bar" in chart_calls[0]
+
+    plot = browser_page.locator(".message-chart-plot")
+    plot.wait_for(timeout=15000)
+    assert plot.get_attribute("data-plot-rendered") == "true"
