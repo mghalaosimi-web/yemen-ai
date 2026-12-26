@@ -1029,6 +1029,37 @@ tbody tr:last-child th {
 /* --------------------------------------------------------------------------
    Chat Citations, Code Blocks & Source Drawer
    -------------------------------------------------------------------------- */
+.message-sources {
+  margin: 10px 0 0;
+  font-size: 12px;
+}
+
+.message-sources-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--border, #D1D5DB);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted, #64748B);
+  background: transparent;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.message-sources-toggle::-webkit-details-marker { display: none; }
+.message-sources-toggle::before { content: "＋"; font-weight: 700; }
+.message-sources[open] > .message-sources-toggle::before { content: "−"; }
+
+.message-sources-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 8px;
+}
 .citation-chip,
 .source-chip-btn {
   display: inline-flex;
