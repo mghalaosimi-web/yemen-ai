@@ -939,7 +939,7 @@
     $('#fileUpload')?.addEventListener('change', async (e) => {
       if (document.body.dataset.authenticated !== 'true') { e.target.value = ''; openAuthModal('register'); toast(t('أنشئ حساباً مجانياً أولاً لإرفاق المستندات', 'Sign in first to upload documents'), 'warn'); return; }
       const f = e.target.files?.[0]; if (!f) return;
-      activeChatTableFile = /\\.(csv|xlsx)$/i.test(f.name) ? f : null;
+      activeChatTableFile = /\.(csv|xlsx)$/i.test(f.name) ? f : null;
       activeChatTableAnalysis = null;
       const fd = new FormData(); fd.append('file', f);
       try {
