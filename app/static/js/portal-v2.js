@@ -1037,10 +1037,10 @@
       const numeric = Object.keys(analysis.numeric_statistics || analysis.numeric_summary || {});
       const columns = analysis.columns || [];
       const lower = String(promptText || '').toLowerCase();
-      const kind = /\\b(pie|donut)\\b|دائري|دائرة/.test(lower) ? 'pie'
-        : /\\bscatter\\b|انتشار/.test(lower) ? 'scatter'
-        : /\\bhistogram\\b|مدرج/.test(lower) ? 'histogram'
-        : /\\bline\\b|خطي|اتجاه/.test(lower) ? 'line'
+      const kind = /\b(pie|donut)\b|دائري|دائرة/.test(lower) ? 'pie'
+        : /\bscatter\b|انتشار/.test(lower) ? 'scatter'
+        : /\bhistogram\b|مدرج/.test(lower) ? 'histogram'
+        : /\bline\b|خطي|اتجاه/.test(lower) ? 'line'
         : 'bar';
       let x = '';
       let y = '';
@@ -1176,7 +1176,7 @@
           return `<button type="button" class="source-chip-btn citation-chip" data-source-idx="${idx}">${esc(`[${i + 1}] ${s.title || s.source || t('مصدر', 'Source')}${s.page ? ` · ${t('ص', 'p.')} ${s.page}` : ''}`)}</button>${ext}`;
         }).join('')}</div></details>` : '';
         messages.insertAdjacentHTML('beforeend', `<article class="message assistant"><div class="message-content" dir="auto">${formatRichMessage(d.reply || d.detail || t('لم يصل رد نصي.', 'No text reply.'))}</div>${sources}<div class="msg-actions"><button type="button" class="msg-copy-btn" data-copy-reply>${esc(t('نسخ الرد', 'Copy reply'))}</button></div></article>`);
-        const chartRequested = /\\b(chart|plot|graph)\\b|رسم|مخطط|بياني/.test(q.toLowerCase());
+        const chartRequested = /\b(chart|plot|graph)\b|رسم|مخطط|بياني/.test(q.toLowerCase());
         if (chartRequested && activeChatTableFile && activeChatTableAnalysis) {
           try { await appendChatChart(messages.lastElementChild, q); }
           catch (chartError) { toast(t('تعذر إنشاء الرسم: ', 'Could not create chart: ') + chartError.message, 'warn'); }
