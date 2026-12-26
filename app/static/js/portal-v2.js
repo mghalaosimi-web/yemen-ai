@@ -1018,7 +1018,7 @@
           const ext = s.url && /^https?:\/\//i.test(s.url) ? ` <a class="msg-link" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t('فتح المصدر الأصلي', 'Open original source'))}">↗</a>` : '';
           return `<button type="button" class="source-chip-btn citation-chip" data-source-idx="${idx}">${esc(`[${i + 1}] ${s.title || s.source || t('مصدر', 'Source')}${s.page ? ` · ${t('ص', 'p.')} ${s.page}` : ''}`)}</button>${ext}`;
         }).join('')}</div></details>` : '';
-        messages.insertAdjacentHTML('beforeend', `<article class="message assistant"><div class="message-content">${formatRichMessage(d.reply || d.detail || t('لم يصل رد نصي.', 'No text reply.'))}</div>${sources}<div class="msg-actions"><button type="button" class="msg-copy-btn" data-copy-reply>${esc(t('نسخ الرد', 'Copy reply'))}</button></div></article>`);
+        messages.insertAdjacentHTML('beforeend', `<article class="message assistant"><div class="message-content" dir="auto">${formatRichMessage(d.reply || d.detail || t('لم يصل رد نصي.', 'No text reply.'))}</div>${sources}<div class="msg-actions"><button type="button" class="msg-copy-btn" data-copy-reply>${esc(t('نسخ الرد', 'Copy reply'))}</button></div></article>`);
         const curDay = new Date().toISOString().slice(0, 10), key = `yai_usage_${document.body.dataset.authenticated === 'true' ? 'account' : 'guest'}`;
         let u = { day: curDay, count: 0 }; try { u = JSON.parse(localStorage.getItem(key) || '{}'); } catch {}
         if (u.day !== curDay) u = { day: curDay, count: 0 }; u.count = (u.count || 0) + 1; localStorage.setItem(key, JSON.stringify(u));
