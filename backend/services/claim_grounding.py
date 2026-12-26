@@ -60,6 +60,10 @@ class ClaimGroundingEngine:
                     [GroundedClaim(claim_text=self.ABSTAIN_DOCUMENT_MSG, status='unsupported', confidence=0.0)],
                     {'grounded_claims': 0, 'unsupported_claims': 1, 'abstained': True}
                 )
+            # Enforce document isolation for every subsequent scoring operation.
+            # Merely checking that one matching chunk exists is not sufficient: hits
+            # from other documents must never support claims in strict document mode.
+            evidence_hits = doc_hits
 
         claims = self.extract_claims(draft_answer)
         grounded_claims: List[GroundedClaim] = []
@@ -124,7 +128,8 @@ class ClaimGroundingEngine:
                 status = 'conflicted'
                 confidence = round(max_overlap * 0.5, 2)
                 conflicted_count += 1
-                verified_sentences.append(claim)
+                if not is_document_active:
+                    verified_sentences.append(claim)
             elif max_overlap >= 0.45:
                 status = 'supported'
                 confidence = min(0.98, max_overlap)
@@ -156,14 +161,19 @@ class ClaimGroundingEngine:
                 source_type=top_src_type,
             ))
 
-        final_answer = " ".join(verified_sentences).strip() or draft_answer
+        final_answer = " ".join(verified_sentences).strip()
+        abstained = bool(is_document_active and not final_answer)
+        if abstained:
+            final_answer = self.ABSTAIN_DOCUMENT_MSG
+        elif not final_answer:
+            final_answer = draft_answer
 
         stats = {
             'claim_count': len(claims),
             'grounded_claims': len([c for c in grounded_claims if c.status in {'supported', 'weakly_supported'}]),
             'unsupported_claims': unsupported_count,
             'conflicted_claims': conflicted_count,
-            'abstained': False
+            'abstained': abstained
         }
 
         return final_answer, grounded_claims, stats
