@@ -24,6 +24,10 @@ class ChartInput(RecordsInput):
 def tools_catalog(claims=Depends(get_claims)):
     return tool_runtime.catalog()
 
+@router.get("/registry")
+def tools_registry(claims=Depends(get_claims)):
+    return tool_runtime.registry()
+
 
 @router.get("/plotly.js")
 def plotly_bundle(claims=Depends(get_claims)):
