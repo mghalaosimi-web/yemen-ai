@@ -1,203 +1,1414 @@
-(()=>{'use strict';
-const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const api=async(u,o={})=>{const r=await fetch(u,{credentials:'same-origin',...o});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.detail||d.message||'تعذر تنفيذ الطلب');return d};
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const toast=m=>{let h=$('#toastHost');if(!h){h=document.createElement('div');h.id='toastHost';h.className='toast-host';document.body.append(h)}const t=document.createElement('div');t.className='toast';t.textContent=m;h.append(t);setTimeout(()=>t.remove(),3500)};
-let activeConversationId=null;let refreshPublicConversationList=async()=>{};
-const text=(id,v)=>{const e=$('#'+id);if(e)e.textContent=v};
-const render=(id,a,fn)=>{const e=$('#'+id);if(e)e.innerHTML=Array.isArray(a)&&a.length?a.map(fn).join(''):'<div class="empty">لا توجد بيانات متاحة حالياً من الخادم.</div>'};
-document.documentElement.dataset.theme=localStorage.getItem('yai_theme')||'dark';
-const applyLang=lang=>{const en=lang==='en';document.documentElement.lang=en?'en':'ar';document.documentElement.dir=en?'ltr':'rtl';localStorage.setItem('yai_lang',en?'en':'ar');const b=$('#langToggle');if(b){b.setAttribute('aria-pressed',String(en));b.textContent=en?'AR / EN':'EN / AR'}const setT=(sel,ar,enT)=>{const el=$(sel);if(el)el.textContent=en?enT:ar};setT('#newConversation','＋ محادثة جديدة','＋ New chat');setT('#chatWelcome h1','بماذا يمكنني مساعدتك؟','How can I help you?');setT('#chatWelcome p','اسأل، تعلّم، حلّل، واكتب. ابدأ محادثتك الآن.','Ask, learn, analyze, and write. Start your conversation.');setT('#openSettings','⚙ إعدادات المحادثة','⚙ Chat settings');const msg=$('#message');if(msg)msg.placeholder=en?'Ask Yemen AI...':'اسأل Yemen AI...';};
-applyLang(localStorage.getItem('yai_lang')||(document.documentElement.lang==='en'?'en':'ar'));
-$('#themeToggle')?.addEventListener('click',()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;localStorage.setItem('yai_theme',t)});
-$('#langToggle')?.addEventListener('click',()=>{const next=document.documentElement.lang==='en'?'ar':'en';applyLang(next);toast(next==='en'?'Switched to English (LTR)':'تم التحويل إلى العربية (RTL)')});
-$('#menuToggle')?.addEventListener('click',()=>{const opened=document.body.classList.toggle('menu-open');$('#menuToggle')?.setAttribute('aria-expanded',String(opened))});
-$('#logoutBtn')?.addEventListener('click',async()=>{try{await api('/api/auth/logout',{method:'POST'})}catch{}localStorage.removeItem('yemen_ai_session');location.href='/'});
-const me=async()=>{try{const u=await api('/api/auth/me');$$('[data-profile]').forEach(e=>e.textContent=u.username);$$('[data-role]').forEach(e=>e.textContent=u.role);return u}catch(e){return null}};
-$('#loginForm')?.addEventListener('submit',async e=>{e.preventDefault();const b=$('#loginForm button[type=submit]');b.disabled=true;text('loginStatus','جارٍ التحقق...');try{const d=await api('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#username').value.trim(),password:$('#password').value})});if(d.access_token)localStorage.setItem('yemen_ai_token',d.access_token);const role=d.user?.role;const roleHome={admin:'/administration',developer:'/operations',trainer:'/knowledge',user:'/assistant'};const requested=new URLSearchParams(location.search).get('next');const allowedNext=requested&&requested.startsWith('/')&&!requested.startsWith('//')?requested:null;location.replace(allowedNext||roleHome[role]||'/student')}catch(x){text('loginStatus',x.message)}finally{b.disabled=false}});
-$('#passwordToggle')?.addEventListener('click',()=>{const p=$('#password');p.type=p.type==='password'?'text':'password'});
-function formatRichMessage(raw){const blocks=[];let s=String(raw||'').replace(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g,(_,lang,code)=>{const idx=blocks.length;const label=esc(lang||'code');blocks.push('<div class="msg-code-wrap"><div class="msg-code-bar"><span>'+label+'</span><button type="button" class="msg-copy-btn" data-copy-code>نسخ</button></div><pre class="msg-code"><code>'+esc(code.trim())+'</code></pre></div>');return '@@CODEBLOCK_'+idx+'@@'});s=esc(s);s=s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a class="msg-link" href="$2" target="_blank" rel="noopener noreferrer">$1</a>');s=s.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g,'$1<a class="msg-link" href="$2" target="_blank" rel="noopener noreferrer">$2</a>');s=s.replace(/`([^`]+)`/g,'<code class="msg-inline-code">$1</code>');s=s.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');const lines=s.split('\n').map(line=>{if(/^###\s+/.test(line))return '<h4 class="msg-heading">'+line.replace(/^###\s+/,'')+'</h4>';if(/^##\s+/.test(line))return '<h3 class="msg-heading">'+line.replace(/^##\s+/,'')+'</h3>';if(/^#\s+/.test(line))return '<h3 class="msg-heading">'+line.replace(/^#\s+/,'')+'</h3>';if(/^[-*]\s+/.test(line))return '<div class="msg-list-item">• '+line.replace(/^[-*]\s+/,'')+'</div>';return line});let out=lines.join('<br>');blocks.forEach((b,i)=>{out=out.replace('@@CODEBLOCK_'+i+'@@',b)});return out}
-window.__yaiSources=window.__yaiSources||[];function openSourceDrawer(idx){const s=window.__yaiSources[idx];const dr=$('#sourceDrawer');if(!s||!dr)return;text('sourceDrawerTitle',s.title||s.source||'تفاصيل المصدر');const metaEl=$('#sourceDrawerMeta');if(metaEl){const badges=[s.source_type||s.source||'مصدر',s.verification_status||'unverified',s.content_inspected?'محتوى مفحوص':'مقتطف أولي',s.page?'ص '+s.page:null].filter(Boolean);metaEl.innerHTML=badges.map(b=>'<span class="source-badge">'+esc(b)+'</span>').join('')}text('sourceDrawerExcerpt',s.excerpt||s.snippet||'لا يتوفر نص مقتطف لهذا المصدر.');const lnk=$('#sourceDrawerLink');if(lnk){if(s.url&&/^https?:\/\//i.test(s.url)){lnk.href=s.url;lnk.hidden=false}else{lnk.hidden=true}}const fb=$('#sourceFeedbackBtn');if(fb){fb.hidden=!s.evidence_id;fb.dataset.evidenceId=s.evidence_id||''}dr.hidden=false}$('#sourceDrawerClose')?.addEventListener('click',()=>{const dr=$('#sourceDrawer');if(dr)dr.hidden=true});$('#sourceFeedbackBtn')?.addEventListener('click',async e=>{const eid=e.target.dataset.evidenceId;if(!eid)return;const reason=window.prompt('اكتب ملاحظتك حول هذا الدليل أو الاستشهاد:');if(!reason||reason.trim().length<2)return;try{await api('/api/sources/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({evidence_id:eid,reason:reason.trim()})});toast('تم إرسال ملاحظة الدليل بنجاح')}catch(err){toast(err.message)}});document.addEventListener('click',async e=>{const cbtn=e.target.closest('[data-copy-code]');if(cbtn){const code=cbtn.closest('.msg-code-wrap')?.querySelector('code')?.textContent||'';try{await navigator.clipboard.writeText(code);cbtn.textContent='تم النسخ ✓';setTimeout(()=>{cbtn.textContent='نسخ'},1500)}catch{}return}const rbtn=e.target.closest('[data-copy-reply]');if(rbtn){const txt=rbtn.closest('.message.assistant')?.querySelector('.message-content')?.textContent||'';try{await navigator.clipboard.writeText(txt);rbtn.textContent='تم النسخ ✓';setTimeout(()=>{rbtn.textContent='نسخ الرد'},1500)}catch{}return}const btn=e.target.closest('[data-source-idx]');if(btn)openSourceDrawer(Number(btn.dataset.sourceIdx))});
-$('#chatForm')?.addEventListener('submit',async e=>{e.preventDefault();const q=$('#message').value.trim();if(!q)return;const m=$('#messages');const language=$('#responseLanguage')?.value||'auto',detail=$('#responseDetail')?.value||'balanced',style=$('#responseStyle')?.value||'clear',retrievalMode=$('#retrievalMode')?.value||'automatic';const labels={ar:'أجب باللغة العربية.',en:'Answer in English.',auto:'استخدم لغة السؤال.'};const details={brief:'اجعل الإجابة مختصرة.',balanced:'وازن بين الوضوح والتفصيل.',detailed:'قدّم إجابة مفصلة ومنظمة.'};const styles={clear:'استخدم أسلوباً واضحاً ومباشراً.',academic:'استخدم أسلوباً أكاديمياً.',technical:'استخدم أسلوباً تقنياً دقيقاً.'};const prompt='[تفضيلات المستخدم: '+labels[language]+' '+details[detail]+' '+styles[style]+']\n\n'+q;activeConversationId=activeConversationId||localStorage.getItem('yemen_ai_session')||('chat-'+Date.now());localStorage.setItem('yemen_ai_session',activeConversationId);$('#chatWelcome').hidden=true;m.hidden=false;m.insertAdjacentHTML('beforeend','<article class="message user"><div class="message-content">'+esc(q)+'</div></article><article class="message assistant" id="pending"><div class="message-content">جارٍ إعداد الرد...</div></article>');$('#message').value='';$('#message').style.height='auto';$('#sendMessage').disabled=true;try{const d=await api('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:prompt,session_id:activeConversationId,document_id:null,retrieval_mode:retrievalMode})});$('#pending')?.remove();const sources=d.sources?.length?'<div class="message-sources">'+d.sources.map(s=>{const idx=window.__yaiSources.push(s)-1;const extLink=(s.url&&/^https?:\/\//i.test(s.url))?' <a class="msg-link" href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer" title="فتح الرابط الخارجي">↗</a>':'';return '<button type="button" class="source-chip-btn" data-source-idx="'+idx+'">'+esc(s.title||s.source||'مصدر')+(s.page?' · ص '+esc(s.page):'')+'</button>'+extLink}).join('')+'</div>':'';m.insertAdjacentHTML('beforeend','<article class="message assistant"><div class="message-content">'+formatRichMessage(d.reply||d.detail||'لم يصل رد نصي.')+'</div>'+sources+'<div class="msg-actions"><button type="button" class="msg-copy-btn" data-copy-reply>نسخ الرد</button></div></article>');const day=new Date().toISOString().slice(0,10),key='yai_usage_'+(document.body.dataset.authenticated==='true'?'account':'guest');let usage={day,count:0};try{usage=JSON.parse(localStorage.getItem(key)||'{}')}catch{}if(usage.day!==day)usage={day,count:0};usage.count=(usage.count||0)+1;localStorage.setItem(key,JSON.stringify(usage));updatePublicQuota(usage.count,document.body.dataset.authenticated==='true'?30:8);if(d.usage?.daily_limit)text('chatStatus','الحد المجاني اليومي: '+d.usage.daily_limit+' رسالة');if(refreshPublicConversationList)await refreshPublicConversationList();}catch(x){const p=$('#pending .message-content');if(p)p.textContent=x.message;else m.insertAdjacentHTML('beforeend','<article class="message assistant error"><div class="message-content">'+esc(x.message)+'</div></article>')}finally{$('#sendMessage').disabled=false;$('#message').focus();$('#chatScrollArea')?.scrollTo({top:$('#chatScrollArea').scrollHeight,behavior:'smooth'})}});
-$('#message')?.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#chatForm')?.requestSubmit()}});
-$('#message')?.addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,180)+'px'});
-$('#fileUpload')?.addEventListener('change',async e=>{if(document.body.dataset.authenticated!=='true'){e.target.value='';openAuthModal('register');toast('أنشئ حساباً مجانياً أولاً لإرفاق المستندات');return}const f=e.target.files[0];if(!f)return;const fd=new FormData();fd.append('file',f);try{const d=await api('/api/chat/documents',{method:'POST',body:fd});const active=$('#activeDoc');if(active){active.hidden=false;text('activeDoc',d.filename+' · '+(d.pages||'—')+' صفحة')}toast('تم رفع المستند وقراءته')}catch(x){toast(x.message)}});
-async function student(){await me();try{const d=await api('/api/chat/documents');const docs=d.documents||[];render('studentDocs',docs,x=>'<div class="list-row"><span>'+esc(x.filename||x.name||'مستند')+'</span><span class="status">متاح للتحليل</span></div>');}catch(e){render('studentDocs',[]);toast(e.message)}try{const d=await api('/api/conversations/default');text('studentConversation',d.messages?.length||0)}catch{text('studentConversation','—')}try{const c=await api('/api/study/courses');const el=$('#studentCourses');if(el)render('studentCourses',c.courses||[],x=>'<div class="list-row"><div><b>'+esc(x.title)+'</b><div class="muted">'+esc(x.subject)+'</div></div><span class="status">مادة منشورة</span></div>')}catch{render('studentCourses',[])}}
-async function loadDatasets(){try{const d=await api('/api/datasets');render('datasets',d,x=>'<div class="list-row"><div><b>'+esc(x.name)+'</b><div class="muted">'+esc(x.description||x.filename||'')+'</div></div><div><button class="btn-secondary" data-ingest="'+x.id+'">فهرسة</button> <button class="btn-secondary" data-train="'+x.id+'">تدريب</button></div></div>')}catch(e){render('datasets',[]);toast(e.message)}}
-async function knowledge(){await me();await loadDatasets();try{const d=await api('/api/training/status');text('trainingStatus',JSON.stringify(d))}catch(x){text('trainingStatus','غير متاح: '+x.message)}
-$('#newDatasetForm')?.addEventListener('submit',async e=>{e.preventDefault();const n=$('#datasetName').value.trim(),d=$('#datasetDescription').value.trim();try{await api('/api/datasets?name='+encodeURIComponent(n)+'&description='+encodeURIComponent(d),{method:'POST'});toast('تم إنشاء مجموعة البيانات');e.target.reset();loadDatasets()}catch(x){toast(x.message)}});
-$('#datasetUploadForm')?.addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.target);try{await api('/api/datasets/upload',{method:'POST',body:fd});toast('تم رفع الملف');e.target.reset();loadDatasets()}catch(x){toast(x.message)}});
-}
-async function administration(){await me();
-const loadUsers=async()=>{const d=await api('/api/users');render('users',d,x=>'<tr><td>'+esc(x.username)+'</td><td>'+esc(x.role)+'</td><td><select data-role-select="'+x.id+'"><option value="user" '+(x.role==='user'?'selected':'')+'>مستخدم</option><option value="trainer" '+(x.role==='trainer'?'selected':'')+'>مدرب</option><option value="developer" '+(x.role==='developer'?'selected':'')+'>مطور</option><option value="admin" '+(x.role==='admin'?'selected':'')+'>مدير</option></select> <button class="btn-secondary" data-save-role="'+x.id+'">حفظ</button> <button class="btn-secondary" data-delete-user="'+x.id+'">حذف</button></td></tr>');text('userCount',d.length);text('adminUsersCount',d.length)};
-const loadAdminData=async()=>{try{const d=await api('/api/dashboard');const s=d.stats||{};text('adminDatasetCount',s.datasets??'—');text('adminActivityCount',(d.recent||[]).length);text('adminHealth','متصل');}catch(e){text('adminHealth','تعذر التحميل');}
-try{const d=await api('/api/datasets');render('adminDatasets',d,x=>'<div class="list-row"><div><b>'+esc(x.name)+'</b><div class="muted">'+esc(x.filename||x.description||'بدون ملف')+'</div></div><div><button class="btn-secondary" data-ingest="'+x.id+'">فهرسة</button> <button class="btn-secondary" data-train="'+x.id+'">تدريب RAG</button></div></div>');}catch(e){render('adminDatasets',[])}
-try{const d=await api('/api/knowledge');render('adminKnowledge',d,x=>'<div class="list-row"><div><b>'+esc(x.title)+'</b><div class="muted">'+esc(x.source||'')+'</div></div><button class="btn-secondary" data-delete-knowledge="'+x.id+'">حذف</button></div>')}catch(e){render('adminKnowledge',[])}
-try{const d=await api('/api/activities');render('adminActivities',d,x=>'<div class="list-row"><div><b>'+esc(x.action)+'</b><div class="muted">'+esc(x.portal)+' · '+esc(x.details||'')+'</div></div><small>'+esc(x.created_at||'')+'</small></div>')}catch(e){render('adminActivities',[])}
-try{const d=await api('/api/system/events');render('adminEvents',d,x=>'<div class="list-row"><div><b>'+esc(x.event)+'</b><div class="muted">'+esc(x.level)+' · '+esc(x.details||'')+'</div></div><small>'+esc(x.created_at||'')+'</small></div>')}catch(e){render('adminEvents',[])}
-try{const d=await api('/api/settings');const items=d.items||[];const el=$('#adminSettings');if(el)el.innerHTML=items.length?items.map(x=>'<div class="list-row"><label>'+esc(x.key)+'<input data-setting-key="'+esc(x.key)+'" value="'+esc(typeof x.value==='string'?x.value:JSON.stringify(x.value))+'"></label><button class="btn-secondary" data-save-setting="'+esc(x.key)+'">حفظ</button></div>').join(''):'<p class="muted">لا توجد إعدادات مخصصة محفوظة حتى الآن. يمكن إنشاء إعداد جديد من النموذج.</p>';}catch(e){text('settingsError',e.message)}
-try{const d=await api('/api/models/config');const c=d.config||{};const p=$('#adminProvider'),m=$('#adminModel'),u=$('#adminBaseUrl');if(p)p.value=c.provider||'echo';if(m)m.value=c.model||'';if(u)u.value=c.base_url||'';text('adminModelRuntime',d.runtime?.status||d.runtime?.provider||'تم جلب حالة المحرك');}catch(e){text('adminModelRuntime','غير متاح: '+e.message)}
-try{const d=await api('/api/training/status');text('adminTrainingStatus',JSON.stringify(d,null,2));}catch(e){text('adminTrainingStatus','غير متاح: '+e.message)}
-try{const d=await api('/api/study/courses');render('adminCourses',d.courses||[],x=>'<div class="list-row"><div><b>'+esc(x.title)+'</b><div class="muted">'+esc(x.subject)+' · '+esc(x.uploader||'')+'</div></div><span class="status">منشور</span></div>')}catch(e){render('adminCourses',[])}
-};
-await loadUsers();await loadAdminData();
-$('#newUserForm')?.addEventListener('submit',async e=>{e.preventDefault();try{await api('/api/users',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#newUsername').value.trim(),password:$('#newPassword').value,role:$('#newRole').value})});toast('تم إنشاء الحساب ويمكنه الدخول الآن');e.target.reset();loadUsers()}catch(x){toast(x.message)}});
-$('#users')?.addEventListener('click',async e=>{const save=e.target.closest('[data-save-role]'),del=e.target.closest('[data-delete-user]');if(save){const id=save.dataset.saveRole,role=$('[data-role-select="'+id+'"]').value;try{await api('/api/users/'+id+'/role',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({role})});toast('تم تحديث الدور');loadUsers()}catch(x){toast(x.message)}}if(del){if(!confirm('حذف هذا الحساب نهائياً؟'))return;try{await api('/api/users/'+del.dataset.deleteUser,{method:'DELETE'});toast('تم حذف الحساب');loadUsers()}catch(x){toast(x.message)}}});
-$('#newSettingForm')?.addEventListener('submit',async e=>{e.preventDefault();try{const key=$('#newSettingKey').value.trim(),raw=$('#newSettingValue').value;let value;try{value=JSON.parse(raw)}catch{value=raw}await api('/api/settings/'+encodeURIComponent(key),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({value})});toast('تم حفظ الإعداد');e.target.reset();loadAdminData()}catch(x){toast(x.message)}});
-$('#adminSettings')?.addEventListener('click',async e=>{const b=e.target.closest('[data-save-setting]');if(!b)return;const key=b.dataset.saveSetting,input=$('[data-setting-key="'+key+'"]');let value=input.value;try{value=JSON.parse(value)}catch{}try{await api('/api/settings/'+encodeURIComponent(key),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({value})});toast('تم تحديث الإعداد')}catch(x){toast(x.message)}});
-$('#newKnowledgeForm')?.addEventListener('submit',async e=>{e.preventDefault();try{await api('/api/knowledge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:$('#knowledgeTitle').value,content:$('#knowledgeContent').value,source:$('#knowledgeSource').value||'admin_manual'})});toast('تمت إضافة المعرفة وفهرستها');e.target.reset();loadAdminData()}catch(x){toast(x.message)}});
-$('#newCourseForm')?.addEventListener('submit',async e=>{e.preventDefault();try{await api('/api/study/courses',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subject:$('#courseSubject').value.trim(),title:$('#courseTitle').value.trim(),content:$('#courseContent').value.trim()})});toast('تم نشر المادة وإضافتها إلى قاعدة المعرفة');e.target.reset();loadAdminData()}catch(x){toast(x.message)}});
-$('#adminKnowledge')?.addEventListener('click',async e=>{const b=e.target.closest('[data-delete-knowledge]');if(!b||!confirm('حذف عنصر المعرفة وإزالة مقاطعه من الفهرس؟'))return;try{await api('/api/knowledge/'+b.dataset.deleteKnowledge,{method:'DELETE'});toast('تم الحذف');loadAdminData()}catch(x){toast(x.message)}});
-$('#adminModelForm')?.addEventListener('submit',async e=>{e.preventDefault();try{const d=await api('/api/models/config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:$('#adminProvider').value,model:$('#adminModel').value.trim(),base_url:$('#adminBaseUrl').value.trim()})});text('adminModelRuntime',d.runtime?.status||d.message||'تم تطبيق الإعداد');toast('تم تطبيق إعداد مزود الذكاء الاصطناعي')}catch(x){toast(x.message)}});
-$('#refreshAdmin')?.addEventListener('click',()=>{loadUsers();loadAdminData()});
-}async function operations(){await me();try{const h=await api('/api/health');text('apiHealth',h.status||'غير معروف');text('version',h.version||'—')}catch{text('apiHealth','غير متاح')}try{const rt=await api('/api/admin/runtime');const envLabel=rt.cpu_percent!=null||rt.memory_mb!=null?((rt.cpu_percent!=null?rt.cpu_percent+'% CPU':'')+(rt.memory_mb!=null?' · '+rt.memory_mb+' MB':'')):((rt.environment||'—')+' · Py '+(rt.python_version||'—'));text('runtimeEnv',envLabel);text('runtimeBuild',(rt.build_id||'—')+(rt.process_id?' · PID '+rt.process_id:''));if(rt.version)text('version',rt.version)}catch{text('runtimeEnv','غير متاح');text('runtimeBuild','—')}try{const d=await api('/api/models/config');const c=d.config||{};text('modelConfig',JSON.stringify({provider:c.provider||'—',model:c.model||'—',base_url:c.base_url||'—'},null,2))}catch{text('modelConfig','غير متاح')}try{const g=await api('/api/graph/overview');text('graphStats',JSON.stringify(g))}catch{text('graphStats','غير متاح')}try{const a=await api('/api/system/events');render('systemEvents',a,x=>'<div class="list-row">'+esc(x.event||x.action||JSON.stringify(x))+'</div>')}catch{render('systemEvents',[])}
-const loadDevKeys=async()=>{try{const d=await api('/api/v1/developer/keys');const items=Array.isArray(d)?d:(d.keys||d.items||[]);render('devKeysList',items,k=>{const kid=k.id??k.key_id??k.name;const status=k.active===false?'معطل':'نشط';return '<div class="list-row"><div><b>'+esc(k.name||'مفتاح API')+'</b><div class="muted">'+esc(k.prefix||k.key_prefix||('ID #'+kid))+' · '+esc(k.created_at||'')+'</div></div><div style="display:flex;align-items:center;gap:8px"><span class="status">'+esc(status)+'</span><button class="btn-secondary" type="button" data-delete-dev-key="'+esc(kid)+'">حذف</button></div></div>'})}catch{render('devKeysList',[])}};
-await loadDevKeys();
-$('#devKeyForm')?.addEventListener('submit',async e=>{e.preventDefault();const name=$('#devKeyName')?.value.trim();if(!name)return;const btn=e.target.querySelector('button[type=submit]');if(btn)btn.disabled=true;try{const d=await api('/api/v1/developer/keys',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});const rawKey=d.key||d.api_key||d.token||d.secret;const box=$('#devKeyCreated');if(box&&rawKey){box.hidden=false;box.innerHTML='<div><strong>تم إنشاء المفتاح (احفظه الآن):</strong><div class="dev-key-code">'+esc(rawKey)+'</div></div><button class="btn-secondary" type="button" id="copyDevKeyBtn">نسخ</button>';$('#copyDevKeyBtn')?.addEventListener('click',()=>{navigator.clipboard?.writeText(rawKey);toast('تم نسخ المفتاح')})}toast(d.message||'تم إنشاء مفتاح API');e.target.reset();await loadDevKeys()}catch(x){toast(x.message)}finally{if(btn)btn.disabled=false}});
-$('#devKeysList')?.addEventListener('click',async e=>{const del=e.target.closest('[data-delete-dev-key]');if(!del)return;if(!confirm('حذف مفتاح API هذا نهائياً؟'))return;try{await api('/api/v1/developer/keys/'+encodeURIComponent(del.dataset.deleteDevKey),{method:'DELETE'});toast('تم حذف المفتاح');await loadDevKeys()}catch(x){toast(x.message)}});
-$('#rebuildIndex')?.addEventListener('click',async()=>{if(!confirm('تأكيد إعادة بناء فهرس المعرفة؟ قد تستغرق العملية بعض الوقت.'))return;const b=$('#rebuildIndex');b.disabled=true;try{const d=await api('/api/intelligence/rebuild-index',{method:'POST'});toast(d.message||'تم إرسال طلب إعادة البناء')}catch(x){toast(x.message)}finally{b.disabled=false}})}
-document.addEventListener('click',async e=>{const ingest=e.target.closest('[data-ingest]'),train=e.target.closest('[data-train]');if(ingest){ingest.disabled=true;try{await api('/api/datasets/'+ingest.dataset.ingest+'/ingest',{method:'POST'});toast('بدأت عملية الفهرسة')}catch(x){toast(x.message)}finally{ingest.disabled=false}}if(train){train.disabled=true;try{const d=await api('/api/training/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dataset_id:Number(train.dataset.train)})});toast(d.message||'بدأ التدريب')}catch(x){toast(x.message)}finally{train.disabled=false}}});
-function openAuthModal(mode='register'){const modal=$('#authModal');if(!modal)return;modal.hidden=false;setAuthMode(mode)}
-function closeAuthModal(){const modal=$('#authModal');if(modal)modal.hidden=true}
-function setAuthMode(mode){$$('[data-auth-mode]').forEach(b=>b.classList.toggle('active',b.dataset.authMode===mode));const reg=$('#registerForm'),log=$('#loginForm');if(reg)reg.hidden=mode!=='register';if(log)log.hidden=mode!=='login';text('authTitle',mode==='register'?'إنشاء حساب مجاني':'تسجيل الدخول')}
-function updatePublicQuota(count,limit){text('usageCount',count+' / '+limit);text('usageText',document.body.dataset.authenticated==='true'?'رسائل مجانية للحساب يومياً':'رسائل مجانية للزائر يومياً');const fill=$('#quotaFill');if(fill)fill.style.width=Math.min(100,(count/limit)*100)+'%'}
-async function initAssistant(){
-const user=await me();
-document.body.dataset.authenticated=user?'true':'false';
-const open=$('#openAuth'),logout=$('#logoutBtn');
-if(open)open.hidden=!!user;
-if(logout)logout.hidden=!user;
-if(user)text('accountLabel',user.username);else text('accountLabel','زائر');
-const day=new Date().toISOString().slice(0,10),key='yai_usage_'+(user?'account':'guest');
-let usage={day,count:0};try{usage=JSON.parse(localStorage.getItem(key)||'{}')}catch{}
-if(usage.day!==day)usage={day,count:0};
-updatePublicQuota(usage.count||0,user?30:8);
-const savedSettings={language:'auto',detail:'balanced',style:'clear'};
-for(const [name,fallback] of Object.entries(savedSettings)){const value=localStorage.getItem('yai_chat_'+name)||fallback;const el=$('#response'+name[0].toUpperCase()+name.slice(1));if(el)el.value=value}
-['language','detail','style'].forEach(name=>{const el=$('#response'+name[0].toUpperCase()+name.slice(1));el?.addEventListener('change',()=>localStorage.setItem('yai_chat_'+name,el.value))});
-$('#openAuth')?.addEventListener('click',()=>openAuthModal('login'));
-$$('[data-close-auth]').forEach(b=>b.addEventListener('click',closeAuthModal));
-$$('[data-auth-mode]').forEach(b=>b.addEventListener('click',()=>setAuthMode(b.dataset.authMode)));
-$('#registerForm')?.addEventListener('submit',async e=>{e.preventDefault();const b=e.target.querySelector('button[type=submit]');b.disabled=true;text('registerStatus','جارٍ إنشاء الحساب...');try{const d=await api('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#registerUsername').value.trim(),password:$('#registerPassword').value})});if(d.access_token)localStorage.setItem('yemen_ai_token',d.access_token);closeAuthModal();toast('تم إنشاء حسابك المجاني وحفظ محادثاتك');location.reload()}catch(x){text('registerStatus',x.message)}finally{b.disabled=false}});
-const closeSidebar=()=>{document.body.classList.remove('menu-open');$('#menuToggle')?.setAttribute('aria-expanded','false')};
-$('#sidebarClose')?.addEventListener('click',closeSidebar);
-$('#sidebarBackdrop')?.addEventListener('click',closeSidebar);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeSidebar();$('#settingsPanel').hidden=true;closeAuthModal()}});
-$('#openSettings')?.addEventListener('click',()=>{$('#settingsPanel').hidden=!$('#settingsPanel').hidden;closeSidebar()});
-$('#settingsClose')?.addEventListener('click',()=>$('#settingsPanel').hidden=true);
-const newId=()=> 'chat-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
-const messages=$('#messages'),welcome=$('#chatWelcome');
-const cleanPrompt=value=>String(value||'').replace(/^\[تفضيلات المستخدم:[\s\S]*?\]\n\n/,'');
-const drawMessage=(role,content)=>{const kind=role==='user'?'user':'assistant';messages.insertAdjacentHTML('beforeend','<article class="message '+kind+'"><div class="message-content">'+esc(cleanPrompt(content))+'</div></article>')};
-const showEmpty=()=>{messages.innerHTML='';messages.hidden=true;welcome.hidden=false};
-const showConversation=items=>{messages.innerHTML='';for(const item of items||[])drawMessage(item.role,item.content);messages.hidden=!(items&&items.length);welcome.hidden=!!(items&&items.length);$('#chatScrollArea')?.scrollTo({top:$('#chatScrollArea').scrollHeight})};
-let historyItems=[];
-const renderHistory=()=>{const list=$('#conversationList');if(!list)return;const term=($('#conversationSearch')?.value||'').trim().toLowerCase();const visible=historyItems.filter(item=>(item.title||'').toLowerCase().includes(term));list.innerHTML=visible.length?visible.map(item=>'<div class="conversation-row '+(item.id===activeConversationId?'active':'')+'"><button type="button" class="conversation-open" data-open-session="'+esc(item.id)+'"><span>'+esc(item.title||'محادثة جديدة')+'</span><small>'+item.message_count+'</small></button><button type="button" class="conversation-delete" data-delete-session="'+esc(item.id)+'" aria-label="حذف المحادثة">×</button></div>').join(''):'<p class="conversation-empty">'+(term?'لا توجد نتائج مطابقة.':'ستظهر محادثاتك السابقة هنا.')+'</p>'};
-refreshPublicConversationList=async()=>{try{const d=await api('/api/conversations');historyItems=d.conversations||[];renderHistory()}catch{historyItems=[];renderHistory()}};
-const loadConversation=async id=>{activeConversationId=id;localStorage.setItem('yemen_ai_session',id);closeSidebar();try{const items=await api('/api/conversations/'+encodeURIComponent(id));showConversation(items);renderHistory()}catch(e){toast(e.message)}};
-$('#conversationList')?.addEventListener('click',async e=>{const remove=e.target.closest('[data-delete-session]');if(remove){e.stopPropagation();const id=remove.dataset.deleteSession;if(!confirm('حذف هذه المحادثة نهائياً؟'))return;try{await api('/api/conversations/'+encodeURIComponent(id),{method:'DELETE'});historyItems=historyItems.filter(x=>x.id!==id);if(activeConversationId===id){activeConversationId=newId();localStorage.setItem('yemen_ai_session',activeConversationId);showEmpty()}renderHistory();toast('تم حذف المحادثة')}catch(x){toast(x.message)}return}const openItem=e.target.closest('[data-open-session]');if(openItem)await loadConversation(openItem.dataset.openSession)});
-$('#conversationSearch')?.addEventListener('input',renderHistory);
-$('#newConversation')?.addEventListener('click',()=>{activeConversationId=newId();localStorage.setItem('yemen_ai_session',activeConversationId);showEmpty();closeSidebar();$('#message').focus();renderHistory()});
-$$('[data-prompt]').forEach(b=>b.addEventListener('click',()=>{$('#message').value=b.dataset.prompt;$('#message').focus()}));
-$('#chatStatus').textContent=user?'الحساب المجاني: 30 رسالة يومياً':'الزائر: 8 رسائل يومياً';
-await refreshPublicConversationList();
-const current=localStorage.getItem('yemen_ai_session');
-if(current&&historyItems.some(x=>x.id===current)){activeConversationId=current;await loadConversation(current)}else{activeConversationId=newId();localStorage.setItem('yemen_ai_session',activeConversationId);showEmpty();renderHistory()}
-}
-const p=document.body.dataset.page;
-function initNotifications(){
-  const bell=$('#notifBell'),drawer=$('#notifDrawer'),badge=$('#notifBadge'),list=$('#notifList'),closeBtn=$('#notifDrawerClose'),readAllBtn=$('#notifReadAllBtn');
-  if(!bell||!drawer)return;
-  let items=[],pollTimer=null,es=null;
-  const renderNotifs=()=>{
-    const unread=items.filter(n=>!n.read&&!n.is_read).length;
-    if(badge){badge.textContent=unread>99?'99+':String(unread);badge.hidden=unread===0}
-    if(!list)return;
-    list.innerHTML=items.length?items.map(n=>{
-      const nid=n.id??n.notification_id;
-      const isRead=Boolean(n.read||n.is_read);
-      return '<div class="notif-item '+(isRead?'':'unread')+'">'
-        +'<div class="notif-item-head"><strong>'+esc(n.title||n.type||'إشعار')+'</strong>'+(isRead?'':'<button class="btn-secondary notif-mark-btn" type="button" data-notif-read="'+esc(nid)+'">تحديد كمقروء</button>')+'</div>'
-        +'<div class="notif-item-body">'+esc(n.message||n.body||n.detail||'')+'</div>'
-        +'<div class="notif-item-foot"><span>'+esc(n.created_at||'')+'</span><span>'+(isRead?'مقروء':'جديد')+'</span></div>'
-        +'</div>';
-    }).join(''):'<div class="empty">لا توجد إشعارات حالياً.</div>';
+(() => {
+  'use strict';
+
+  // ---------------------------------------------------------------------------
+  // Core DOM, Escaping, URL & API Helpers
+  // ---------------------------------------------------------------------------
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const safeHref = (u) => {
+    const raw = String(u ?? '').trim();
+    if (/^https?:\/\//i.test(raw)) return raw;
+    if (raw.startsWith('/') && !raw.startsWith('//')) return raw;
+    return null;
   };
-  const loadNotifs=async()=>{
-    try{
-      const d=await api('/api/v1/notifications');
-      items=Array.isArray(d)?d:(d.notifications||d.items||[]);
-      renderNotifs();
-    }catch{renderNotifs()}
+  const api = async (url, opts = {}) => {
+    const res = await fetch(url, { credentials: 'same-origin', ...opts });
+    let data = {};
+    try { data = await res.json(); } catch {}
+    if (!res.ok) throw new Error(data.detail || data.message || 'تعذر تنفيذ الطلب');
+    return data;
   };
-  const startPolling=()=>{if(!pollTimer)pollTimer=setInterval(loadNotifs,30000)};
-  const connectStream=()=>{
-    if(!window.EventSource){startPolling();return}
-    try{
-      es=new EventSource('/api/v1/notifications/stream');
-      const onData=ev=>{try{const n=JSON.parse(ev.data);if(n&&typeof n==='object'){if(Array.isArray(n.notifications||n.items))items=n.notifications||n.items;else items=[n,...items.filter(x=>(x.id??x.notification_id)!==(n.id??n.notification_id))];renderNotifs()}else loadNotifs()}catch{loadNotifs()}};
-      es.onmessage=onData;
-      es.addEventListener('notification',onData);
-      es.onerror=()=>{es?.close();es=null;startPolling()};
-    }catch{startPolling()}
+  const getLang = () => (document.documentElement.lang === 'en' ? 'en' : 'ar');
+  const isEn = () => getLang() === 'en';
+  const t = (ar, en) => (isEn() ? en : ar);
+  const text = (id, val) => { const el = $('#' + id); if (el) el.textContent = val; };
+  const render = (id, items, fn, emptyMsg) => {
+    const el = $('#' + id);
+    if (!el) return;
+    const list = Array.isArray(items) ? items : [];
+    const isTable = el.tagName === 'TBODY';
+    if (list.length) { el.innerHTML = list.map(fn).join(''); return; }
+    const msg = emptyMsg || t('لا توجد بيانات متاحة حالياً من الخادم.', 'No data available from the server right now.');
+    el.innerHTML = isTable ? `<tr><td colspan="10" class="empty">${esc(msg)}</td></tr>` : `<div class="empty">${esc(msg)}</div>`;
   };
-  bell.addEventListener('click',()=>{
-    const opening=drawer.hidden;
-    drawer.hidden=!opening;
-    bell.setAttribute('aria-expanded',String(opening));
-    if(opening)loadNotifs();
+  const formatDate = (iso, opts = {}) => {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    try { return new Intl.DateTimeFormat(isEn() ? 'en-US' : 'ar-YE', { year: 'numeric', month: 'short', day: 'numeric', ...opts }).format(d); } catch { return String(iso); }
+  };
+  const copyText = async (val, okMsg) => {
+    const str = String(val ?? '');
+    if (!str) return false;
+    try {
+      await navigator.clipboard.writeText(str);
+      toast(okMsg || t('تم النسخ إلى الحافظة', 'Copied to clipboard'), 'success');
+      return true;
+    } catch {
+      toast(t('تعذر النسخ التلقائي', 'Unable to copy automatically'), 'warn');
+      return false;
+    }
+  };
+
+  // ---------------------------------------------------------------------------
+  // Toast Notifications (info | success | warn | error)
+  // ---------------------------------------------------------------------------
+  const toast = (msg, kind = 'info') => {
+    const level = ['info', 'success', 'warn', 'error'].includes(kind) ? kind : 'info';
+    let host = $('#toastHost');
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'toastHost';
+      host.className = 'toast-host';
+      host.setAttribute('aria-live', 'polite');
+      document.body.append(host);
+    }
+    const el = document.createElement('div');
+    el.className = `toast toast-${level}`;
+    el.setAttribute('role', level === 'error' ? 'alert' : 'status');
+    el.textContent = String(msg ?? '');
+    host.append(el);
+    window.setTimeout(() => { el.classList.add('toast-leaving'); window.setTimeout(() => el.remove(), 220); }, level === 'error' ? 4800 : 3500);
+  };
+
+  // ---------------------------------------------------------------------------
+  // Accessible Confirm Dialog (<dialog id="confirmDialog"> + window.confirm fallback)
+  // ---------------------------------------------------------------------------
+  let confirmResolver = null;
+  const finishConfirm = (result) => {
+    const dlg = $('#confirmDialog');
+    if (dlg && dlg.open) { try { dlg.close(result ? 'confirm' : 'cancel'); } catch { dlg.open = false; } }
+    if (confirmResolver) { const fn = confirmResolver; confirmResolver = null; fn(Boolean(result)); }
+  };
+  const bindConfirmDialogOnce = () => {
+    const dlg = $('#confirmDialog');
+    if (!dlg || dlg.dataset.yaiBound) return;
+    dlg.dataset.yaiBound = '1';
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); finishConfirm(false); });
+    dlg.addEventListener('close', () => {
+      if (confirmResolver) { const fn = confirmResolver; confirmResolver = null; fn(dlg.returnValue === 'confirm'); }
+    });
+    dlg.addEventListener('click', (e) => {
+      if (e.target === dlg) finishConfirm(false);
+      if (e.target.closest('#confirmOkBtn, [data-confirm-ok]')) { e.preventDefault(); finishConfirm(true); }
+      if (e.target.closest('#confirmCancelBtn, [data-confirm-cancel]')) { e.preventDefault(); finishConfirm(false); }
+    });
+  };
+  const confirmAction = (title, message, confirmLabel) => {
+    const dlg = $('#confirmDialog');
+    if (!dlg || typeof dlg.showModal !== 'function') return Promise.resolve(window.confirm(`${title}\n\n${message}`));
+    bindConfirmDialogOnce();
+    const titleEl = $('#confirmTitle', dlg) || $('[data-confirm-title]', dlg) || $('h2, h3', dlg);
+    const msgEl = $('#confirmMessage', dlg) || $('[data-confirm-message]', dlg) || $('p', dlg);
+    const okBtn = $('#confirmOkBtn', dlg) || $('[data-confirm-ok]', dlg);
+    const cancelBtn = $('#confirmCancelBtn', dlg) || $('[data-confirm-cancel]', dlg);
+    if (titleEl) titleEl.textContent = title || t('تأكيد الإجراء', 'Confirm action');
+    if (msgEl) msgEl.textContent = message || '';
+    if (okBtn) okBtn.textContent = confirmLabel || t('تأكيد', 'Confirm');
+    if (cancelBtn) cancelBtn.textContent = t('إلغاء', 'Cancel');
+    if (confirmResolver) finishConfirm(false);
+    return new Promise((resolve) => {
+      confirmResolver = resolve;
+      dlg.returnValue = 'cancel';
+      dlg.showModal();
+      (cancelBtn || okBtn)?.focus();
+    });
+  };
+
+  // ---------------------------------------------------------------------------
+  // Light-First Theme & Bilingual AR/EN + RTL/LTR
+  // ---------------------------------------------------------------------------
+  const applyTheme = (theme) => {
+    const next = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem('yai_theme', next);
+    const btn = $('#themeToggle');
+    if (btn) {
+      btn.setAttribute('aria-pressed', String(next === 'dark'));
+      btn.setAttribute('aria-label', next === 'dark' ? t('التبديل إلى الوضع الفاتح', 'Switch to light theme') : t('التبديل إلى الوضع الداكن', 'Switch to dark theme'));
+    }
+  };
+  applyTheme(localStorage.getItem('yai_theme') || 'light');
+
+  const I18N_MAP = {
+    'nav.home': ['الرئيسية', 'Home'], 'nav.assistant': ['المساعد الذكي', 'AI Assistant'],
+    'nav.student': ['بوابة الطالب', 'Student Portal'], 'nav.knowledge': ['التدريب والمعرفة', 'Knowledge & Training'],
+    'nav.admin': ['مركز الإدارة', 'Administration'], 'nav.operations': ['المطورون والعمليات', 'Operations & Dev'],
+    'nav.logout': ['تسجيل الخروج', 'Sign out'], 'nav.login': ['تسجيل الدخول', 'Sign in'],
+    'nav.settings': ['الإعدادات', 'Settings'], 'nav.search': ['بحث...', 'Search...'],
+    'action.save': ['حفظ', 'Save'], 'action.cancel': ['إلغاء', 'Cancel'], 'action.delete': ['حذف', 'Delete'],
+    'action.refresh': ['تحديث', 'Refresh'], 'action.export': ['تصدير', 'Export'], 'action.copy': ['نسخ', 'Copy'],
+  };
+  function updateTodayDate() {
+    const el = $('#todayDate');
+    if (!el) return;
+    const now = new Date();
+    if (el.tagName === 'TIME') el.dateTime = now.toISOString().slice(0, 10);
+    try { el.textContent = new Intl.DateTimeFormat(isEn() ? 'en-US' : 'ar-YE', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(now); }
+    catch { el.textContent = now.toLocaleDateString(); }
+  }
+  const applyLang = (lang) => {
+    const en = lang === 'en';
+    document.documentElement.lang = en ? 'en' : 'ar';
+    document.documentElement.dir = en ? 'ltr' : 'rtl';
+    localStorage.setItem('yai_lang', en ? 'en' : 'ar');
+    const langBtn = $('#langToggle');
+    if (langBtn) {
+      langBtn.setAttribute('aria-pressed', String(en));
+      langBtn.textContent = en ? 'AR / EN' : 'EN / AR';
+      langBtn.setAttribute('aria-label', en ? 'Switch to Arabic (RTL)' : 'التحويل إلى الإنجليزية (LTR)');
+    }
+    $$('[data-i18n]').forEach((el) => {
+      const arA = el.getAttribute('data-i18n-ar'), enA = el.getAttribute('data-i18n-en');
+      if (arA !== null || enA !== null) { el.textContent = en ? (enA ?? arA ?? '') : (arA ?? enA ?? ''); return; }
+      const k = el.getAttribute('data-i18n');
+      if (k && I18N_MAP[k]) el.textContent = I18N_MAP[k][en ? 1 : 0];
+    });
+    $$('[data-i18n-placeholder]').forEach((el) => {
+      const arA = el.getAttribute('data-placeholder-ar'), enA = el.getAttribute('data-placeholder-en');
+      const k = el.getAttribute('data-i18n-placeholder');
+      if (arA !== null || enA !== null) el.placeholder = en ? (enA ?? arA ?? '') : (arA ?? enA ?? '');
+      else if (k && I18N_MAP[k]) el.placeholder = I18N_MAP[k][en ? 1 : 0];
+    });
+    const setT = (sel, ar, enT) => { const el = $(sel); if (el) el.textContent = en ? enT : ar; };
+    const setPh = (sel, ar, enT) => { const el = $(sel); if (el) el.placeholder = en ? enT : ar; };
+    setT('#newConversation', '＋ محادثة جديدة', '＋ New chat');
+    setT('#chatWelcome h1', 'بماذا يمكنني مساعدتك؟', 'How can I help you?');
+    setT('#chatWelcome p', 'اسأل، تعلّم، حلّل، واكتب. ابدأ محادثتك الآن.', 'Ask, learn, analyze, and write. Start your conversation.');
+    setT('#openSettings', '⚙ إعدادات المحادثة', '⚙ Chat settings');
+    setT('#logoutBtn', 'تسجيل الخروج', 'Sign out');
+    setT('#refreshAdmin', 'تحديث البيانات', 'Refresh data');
+    setT('#forgotPwBtn', 'نسيت كلمة المرور؟', 'Forgot password?');
+    setPh('#message', 'اسأل Yemen AI...', 'Ask Yemen AI...');
+    setPh('#conversationSearch', 'ابحث في المحادثات', 'Search conversations');
+    setPh('#studentDocSearch', 'ابحث في المستندات أو المحادثات...', 'Search documents or conversations...');
+    setPh('#studentQuickInput', 'اطرح سؤالاً أو اطلب تلخيص مستند...', 'Ask a question or summarize a document...');
+    setPh('#datasetSearch', 'ابحث في مجموعات البيانات...', 'Search datasets...');
+    setPh('#userSearch', 'ابحث باسم المستخدم...', 'Search by username...');
+    setPh('#logSearch', 'تصفية السجلات...', 'Filter diagnostic logs...');
+    setPh('#cmdkInput', 'ابحث عن صفحة، مستند، أو محادثة...', 'Search pages, documents, or chats...');
+    const pw = $('#password'), pwBtn = $('#passwordToggle');
+    if (pw && pwBtn) pwBtn.setAttribute('aria-label', pw.type === 'text' ? (en ? 'Hide password' : 'إخفاء كلمة المرور') : (en ? 'Show password' : 'إظهار كلمة المرور'));
+    updateTodayDate();
+    applyTheme(document.documentElement.dataset.theme || 'light');
+  };
+  applyLang(localStorage.getItem('yai_lang') || (document.documentElement.lang === 'en' ? 'en' : 'ar'));
+
+  $('#themeToggle')?.addEventListener('click', () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+  $('#langToggle')?.addEventListener('click', () => {
+    const next = isEn() ? 'ar' : 'en';
+    applyLang(next);
+    toast(next === 'en' ? 'Switched to English (LTR)' : 'تم التحويل إلى العربية (RTL)', 'info');
   });
-  closeBtn?.addEventListener('click',()=>{drawer.hidden=true;bell.setAttribute('aria-expanded','false')});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!drawer.hidden){drawer.hidden=true;bell.setAttribute('aria-expanded','false')}});
-  readAllBtn?.addEventListener('click',async()=>{
-    try{await api('/api/v1/notifications/read-all',{method:'POST'});items=items.map(n=>({...n,read:true,is_read:true}));renderNotifs();toast('تم تحديد جميع الإشعارات كمقروءة')}catch(x){toast(x.message)}
+
+  // ---------------------------------------------------------------------------
+  // Global State, Session & Drawer Helpers
+  // ---------------------------------------------------------------------------
+  let activeConversationId = null;
+  let activeDocumentId = null;
+  let refreshPublicConversationList = async () => {};
+
+  const me = async () => {
+    try {
+      const u = await api('/api/auth/me');
+      $$('[data-profile]').forEach((el) => { el.textContent = u.username; });
+      $$('[data-role]').forEach((el) => { el.textContent = u.role; });
+      return u;
+    } catch { return null; }
+  };
+
+  $('#logoutBtn')?.addEventListener('click', async () => {
+    try { await api('/api/auth/logout', { method: 'POST' }); } catch {}
+    localStorage.removeItem('yemen_ai_session');
+    localStorage.removeItem('yemen_ai_token');
+    location.href = '/';
   });
-  list?.addEventListener('click',async e=>{
-    const btn=e.target.closest('[data-notif-read]');
-    if(!btn)return;
-    const id=btn.dataset.notifRead;
-    try{await api('/api/v1/notifications/'+encodeURIComponent(id)+'/read',{method:'PATCH'});items=items.map(n=>(String(n.id??n.notification_id)===String(id)?{...n,read:true,is_read:true}:n));renderNotifs()}catch(x){toast(x.message)}
+
+  const openDrawer = (drawer, backdrop) => {
+    if (backdrop) backdrop.hidden = false;
+    if (!drawer) return;
+    if (drawer.tagName === 'DIALOG' && typeof drawer.showModal === 'function') { if (!drawer.open) drawer.showModal(); }
+    else { drawer.hidden = false; drawer.classList.add('is-open'); }
+  };
+  const closeDrawer = (drawer, backdrop) => {
+    if (backdrop) backdrop.hidden = true;
+    if (!drawer) return;
+    if (drawer.tagName === 'DIALOG') { if (drawer.open) { try { drawer.close(); } catch { drawer.open = false; } } }
+    else { drawer.hidden = true; drawer.classList.remove('is-open', 'open'); }
+  };
+
+  const closeSidebar = () => {
+    document.body.classList.remove('menu-open');
+    $('#menuToggle')?.setAttribute('aria-expanded', 'false');
+    closeDrawer($('#mobileNavDrawer'));
+  };
+  const openMobileNav = () => {
+    const dlg = $('#mobileNavDrawer');
+    if (dlg && typeof dlg.showModal === 'function') {
+      if (dlg.open) closeSidebar();
+      else { dlg.showModal(); $('#menuToggle')?.setAttribute('aria-expanded', 'true'); }
+      return;
+    }
+    const opened = document.body.classList.toggle('menu-open');
+    $('#menuToggle')?.setAttribute('aria-expanded', String(opened));
+  };
+  $('#menuToggle')?.addEventListener('click', openMobileNav);
+  $('#mobileMoreBtn')?.addEventListener('click', openMobileNav);
+  $('#mobileNavDrawer')?.addEventListener('click', (e) => {
+    if (e.target === e.currentTarget || e.target.closest('[data-close-drawer], a')) closeSidebar();
   });
-  loadNotifs();
-  connectStream();
-}
-function initExportChat(){
-  const btn=$('#exportChatBtn'),fmtEl=$('#exportFormat'),qrModal=$('#exportQrModal'),qrImg=$('#exportQrImg'),qrDl=$('#exportQrDownload'),qrClose=$('#exportQrClose'),qrBackdrop=$('#exportQrBackdrop');
-  if(!btn)return;
-  let activeQrUrl=null;
-  const closeQr=()=>{if(qrModal)qrModal.hidden=true;if(activeQrUrl){URL.revokeObjectURL(activeQrUrl);activeQrUrl=null}};
-  qrClose?.addEventListener('click',closeQr);
-  qrBackdrop?.addEventListener('click',closeQr);
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&qrModal&&!qrModal.hidden)closeQr()});
-  btn.addEventListener('click',async()=>{
-    const fmt=fmtEl?.value||'docx';
-    const msgEls=$$('#messages .message');
-    const content=msgEls.map(el=>{const who=el.classList.contains('user')?'المستخدم':'Yemen AI';return who+': '+(el.querySelector('.message-content')?.innerText||el.innerText||'').trim()}).filter(Boolean).join('\n\n');
-    if(!content){toast('لا توجد رسائل لتصديرها');return}
-    const orig=btn.textContent;btn.disabled=true;btn.textContent='...';
-    try{
-      const r=await fetch('/api/export/content',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({format:fmt,title:'Yemen AI — سجل المحادثة',content})});
-      if(!r.ok){let d={};try{d=await r.json()}catch{}throw Error(d.detail||d.message||'فشل التصدير')}
-      const blob=await r.blob();
-      const url=URL.createObjectURL(blob);
-      if(fmt==='qr'&&qrModal&&qrImg){
-        if(activeQrUrl)URL.revokeObjectURL(activeQrUrl);
-        activeQrUrl=url;
-        qrImg.src=url;
-        if(qrDl)qrDl.href=url;
-        qrModal.hidden=false;
-        toast('تم إنشاء رمز QR');
-      }else{
-        const a=document.createElement('a');
-        a.href=url;a.download='yemen-ai-export.'+(fmt==='qr'?'png':fmt);
-        document.body.appendChild(a);a.click();a.remove();
-        URL.revokeObjectURL(url);
-        toast('تم تصدير المحادثة ('+fmt.toUpperCase()+')');
+  $('#sidebarClose')?.addEventListener('click', closeSidebar);
+  $('#sidebarBackdrop')?.addEventListener('click', closeSidebar);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    closeSidebar();
+    if ($('#settingsPanel') && !$('#settingsPanel').hidden) $('#settingsPanel').hidden = true;
+    if ($('#sourceDrawer') && !$('#sourceDrawer').hidden) $('#sourceDrawer').hidden = true;
+    if ($('#notifDrawer') && !$('#notifDrawer').hidden) { $('#notifDrawer').hidden = true; $('#notifBell')?.setAttribute('aria-expanded', 'false'); }
+    closeDrawer($('#datasetDrawer'), $('#datasetDrawerBackdrop'));
+    closeDrawer($('#rbacDrawer'), $('#rbacBackdrop'));
+    if ($('#authModal') && !$('#authModal').hidden) closeAuthModal();
+    if ($('#exportQrModal') && !$('#exportQrModal').hidden) $('#exportQrModal').hidden = true;
+    closeDrawer($('#forgotPwDialog'));
+  });
+
+  // ---------------------------------------------------------------------------
+  // Command Search Modal (Ctrl+K / Cmd+K)
+  // ---------------------------------------------------------------------------
+  function initCmdk() {
+    const dlg = $('#cmdkDialog'), openBtn = $('#cmdkOpen'), input = $('#cmdkInput'), results = $('#cmdkResults');
+    if (!dlg) return;
+    let cachedItems = [], selectedIndex = 0, loadedRemote = false;
+
+    const getStatic = () => [
+      { group: t('الصفحات', 'Pages'), label: t('بوابة الطالب', 'Student Portal'), sub: '/student', url: '/student', icon: '⌂' },
+      { group: t('الصفحات', 'Pages'), label: t('المساعد الذكي', 'AI Assistant'), sub: '/assistant', url: '/assistant', icon: '✦' },
+      { group: t('الصفحات', 'Pages'), label: t('التدريب والمعرفة', 'Knowledge & Training'), sub: '/knowledge', url: '/knowledge', icon: '▦' },
+      { group: t('الصفحات', 'Pages'), label: t('مركز الإدارة', 'Administration'), sub: '/administration', url: '/administration', icon: '⚙' },
+      { group: t('الصفحات', 'Pages'), label: t('المطورون والعمليات', 'Operations & Dev'), sub: '/operations', url: '/operations', icon: '⌘' },
+      { group: t('إجراءات سريعة', 'Quick Actions'), label: t('تبديل المظهر (فاتح / داكن)', 'Toggle Theme'), sub: t('مظهر الواجهة', 'Appearance'), action: () => $('#themeToggle')?.click(), icon: '◐' },
+      { group: t('إجراءات سريعة', 'Quick Actions'), label: t('تبديل اللغة (AR / EN)', 'Switch Language'), sub: t('اللغة والاتجاه', 'Language & Direction'), action: () => $('#langToggle')?.click(), icon: '🌐' },
+    ];
+    const getFiltered = () => {
+      const q = (input?.value || '').trim().toLowerCase();
+      const src = cachedItems.length ? cachedItems : getStatic();
+      return q ? src.filter((x) => `${x.label} ${x.sub} ${x.group}`.toLowerCase().includes(q)) : src;
+    };
+    const renderResults = () => {
+      if (!results) return;
+      const list = getFiltered();
+      if (!list.length) { results.innerHTML = `<div class="empty">${esc(t('لا توجد نتائج مطابقة.', 'No matching results.'))}</div>`; return; }
+      selectedIndex = (selectedIndex + list.length) % list.length;
+      results.innerHTML = list.map((item, i) => (
+        `<button type="button" class="cmdk-item${i === selectedIndex ? ' active is-selected' : ''}" role="option" aria-selected="${i === selectedIndex}" data-cmdk-idx="${i}">`
+        + `<span class="cmdk-icon" aria-hidden="true">${esc(item.icon || '→')}</span>`
+        + `<span class="cmdk-label"><strong>${esc(item.label)}</strong><small>${esc(item.group)} · ${esc(item.sub || '')}</small></span></button>`
+      )).join('');
+    };
+    const activate = (item) => {
+      if (!item) return;
+      closeDrawer(dlg);
+      if (typeof item.action === 'function') { item.action(); return; }
+      const href = safeHref(item.url);
+      if (href) location.href = href;
+    };
+    const loadRemote = async () => {
+      if (loadedRemote) return;
+      loadedRemote = true;
+      const extra = [];
+      try {
+        const d = await api('/api/chat/documents');
+        for (const doc of (d.documents || []).slice(0, 20)) extra.push({ group: t('المستندات', 'Documents'), label: doc.filename || t('مستند', 'Document'), sub: `${doc.pages || 0} ${t('صفحة', 'pages')}`, url: `/assistant?doc=${encodeURIComponent(doc.document_id)}`, icon: '▤' });
+      } catch {}
+      try {
+        const c = await api('/api/conversations');
+        for (const conv of (c.conversations || []).slice(0, 20)) extra.push({ group: t('المحادثات', 'Conversations'), label: conv.title || t('محادثة', 'Conversation'), sub: `${conv.message_count || 0} ${t('رسالة', 'msgs')}`, url: `/assistant?session=${encodeURIComponent(conv.id)}`, icon: '◷' });
+      } catch {}
+      cachedItems = [...getStatic(), ...extra];
+      renderResults();
+    };
+    const openCmdk = () => {
+      cachedItems = getStatic();
+      selectedIndex = 0;
+      if (input) input.value = '';
+      openDrawer(dlg);
+      renderResults();
+      input?.focus();
+      loadRemote();
+    };
+    openBtn?.addEventListener('click', openCmdk);
+    dlg.addEventListener('click', (e) => {
+      if (e.target === dlg || e.target.closest('[data-close-cmdk]')) { closeDrawer(dlg); return; }
+      const btn = e.target.closest('[data-cmdk-idx]');
+      if (btn) activate(getFiltered()[Number(btn.dataset.cmdkIdx)]);
+    });
+    input?.addEventListener('input', () => { selectedIndex = 0; renderResults(); });
+    input?.addEventListener('keydown', (e) => {
+      const list = getFiltered();
+      if (e.key === 'ArrowDown') { e.preventDefault(); selectedIndex += 1; renderResults(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); selectedIndex -= 1; renderResults(); }
+      else if (e.key === 'Enter') { e.preventDefault(); activate(list[selectedIndex]); }
+    });
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (dlg.open) closeDrawer(dlg); else openCmdk();
       }
-    }catch(x){toast(x.message)}finally{btn.disabled=false;btn.textContent=orig}
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Notifications (SSE /api/v1/notifications/stream + 30s Polling Fallback)
+  // ---------------------------------------------------------------------------
+  function initNotifications() {
+    const bell = $('#notifBell'), drawer = $('#notifDrawer'), badge = $('#notifBadge');
+    const list = $('#notifList'), closeBtn = $('#notifDrawerClose'), readAllBtn = $('#notifReadAllBtn');
+    if (!bell || !drawer) return;
+    let items = [], pollTimer = null, es = null;
+
+    const renderNotifs = () => {
+      const unread = items.filter((n) => !n.read && !n.is_read).length;
+      if (badge) { badge.textContent = unread > 99 ? '99+' : String(unread); badge.hidden = unread === 0; }
+      if (!list) return;
+      list.innerHTML = items.length ? items.map((n) => {
+        const nid = n.id ?? n.notification_id, read = Boolean(n.read || n.is_read);
+        return `<div class="notif-item ${read ? '' : 'unread'}"><div class="notif-item-head"><strong>${esc(n.title || n.type || t('إشعار', 'Notification'))}</strong>`
+          + (read ? '' : `<button class="btn-secondary notif-mark-btn" type="button" data-notif-read="${esc(nid)}">${esc(t('تحديد كمقروء', 'Mark read'))}</button>`)
+          + `</div><div class="notif-item-body">${esc(n.message || n.body || n.detail || '')}</div>`
+          + `<div class="notif-item-foot"><span>${esc(n.created_at || '')}</span><span>${esc(read ? t('مقروء', 'Read') : t('جديد', 'New'))}</span></div></div>`;
+      }).join('') : `<div class="empty">${esc(t('لا توجد إشعارات حالياً.', 'No notifications yet.'))}</div>`;
+    };
+    const loadNotifs = async () => {
+      try { const d = await api('/api/v1/notifications'); items = Array.isArray(d) ? d : (d.notifications || d.items || []); } catch {}
+      renderNotifs();
+    };
+    const startPolling = () => { if (!pollTimer) pollTimer = window.setInterval(loadNotifs, 30000); };
+    const connectStream = () => {
+      if (!window.EventSource) { startPolling(); return; }
+      try {
+        es = new EventSource('/api/v1/notifications/stream');
+        const onData = (ev) => {
+          try {
+            const p = JSON.parse(ev.data);
+            if (p && typeof p === 'object') {
+              if (Array.isArray(p.notifications || p.items)) items = p.notifications || p.items;
+              else if (p.id != null || p.notification_id != null) {
+                const pid = String(p.id ?? p.notification_id);
+                items = [p, ...items.filter((x) => String(x.id ?? x.notification_id) !== pid)];
+              }
+              renderNotifs();
+            } else loadNotifs();
+          } catch { loadNotifs(); }
+        };
+        es.onmessage = onData;
+        es.addEventListener('notification', onData);
+        es.onerror = () => { es?.close(); es = null; startPolling(); };
+      } catch { startPolling(); }
+    };
+    bell.addEventListener('click', () => {
+      const opening = drawer.hidden;
+      drawer.hidden = !opening;
+      bell.setAttribute('aria-expanded', String(opening));
+      if (opening) loadNotifs();
+    });
+    closeBtn?.addEventListener('click', () => { drawer.hidden = true; bell.setAttribute('aria-expanded', 'false'); });
+    readAllBtn?.addEventListener('click', async () => {
+      try { await api('/api/v1/notifications/read-all', { method: 'POST' }); items = items.map((n) => ({ ...n, read: true, is_read: true })); renderNotifs(); toast(t('تم تحديد جميع الإشعارات كمقروءة', 'All notifications marked as read'), 'success'); }
+      catch (err) { toast(err.message, 'error'); }
+    });
+    list?.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-notif-read]');
+      if (!btn) return;
+      const id = btn.dataset.notifRead;
+      try { await api(`/api/v1/notifications/${encodeURIComponent(id)}/read`, { method: 'PATCH' }); items = items.map((n) => (String(n.id ?? n.notification_id) === String(id) ? { ...n, read: true, is_read: true } : n)); renderNotifs(); }
+      catch (err) { toast(err.message, 'error'); }
+    });
+    loadNotifs();
+    connectStream();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Export Chat (POST /api/export/content + QR Modal)
+  // ---------------------------------------------------------------------------
+  function initExportChat() {
+    const btn = $('#exportChatBtn'), fmtEl = $('#exportFormat'), qrModal = $('#exportQrModal');
+    const qrImg = $('#exportQrImg'), qrDl = $('#exportQrDownload'), qrClose = $('#exportQrClose'), qrBackdrop = $('#exportQrBackdrop');
+    if (!btn) return;
+    let activeQrUrl = null;
+    const closeQr = () => { if (qrModal) qrModal.hidden = true; if (activeQrUrl) { URL.revokeObjectURL(activeQrUrl); activeQrUrl = null; } };
+    qrClose?.addEventListener('click', closeQr);
+    qrBackdrop?.addEventListener('click', closeQr);
+    btn.addEventListener('click', async () => {
+      const fmt = fmtEl?.value || 'docx';
+      const content = $$('#messages .message').map((el) => `${el.classList.contains('user') ? t('المستخدم', 'User') : 'Yemen AI'}: ${(el.querySelector('.message-content')?.innerText || el.innerText || '').trim()}`).filter(Boolean).join('\n\n');
+      if (!content) { toast(t('لا توجد رسائل لتصديرها', 'No messages to export'), 'warn'); return; }
+      const orig = btn.textContent; btn.disabled = true; btn.textContent = '...';
+      try {
+        const res = await fetch('/api/export/content', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ format: fmt, title: 'Yemen AI — سجل المحادثة', content }) });
+        if (!res.ok) { let d = {}; try { d = await res.json(); } catch {} throw new Error(d.detail || d.message || t('فشل التصدير', 'Export failed')); }
+        const blob = await res.blob(), url = URL.createObjectURL(blob);
+        if (fmt === 'qr' && qrModal && qrImg) {
+          if (activeQrUrl) URL.revokeObjectURL(activeQrUrl);
+          activeQrUrl = url; qrImg.src = url; if (qrDl) qrDl.href = url; qrModal.hidden = false;
+          toast(t('تم إنشاء رمز QR', 'QR code generated'), 'success');
+        } else {
+          const a = document.createElement('a'); a.href = url; a.download = `yemen-ai-export.${fmt === 'qr' ? 'png' : fmt}`;
+          document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+          toast(t(`تم تصدير المحادثة (${fmt.toUpperCase()})`, `Chat exported (${fmt.toUpperCase()})`), 'success');
+        }
+      } catch (err) { toast(err.message, 'error'); } finally { btn.disabled = false; btn.textContent = orig; }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Portal 01 — Auth / Login
+  // ---------------------------------------------------------------------------
+  function initAuth() {
+    const loginForm = $('#loginForm');
+    if (!loginForm) return;
+    const uIn = $('#username'), pIn = $('#password'), uErr = $('#usernameError'), pErr = $('#passwordError');
+    const pwToggle = $('#passwordToggle'), forgotBtn = $('#forgotPwBtn'), forgotDlg = $('#forgotPwDialog');
+    const validate = (el, errEl, msg) => {
+      if (!el) return true;
+      const ok = el.value.trim().length > 0;
+      el.setAttribute('aria-invalid', String(!ok));
+      if (errEl) errEl.textContent = ok ? '' : msg;
+      return ok;
+    };
+    uIn?.addEventListener('blur', () => validate(uIn, uErr, t('يرجى إدخال اسم المستخدم.', 'Please enter your username.')));
+    uIn?.addEventListener('input', () => { if (uIn.getAttribute('aria-invalid') === 'true') validate(uIn, uErr, t('يرجى إدخال اسم المستخدم.', 'Please enter your username.')); });
+    pIn?.addEventListener('blur', () => validate(pIn, pErr, t('يرجى إدخال كلمة المرور.', 'Please enter your password.')));
+    pIn?.addEventListener('input', () => { if (pIn.getAttribute('aria-invalid') === 'true') validate(pIn, pErr, t('يرجى إدخال كلمة المرور.', 'Please enter your password.')); });
+    pwToggle?.addEventListener('click', () => {
+      if (!pIn) return;
+      const showing = pIn.type === 'text';
+      pIn.type = showing ? 'password' : 'text';
+      pwToggle.setAttribute('aria-pressed', String(!showing));
+      pwToggle.setAttribute('aria-label', showing ? t('إظهار كلمة المرور', 'Show password') : t('إخفاء كلمة المرور', 'Hide password'));
+      if (!pwToggle.querySelector('svg') && pwToggle.textContent.trim().length > 1) pwToggle.textContent = showing ? t('إظهار', 'Show') : t('إخفاء', 'Hide');
+    });
+    forgotBtn?.addEventListener('click', () => {
+      if (forgotDlg && typeof forgotDlg.showModal === 'function') forgotDlg.showModal();
+      else toast(t('تواصل مع مدير المنصة لإعادة تعيين كلمة المرور.', 'Contact your platform administrator to reset your password.'), 'info');
+    });
+    forgotDlg?.addEventListener('click', (e) => {
+      if (e.target === forgotDlg || e.target.closest('[data-close-dialog], button[type="submit"], #forgotPwClose')) closeDrawer(forgotDlg);
+    });
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const uOk = validate(uIn, uErr, t('يرجى إدخال اسم المستخدم.', 'Please enter your username.'));
+      const pOk = validate(pIn, pErr, t('يرجى إدخال كلمة المرور.', 'Please enter your password.'));
+      if (!uOk || !pOk) { (uOk ? pIn : uIn)?.focus(); return; }
+      const btn = loginForm.querySelector('button[type=submit]');
+      if (btn) btn.disabled = true;
+      text('loginStatus', t('جارٍ التحقق...', 'Verifying...'));
+      try {
+        const d = await api('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: uIn.value.trim(), password: pIn.value }) });
+        if (d.access_token) localStorage.setItem('yemen_ai_token', d.access_token);
+        const roleHome = { admin: '/administration', developer: '/operations', trainer: '/knowledge', user: '/assistant' };
+        const req = new URLSearchParams(location.search).get('next');
+        const allowedNext = req && req.startsWith('/') && !req.startsWith('//') ? req : null;
+        location.replace(allowedNext || roleHome[d.user?.role] || '/student');
+      } catch (err) { text('loginStatus', err.message); toast(err.message, 'error'); }
+      finally { if (btn) btn.disabled = false; }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Portal 02 — Student Portal
+  // ---------------------------------------------------------------------------
+  async function student() {
+    await me();
+    updateTodayDate();
+    let allDocs = [], allConvs = [], activeTab = 'all';
+
+    const quickForm = $('#studentQuickForm');
+    quickForm?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const field = $('#studentQuickInput') || $('#studentQuickPrompt') || $('textarea, input[type="text"], input[type="search"]', quickForm);
+      const q = (field?.value || '').trim();
+      if (!q) { field?.focus(); return; }
+      localStorage.setItem('yai_prefill', q);
+      location.href = '/assistant';
+    });
+    $$('[data-quick-prompt]').forEach((btn) => btn.addEventListener('click', () => {
+      const q = (btn.dataset.quickPrompt || btn.textContent || '').trim();
+      if (!q) return;
+      localStorage.setItem('yai_prefill', q);
+      location.href = '/assistant';
+    }));
+
+    const quickUpload = $('#studentQuickUpload');
+    const doUpload = async (file) => {
+      if (!file) return;
+      const fd = new FormData(); fd.append('file', file);
+      toast(t('جارٍ رفع المستند وقراءته...', 'Uploading and indexing document...'), 'info');
+      try { await api('/api/chat/documents', { method: 'POST', body: fd }); toast(t('تم رفع المستند وإضافته إلى مكتبتك', 'Document uploaded and indexed'), 'success'); await loadData(); }
+      catch (err) { toast(err.message, 'error'); }
+    };
+    if (quickUpload?.tagName === 'INPUT') quickUpload.addEventListener('change', async (e) => { await doUpload(e.target.files?.[0]); e.target.value = ''; });
+    else if (quickUpload?.tagName === 'FORM') quickUpload.addEventListener('submit', async (e) => { e.preventDefault(); await doUpload($('input[type="file"]', quickUpload)?.files?.[0]); quickUpload.reset(); });
+
+    const renderResume = () => {
+      const box = $('#studentResumeList');
+      if (!box) return;
+      const items = [
+        ...allConvs.slice(0, 3).map((c) => ({ kind: 'chat', title: c.title || t('محادثة', 'Chat'), meta: `${c.message_count || 0} ${t('رسالة', 'msgs')}`, href: `/assistant?session=${encodeURIComponent(c.id)}` })),
+        ...allDocs.slice(0, 3).map((d) => ({ kind: 'doc', title: d.filename || t('مستند', 'Document'), meta: `${d.pages || 0} ${t('صفحة', 'pages')}`, href: `/assistant?doc=${encodeURIComponent(d.document_id)}` })),
+      ].slice(0, 6);
+      if (!items.length) {
+        box.innerHTML = `<div class="empty">${esc(t('لا توجد جلسات أو مستندات حالياً. مثال للبدء: ارفع ملف PDF أو اطرح سؤالاً في المساعد الذكي.', 'No recent sessions or documents yet. Upload a PDF or ask the AI Assistant to begin.'))}</div>`;
+        return;
+      }
+      box.innerHTML = items.map((x) => (
+        `<a class="list-row resume-item" href="${esc(x.href)}"><div><b>${x.kind === 'doc' ? '▤ ' : '◷ '}${esc(x.title)}</b><div class="muted">${esc(x.meta)}</div></div>`
+        + `<span class="status status-${x.kind === 'doc' ? 'info' : 'ok'}">${esc(x.kind === 'doc' ? t('مستند', 'Doc') : t('محادثة', 'Chat'))}</span></a>`
+      )).join('');
+    };
+
+    const renderDocs = () => {
+      const target = $('#studentDocsTableBody') || $('#studentDocs');
+      if (!target) return;
+      const q = ($('#studentDocSearch')?.value || '').trim().toLowerCase();
+      const rows = [];
+      if (activeTab === 'all' || activeTab === 'docs') allDocs.forEach((d) => rows.push({ kind: 'doc', id: d.document_id, title: d.filename || t('مستند', 'Document'), type: t('مستند', 'Document'), status: t('متاح للتحليل', 'Ready'), updated: `${d.pages || 0} ${t('صفحة', 'pages')}`, href: `/assistant?doc=${encodeURIComponent(d.document_id)}` }));
+      if (activeTab === 'all' || activeTab === 'chats') allConvs.forEach((c) => rows.push({ kind: 'chat', id: c.id, title: c.title || t('محادثة جديدة', 'New chat'), type: t('محادثة', 'Chat'), status: t('محفوظة', 'Saved'), updated: c.updated_at ? formatDate(c.updated_at) : `${c.message_count || 0} ${t('رسالة', 'msgs')}`, href: `/assistant?session=${encodeURIComponent(c.id)}` }));
+      const filtered = q ? rows.filter((r) => `${r.title} ${r.type} ${r.updated}`.toLowerCase().includes(q)) : rows;
+      const isTable = target.tagName === 'TBODY';
+      if (!filtered.length) {
+        const msg = q ? t('لا توجد نتائج مطابقة للبحث.', 'No matching items found.') : t('لا توجد مستندات أو محادثات بعد.', 'No documents or chats yet.');
+        target.innerHTML = isTable ? `<tr><td colspan="5" class="empty">${esc(msg)}</td></tr>` : `<div class="empty">${esc(msg)}</div>`;
+        return;
+      }
+      target.innerHTML = isTable
+        ? filtered.map((r) => (
+            `<tr><td><a href="${esc(r.href)}"><strong>${esc(r.title)}</strong></a></td><td>${esc(r.type)}</td>`
+            + `<td><span class="status status-${r.kind === 'doc' ? 'ok' : 'info'}">${esc(r.status)}</span></td><td><small>${esc(r.updated)}</small></td>`
+            + `<td class="actions-cell"><a class="btn-secondary btn-sm" href="${esc(r.href)}">${esc(t('فتح', 'Open'))}</a> `
+            + `<button class="btn-secondary btn-sm" type="button" data-student-del-kind="${esc(r.kind)}" data-student-del-id="${esc(r.id)}">${esc(t('حذف', 'Delete'))}</button></td></tr>`
+          )).join('')
+        : filtered.map((r) => (
+            `<div class="list-row"><div><a href="${esc(r.href)}"><b>${esc(r.title)}</b></a><div class="muted">${esc(r.type)} · ${esc(r.updated)}</div></div>`
+            + `<div style="display:flex;gap:8px;align-items:center"><span class="status status-${r.kind === 'doc' ? 'ok' : 'info'}">${esc(r.status)}</span>`
+            + `<a class="btn-secondary btn-sm" href="${esc(r.href)}">${esc(t('فتح', 'Open'))}</a>`
+            + `<button class="btn-secondary btn-sm" type="button" data-student-del-kind="${esc(r.kind)}" data-student-del-id="${esc(r.id)}">${esc(t('حذف', 'Delete'))}</button></div></div>`
+          )).join('');
+    };
+
+    const loadData = async () => {
+      try { allDocs = (await api('/api/chat/documents')).documents || []; } catch { allDocs = []; }
+      try { allConvs = (await api('/api/conversations')).conversations || []; text('studentConversation', String(allConvs.length)); }
+      catch { allConvs = []; try { text('studentConversation', String(((await api('/api/conversations/default')).messages || []).length)); } catch { text('studentConversation', '—'); } }
+      try {
+        const courses = (await api('/api/study/courses')).courses || [];
+        render('studentCourses', courses, (x) => `<div class="list-row"><div><b>${esc(x.title)}</b><div class="muted">${esc(x.subject || '')}</div></div><span class="status status-ok">${esc(t('مادة منشورة', 'Published'))}</span></div>`);
+      } catch { render('studentCourses', []); }
+      renderResume();
+      renderDocs();
+    };
+
+    $$('[data-doc-filter], [data-student-tab]').forEach((tab) => tab.addEventListener('click', () => {
+      const raw = tab.dataset.docFilter || tab.dataset.studentTab || 'all';
+      activeTab = raw === 'documents' ? 'docs' : raw === 'conversations' ? 'chats' : raw;
+      $$('[data-doc-filter], [data-student-tab]').forEach((b) => { b.classList.toggle('active', b === tab); b.setAttribute('aria-selected', String(b === tab)); });
+      renderDocs();
+    }));
+    $('#studentDocSearch')?.addEventListener('input', renderDocs);
+    ($('#studentDocsTableBody') || $('#studentDocs'))?.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-student-del-id]');
+      if (!btn) return;
+      const kind = btn.dataset.studentDelKind, id = btn.dataset.studentDelId;
+      const ok = await confirmAction(kind === 'doc' ? t('حذف المستند', 'Delete document') : t('حذف المحادثة', 'Delete conversation'), t('هل تريد الحذف نهائياً؟', 'Delete this item permanently?'), t('حذف', 'Delete'));
+      if (!ok) return;
+      try {
+        if (kind === 'doc') { await api(`/api/chat/documents/${encodeURIComponent(id)}`, { method: 'DELETE' }); allDocs = allDocs.filter((d) => String(d.document_id) !== String(id)); }
+        else { await api(`/api/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' }); allConvs = allConvs.filter((c) => String(c.id) !== String(id)); text('studentConversation', String(allConvs.length)); }
+        renderResume(); renderDocs(); toast(t('تم الحذف بنجاح', 'Deleted successfully'), 'success');
+      } catch (err) { toast(err.message, 'error'); }
+    });
+    await loadData();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Rich Message Formatter, Citations & Source Drawer
+  // ---------------------------------------------------------------------------
+  function formatRichMessage(raw) {
+    const blocks = [];
+    let s = String(raw || '').replace(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+      const idx = blocks.length;
+      blocks.push(`<div class="msg-code-wrap"><div class="msg-code-bar"><span>${esc(lang || 'code')}</span><button type="button" class="msg-copy-btn" data-copy-code>${esc(t('نسخ', 'Copy'))}</button></div><pre class="msg-code"><code>${esc(code.trim())}</code></pre></div>`);
+      return `@@CODEBLOCK_${idx}@@`;
+    });
+    s = esc(s);
+    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a class="msg-link" href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a class="msg-link" href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
+    s = s.replace(/`([^`]+)`/g, '<code class="msg-inline-code">$1</code>');
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    const lines = s.split('\n').map((line) => {
+      if (/^###\s+/.test(line)) return `<h4 class="msg-heading">${line.replace(/^###\s+/, '')}</h4>`;
+      if (/^##\s+/.test(line)) return `<h3 class="msg-heading">${line.replace(/^##\s+/, '')}</h3>`;
+      if (/^#\s+/.test(line)) return `<h3 class="msg-heading">${line.replace(/^#\s+/, '')}</h3>`;
+      if (/^[-*]\s+/.test(line)) return `<div class="msg-list-item">• ${line.replace(/^[-*]\s+/, '')}</div>`;
+      return line;
+    });
+    let out = lines.join('<br>');
+    blocks.forEach((b, i) => { out = out.replace(`@@CODEBLOCK_${i}@@`, b); });
+    return out;
+  }
+
+  window.__yaiSources = window.__yaiSources || [];
+  function highlightInViewer(excerpt) {
+    const body = $('#viewerDocBody');
+    if (!body || !excerpt) return;
+    $$('mark.doc-highlight', body).forEach((m) => m.replaceWith(document.createTextNode(m.textContent || '')));
+    body.normalize();
+    const needle = String(excerpt).trim().slice(0, 60);
+    if (needle.length < 6) return;
+    const candidates = [needle, needle.slice(0, 32), ...(needle.split(/\s+/).filter((w) => w.length >= 3).slice(0, 2))];
+    const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      const val = node.nodeValue || '';
+      const hit = candidates.find((c) => c && val.includes(c));
+      if (!hit) continue;
+      const pos = val.indexOf(hit), range = document.createRange();
+      range.setStart(node, pos); range.setEnd(node, pos + hit.length);
+      const mark = document.createElement('mark'); mark.className = 'doc-highlight';
+      try { range.surroundContents(mark); mark.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch {}
+      break;
+    }
+  }
+  function openSourceDrawer(idx) {
+    const s = window.__yaiSources[idx], dr = $('#sourceDrawer');
+    if (!s || !dr) return;
+    text('sourceDrawerTitle', s.title || s.source || t('تفاصيل المصدر', 'Source details'));
+    const metaEl = $('#sourceDrawerMeta');
+    if (metaEl) {
+      const badges = [s.source_type || s.source || t('مصدر', 'Source'), s.verification_status || 'unverified', s.content_inspected ? t('محتوى مفحوص', 'Inspected') : t('مقتطف أولي', 'Snippet'), s.page ? `${t('ص', 'p.')} ${s.page}` : null].filter(Boolean);
+      metaEl.innerHTML = badges.map((b) => `<span class="source-badge">${esc(b)}</span>`).join('');
+    }
+    const excerpt = s.excerpt || s.snippet || t('لا يتوفر نص مقتطف لهذا المصدر.', 'No excerpt available for this source.');
+    text('sourceDrawerExcerpt', excerpt);
+    const lnk = $('#sourceDrawerLink');
+    if (lnk) { if (s.url && /^https?:\/\//i.test(s.url)) { lnk.href = s.url; lnk.hidden = false; } else lnk.hidden = true; }
+    const fb = $('#sourceFeedbackBtn');
+    if (fb) { fb.hidden = !s.evidence_id; fb.dataset.evidenceId = s.evidence_id || ''; }
+    dr.hidden = false;
+    if (s.excerpt || s.snippet) highlightInViewer(s.excerpt || s.snippet);
+  }
+  $('#sourceDrawerClose')?.addEventListener('click', () => { const dr = $('#sourceDrawer'); if (dr) dr.hidden = true; });
+  $('#sourceFeedbackBtn')?.addEventListener('click', async (e) => {
+    const eid = e.currentTarget.dataset.evidenceId;
+    if (!eid) return;
+    const reason = window.prompt(t('اكتب ملاحظتك حول هذا الدليل أو الاستشهاد:', 'Write your note about this evidence:'));
+    if (!reason || reason.trim().length < 2) return;
+    try { await api('/api/sources/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ evidence_id: eid, reason: reason.trim() }) }); toast(t('تم إرسال ملاحظة الدليل بنجاح', 'Evidence feedback submitted'), 'success'); }
+    catch (err) { toast(err.message, 'error'); }
   });
-}
-initNotifications();
-initExportChat();
-if(p==='student')student();if(p==='knowledge')knowledge();if(p==='administration')administration();if(p==='operations')operations();if(p==='assistant')initAssistant();
+  document.addEventListener('click', async (e) => {
+    const cbtn = e.target.closest('[data-copy-code]');
+    if (cbtn) {
+      const ok = await copyText(cbtn.closest('.msg-code-wrap')?.querySelector('code')?.textContent || '', t('تم نسخ الكود', 'Code copied'));
+      if (ok) { cbtn.textContent = t('تم النسخ ✓', 'Copied ✓'); window.setTimeout(() => { cbtn.textContent = t('نسخ', 'Copy'); }, 1500); }
+      return;
+    }
+    const rbtn = e.target.closest('[data-copy-reply]');
+    if (rbtn) {
+      const ok = await copyText(rbtn.closest('.message.assistant')?.querySelector('.message-content')?.textContent || '', t('تم نسخ الرد', 'Reply copied'));
+      if (ok) { rbtn.textContent = t('تم النسخ ✓', 'Copied ✓'); window.setTimeout(() => { rbtn.textContent = t('نسخ الرد', 'Copy reply'); }, 1500); }
+      return;
+    }
+    const btn = e.target.closest('[data-source-idx]');
+    if (btn) openSourceDrawer(Number(btn.dataset.sourceIdx));
+  });
+
+  // ---------------------------------------------------------------------------
+  // Portal 03 — AI Assistant + Split View + Document Viewer
+  // ---------------------------------------------------------------------------
+  function openAuthModal(mode = 'register') { const m = $('#authModal'); if (m) { m.hidden = false; setAuthMode(mode); } }
+  function closeAuthModal() { const m = $('#authModal'); if (m) m.hidden = true; }
+  function setAuthMode(mode) {
+    $$('[data-auth-mode]').forEach((b) => b.classList.toggle('active', b.dataset.authMode === mode));
+    if ($('#registerForm')) $('#registerForm').hidden = mode !== 'register';
+    if ($('#loginForm')) $('#loginForm').hidden = mode !== 'login';
+    text('authTitle', mode === 'register' ? t('إنشاء حساب مجاني', 'Create a free account') : t('تسجيل الدخول', 'Sign in'));
+  }
+  function updatePublicQuota(count, limit) {
+    text('usageCount', `${count} / ${limit}`);
+    text('usageText', document.body.dataset.authenticated === 'true' ? t('رسائل مجانية للحساب يومياً', 'Free daily messages (account)') : t('رسائل مجانية للزائر يومياً', 'Free daily messages (guest)'));
+    const fill = $('#quotaFill'); if (fill) fill.style.width = `${Math.min(100, (count / Math.max(1, limit)) * 100)}%`;
+  }
+  function initSplitResizer() {
+    const resizer = $('#splitResizer'), ws = $('#splitWorkspace') || resizer?.parentElement || document.documentElement;
+    if (!resizer) return;
+    const clamp = (v) => Math.max(28, Math.min(60, v));
+    const applyW = (pct) => {
+      const c = clamp(pct);
+      ws.style.setProperty('--viewer-w', `${c.toFixed(1)}%`);
+      document.documentElement.style.setProperty('--viewer-w', `${c.toFixed(1)}%`);
+      resizer.setAttribute('aria-valuenow', String(Math.round(c)));
+      localStorage.setItem('yai_viewer_w', c.toFixed(1));
+    };
+    const saved = Number(localStorage.getItem('yai_viewer_w'));
+    if (Number.isFinite(saved) && saved >= 28 && saved <= 60) applyW(saved);
+    let dragging = false;
+    resizer.addEventListener('pointerdown', (e) => { dragging = true; resizer.classList.add('is-dragging'); resizer.setPointerCapture?.(e.pointerId); });
+    resizer.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const r = ws.getBoundingClientRect(); if (!r.width) return;
+      const dist = document.documentElement.dir === 'rtl' ? (e.clientX - r.left) : (r.right - e.clientX);
+      applyW((dist / r.width) * 100);
+    });
+    const stop = () => { dragging = false; resizer.classList.remove('is-dragging'); };
+    resizer.addEventListener('pointerup', stop);
+    resizer.addEventListener('pointercancel', stop);
+    resizer.addEventListener('keydown', (e) => {
+      const cur = parseFloat(getComputedStyle(ws).getPropertyValue('--viewer-w')) || 40;
+      const step = e.shiftKey ? 5 : 2, rtl = document.documentElement.dir === 'rtl';
+      if (e.key === 'ArrowLeft') { e.preventDefault(); applyW(cur + (rtl ? -step : step)); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); applyW(cur + (rtl ? step : -step)); }
+    });
+  }
+  function initDocViewer() {
+    const pane = $('#docViewerPane'), body = $('#viewerDocBody');
+    const zoomOut = $('#viewerZoomOut'), zoomIn = $('#viewerZoomIn'), zoomLabel = $('#viewerZoomLabel');
+    const fsBtn = $('#viewerFullscreenBtn'), closeBtn = $('#viewerCloseBtn'), toggleBtn = $('#docViewerToggle');
+    if (!pane) return { loadDocument: async () => {} };
+    let zoom = 100;
+    const setZoom = (v) => { zoom = Math.max(60, Math.min(200, v)); if (body) body.style.fontSize = `${zoom}%`; if (zoomLabel) zoomLabel.textContent = `${zoom}%`; };
+    const setOpen = (open) => { pane.hidden = !open; pane.classList.toggle('is-open', open); document.body.classList.toggle('split-view-open', open); toggleBtn?.setAttribute('aria-expanded', String(open)); };
+    setZoom(100);
+    zoomOut?.addEventListener('click', () => setZoom(zoom - 10));
+    zoomIn?.addEventListener('click', () => setZoom(zoom + 10));
+    fsBtn?.addEventListener('click', () => fsBtn.setAttribute('aria-pressed', String(pane.classList.toggle('is-fullscreen'))));
+    closeBtn?.addEventListener('click', () => setOpen(false));
+    toggleBtn?.addEventListener('click', () => setOpen(pane.hidden));
+    const loadDocument = async (docId) => {
+      if (!docId) return;
+      activeDocumentId = docId; setOpen(true);
+      if (body) body.innerHTML = `<div class="empty">${esc(t('جارٍ تحميل المستند...', 'Loading document...'))}</div>`;
+      try {
+        const [info, outlineRes] = await Promise.all([api(`/api/chat/documents/${encodeURIComponent(docId)}`), api(`/api/chat/documents/${encodeURIComponent(docId)}/outline`).catch(() => null)]);
+        const name = info.filename || outlineRes?.filename || t('مستند', 'Document');
+        const pages = info.pages || outlineRes?.pages || '—';
+        text('viewerDocTitle', name); text('topbarDocName', name); text('viewerPageLabel', `${pages} ${t('صفحة', 'pages')}`);
+        const active = $('#activeDoc'); if (active) { active.hidden = false; active.textContent = `${name} · ${pages} ${t('صفحة', 'pages')}`; }
+        const sections = outlineRes?.outline || [];
+        if (body) {
+          body.innerHTML = `<div class="viewer-meta"><h3>${esc(name)}</h3><p class="muted">${esc(t('الصفحات:', 'Pages:'))} ${esc(pages)} · ${esc(t('المقاطع المفهرسة:', 'Chunks:'))} ${esc(info.chunks ?? '—')}</p></div>`
+            + (sections.length ? sections.map((sec) => `<section class="viewer-section" data-page="${esc(sec.page || 1)}"><div class="viewer-page-tag">${esc(t('صفحة', 'Page'))} ${esc(sec.page || 1)}</div><p>${esc(sec.summary || '')}</p></section>`).join('')
+              : `<p class="muted">${esc(t('المستند مفهرس وجاهز للأسئلة.', 'Document is indexed and ready for Q&A.'))}</p>`);
+        }
+      } catch (err) { if (body) body.innerHTML = `<div class="empty">${esc(err.message)}</div>`; toast(err.message, 'error'); }
+    };
+    return { loadDocument, setOpen };
+  }
+
+  async function initAssistant() {
+    const user = await me();
+    document.body.dataset.authenticated = user ? 'true' : 'false';
+    if ($('#openAuth')) $('#openAuth').hidden = !!user;
+    if ($('#logoutBtn')) $('#logoutBtn').hidden = !user;
+    text('accountLabel', user ? user.username : t('زائر', 'Guest'));
+
+    const day = new Date().toISOString().slice(0, 10), quotaKey = `yai_usage_${user ? 'account' : 'guest'}`;
+    let usage = { day, count: 0 }; try { usage = JSON.parse(localStorage.getItem(quotaKey) || '{}'); } catch {}
+    if (usage.day !== day) usage = { day, count: 0 };
+    updatePublicQuota(usage.count || 0, user ? 30 : 8);
+
+    for (const [name, fallback] of Object.entries({ language: 'auto', detail: 'balanced', style: 'clear' })) {
+      const el = $(`#response${name[0].toUpperCase()}${name.slice(1)}`);
+      if (el) { el.value = localStorage.getItem(`yai_chat_${name}`) || fallback; el.addEventListener('change', () => localStorage.setItem(`yai_chat_${name}`, el.value)); }
+    }
+    $('#openAuth')?.addEventListener('click', () => openAuthModal('login'));
+    $$('[data-close-auth]').forEach((b) => b.addEventListener('click', closeAuthModal));
+    $$('[data-auth-mode]').forEach((b) => b.addEventListener('click', () => setAuthMode(b.dataset.authMode)));
+    $('#registerForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault(); const btn = e.target.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
+      text('registerStatus', t('جارٍ إنشاء الحساب...', 'Creating account...'));
+      try {
+        const d = await api('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: $('#registerUsername').value.trim(), password: $('#registerPassword').value }) });
+        if (d.access_token) localStorage.setItem('yemen_ai_token', d.access_token);
+        closeAuthModal(); toast(t('تم إنشاء حسابك المجاني وحفظ محادثاتك', 'Account created'), 'success'); location.reload();
+      } catch (err) { text('registerStatus', err.message); } finally { if (btn) btn.disabled = false; }
+    });
+    $('#openSettings')?.addEventListener('click', () => { if ($('#settingsPanel')) $('#settingsPanel').hidden = !$('#settingsPanel').hidden; closeSidebar(); });
+    $('#settingsClose')?.addEventListener('click', () => { if ($('#settingsPanel')) $('#settingsPanel').hidden = true; });
+
+    initSplitResizer();
+    const docViewer = initDocViewer();
+
+    $('#fileUpload')?.addEventListener('change', async (e) => {
+      if (document.body.dataset.authenticated !== 'true') { e.target.value = ''; openAuthModal('register'); toast(t('أنشئ حساباً مجانياً أولاً لإرفاق المستندات', 'Sign in first to upload documents'), 'warn'); return; }
+      const f = e.target.files?.[0]; if (!f) return;
+      const fd = new FormData(); fd.append('file', f);
+      try {
+        const d = await api('/api/chat/documents', { method: 'POST', body: fd });
+        const active = $('#activeDoc'); if (active) { active.hidden = false; active.textContent = `${d.filename} · ${d.pages || '—'} ${t('صفحة', 'pages')}`; }
+        toast(t('تم رفع المستند وقراءته بنجاح', 'Document uploaded and indexed'), 'success');
+        if (d.document_id) await docViewer.loadDocument(d.document_id);
+      } catch (err) { toast(err.message, 'error'); } finally { e.target.value = ''; }
+    });
+
+    const newId = () => `chat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const messages = $('#messages'), welcome = $('#chatWelcome');
+    const cleanPrompt = (v) => String(v || '').replace(/^\[تفضيلات المستخدم:[\s\S]*?\]\n\n/, '');
+    const drawMsg = (role, content) => {
+      if (!messages) return;
+      const kind = role === 'user' ? 'user' : 'assistant';
+      messages.insertAdjacentHTML('beforeend', `<article class="message ${kind}"><div class="message-content">${kind === 'assistant' ? formatRichMessage(cleanPrompt(content)) : esc(cleanPrompt(content))}</div>${kind === 'assistant' ? `<div class="msg-actions"><button type="button" class="msg-copy-btn" data-copy-reply>${esc(t('نسخ الرد', 'Copy reply'))}</button></div>` : ''}</article>`);
+    };
+    const showEmpty = () => { if (messages) { messages.innerHTML = ''; messages.hidden = true; } if (welcome) welcome.hidden = false; };
+    const showConv = (items) => {
+      if (!messages) return;
+      messages.innerHTML = ''; (items || []).forEach((it) => drawMsg(it.role, it.content));
+      const has = !!(items && items.length); messages.hidden = !has; if (welcome) welcome.hidden = has;
+      $('#chatScrollArea')?.scrollTo({ top: $('#chatScrollArea').scrollHeight });
+    };
+
+    let historyItems = [];
+    const renderHistory = () => {
+      const list = $('#conversationList'); if (!list) return;
+      const term = ($('#conversationSearch')?.value || '').trim().toLowerCase();
+      const vis = historyItems.filter((x) => (x.title || '').toLowerCase().includes(term));
+      list.innerHTML = vis.length ? vis.map((x) => (
+        `<div class="conversation-row ${x.id === activeConversationId ? 'active' : ''}"><button type="button" class="conversation-open" data-open-session="${esc(x.id)}"><span>${esc(x.title || t('محادثة جديدة', 'New chat'))}</span><small>${esc(x.message_count ?? 0)}</small></button>`
+        + `<button type="button" class="conversation-delete" data-delete-session="${esc(x.id)}" aria-label="${esc(t('حذف المحادثة', 'Delete chat'))}">×</button></div>`
+      )).join('') : `<p class="conversation-empty">${esc(term ? t('لا توجد نتائج مطابقة.', 'No matching chats.') : t('ستظهر محادثاتك السابقة هنا.', 'Your chats will appear here.'))}</p>`;
+    };
+    refreshPublicConversationList = async () => { try { historyItems = (await api('/api/conversations')).conversations || []; } catch { historyItems = []; } renderHistory(); };
+    const loadConv = async (id) => {
+      activeConversationId = id; localStorage.setItem('yemen_ai_session', id); closeSidebar();
+      try { showConv(await api(`/api/conversations/${encodeURIComponent(id)}`)); renderHistory(); } catch (err) { toast(err.message, 'error'); }
+    };
+
+    $('#conversationList')?.addEventListener('click', async (e) => {
+      const rm = e.target.closest('[data-delete-session]');
+      if (rm) {
+        e.stopPropagation();
+        if (!await confirmAction(t('حذف المحادثة', 'Delete conversation'), t('حذف هذه المحادثة نهائياً؟', 'Delete permanently?'), t('حذف', 'Delete'))) return;
+        const id = rm.dataset.deleteSession;
+        try {
+          await api(`/api/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' });
+          historyItems = historyItems.filter((x) => x.id !== id);
+          if (activeConversationId === id) { activeConversationId = newId(); localStorage.setItem('yemen_ai_session', activeConversationId); showEmpty(); }
+          renderHistory(); toast(t('تم حذف المحادثة', 'Deleted'), 'success');
+        } catch (err) { toast(err.message, 'error'); }
+        return;
+      }
+      const openItem = e.target.closest('[data-open-session]');
+      if (openItem) await loadConv(openItem.dataset.openSession);
+    });
+    $('#conversationSearch')?.addEventListener('input', renderHistory);
+    $('#newConversation')?.addEventListener('click', () => { activeConversationId = newId(); localStorage.setItem('yemen_ai_session', activeConversationId); showEmpty(); closeSidebar(); $('#message')?.focus(); renderHistory(); });
+    $$('[data-prompt]').forEach((b) => b.addEventListener('click', () => { const m = $('#message'); if (!m) return; m.value = b.dataset.prompt; m.style.height = 'auto'; m.style.height = `${Math.min(m.scrollHeight, 180)}px`; m.focus(); }));
+
+    $('#chatForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msgEl = $('#message'), q = (msgEl?.value || '').trim();
+      if (!q || !messages) return;
+      const lang = $('#responseLanguage')?.value || 'auto', detail = $('#responseDetail')?.value || 'balanced', style = $('#responseStyle')?.value || 'clear', mode = $('#retrievalMode')?.value || 'automatic';
+      const L = { ar: 'أجب باللغة العربية.', en: 'Answer in English.', auto: 'استخدم لغة السؤال.' };
+      const D = { brief: 'اجعل الإجابة مختصرة.', balanced: 'وازن بين الوضوح والتفصيل.', detailed: 'قدّم إجابة مفصلة ومنظمة.' };
+      const S = { clear: 'استخدم أسلوباً واضحاً ومباشراً.', academic: 'استخدم أسلوباً أكاديمياً.', technical: 'استخدم أسلوباً تقنياً دقيقاً.' };
+      const prompt = `[تفضيلات المستخدم: ${L[lang] || L.auto} ${D[detail] || D.balanced} ${S[style] || S.clear}]\n\n${q}`;
+      activeConversationId = activeConversationId || localStorage.getItem('yemen_ai_session') || newId();
+      localStorage.setItem('yemen_ai_session', activeConversationId);
+      if (welcome) welcome.hidden = true; messages.hidden = false;
+      messages.insertAdjacentHTML('beforeend', `<article class="message user"><div class="message-content">${esc(q)}</div></article><article class="message assistant" id="pending"><div class="message-content">${esc(t('جارٍ إعداد الرد...', 'Thinking...'))}</div></article>`);
+      msgEl.value = ''; msgEl.style.height = 'auto'; if ($('#sendMessage')) $('#sendMessage').disabled = true;
+      try {
+        const d = await api('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: prompt, session_id: activeConversationId, document_id: activeDocumentId && mode === 'selected_document_only' ? activeDocumentId : null, retrieval_mode: mode }) });
+        $('#pending')?.remove();
+        const sources = d.sources?.length ? `<div class="message-sources">${d.sources.map((s, i) => {
+          const idx = window.__yaiSources.push(s) - 1;
+          const ext = s.url && /^https?:\/\//i.test(s.url) ? ` <a class="msg-link" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">↗</a>` : '';
+          return `<button type="button" class="source-chip-btn citation-chip" data-source-idx="${idx}">${esc(`[${i + 1}] ${s.title || s.source || t('مصدر', 'Source')}${s.page ? ` · ${t('ص', 'p.')} ${s.page}` : ''}`)}</button>${ext}`;
+        }).join('')}</div>` : '';
+        messages.insertAdjacentHTML('beforeend', `<article class="message assistant"><div class="message-content">${formatRichMessage(d.reply || d.detail || t('لم يصل رد نصي.', 'No text reply.'))}</div>${sources}<div class="msg-actions"><button type="button" class="msg-copy-btn" data-copy-reply>${esc(t('نسخ الرد', 'Copy reply'))}</button></div></article>`);
+        const curDay = new Date().toISOString().slice(0, 10), key = `yai_usage_${document.body.dataset.authenticated === 'true' ? 'account' : 'guest'}`;
+        let u = { day: curDay, count: 0 }; try { u = JSON.parse(localStorage.getItem(key) || '{}'); } catch {}
+        if (u.day !== curDay) u = { day: curDay, count: 0 }; u.count = (u.count || 0) + 1; localStorage.setItem(key, JSON.stringify(u));
+        updatePublicQuota(u.count, document.body.dataset.authenticated === 'true' ? 30 : 8);
+        if (d.usage?.daily_limit) text('chatStatus', `${t('الحد المجاني اليومي:', 'Daily limit:')} ${d.usage.daily_limit}`);
+        await refreshPublicConversationList();
+      } catch (err) {
+        const p = $('#pending .message-content');
+        if (p) { p.textContent = err.message; p.parentElement?.classList.add('error'); p.parentElement?.removeAttribute('id'); }
+        toast(err.message, 'error');
+      } finally { if ($('#sendMessage')) $('#sendMessage').disabled = false; msgEl.focus(); $('#chatScrollArea')?.scrollTo({ top: $('#chatScrollArea').scrollHeight, behavior: 'smooth' }); }
+    });
+    $('#message')?.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#chatForm')?.requestSubmit(); } });
+    $('#message')?.addEventListener('input', (e) => { e.target.style.height = 'auto'; e.target.style.height = `${Math.min(e.target.scrollHeight, 180)}px`; });
+    text('chatStatus', user ? t('الحساب المجاني: 30 رسالة يومياً', 'Free account: 30/day') : t('الزائر: 8 رسائل يومياً', 'Guest: 8/day'));
+
+    await refreshPublicConversationList();
+    const params = new URLSearchParams(location.search);
+    const current = params.get('session') || localStorage.getItem('yemen_ai_session');
+    if (current && historyItems.some((x) => x.id === current)) { activeConversationId = current; await loadConv(current); }
+    else { activeConversationId = newId(); localStorage.setItem('yemen_ai_session', activeConversationId); showEmpty(); renderHistory(); }
+    if (params.get('doc')) await docViewer.loadDocument(params.get('doc'));
+    const prefill = localStorage.getItem('yai_prefill');
+    if (prefill && $('#message')) {
+      localStorage.removeItem('yai_prefill');
+      $('#message').value = prefill; $('#message').style.height = 'auto'; $('#message').style.height = `${Math.min($('#message').scrollHeight, 180)}px`; $('#message').focus();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Portal 04 — Knowledge & Training
+  // ---------------------------------------------------------------------------
+  async function knowledge() {
+    await me();
+    let allDatasets = [], allJobs = [], allKnowledge = [], activeCat = 'all', activeDrawerDs = null;
+    const selectedIds = new Set();
+    const STAGES = [['مرفوع', 'Uploaded'], ['استخراج النص', 'Extract'], ['تقسيم', 'Chunk'], ['فهرسة', 'Index'], ['مكتمل', 'Completed']];
+
+    const stageIdx = (ds) => {
+      const latest = allJobs.find((j) => Number(j.dataset_id) === Number(ds.id));
+      if (!ds.filename) return -1;
+      if (latest?.status === 'completed') return 4;
+      if (latest?.status === 'running' || latest?.status === 'in_progress') return 2;
+      if (latest?.status === 'failed') return 1;
+      return 0;
+    };
+    const pipelineHtml = (ds) => {
+      const idx = stageIdx(ds);
+      const failed = allJobs.some((j) => Number(j.dataset_id) === Number(ds.id) && j.status === 'failed') && idx === 1;
+      return `<div class="pipeline-steps">${STAGES.map(([ar, en], i) => `<span class="pipeline-step ${failed && i === 1 ? 'is-error' : (i <= idx ? 'is-done' : (i === idx + 1 && idx >= 0 ? 'is-pending' : ''))}">${esc(t(ar, en))}</span>`).join('<span class="pipeline-arrow" aria-hidden="true">→</span>')}</div>`;
+    };
+    const updateBulk = () => {
+      const n = selectedIds.size;
+      const bar = $('#bulkActionBar'), cnt = $('#bulkCount');
+      if (cnt) cnt.textContent = t(`تم تحديد ${n}`, `${n} selected`);
+      if (bar) bar.hidden = n === 0;
+    };
+    const openDsDrawer = (ds) => {
+      if (!ds) return;
+      activeDrawerDs = ds;
+      text('drawerDatasetTitle', ds.name || t('تفاصيل المجموعة', 'Dataset details'));
+      text('drawerDatasetSubtitle', ds.filename || ds.description || `ID #${ds.id}`);
+      const jobs = allJobs.filter((j) => Number(j.dataset_id) === Number(ds.id));
+      const idx = stageIdx(ds);
+      if ($('#drawerTimeline')) $('#drawerTimeline').innerHTML = STAGES.map(([ar, en], i) => `<div class="timeline-step ${i <= idx ? 'is-done' : ''}"><span>${i + 1}</span><b>${esc(t(ar, en))}</b></div>`).join('');
+      if ($('#drawerMeta')) $('#drawerMeta').innerHTML = `<div><small>${esc(t('المعرف', 'ID'))}</small><strong>#${esc(ds.id)}</strong></div><div><small>${esc(t('الملف', 'File'))}</small><strong>${esc(ds.filename || '—')}</strong></div><div><small>${esc(t('الوصف', 'Description'))}</small><strong>${esc(ds.description || '—')}</strong></div><div><small>${esc(t('تاريخ الإنشاء', 'Created'))}</small><strong>${esc(formatDate(ds.created_at))}</strong></div>`;
+      render('drawerJobs', jobs, (j) => `<div class="list-row"><div><b>${esc(j.status || '—')}</b><div class="muted">${esc(j.filename || '')} · ${esc(j.chunks ?? 0)} ${esc(t('مقطع', 'chunks'))}</div></div><small>${esc(formatDate(j.created_at))}</small></div>`);
+      openDrawer($('#datasetDrawer'), $('#datasetDrawerBackdrop'));
+    };
+    const renderDatasets = () => {
+      const q = ($('#datasetSearch')?.value || '').trim().toLowerCase();
+      const filtered = allDatasets.filter((ds) => {
+        if (q && !`${ds.name || ''} ${ds.description || ''} ${ds.filename || ''}`.toLowerCase().includes(q)) return false;
+        const s = stageIdx(ds);
+        if (activeCat === 'completed' || activeCat === 'indexed') return s === 4;
+        if (activeCat === 'uploaded' || activeCat === 'pending') return s >= 0 && s < 4;
+        if (activeCat === 'empty') return s === -1;
+        return true;
+      });
+      render('datasetsTableBody', filtered, (x) => (
+        `<tr data-ds-row="${esc(x.id)}"><td><input type="checkbox" data-select-ds="${esc(x.id)}" ${selectedIds.has(String(x.id)) ? 'checked' : ''} aria-label="${esc(t('تحديد', 'Select'))} ${esc(x.name)}"></td>`
+        + `<td><button type="button" class="link-btn" data-open-ds="${esc(x.id)}"><strong>${esc(x.name)}</strong></button><div class="muted">${esc(x.description || x.filename || '')}</div></td>`
+        + `<td>${esc(x.filename ? x.filename.split('.').pop()?.toUpperCase() : '—')}</td>`
+        + `<td>${pipelineHtml(x)}</td><td><small>${esc(formatDate(x.created_at))}</small></td>`
+        + `<td class="actions-cell"><button class="btn-secondary btn-sm" type="button" data-ingest="${esc(x.id)}">${esc(t('فهرسة', 'Ingest'))}</button> `
+        + `<button class="btn-secondary btn-sm" type="button" data-train="${esc(x.id)}">${esc(t('تدريب', 'Train'))}</button> `
+        + `<button class="btn-secondary btn-sm" type="button" data-del-ds="${esc(x.id)}">${esc(t('حذف', 'Delete'))}</button></td></tr>`
+      ));
+      if ($('#datasets') && !$('#datasetsTableBody')) {
+        render('datasets', filtered, (x) => `<div class="list-row" data-ds-row="${esc(x.id)}"><div><b>${esc(x.name)}</b><div class="muted">${esc(x.description || x.filename || '')}</div>${pipelineHtml(x)}</div><div><button class="btn-secondary btn-sm" data-ingest="${esc(x.id)}">${esc(t('فهرسة', 'Ingest'))}</button> <button class="btn-secondary btn-sm" data-train="${esc(x.id)}">${esc(t('تدريب', 'Train'))}</button></div></div>`);
+      }
+      updateBulk();
+    };
+    const loadAll = async () => {
+      const [dsR, jR, kR, tR, sR] = await Promise.allSettled([api('/api/datasets'), api('/api/ingestion/jobs'), api('/api/knowledge'), api('/api/training/status'), api('/api/training/auto-sync/status')]);
+      allDatasets = dsR.status === 'fulfilled' && Array.isArray(dsR.value) ? dsR.value : [];
+      allJobs = jR.status === 'fulfilled' && Array.isArray(jR.value) ? jR.value : [];
+      allKnowledge = kR.status === 'fulfilled' && Array.isArray(kR.value) ? kR.value : [];
+      text('kpiDatasets', String(allDatasets.length)); text('kpiJobs', String(allJobs.length)); text('kpiKnowledge', String(allKnowledge.length));
+      text('jobsCountBadge', String(allJobs.length)); text('knowledgeCountBadge', String(allKnowledge.length));
+      if (tR.status === 'fulfilled') { const ts = tR.value || {}; text('kpiTraining', String(ts.runs_count ?? ts.total_runs ?? (Array.isArray(ts.runs) ? ts.runs.length : 0))); text('trainingStatus', JSON.stringify(ts, null, 2)); }
+      else { text('kpiTraining', '—'); text('trainingStatus', tR.reason?.message || '—'); }
+      if (sR.status === 'fulfilled') { const running = Boolean(sR.value?.running || sR.value?.active || sR.value?.enabled); text('autoSyncStatus', running ? t('تعمل حالياً', 'Running') : t('متوقفة', 'Stopped')); text('autoSyncBadge', running ? t('نشط', 'Active') : t('متوقف', 'Idle')); }
+      render('ingestionJobs', allJobs, (j) => `<div class="list-row"><div><b>${esc(j.filename || `Dataset #${j.dataset_id}`)}</b><div class="muted">${esc(j.status || '—')} · ${esc(j.chunks ?? 0)} ${esc(t('مقطع', 'chunks'))}</div></div><small>${esc(formatDate(j.created_at))}</small></div>`);
+      const kHtml = (k) => `<div class="list-row"><div><b>${esc(k.title)}</b><div class="muted">${esc(k.source || '')}</div></div><small>${esc(formatDate(k.created_at))}</small></div>`;
+      render('knowledgeRecords', allKnowledge, kHtml); render('knowledgeList', allKnowledge, kHtml);
+      renderDatasets();
+    };
+    await loadAll();
+
+    $('#refreshKnowledge')?.addEventListener('click', loadAll);
+    $('#datasetSearch')?.addEventListener('input', renderDatasets);
+    ['#sidebarSearch', '#topSearch'].forEach((s) => $(s)?.addEventListener('input', (e) => { if ($('#datasetSearch')) { $('#datasetSearch').value = e.target.value; renderDatasets(); } }));
+    $$('[data-ds-filter], [data-dataset-filter]').forEach((tab) => tab.addEventListener('click', () => {
+      activeCat = tab.dataset.dsFilter || tab.dataset.datasetFilter || 'all';
+      $$('[data-ds-filter], [data-dataset-filter]').forEach((b) => b.classList.toggle('active', b === tab));
+      renderDatasets();
+    }));
+    $('#selectAllDatasets')?.addEventListener('change', (e) => {
+      selectedIds.clear();
+      if (e.target.checked) allDatasets.forEach((d) => selectedIds.add(String(d.id)));
+      renderDatasets();
+    });
+    const focusNewDs = () => { $('#newDatasetForm')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); $('#datasetName')?.focus(); };
+    $('#openNewDatasetBtn')?.addEventListener('click', focusNewDs);
+    $('#heroNewDatasetBtn')?.addEventListener('click', focusNewDs);
+    $('#uploadDatasetFile')?.addEventListener('change', (e) => text('dropzoneFileName', e.target.files?.[0]?.name || ''));
+
+    const onTableClick = async (e) => {
+      const openBtn = e.target.closest('[data-open-ds], [data-open-dataset]');
+      if (openBtn) { openDsDrawer(allDatasets.find((x) => String(x.id) === String(openBtn.dataset.openDs || openBtn.dataset.openDataset))); return; }
+      const delBtn = e.target.closest('[data-del-ds], [data-delete-dataset]');
+      if (delBtn) {
+        const id = delBtn.dataset.delDs || delBtn.dataset.deleteDataset;
+        if (!await confirmAction(t('حذف مجموعة البيانات', 'Delete dataset'), t('هل تريد حذف هذه المجموعة نهائياً؟', 'Delete permanently?'), t('حذف', 'Delete'))) return;
+        try { await api(`/api/datasets/${encodeURIComponent(id)}`, { method: 'DELETE' }); selectedIds.delete(String(id)); toast(t('تم الحذف', 'Deleted'), 'success'); await loadAll(); }
+        catch (err) { toast(err.message, 'error'); }
+        return;
+      }
+      if (e.target.closest('[data-select-ds], [data-ingest], [data-train]')) return;
+      const row = e.target.closest('[data-ds-row]');
+      if (row) openDsDrawer(allDatasets.find((x) => String(x.id) === String(row.dataset.dsRow)));
+    };
+    $('#datasetsTableBody')?.addEventListener('click', onTableClick);
+    $('#datasetsTableBody')?.addEventListener('change', (e) => {
+      const cb = e.target.closest('[data-select-ds]'); if (!cb) return;
+      if (cb.checked) selectedIds.add(String(cb.dataset.selectDs)); else selectedIds.delete(String(cb.dataset.selectDs));
+      updateBulk();
+    });
+    $('#datasetDrawerClose')?.addEventListener('click', () => closeDrawer($('#datasetDrawer'), $('#datasetDrawerBackdrop')));
+    $('#datasetDrawerBackdrop')?.addEventListener('click', () => closeDrawer($('#datasetDrawer'), $('#datasetDrawerBackdrop')));
+    $('#drawerIngestBtn')?.addEventListener('click', async () => { if (!activeDrawerDs) return; try { await api(`/api/datasets/${encodeURIComponent(activeDrawerDs.id)}/ingest`, { method: 'POST' }); toast(t('بدأت الفهرسة', 'Ingestion started'), 'success'); await loadAll(); } catch (err) { toast(err.message, 'error'); } });
+    $('#drawerTrainBtn')?.addEventListener('click', async () => { if (!activeDrawerDs) return; try { const d = await api('/api/training/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dataset_id: Number(activeDrawerDs.id) }) }); toast(d.message || t('بدأ التدريب', 'Training started'), 'success'); } catch (err) { toast(err.message, 'error'); } });
+    $('#drawerDeleteBtn')?.addEventListener('click', async () => {
+      if (!activeDrawerDs) return;
+      if (!await confirmAction(t('حذف مجموعة البيانات', 'Delete dataset'), t('حذف هذه المجموعة نهائياً؟', 'Delete permanently?'), t('حذف', 'Delete'))) return;
+      try { await api(`/api/datasets/${encodeURIComponent(activeDrawerDs.id)}`, { method: 'DELETE' }); closeDrawer($('#datasetDrawer'), $('#datasetDrawerBackdrop')); toast(t('تم الحذف', 'Deleted'), 'success'); await loadAll(); } catch (err) { toast(err.message, 'error'); }
+    });
+
+    $('#bulkClearBtn')?.addEventListener('click', () => { selectedIds.clear(); renderDatasets(); });
+    $('#bulkIngestBtn')?.addEventListener('click', async () => {
+      const ids = [...selectedIds]; let ok = 0;
+      for (const id of ids) { try { await api(`/api/datasets/${encodeURIComponent(id)}/ingest`, { method: 'POST' }); ok += 1; } catch (err) { toast(`#${id}: ${err.message}`, 'warn'); } }
+      toast(t(`تمت فهرسة ${ok} من ${ids.length}`, `Ingested ${ok}/${ids.length}`), 'success'); await loadAll();
+    });
+    $('#bulkExportBtn')?.addEventListener('click', () => {
+      const items = allDatasets.filter((x) => selectedIds.has(String(x.id))); if (!items.length) return;
+      const url = URL.createObjectURL(new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' }));
+      const a = document.createElement('a'); a.href = url; a.download = 'yemen-ai-datasets.json'; document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+      toast(t('تم تصدير البيانات المحددة', 'Exported selected datasets'), 'success');
+    });
+    $('#bulkDeleteBtn')?.addEventListener('click', async () => {
+      const ids = [...selectedIds]; if (!ids.length) return;
+      if (!await confirmAction(t('حذف المجموعات المحددة', 'Delete selected'), t(`حذف ${ids.length} مجموعة بيانات؟`, `Delete ${ids.length} datasets?`), t('حذف الكل', 'Delete all'))) return;
+      for (const id of ids) { try { await api(`/api/datasets/${encodeURIComponent(id)}`, { method: 'DELETE' }); selectedIds.delete(id); } catch (err) { toast(`#${id}: ${err.message}`, 'error'); } }
+      toast(t('تم حذف المجموعات المحددة', 'Deleted selected'), 'success'); await loadAll();
+    });
+
+    $('#newDatasetForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault(); const n = ($('#datasetName')?.value || '').trim(), d = ($('#datasetDescription')?.value || '').trim();
+      try { await api(`/api/datasets?name=${encodeURIComponent(n)}&description=${encodeURIComponent(d)}`, { method: 'POST' }); toast(t('تم إنشاء مجموعة البيانات', 'Dataset created'), 'success'); e.target.reset(); await loadAll(); } catch (err) { toast(err.message, 'error'); }
+    });
+    $('#datasetUploadForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try { await api('/api/datasets/upload', { method: 'POST', body: new FormData(e.target) }); toast(t('تم رفع الملف بنجاح', 'File uploaded'), 'success'); e.target.reset(); text('dropzoneFileName', ''); await loadAll(); } catch (err) { toast(err.message, 'error'); }
+    });
+    $('#runAutoSyncBtn')?.addEventListener('click', async () => { try { await api('/api/training/auto-sync/run', { method: 'POST' }); toast(t('تم تشغيل فحص المزامنة', 'Sync scan triggered'), 'success'); await loadAll(); } catch (err) { toast(err.message, 'error'); } });
+    $('#startAutoSyncBtn')?.addEventListener('click', async () => { try { await api('/api/training/auto-sync/start', { method: 'POST' }); toast(t('تم تشغيل المزامنة التلقائية', 'Auto-sync started'), 'success'); await loadAll(); } catch (err) { toast(err.message, 'error'); } });
+    $('#stopAutoSyncBtn')?.addEventListener('click', async () => { try { await api('/api/training/auto-sync/stop', { method: 'POST' }); toast(t('تم إيقاف المزامنة التلقائية', 'Auto-sync stopped'), 'warn'); await loadAll(); } catch (err) { toast(err.message, 'error'); } });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Portal 05 — Administration + RBAC Drawer
+  // ---------------------------------------------------------------------------
+  const ROLE_CAPS = {
+    user: ['chat', 'documents', 'courses_read'],
+    trainer: ['chat', 'documents', 'courses_read', 'datasets', 'knowledge', 'training', 'courses_write'],
+    developer: ['chat', 'documents', 'courses_read', 'datasets', 'knowledge', 'training', 'courses_write', 'operations', 'api_keys', 'system_events'],
+    admin: ['chat', 'documents', 'courses_read', 'datasets', 'knowledge', 'training', 'courses_write', 'operations', 'api_keys', 'system_events', 'users_manage', 'settings_manage', 'model_config'],
+  };
+  const CAP_LABELS = [
+    ['chat', 'المحادثة الذكية', 'AI Chat'], ['documents', 'تحليل المستندات', 'Documents'], ['courses_read', 'عرض المقررات', 'View Courses'],
+    ['datasets', 'مجموعات البيانات', 'Datasets'], ['knowledge', 'قاعدة المعرفة', 'Knowledge'], ['training', 'التدريب', 'Training'],
+    ['courses_write', 'نشر المقررات', 'Publish Courses'], ['operations', 'وحدة التشغيل', 'Operations'], ['api_keys', 'مفاتيح API', 'API Keys'],
+    ['system_events', 'أحداث النظام', 'System Events'], ['users_manage', 'إدارة المستخدمين', 'Users'], ['settings_manage', 'إعدادات المنصة', 'Settings'], ['model_config', 'إعدادات النماذج', 'Model Config'],
+  ];
+
+  async function administration() {
+    await me();
+    let allUsers = [], allActivities = [], activeRbacUser = null;
+
+    const renderUsers = () => {
+      const q = ($('#userSearch')?.value || '').trim().toLowerCase(), rf = $('#userRoleFilter')?.value || 'all';
+      const filtered = allUsers.filter((u) => (!q || String(u.username || '').toLowerCase().includes(q)) && (rf === 'all' || u.role === rf));
+      render('users', filtered, (x) => (
+        `<tr><td><strong>${esc(x.username)}</strong></td><td><span class="role-badge role-${esc(x.role)}">${esc(x.role)}</span></td>`
+        + `<td class="actions-cell"><select data-role-select="${esc(x.id)}"><option value="user" ${x.role === 'user' ? 'selected' : ''}>${esc(t('مستخدم', 'User'))}</option><option value="trainer" ${x.role === 'trainer' ? 'selected' : ''}>${esc(t('مدرب', 'Trainer'))}</option><option value="developer" ${x.role === 'developer' ? 'selected' : ''}>${esc(t('مطور', 'Developer'))}</option><option value="admin" ${x.role === 'admin' ? 'selected' : ''}>${esc(t('مدير', 'Admin'))}</option></select> `
+        + `<button class="btn-secondary btn-sm" type="button" data-save-role="${esc(x.id)}">${esc(t('حفظ', 'Save'))}</button> `
+        + `<button class="btn-secondary btn-sm" type="button" data-open-rbac="${esc(x.id)}">${esc(t('الصلاحيات', 'Permissions'))}</button> `
+        + `<button class="btn-secondary btn-sm" type="button" data-delete-user="${esc(x.id)}">${esc(t('حذف', 'Delete'))}</button></td></tr>`
+      ));
+      text('userCount', String(allUsers.length)); text('adminUsersCount', String(allUsers.length));
+    };
+    const loadUsers = async () => {
+      try { allUsers = await api('/api/users'); renderUsers(); text('usersError', ''); } catch (err) { text('usersError', err.message); render('users', []); }
+    };
+    const renderRbacMatrix = (role) => {
+      const caps = new Set(ROLE_CAPS[role] || ROLE_CAPS.user);
+      const body = $('#rbacMatrixBody'); if (!body) return;
+      body.innerHTML = CAP_LABELS.map(([k, ar, en]) => (
+        `<tr><td>${esc(t(ar, en))}</td><td><input type="checkbox" ${caps.has(k) ? 'checked' : ''} disabled></td><td>${caps.has(k) ? esc(t('مسموح', 'Allowed')) : esc(t('مقيد', 'Restricted'))}</td></tr>`
+      )).join('');
+    };
+    const openRbacDrawer = (u) => {
+      activeRbacUser = u;
+      text('rbacUsername', u.username); text('rbacUserSubtitle', `${t('الدور الحالي:', 'Current role:')} ${u.role}`); text('rbacUserMeta', `${t('المعرف:', 'ID:')} #${u.id}`);
+      if ($('#rbacRoleSelect')) $('#rbacRoleSelect').value = u.role;
+      renderRbacMatrix(u.role);
+      const logs = allActivities.filter((a) => String(a.details || '').includes(u.username) || a.action === 'user_role_updated').slice(0, 6);
+      render('rbacDiffLog', logs, (l) => `<div class="list-row"><div><b>${esc(l.action)}</b><div class="muted">${esc(l.details || '')}</div></div><small>${esc(formatDate(l.created_at))}</small></div>`);
+      openDrawer($('#rbacDrawer'), $('#rbacBackdrop'));
+    };
+    const loadAdminData = async () => {
+      try { const d = await api('/api/dashboard'); text('adminDatasetCount', String(d.stats?.datasets ?? '—')); text('adminActivityCount', String((d.recent || []).length)); text('adminHealth', t('متصل', 'Healthy')); } catch { text('adminHealth', t('تعذر التحميل', 'Unavailable')); }
+      try { render('adminDatasets', await api('/api/datasets'), (x) => `<div class="list-row"><div><b>${esc(x.name)}</b><div class="muted">${esc(x.filename || x.description || t('بدون ملف', 'No file'))}</div></div><div><button class="btn-secondary btn-sm" data-ingest="${esc(x.id)}">${esc(t('فهرسة', 'Ingest'))}</button> <button class="btn-secondary btn-sm" data-train="${esc(x.id)}">${esc(t('تدريب RAG', 'Train RAG'))}</button></div></div>`); } catch { render('adminDatasets', []); }
+      try { render('adminKnowledge', await api('/api/knowledge'), (x) => `<div class="list-row"><div><b>${esc(x.title)}</b><div class="muted">${esc(x.source || '')}</div></div><button class="btn-secondary btn-sm" data-delete-knowledge="${esc(x.id)}">${esc(t('حذف', 'Delete'))}</button></div>`); } catch { render('adminKnowledge', []); }
+      try { allActivities = await api('/api/activities'); render('adminActivities', allActivities, (x) => `<div class="list-row"><div><b>${esc(x.action)}</b><div class="muted">${esc(x.portal || '')} · ${esc(x.details || '')}</div></div><small>${esc(x.created_at || '')}</small></div>`); } catch { allActivities = []; render('adminActivities', []); }
+      try { render('adminEvents', await api('/api/system/events'), (x) => `<div class="list-row"><div><b>${esc(x.event)}</b><div class="muted">${esc(x.level || '')} · ${esc(x.details || '')}</div></div><small>${esc(x.created_at || '')}</small></div>`); } catch { render('adminEvents', []); }
+      try {
+        const items = (await api('/api/settings')).items || [];
+        const el = $('#adminSettings'); if (el) el.innerHTML = items.length ? items.map((x) => `<div class="list-row"><label>${esc(x.key)}<input data-setting-key="${esc(x.key)}" value="${esc(typeof x.value === 'string' ? x.value : JSON.stringify(x.value))}"></label><button class="btn-secondary btn-sm" data-save-setting="${esc(x.key)}">${esc(t('حفظ', 'Save'))}</button></div>`).join('') : `<p class="muted">${esc(t('لا توجد إعدادات مخصصة محفوظة حتى الآن.', 'No custom settings saved yet.'))}</p>`;
+      } catch (err) { text('settingsError', err.message); }
+      try {
+        const d = await api('/api/models/config'), c = d.config || {};
+        if ($('#adminProvider')) $('#adminProvider').value = c.provider || 'echo';
+        if ($('#adminModel')) $('#adminModel').value = c.model || '';
+        if ($('#adminBaseUrl')) $('#adminBaseUrl').value = c.base_url || '';
+        text('adminModelRuntime', d.runtime?.status || d.runtime?.provider || t('تم جلب حالة المحرك', 'Loaded'));
+      } catch (err) { text('adminModelRuntime', err.message); }
+      try { text('adminTrainingStatus', JSON.stringify(await api('/api/training/status'), null, 2)); } catch (err) { text('adminTrainingStatus', err.message); }
+      try { render('adminCourses', (await api('/api/study/courses')).courses || [], (x) => `<div class="list-row"><div><b>${esc(x.title)}</b><div class="muted">${esc(x.subject || '')} · ${esc(x.uploader || '')}</div></div><span class="status status-ok">${esc(t('منشور', 'Published'))}</span></div>`); } catch { render('adminCourses', []); }
+    };
+
+    await loadUsers(); await loadAdminData();
+    const toggleNewUser = (show) => {
+      const f = $('#newUserForm'); if (!f) return;
+      const open = typeof show === 'boolean' ? show : f.hidden;
+      f.hidden = !open; $('#toggleNewUserBtn')?.setAttribute('aria-expanded', String(open));
+      if (open) { f.scrollIntoView({ behavior: 'smooth', block: 'center' }); $('#newUsername')?.focus(); }
+    };
+    $('#toggleNewUserBtn')?.addEventListener('click', () => toggleNewUser());
+    $('#heroAddUserBtn')?.addEventListener('click', () => toggleNewUser(true));
+    $('#cancelNewUserBtn')?.addEventListener('click', () => toggleNewUser(false));
+    $('#userSearch')?.addEventListener('input', renderUsers);
+    $('#userRoleFilter')?.addEventListener('change', renderUsers);
+    $('#rbacRoleSelect')?.addEventListener('change', (e) => renderRbacMatrix(e.target.value));
+    $('#rbacDrawerClose')?.addEventListener('click', () => closeDrawer($('#rbacDrawer'), $('#rbacBackdrop')));
+    $('#rbacCancelBtn')?.addEventListener('click', () => closeDrawer($('#rbacDrawer'), $('#rbacBackdrop')));
+    $('#rbacBackdrop')?.addEventListener('click', () => closeDrawer($('#rbacDrawer'), $('#rbacBackdrop')));
+    $('#rbacSaveBtn')?.addEventListener('click', async () => {
+      if (!activeRbacUser) return;
+      const newRole = $('#rbacRoleSelect')?.value || activeRbacUser.role;
+      if (newRole === activeRbacUser.role) { toast(t('لم يتغير الدور', 'Role unchanged'), 'info'); return; }
+      if (!await confirmAction(t('تحديث دور المستخدم', 'Update role'), t(`تغيير دور ${activeRbacUser.username} إلى ${newRole}؟`, `Change ${activeRbacUser.username}'s role to ${newRole}?`), t('تأكيد', 'Confirm'))) return;
+      try { await api(`/api/users/${encodeURIComponent(activeRbacUser.id)}/role`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: newRole }) }); closeDrawer($('#rbacDrawer'), $('#rbacBackdrop')); toast(t('تم تحديث الدور', 'Role updated'), 'success'); await loadUsers(); await loadAdminData(); }
+      catch (err) { toast(err.message, 'error'); }
+    });
+
+    $('#newUserForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try { await api('/api/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: $('#newUsername').value.trim(), password: $('#newPassword').value, role: $('#newRole').value }) }); toast(t('تم إنشاء الحساب', 'Account created'), 'success'); e.target.reset(); toggleNewUser(false); await loadUsers(); } catch (err) { toast(err.message, 'error'); }
+    });
+    $('#users')?.addEventListener('click', async (e) => {
+      const rbac = e.target.closest('[data-open-rbac]'); if (rbac) { const u = allUsers.find((x) => String(x.id) === String(rbac.dataset.openRbac)); if (u) openRbacDrawer(u); return; }
+      const save = e.target.closest('[data-save-role]');
+      if (save) { const id = save.dataset.saveRole, role = $(`[data-role-select="${id}"]`)?.value; try { await api(`/api/users/${encodeURIComponent(id)}/role`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role }) }); toast(t('تم تحديث الدور', 'Role updated'), 'success'); await loadUsers(); } catch (err) { toast(err.message, 'error'); } return; }
+      const del = e.target.closest('[data-delete-user]');
+      if (del && await confirmAction(t('حذف الحساب', 'Delete account'), t('حذف هذا الحساب نهائياً؟', 'Permanently delete this user?'), t('حذف', 'Delete'))) {
+        try { await api(`/api/users/${encodeURIComponent(del.dataset.deleteUser)}`, { method: 'DELETE' }); toast(t('تم حذف الحساب', 'Deleted'), 'success'); await loadUsers(); } catch (err) { toast(err.message, 'error'); }
+      }
+    });
+    $('#newSettingForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault(); const key = $('#newSettingKey').value.trim(), raw = $('#newSettingValue').value; let value; try { value = JSON.parse(raw); } catch { value = raw; }
+      try { await api(`/api/settings/${encodeURIComponent(key)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value }) }); toast(t('تم حفظ الإعداد', 'Setting saved'), 'success'); e.target.reset(); await loadAdminData(); } catch (err) { toast(err.message, 'error'); }
+    });
+    $('#adminSettings')?.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-save-setting]'); if (!b) return; const k = b.dataset.saveSetting; let v = $(`[data-setting-key="${k}"]`)?.value; try { v = JSON.parse(v); } catch {}
+      try { await api(`/api/settings/${encodeURIComponent(k)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: v }) }); toast(t('تم تحديث الإعداد', 'Updated'), 'success'); } catch (err) { toast(err.message, 'error'); }
+    });
+    $('#newKnowledgeForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault(); try { await api('/api/knowledge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: $('#knowledgeTitle').value, content: $('#knowledgeContent').value, source: $('#knowledgeSource').value || 'admin_manual' }) }); toast(t('تمت إضافة المعرفة وفهرستها', 'Knowledge added'), 'success'); e.target.reset(); await loadAdminData(); } catch (err) { toast(err.message, 'error'); }
+    });
+    $('#newCourseForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault(); try { await api('/api/study/courses', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subject: $('#courseSubject').value.trim(), title: $('#courseTitle').value.trim(), content: $('#courseContent').value.trim() }) }); toast(t('تم نشر المادة', 'Course published'), 'success'); e.target.reset(); await loadAdminData(); } catch (err) { toast(err.message, 'error'); }
+    });
+    $('#adminKnowledge')?.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-delete-knowledge]');
+      if (b && await confirmAction(t('حذف المعرفة', 'Delete knowledge'), t('حذف عنصر المعرفة وإزالة مقاطعه من الفهرس؟', 'Delete item and chunks?'), t('حذف', 'Delete'))) {
+        try { await api(`/api/knowledge/${encodeURIComponent(b.dataset.deleteKnowledge)}`, { method: 'DELETE' }); toast(t('تم الحذف', 'Deleted'), 'success'); await loadAdminData(); } catch (err) { toast(err.message, 'error'); }
+      }
+    });
+    $('#adminModelForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault(); try { const d = await api('/api/models/config', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: $('#adminProvider').value, model: $('#adminModel').value.trim(), base_url: $('#adminBaseUrl').value.trim() }) }); text('adminModelRuntime', d.runtime?.status || d.message || t('تم التطبيق', 'Applied')); toast(t('تم تطبيق إعداد المزود', 'Provider updated'), 'success'); } catch (err) { toast(err.message, 'error'); }
+    });
+    $('#testModelBtn')?.addEventListener('click', async () => {
+      const btn = $('#testModelBtn'); if (btn) btn.disabled = true;
+      try {
+        const body = $('#adminProvider') ? JSON.stringify({ provider: $('#adminProvider').value, model: ($('#adminModel')?.value || '').trim(), base_url: ($('#adminBaseUrl')?.value || '').trim() }) : undefined;
+        const d = await api('/api/models/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+        const msg = d.ok ? `${t('متصل بنجاح', 'Connected')} · ${d.provider || ''} · ${d.latency_ms ?? 0}ms` : `${t('فشل الاختبار:', 'Failed:')} ${d.error || ''}`;
+        text('adminModelRuntime', msg); toast(msg, d.ok ? 'success' : 'error');
+      } catch (err) { text('adminModelRuntime', err.message); toast(err.message, 'error'); } finally { if (btn) btn.disabled = false; }
+    });
+    $('#refreshAdmin')?.addEventListener('click', async () => { await Promise.all([loadUsers(), loadAdminData()]); toast(t('تم التحديث', 'Refreshed'), 'info'); });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Portal 06 — Developer & Operations Console
+  // ---------------------------------------------------------------------------
+  function renderGraphSvg(data) {
+    const svg = $('#graphSvg'); if (!svg) return;
+    const rawN = Array.isArray(data?.nodes) ? data.nodes : [], rawE = Array.isArray(data?.edges) ? data.edges : [];
+    const sample = rawN.length === 0;
+    const cleanLabel = (v, fb) => { const s = String(v ?? fb).replace(/[_]+/g, ' ').trim(); return s.length > 16 ? s.slice(0, 15) + '…' : s; };
+    const nodes = sample ? [{ id: 'core', label: 'Yemen AI' }, { id: 'docs', label: t('المستندات', 'Documents') }, { id: 'rag', label: 'RAG' }, { id: 'courses', label: t('المقررات', 'Courses') }, { id: 'kb', label: t('المعرفة', 'Knowledge') }]
+      : rawN.slice(0, 7).map((n, i) => ({ id: String(n.id ?? n.node_id ?? n.name ?? i), label: cleanLabel(n.label ?? n.name ?? n.id, `N${i + 1}`) }));
+    const ids = new Set(nodes.map((n) => n.id));
+    const edges = sample ? [['core', 'docs'], ['core', 'rag'], ['core', 'courses'], ['core', 'kb'], ['docs', 'rag'], ['courses', 'kb']].map(([source, target]) => ({ source, target }))
+      : rawE.map((e) => ({ source: String(e.source ?? e.from ?? ''), target: String(e.target ?? e.to ?? '') })).filter((e) => ids.has(e.source) && ids.has(e.target));
+    const w = 520, h = 250, cx = w / 2, cy = h / 2, rx = 155, ry = 76, pos = new Map();
+    nodes.forEach((n, i) => {
+      if (i === 0 && nodes.length > 2) { pos.set(n.id, { x: cx, y: cy }); return; }
+      const ringCount = Math.max(1, nodes.length - (nodes.length > 2 ? 1 : 0));
+      const ang = ((i - (nodes.length > 2 ? 1 : 0)) / ringCount) * Math.PI * 2 - Math.PI / 2;
+      pos.set(n.id, { x: cx + Math.cos(ang) * rx, y: cy + Math.sin(ang) * ry });
+    });
+    const drawnEdges = edges.length ? edges : nodes.slice(1).map((n) => ({ source: nodes[0].id, target: n.id }));
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    svg.innerHTML = drawnEdges.map((e) => { const a = pos.get(e.source), b = pos.get(e.target); return a && b ? `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="var(--border-strong,#CBD5E1)" stroke-width="1.5"/>` : ''; }).join('')
+      + nodes.map((n, i) => { const p = pos.get(n.id), col = i === 0 ? 'var(--accent-primary,#1E3A8A)' : 'var(--accent-amber,#E5850A)'; const labelY = i === 0 ? p.y + 34 : (p.y < cy ? p.y - 18 : p.y + 26); return `<g class="graph-node" data-node-idx="${i}" tabindex="0" style="cursor:pointer"><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${i === 0 ? 18 : 11}" fill="${col}" fill-opacity="0.14" stroke="${col}" stroke-width="2"/><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${i === 0 ? 5 : 3.5}" fill="${col}"/><text x="${p.x.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle" font-size="11" font-weight="${i === 0 ? 600 : 500}" fill="var(--text-primary,#0F2958)">${esc(n.label)}</text><title>${esc(n.label)}</title></g>`; }).join('')
+      + (sample ? `<text x="${w / 2}" y="20" text-anchor="middle" font-size="11" fill="var(--accent-amber,#E5850A)">${esc(t('بيانات عيّنة توضيحية', 'Illustrative sample data'))}</text>` : '');
+    svg.onclick = (e) => {
+      const g = e.target.closest('[data-node-idx]');
+      if (g) { const n = nodes[Number(g.dataset.nodeIdx)]; if (n) text('graphNodeCaption', `${n.label} (${n.id})${sample ? ` · ${t('بيانات عيّنة توضيحية', 'Sample')}` : ''}`); }
+    };
+  }
+
+  async function operations() {
+    await me();
+    let allEvents = [], activeLevel = 'all';
+    try {
+      const h = await api('/api/health'), ok = h.status === 'ok' || h.status === 'healthy';
+      text('apiHealth', h.status || '—'); text('version', h.version || '—');
+      const b = $('#apiStatusBadge'); if (b) { b.textContent = ok ? t('متصل', 'Online') : (h.status || '—'); b.classList.toggle('status-ok', ok); b.classList.toggle('status-error', !ok); }
+    } catch { text('apiHealth', t('غير متاح', 'Unavailable')); const b = $('#apiStatusBadge'); if (b) { b.textContent = t('غير متصل', 'Offline'); b.classList.add('status-error'); } }
+    try {
+      const rt = await api('/api/admin/runtime');
+      text('runtimeEnv', rt.cpu_percent != null || rt.memory_mb != null ? [rt.cpu_percent != null ? `${rt.cpu_percent}% CPU` : '', rt.memory_mb != null ? `${rt.memory_mb} MB` : ''].filter(Boolean).join(' · ') : `${rt.environment || '—'} · Py ${rt.python_version || '—'}`);
+      text('runtimeBuild', `${rt.build_id || '—'}${rt.process_id ? ` · PID ${rt.process_id}` : ''}`);
+      if (rt.version) text('version', rt.version);
+    } catch { text('runtimeEnv', t('غير متاح', 'Unavailable')); }
+    try {
+      const c = (await api('/api/models/config')).config || {};
+      text('cfgProvider', c.provider || '—'); text('cfgModel', c.model || '—'); text('cfgEndpoint', c.base_url || `${location.origin}/api`);
+      text('modelConfig', JSON.stringify({ provider: c.provider || '—', model: c.model || '—', base_url: c.base_url || '—' }, null, 2));
+    } catch { text('modelConfig', t('غير متاح', 'Unavailable')); }
+    $('#copyEndpointBtn')?.addEventListener('click', () => copyText($('#cfgEndpoint')?.textContent || `${location.origin}/api`, t('تم نسخ عنوان Endpoint', 'Endpoint copied')));
+    $('#testDevModelBtn')?.addEventListener('click', async () => {
+      const btn = $('#testDevModelBtn'); if (btn) btn.disabled = true;
+      try { const d = await api('/api/models/test', { method: 'POST' }); const m = d.ok ? `${t('نجح الاختبار', 'OK')} · ${d.provider || ''} · ${d.latency_ms ?? 0}ms` : `${t('فشل:', 'Failed:')} ${d.error || ''}`; text('devModelTestResult', m); toast(m, d.ok ? 'success' : 'error'); }
+      catch (err) { text('devModelTestResult', err.message); toast(err.message, 'error'); } finally { if (btn) btn.disabled = false; }
+    });
+    const loadGraph = async () => {
+      try {
+        const g = await api('/api/graph/overview');
+        const nc = g?.stats?.nodes ?? (Array.isArray(g?.nodes) ? g.nodes.length : 0), ec = g?.stats?.edges ?? (Array.isArray(g?.edges) ? g.edges.length : 0);
+        text('graphStats', nc || ec ? `${t('العقد:', 'Nodes:')} ${nc} · ${t('الروابط:', 'Edges:')} ${ec}` : t('لا توجد عقد مفهرسة (بيانات عيّنة توضيحية).', 'No indexed nodes (sample graph).'));
+        renderGraphSvg(g);
+      } catch { text('graphStats', t('غير متاح', 'Unavailable')); renderGraphSvg({}); }
+    };
+    await loadGraph();
+    $('#refreshGraphBtn')?.addEventListener('click', loadGraph);
+
+    const getEvents = () => {
+      const q = ($('#logSearch')?.value || '').trim().toLowerCase();
+      return allEvents.filter((ev) => {
+        const lvl = String(ev.level || 'info').toLowerCase();
+        if (activeLevel === 'warn' && !lvl.includes('warn')) return false;
+        if (activeLevel === 'error' && !lvl.includes('err')) return false;
+        return !q || `${ev.event || ''} ${ev.action || ''} ${ev.level || ''} ${ev.details || ''}`.toLowerCase().includes(q);
+      });
+    };
+    const renderEvents = () => render('systemEvents', getEvents(), (x) => {
+      const lvl = String(x.level || 'info').toUpperCase();
+      const cls = lvl.includes('ERR') ? 'log-error' : (lvl.includes('WARN') ? 'log-warn' : 'log-info');
+      return `<div class="list-row log-line ${cls}" style="font-family:var(--font-mono,ui-monospace,monospace);direction:ltr;text-align:left"><span><strong class="log-level">[${esc(lvl)}]</strong> ${esc(x.created_at ? `${x.created_at} ` : '')}${esc(x.event || x.action || JSON.stringify(x))}${x.details ? ` — ${esc(x.details)}` : ''}</span></div>`;
+    }, t('لا توجد أحداث مطابقة.', 'No matching events.'));
+    try { const evRes = await api('/api/system/events'); allEvents = Array.isArray(evRes) ? evRes : []; } catch { allEvents = []; }
+    renderEvents();
+    $$('[data-log-level]').forEach((p) => p.addEventListener('click', () => {
+      activeLevel = (p.dataset.logLevel || 'all').toLowerCase();
+      if (activeLevel === 'warning') activeLevel = 'warn';
+      $$('[data-log-level]').forEach((b) => b.classList.toggle('active', b === p));
+      renderEvents();
+    }));
+    $('#logSearch')?.addEventListener('input', renderEvents);
+    $('#copyLogsJsonBtn')?.addEventListener('click', () => copyText(JSON.stringify(getEvents(), null, 2), t('تم نسخ السجلات بصيغة JSON', 'Logs copied')));
+
+    const loadDevKeys = async () => {
+      try {
+        const d = await api('/api/v1/developer/keys'), items = Array.isArray(d) ? d : (d.keys || d.items || []);
+        render('devKeysList', items, (k) => {
+          const kid = k.id ?? k.key_id ?? k.name, st = k.active === false ? t('معطل', 'Revoked') : t('نشط', 'Active');
+          return `<div class="list-row"><div><b>${esc(k.name || 'API Key')}</b><div class="muted">${esc(k.prefix || k.key_prefix || `ID #${kid}`)} · ${esc(k.created_at || '')}</div></div><div style="display:flex;gap:8px;align-items:center"><span class="status ${k.active === false ? 'status-error' : 'status-ok'}">${esc(st)}</span><button class="btn-secondary btn-sm" type="button" data-delete-dev-key="${esc(kid)}">${esc(t('حذف', 'Delete'))}</button></div></div>`;
+        });
+      } catch { render('devKeysList', []); }
+    };
+    await loadDevKeys();
+    $('#devKeyForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault(); const name = ($('#devKeyName')?.value || '').trim(); if (!name) return;
+      const btn = e.target.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
+      try {
+        const d = await api('/api/v1/developer/keys', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+        const raw = d.key || d.api_key || d.token || d.secret, box = $('#devKeyCreated');
+        if (box && raw) {
+          box.hidden = false;
+          box.innerHTML = `<div><strong>${esc(t('تم إنشاء المفتاح (احفظه الآن):', 'Key created (save it now):'))}</strong><div class="dev-key-code">${esc(raw)}</div></div><button class="btn-secondary" type="button" id="copyDevKeyBtn">${esc(t('نسخ', 'Copy'))}</button>`;
+          $('#copyDevKeyBtn')?.addEventListener('click', () => copyText(raw, t('تم نسخ المفتاح', 'Key copied')));
+        }
+        toast(d.message || t('تم إنشاء مفتاح API', 'Key created'), 'success'); e.target.reset(); await loadDevKeys();
+      } catch (err) { toast(err.message, 'error'); } finally { if (btn) btn.disabled = false; }
+    });
+    $('#devKeysList')?.addEventListener('click', async (e) => {
+      const del = e.target.closest('[data-delete-dev-key]'); if (!del) return;
+      if (!await confirmAction(t('حذف مفتاح API', 'Revoke API key'), t('حذف مفتاح API هذا نهائياً؟', 'Revoke permanently?'), t('حذف', 'Revoke'))) return;
+      try { await api(`/api/v1/developer/keys/${encodeURIComponent(del.dataset.deleteDevKey)}`, { method: 'DELETE' }); toast(t('تم حذف المفتاح', 'Revoked'), 'success'); await loadDevKeys(); } catch (err) { toast(err.message, 'error'); }
+    });
+    $('#rebuildIndex')?.addEventListener('click', async () => {
+      if (!await confirmAction(t('إعادة بناء فهرس المعرفة', 'Rebuild index'), t('تأكيد إعادة بناء فهرس المعرفة؟ قد تستغرق العملية بعض الوقت.', 'Rebuild the knowledge index?'), t('إعادة البناء', 'Rebuild'))) return;
+      const b = $('#rebuildIndex'); if (b) b.disabled = true;
+      try { const d = await api('/api/intelligence/rebuild-index', { method: 'POST' }); toast(d.message || t('تم إرسال طلب إعادة البناء', 'Rebuild started'), 'success'); } catch (err) { toast(err.message, 'error'); } finally { if (b) b.disabled = false; }
+    });
+  }
+
+  // Global Dataset Ingest / Train delegation
+  document.addEventListener('click', async (e) => {
+    const ingest = e.target.closest('[data-ingest]'), train = e.target.closest('[data-train]');
+    if (ingest) { ingest.disabled = true; try { await api(`/api/datasets/${encodeURIComponent(ingest.dataset.ingest)}/ingest`, { method: 'POST' }); toast(t('بدأت الفهرسة', 'Ingestion started'), 'success'); } catch (err) { toast(err.message, 'error'); } finally { ingest.disabled = false; } }
+    if (train) { train.disabled = true; try { const d = await api('/api/training/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dataset_id: Number(train.dataset.train) }) }); toast(d.message || t('بدأ التدريب', 'Training started'), 'success'); } catch (err) { toast(err.message, 'error'); } finally { train.disabled = false; } }
+  });
+
+  // Boot
+  initCmdk();
+  initNotifications();
+  initExportChat();
+  initAuth();
+  const page = document.body.dataset.page;
+  if (page === 'student') student();
+  if (page === 'assistant') initAssistant();
+  if (page === 'knowledge') knowledge();
+  if (page === 'administration') administration();
+  if (page === 'operations') operations();
 })();

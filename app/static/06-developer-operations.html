@@ -1,1 +1,275 @@
-<!doctype html><html lang="ar" dir="rtl" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Yemen AI | المطورون والعمليات</title><link rel="stylesheet" href="/static/css/tokens.css"><link rel="stylesheet" href="/static/css/shell.css"><link rel="stylesheet" href="/static/css/components.css"></head><body data-page="operations"><div class="app-shell"><aside class="sidebar" aria-label="التنقل الرئيسي"><div class="brand"><span class="brand-mark">ي</span><div><strong>Yemen AI</strong><small>المطورون والعمليات</small></div></div><nav class="side-nav"><a class="active" href="#health"><span class="nav-icon">⌂</span>صحة النظام</a><a class="" href="#health"><span class="nav-icon">#</span>بيئة التشغيل</a><a class="" href="#models"><span class="nav-icon">#</span>إعدادات النماذج</a><a class="" href="#graph"><span class="nav-icon">#</span>عمليات الفهرسة</a><a class="" href="#graph"><span class="nav-icon">#</span>الرسم المعرفي</a><a class="" href="#events"><span class="nav-icon">#</span>السجلات والأحداث</a><a class="" href="#keys"><span class="nav-icon">⌘</span>مفاتيح API</a><a class="" href="/docs" target="_blank" rel="noopener"><span class="nav-icon">↗</span>توثيق API</a></nav><div class="side-bottom"><div class="profile-mini"><span class="avatar">YA</span><div><b data-profile>جلسة المستخدم</b><small data-role>—</small></div></div><button class="logout" id="logoutBtn">تسجيل الخروج</button></div></aside><main class="app-main"><header class="topbar"><button class="mobile-menu" id="menuToggle" aria-label="فتح القائمة">☰</button><div class="top-title"><strong>المطورون والعمليات</strong><small>Yemen AI / المطورون والعمليات</small></div><div class="top-search"><input type="search" placeholder="بحث..." aria-label="بحث"></div><div class="top-actions"><button class="icon-button notif-bell" id="notifBell" type="button" aria-label="الإشعارات" aria-expanded="false" aria-controls="notifDrawer">🔔<span class="notif-badge" id="notifBadge" aria-live="polite" hidden>0</span></button><button class="icon-button" id="langToggle">AR / EN</button><button class="icon-button" id="themeToggle">◐</button></div></header><nav class="tabs"><a href="#health">صحة النظام</a><a href="#models">النماذج</a><a href="#graph">الرسم المعرفي</a><a href="#events">الأحداث</a><a href="#keys">مفاتيح API</a></nav><main class="content"><header class="page-heading"><div><span class="eyebrow">YEMEN AI PLATFORM</span><h1>المطورون والعمليات</h1><p class="muted">مراقبة الصحة وإعدادات النموذج والرسم المعرفي ومفاتيح المطورين عبر الخدمات الحالية.</p></div></header><section id="health" class="kpi-grid"><div class="kpi"><small>API Health</small><strong id="apiHealth">—</strong></div><div class="kpi"><small>إصدار المنصة</small><strong id="version">—</strong></div><div class="kpi"><small>بيئة التشغيل / Python</small><strong id="runtimeEnv">—</strong></div><div class="kpi"><small>معرف البناء / PID</small><strong id="runtimeBuild">—</strong></div></section><section class="grid-2"><article id="models" class="card"><h2>النموذج النشط</h2><pre id="modelConfig" class="notice" style="white-space:pre-wrap;direction:ltr">جارٍ التحميل...</pre><p class="muted">لا يتم عرض مفاتيح API أو أسرار البيئة في الواجهة.</p></article><article id="graph" class="card"><h2>حالة فهرس المعرفة</h2><p class="muted">خدمة إعادة بناء الفهرس متاحة للمخولين فقط عبر API.</p><div class="notice" id="graphStats">جارٍ تحميل الرسم المعرفي...</div><button class="btn-primary" id="rebuildIndex" style="margin-top:12px">إعادة بناء فهرس المعرفة</button></article></section><section id="events" class="card"><h2>الأحداث التشخيصية</h2><div id="systemEvents" class="list"></div></section><section id="keys" class="card"><div class="card-head"><h2>مفاتيح API للمطورين</h2></div><form id="devKeyForm" class="grid-2"><div class="field"><label for="devKeyName">اسم المفتاح</label><input id="devKeyName" required minlength="2" maxlength="64" placeholder="مثال: production-cli"></div><div class="field" style="align-self:end"><button class="btn-primary" type="submit">إنشاء مفتاح جديد</button></div></form><div id="devKeyCreated" class="dev-key-created" hidden></div><div id="devKeysList" class="list"></div></section><section class="card"><h2>توثيق API</h2><a href="/docs" target="_blank" rel="noopener" class="btn-secondary">فتح توثيق FastAPI</a></section></main></main></div><nav class="bottom-nav"><a href="/student"><b>⌂</b>الرئيسية</a><a href="/assistant"><b>✦</b>المساعد</a><a href="/assistant"><b>▤</b>مستنداتي</a><a href="/student"><b>✓</b>الاختبارات</a><a href="/knowledge"><b>☰</b>المزيد</a></nav><aside class="notif-drawer" id="notifDrawer" hidden aria-label="الإشعارات"><div class="notif-drawer-head"><strong>الإشعارات</strong><div class="notif-drawer-actions"><button class="btn-secondary notif-read-all" id="notifReadAllBtn" type="button">تحديد الكل كمقروء</button><button class="chat-icon-button" id="notifDrawerClose" type="button" aria-label="إغلاق الإشعارات">×</button></div></div><div class="notif-list" id="notifList"></div></aside><script src="/static/js/portal-v2.js" defer></script></body></html>
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>try{var t=localStorage.getItem('yai_theme')||'light';document.documentElement.dataset.theme=t;var l=localStorage.getItem('yai_lang')||'ar';document.documentElement.lang=l;document.documentElement.dir=l==='en'?'ltr':'rtl';}catch(e){}</script>
+<title>Yemen AI | بوابة المطورين والعمليات</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+<link rel="stylesheet" href="/static/css/tokens.css">
+<link rel="stylesheet" href="/static/css/shell.css">
+<link rel="stylesheet" href="/static/css/components.css">
+<style>
+  .brand-mark{background:transparent;padding:0;overflow:hidden;border:0;flex:0 0 40px}
+  .brand-mark svg{display:block;width:40px;height:40px}
+  .env-pill{display:inline-flex;align-items:center;margin-top:4px;padding:1px 8px;border-radius:var(--radius-pill);background:var(--accent-amber-soft);border:1px solid var(--status-warn-border);color:var(--status-warn-text);font:700 10px var(--font-en);letter-spacing:.03em;text-transform:lowercase}
+  .btn-sm{min-height:34px;padding:5px 11px;font-size:12px}
+  .mono-pre{font-family:var(--font-mono);font-size:11.5px;direction:ltr;text-align:left;white-space:pre-wrap;word-break:break-word;margin:0}
+  .log-pills{display:inline-flex;gap:4px;flex-wrap:wrap}
+  .log-pill{min-height:28px;padding:0 10px;border-radius:var(--radius-pill);border:1px solid var(--log-border);background:transparent;color:var(--log-text);font:600 11px var(--font-en)}
+  .log-pill.active{background:var(--accent-primary);border-color:var(--accent-primary);color:#fff}
+  .log-search{height:30px;min-width:170px;padding:0 10px;border:1px solid var(--log-border);border-radius:var(--radius-xs);background:var(--log-bg);color:var(--log-text);font-size:11.5px}
+  .log-viewer .list{gap:0}
+  .log-viewer .list-row{background:transparent;border:0;border-bottom:1px solid rgba(148,163,184,.08);border-radius:0;color:var(--log-text);padding:6px 12px}
+  .log-viewer .list-row.log-error .log-level{background:rgba(239,68,68,.24);color:#FCA5A5}
+  .log-viewer .list-row.log-warn .log-level{background:rgba(245,158,11,.24);color:#FCD34D}
+  .log-viewer .list-row.log-info .log-level{background:rgba(59,130,246,.22);color:#93C5FD}
+  .log-viewer .empty{background:transparent;border:0;color:var(--log-text);opacity:.75;direction:rtl;text-align:center}
+  .danger-zone.amber-danger{border-color:var(--status-warn-border);background:var(--accent-amber-soft)}
+  .danger-zone.amber-danger h2{color:var(--status-warn-text)}
+  .graph-node{cursor:pointer}
+  .graph-node text{fill:var(--text-primary)}
+</style>
+</head>
+<body data-page="operations">
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar" aria-label="التنقل الرئيسي">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40">
+          <rect width="40" height="40" rx="10" fill="#1E3A8A"/>
+          <path d="M9 13.5c3.5-1 7.2-.4 10.2 1.8V28c-3-1.9-6.6-2.4-10.2-1.5V13.5Z" fill="#FFFFFF"/>
+          <path d="M31 13.5c-3.5-1-7.2-.4-10.2 1.8V28c3-1.9 6.6-2.4 10.2-1.5V13.5Z" fill="#E5850A"/>
+          <path d="M19.8 15.2v13.2" stroke="#1E3A8A" stroke-width="1.2" stroke-linecap="round"/>
+          <circle cx="20" cy="10.2" r="2.2" fill="#E5850A"/>
+        </svg>
+      </span>
+      <div>
+        <strong>Yemen AI</strong>
+        <small>بوابة المطورين والعمليات</small>
+        <span class="env-pill">production</span>
+      </div>
+    </div>
+
+    <nav class="side-nav" aria-label="أقسام المطورين والعمليات">
+      <a class="active" href="#health"><span class="nav-icon">⌂</span>صحة النظام</a>
+      <a href="#models"><span class="nav-icon">✦</span>إعدادات النماذج</a>
+      <a href="#events"><span class="nav-icon">▤</span>السجلات والأحداث</a>
+      <a href="#graph"><span class="nav-icon">◈</span>الرسم المعرفي</a>
+      <a href="#keys"><span class="nav-icon">⌘</span>مفاتيح API</a>
+      <a href="#danger"><span class="nav-icon">⚠</span>منطقة الخطر</a>
+      <a href="/docs" target="_blank" rel="noopener"><span class="nav-icon">↗</span>توثيق API</a>
+    </nav>
+
+    <div class="side-bottom">
+      <div class="profile-mini">
+        <span class="avatar" aria-hidden="true">YA</span>
+        <div>
+          <b data-profile>جلسة المستخدم</b>
+          <small data-role>—</small>
+        </div>
+      </div>
+      <button class="logout" id="logoutBtn" type="button">تسجيل الخروج</button>
+    </div>
+  </aside>
+  <button class="mobile-drawer-backdrop" id="sidebarBackdrop" type="button" aria-label="إغلاق القائمة الجانبية"></button>
+
+  <div class="app-main">
+    <header class="topbar">
+      <button class="mobile-menu" id="menuToggle" type="button" aria-label="فتح القائمة" aria-expanded="false" aria-controls="sidebar">☰</button>
+      <div class="top-title">
+        <strong>صحة النظام والعمليات</strong>
+        <small>Yemen AI / Developer Operations</small>
+      </div>
+      <div class="top-actions">
+        <span class="status-pill info" id="apiStatusBadge" aria-live="polite">متصل • مستقر</span>
+        <button class="icon-button notif-bell" id="notifBell" type="button" aria-label="الإشعارات" aria-expanded="false" aria-controls="notifDrawer">
+          🔔<span class="notif-badge" id="notifBadge" aria-live="polite" hidden>0</span>
+        </button>
+        <button class="icon-button lang-toggle" id="langToggle" type="button">AR / EN</button>
+        <button class="icon-button" id="themeToggle" type="button" aria-label="تبديل المظهر">◐</button>
+      </div>
+    </header>
+
+    <nav class="tabs" aria-label="أقسام سريعة">
+      <a href="#health">صحة النظام</a>
+      <a href="#models">النماذج</a>
+      <a href="#graph">الرسم المعرفي</a>
+      <a href="#events">الأحداث</a>
+      <a href="#keys">مفاتيح API</a>
+      <a href="#danger">منطقة الخطر</a>
+    </nav>
+
+    <main class="content">
+      <header class="page-heading">
+        <div>
+          <span class="eyebrow">YEMEN AI • OPERATIONS CONSOLE</span>
+          <h1>المطورون والعمليات</h1>
+          <p class="muted">مراقبة صحة الخدمة وإعدادات النموذج النشط والرسم المعرفي والسجلات التشخيصية ومفاتيح API.</p>
+        </div>
+        <a href="/docs" target="_blank" rel="noopener" class="btn-secondary btn-sm">↗ فتح توثيق FastAPI</a>
+      </header>
+
+      <section id="health" class="kpi-grid" aria-label="مؤشرات صحة النظام">
+        <div class="kpi">
+          <small>API Health</small>
+          <strong id="apiHealth">—</strong>
+        </div>
+        <div class="kpi">
+          <small>إصدار المنصة</small>
+          <strong id="version">—</strong>
+        </div>
+        <div class="kpi">
+          <small>بيئة التشغيل / Python</small>
+          <strong id="runtimeEnv">—</strong>
+        </div>
+        <div class="kpi">
+          <small>معرف البناء / PID</small>
+          <strong id="runtimeBuild">—</strong>
+        </div>
+      </section>
+
+      <section class="grid-2">
+        <article id="models" class="card">
+          <div class="card-head">
+            <h2>إعدادات النموذج النشط</h2>
+            <button class="btn-primary btn-sm" id="testDevModelBtn" type="button">اختبار الاتصال</button>
+          </div>
+          <div class="model-config-card">
+            <div class="masked-key-row">
+              <span>API Endpoint</span>
+              <button class="btn-secondary btn-sm" id="copyEndpointBtn" type="button">نسخ Endpoint</button>
+            </div>
+            <div class="masked-key-row">
+              <span>Secret Key</span>
+              <code aria-label="المفتاح السري مخفي لأغراض الأمان">sk-••••••••••••</code>
+            </div>
+            <pre id="modelConfig" class="notice mono-pre">جارٍ التحميل...</pre>
+          </div>
+          <p class="muted" id="devModelTestResult" style="margin-top:10px">لا يتم عرض مفاتيح API أو أسرار البيئة في الواجهة.</p>
+        </article>
+
+        <article id="graph" class="card">
+          <div class="card-head">
+            <h2>مستكشف الرسم المعرفي</h2>
+          </div>
+          <div class="graph-inspector">
+            <svg id="graphSvg" class="graph-svg" viewBox="0 0 520 260" role="img" aria-label="مخطط الرسم المعرفي التفاعلي">
+              <text x="260" y="132" text-anchor="middle" font-size="12" fill="#64748B">جارٍ تحميل الرسم المعرفي...</text>
+            </svg>
+            <div class="notice" id="graphStats" style="padding:10px 12px">جارٍ تحميل الرسم المعرفي...</div>
+            <p class="muted" id="graphNodeCaption">اضغط على أي عقدة في الرسم لعرض تسميتها.</p>
+          </div>
+        </article>
+      </section>
+
+      <section id="events" class="card">
+        <div class="card-head">
+          <h2>عارض السجلات التشخيصية</h2>
+        </div>
+        <div class="log-viewer">
+          <div class="log-toolbar">
+            <div class="log-pills" role="group" aria-label="تصفية حسب مستوى السجل">
+              <button type="button" class="log-pill active" data-log-level="all">الكل</button>
+              <button type="button" class="log-pill" data-log-level="warn">WARN</button>
+              <button type="button" class="log-pill" data-log-level="error">ERROR</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <input type="search" class="log-search" id="logSearch" placeholder="بحث في السجلات..." aria-label="بحث في السجلات">
+              <button type="button" class="btn-secondary btn-sm" id="copyLogsJsonBtn">نسخ بصيغة JSON</button>
+            </div>
+          </div>
+          <div id="systemEvents" class="list log-body"></div>
+        </div>
+      </section>
+
+      <section id="keys" class="card">
+        <div class="card-head">
+          <h2>مفاتيح API للمطورين</h2>
+        </div>
+        <form id="devKeyForm" class="grid-2" style="margin-bottom:12px">
+          <div class="field" style="margin-bottom:0">
+            <label for="devKeyName">اسم المفتاح</label>
+            <input id="devKeyName" required minlength="2" maxlength="64" placeholder="مثال: production-cli">
+          </div>
+          <div class="field" style="align-self:end;margin-bottom:0">
+            <button class="btn-primary btn-sm" type="submit">إنشاء مفتاح جديد</button>
+          </div>
+        </form>
+        <div id="devKeyCreated" class="dev-key-created" hidden></div>
+        <div id="devKeysList" class="list"></div>
+      </section>
+
+      <section id="danger" class="danger-zone amber-danger" aria-labelledby="dangerHeading">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
+          <div style="max-width:680px">
+            <h2 id="dangerHeading">⚠ إعادة بناء الفهرس (Rebuild Vector Index)</h2>
+            <p class="muted">عملية تشغيلية حساسة تعيد فهرسة جميع مقاطع المعرفة وتحديث المتجهات. يتطلب تأكيداً قبل التنفيذ.</p>
+          </div>
+          <button class="btn-amber" id="rebuildIndex" type="button">إعادة بناء الفهرس</button>
+        </div>
+      </section>
+
+      <section class="card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div>
+          <h2 style="margin-bottom:4px">توثيق API</h2>
+          <p class="muted">افتح واجهة التوثيق التفاعلي FastAPI / OpenAPI لاستعراض المسارات واختبارها.</p>
+        </div>
+        <a href="/docs" target="_blank" rel="noopener" class="btn-secondary btn-sm">↗ فتح توثيق FastAPI</a>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- Notifications Drawer -->
+<aside class="notif-drawer" id="notifDrawer" hidden aria-label="الإشعارات">
+  <div class="notif-drawer-head">
+    <strong>الإشعارات</strong>
+    <div class="notif-drawer-actions">
+      <button class="btn-secondary notif-read-all" id="notifReadAllBtn" type="button">تحديد الكل كمقروء</button>
+      <button class="chat-icon-button" id="notifDrawerClose" type="button" aria-label="إغلاق الإشعارات">×</button>
+    </div>
+  </div>
+  <div class="notif-list" id="notifList"></div>
+</aside>
+
+<!-- Accessible Confirm Dialog -->
+<dialog class="confirm-dialog" id="confirmDialog" aria-labelledby="confirmTitle">
+  <h3 id="confirmTitle">تأكيد العملية</h3>
+  <p id="confirmMessage" class="muted"></p>
+  <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+    <button type="button" class="btn-secondary btn-sm" id="confirmCancelBtn">إلغاء</button>
+    <button type="button" class="btn-amber btn-sm" id="confirmOkBtn">تأكيد</button>
+  </div>
+</dialog>
+
+<!-- Mobile Bottom Navigation -->
+<nav class="bottom-nav" aria-label="التنقل السفلي">
+  <a href="#health" class="active"><b>⌂</b>الصحة</a>
+  <a href="#models"><b>✦</b>النماذج</a>
+  <a href="#graph"><b>◈</b>الرسم</a>
+  <a href="#events"><b>▤</b>السجلات</a>
+  <a href="#keys"><b>⌘</b>المفاتيح</a>
+</nav>
+
+<script src="/static/js/portal-v2.js" defer></script>
+<script>
+(() => {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  $('#graphSvg')?.addEventListener('click', e => {
+    const node = e.target.closest('.graph-node');
+    if (!node) return;
+    const label = node.querySelector('title')?.textContent || node.querySelector('text')?.textContent || 'عقدة';
+    const cap = $('#graphNodeCaption');
+    if (cap) cap.textContent = 'العقدة المحددة: ' + label;
+  });
+  $('#sidebarBackdrop')?.addEventListener('click', () => {
+    document.body.classList.remove('menu-open');
+    $('#menuToggle')?.setAttribute('aria-expanded', 'false');
+  });
+})();
+</script>
+</body>
+</html>

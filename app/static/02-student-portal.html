@@ -1,1 +1,208 @@
-<!doctype html><html lang="ar" dir="rtl" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Yemen AI | بوابة الطالب</title><link rel="stylesheet" href="/static/css/tokens.css"><link rel="stylesheet" href="/static/css/shell.css"><link rel="stylesheet" href="/static/css/components.css"></head><body data-page="student"><div class="app-shell"><aside class="sidebar" aria-label="التنقل الرئيسي"><div class="brand"><span class="brand-mark">ي</span><div><strong>Yemen AI</strong><small>بوابة الطالب</small></div></div><nav class="side-nav"><a class="active" href="/student"><span class="nav-icon">⌂</span>الرئيسية</a><a class="" href="/assistant"><span class="nav-icon">✦</span>المساعد الذكي</a><a class="" href="/assistant"><span class="nav-icon">◷</span>المحادثات</a><a class="" href="/assistant"><span class="nav-icon">▤</span>مستنداتي</a><a class="" href="/knowledge"><span class="nav-icon">▦</span>تحليل المستندات</a><a class="" href="/student"><span class="nav-icon">#</span>خطط الدراسة</a><a class="" href="/student"><span class="nav-icon">#</span>الاختبارات</a><a class="" href="/student"><span class="nav-icon">#</span>الدورات</a><a class="" href="/student"><span class="nav-icon">#</span>الإعدادات</a></nav><div class="side-bottom"><div class="profile-mini"><span class="avatar">YA</span><div><b data-profile>جلسة المستخدم</b><small data-role>—</small></div></div><button class="logout" id="logoutBtn">تسجيل الخروج</button></div></aside><main class="app-main"><header class="topbar"><button class="mobile-menu" id="menuToggle" aria-label="فتح القائمة">☰</button><div class="top-title"><strong>بوابة الطالب</strong><small>Yemen AI / بوابة الطالب</small></div><div class="top-search"><input type="search" placeholder="بحث..." aria-label="بحث"></div><div class="top-actions"><button class="icon-button notif-bell" id="notifBell" type="button" aria-label="الإشعارات" aria-expanded="false" aria-controls="notifDrawer">🔔<span class="notif-badge" id="notifBadge" aria-live="polite" hidden>0</span></button><button class="icon-button" id="langToggle">AR / EN</button><button class="icon-button" id="themeToggle">◐</button></div></header><nav class="tabs"><a href="/student">الرئيسية</a><a href="/assistant">المساعد الذكي</a><a href="/assistant">المحادثات</a><a href="/assistant">مستنداتي</a><a href="/knowledge">تحليل المستندات</a></nav><main class="content"><header class="page-heading"><div><span class="eyebrow">YEMEN AI PLATFORM</span><h1>بوابة الطالب</h1><p class="muted">مساحة تعلم ومحادثة ومستندات مرتبطة بخدمات المنصة الحالية.</p></div></header><section class="card welcome"><div><span class="eyebrow">STUDENT WORKSPACE</span><h2>مرحباً بك مجدداً</h2><p class="muted">ابدأ جلسة معرفية أو تابع مستنداتك.</p></div><a class="btn-primary" href="/assistant">بدء محادثة جديدة</a></section><section class="quick-grid"><a class="quick-action" href="/assistant"><b>✦ المساعد الذكي</b><span class="muted">ابدأ محادثة</span></a><a class="quick-action" href="/assistant"><b>▤ مستنداتي</b><span class="muted">إدارة مستندات المحادثة</span></a><a class="quick-action" href="/knowledge"><b>▦ تحليل المستندات</b><span class="muted">عرض مصادر المعرفة</span></a><a class="quick-action" href="/assistant"><b>＋ رفع مستند</b><span class="muted">إرفاق مستند</span></a></section><section class="grid-2"><article class="card"><h2>المستندات الأخيرة</h2><div id="studentDocs" class="list"></div></article><article class="card"><h2>النشاط الدراسي</h2><div class="notice">لا توجد حالياً واجهة API موثقة لساعات المذاكرة أو معدل الإنجاز؛ لن نعرض أرقاماً افتراضية.</div><div class="kpi-grid" style="margin-top:12px"><div class="kpi"><small>المحادثات</small><strong id="studentConversation">—</strong></div><div class="kpi"><small>المواد والدورات</small><strong>—</strong></div></div></article></section></main></main></div><nav class="bottom-nav"><a href="/student"><b>⌂</b>الرئيسية</a><a href="/assistant"><b>✦</b>المساعد</a><a href="/assistant"><b>▤</b>مستنداتي</a><a href="/student"><b>✓</b>الاختبارات</a><a href="/knowledge"><b>☰</b>المزيد</a></nav><aside class="notif-drawer" id="notifDrawer" hidden aria-label="الإشعارات"><div class="notif-drawer-head"><strong>الإشعارات</strong><div class="notif-drawer-actions"><button class="btn-secondary notif-read-all" id="notifReadAllBtn" type="button">تحديد الكل كمقروء</button><button class="chat-icon-button" id="notifDrawerClose" type="button" aria-label="إغلاق الإشعارات">×</button></div></div><div class="notif-list" id="notifList"></div></aside><script src="/static/js/portal-v2.js" defer></script></body></html>
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>try{var t=localStorage.getItem('yai_theme')||'light';document.documentElement.dataset.theme=t;var l=localStorage.getItem('yai_lang')||'ar';document.documentElement.lang=l;document.documentElement.dir=l==='en'?'ltr':'rtl';}catch(e){}</script>
+<meta name="theme-color" content="#1E3A8A">
+<title>Yemen AI | بوابة الطالب</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+<link rel="stylesheet" href="/static/css/tokens.css">
+<link rel="stylesheet" href="/static/css/shell.css">
+<link rel="stylesheet" href="/static/css/components.css">
+</head>
+<body data-page="student">
+<div class="student-layout">
+  <header class="student-topbar">
+    <div class="student-topbar-start">
+      <a href="/student" class="student-brand">
+        <svg class="brand-svg" viewBox="0 0 40 40" width="34" height="34" fill="none" aria-hidden="true">
+          <rect width="40" height="40" rx="10" fill="#1E3A8A"/>
+          <path d="M9 13.5C12.2 12.6 16.3 13 20 15.2V28.5C16.3 26.4 12.2 26 9 26.8V13.5Z" fill="#FFFFFF" fill-opacity="0.95"/>
+          <path d="M31 13.5C27.8 12.6 23.7 13 20 15.2V28.5C23.7 26.4 27.8 26 31 26.8V13.5Z" fill="#FFFFFF" fill-opacity="0.82"/>
+          <path d="M20 15.2V28.5" stroke="#1E3A8A" stroke-width="1.5" stroke-linecap="round"/>
+          <circle cx="20" cy="9.5" r="2.6" fill="#E5850A"/>
+          <path d="M13 18.2H17M13 21.8H17M23 18.2H27M23 21.8H27" stroke="#E5850A" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <div>
+          <strong>يمن AI</strong>
+          <small>بوابة الطالب</small>
+        </div>
+      </a>
+
+      <nav class="student-nav-links" aria-label="التنقل الرئيسي">
+        <a class="active" href="/student" aria-current="page">الرئيسية</a>
+        <a href="/assistant">المساعد</a>
+        <a href="#studentDocsSection">مستنداتي</a>
+        <a href="#studentCoursesSection">الدورات</a>
+      </nav>
+    </div>
+
+    <button type="button" class="cmdk-trigger" id="cmdkOpen" aria-haspopup="dialog" aria-controls="cmdkDialog">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"/>
+        <path d="m20 20-3.5-3.5"/>
+      </svg>
+      <span>ابحث عن مستند، محادثة، أو درس...</span>
+      <kbd>Ctrl+K</kbd>
+    </button>
+
+    <div class="student-topbar-actions">
+      <button class="icon-button notif-bell" id="notifBell" type="button" aria-label="الإشعارات" aria-expanded="false" aria-controls="notifDrawer">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>
+          <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+        </svg>
+        <span class="notif-badge" id="notifBadge" aria-live="polite" hidden>0</span>
+      </button>
+      <button class="icon-button" id="themeToggle" type="button" aria-label="تغيير المظهر">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+        </svg>
+      </button>
+      <button class="icon-button lang-toggle" id="langToggle" type="button" aria-label="تغيير اللغة والاتجاه">العربية / EN</button>
+
+      <div class="profile-chip">
+        <span class="avatar" aria-hidden="true">YA</span>
+        <div class="profile-chip-meta">
+          <b data-profile>طالب Yemen AI</b>
+          <small data-role>—</small>
+        </div>
+        <button class="profile-logout-btn" id="logoutBtn" type="button" aria-label="تسجيل الخروج">خروج</button>
+      </div>
+
+      <button class="mobile-menu" id="menuToggle" type="button" aria-label="فتح القائمة" aria-controls="mobileNavDrawer" aria-expanded="false">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="student-main">
+    <section class="student-hero" aria-label="الترحيب">
+      <div class="student-hero-copy">
+        <h1>أهلاً بك، <span data-profile>طالب Yemen AI</span></h1>
+        <p class="muted">اطرح سؤالاً، حلل مستنداً، أو تابع دراستك</p>
+      </div>
+      <time id="todayDate" class="student-today-date" datetime=""></time>
+    </section>
+
+    <section class="student-action-bar" aria-label="بدء إجراء سريع">
+      <form id="studentQuickForm" class="student-quick-form">
+        <label class="student-attach-btn" for="studentQuickUpload" title="إرفاق ملف" aria-label="إرفاق ملف">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+          </svg>
+          <input id="studentQuickUpload" type="file" accept=".pdf,.docx,.txt,.md" hidden>
+        </label>
+        <input id="studentQuickInput" type="text" placeholder="اسأل عن مستند أو ارفع ملفاً للبدء..." aria-label="اسأل عن مستند أو ارفع ملفاً للبدء">
+        <button type="submit" class="btn-primary">إرسال واستخراج</button>
+      </form>
+
+      <div class="prompt-pills" aria-label="اقتراحات سريعة">
+        <button type="button" data-quick-prompt="لخّص فصلاً من هذا المستند وحدد أبرز الأفكار الرئيسية.">لخّص فصلاً</button>
+        <button type="button" data-quick-prompt="قارن بين مستندين من حيث المحاور والنتائج والاختلافات.">قارن بين مستندين</button>
+        <button type="button" data-quick-prompt="أنشئ مراجعة اختبار تتضمن أسئلة اختيار من متعدد مع الإجابات.">مراجعة اختبار</button>
+      </div>
+    </section>
+
+    <section class="resume-section" aria-labelledby="resumeHeading">
+      <div class="section-head">
+        <h2 id="resumeHeading">تابع من حيث توقفت</h2>
+        <span class="resume-meta-pill">المحادثات: <strong id="studentConversation">—</strong></span>
+      </div>
+      <div id="studentResumeList" class="resume-grid"></div>
+    </section>
+
+    <section class="docs-section" id="studentDocsSection" aria-labelledby="docsHeading">
+      <div class="section-head">
+        <h2 id="docsHeading">مكتبة المستندات والتحليلات</h2>
+        <div class="docs-toolbar">
+          <div class="filter-tabs" role="tablist" aria-label="تصفية المكتبة">
+            <button type="button" role="tab" aria-selected="true" class="active" data-doc-filter="all">الكل</button>
+            <button type="button" role="tab" aria-selected="false" data-doc-filter="docs">المستندات</button>
+            <button type="button" role="tab" aria-selected="false" data-doc-filter="chats">المحادثات</button>
+          </div>
+          <label class="docs-search-wrap">
+            <span class="sr-only">بحث في المستندات</span>
+            <input id="studentDocSearch" type="search" placeholder="ابحث في المكتبة..." aria-label="ابحث في مكتبة المستندات">
+          </label>
+        </div>
+      </div>
+
+      <div id="studentDocs" class="doc-library-host">
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">العنوان</th>
+                <th scope="col">النوع</th>
+                <th scope="col">الحالة</th>
+                <th scope="col">آخر تحديث</th>
+                <th scope="col">إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="studentDocsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="courses-section" id="studentCoursesSection" aria-labelledby="coursesHeading">
+      <div class="section-head">
+        <h2 id="coursesHeading">الدورات الحالية</h2>
+      </div>
+      <div id="studentCourses" class="course-progress-grid"></div>
+    </section>
+  </main>
+</div>
+
+<nav class="bottom-nav" aria-label="التنقل السريع للجوال">
+  <a href="/student" class="active" aria-current="page"><b>⌂</b>الرئيسية</a>
+  <a href="/assistant"><b>✦</b>المساعد</a>
+  <a href="#studentDocsSection"><b>▤</b>مستنداتي</a>
+  <a href="#studentCoursesSection"><b>✓</b>الاختبارات</a>
+  <button type="button" id="mobileMoreBtn" aria-controls="mobileNavDrawer" aria-haspopup="dialog"><b>☰</b>المزيد</button>
+</nav>
+
+<dialog id="mobileNavDrawer" class="mobile-nav-drawer" aria-label="قائمة التنقل">
+  <form method="dialog" class="mobile-nav-head">
+    <strong>يمن AI • بوابة الطالب</strong>
+    <button type="submit" class="chat-icon-button" aria-label="إغلاق القائمة">×</button>
+  </form>
+  <nav class="mobile-nav-list" aria-label="روابط البوابة">
+    <a href="/student" class="active">الرئيسية</a>
+    <a href="/assistant">المساعد الذكي</a>
+    <a href="#studentDocsSection">مستنداتي</a>
+    <a href="#studentCoursesSection">الدورات الحالية</a>
+    <a href="/knowledge">تحليل المستندات والمعرفة</a>
+  </nav>
+</dialog>
+
+<dialog id="cmdkDialog" class="cmdk-dialog" aria-labelledby="cmdkTitle">
+  <div class="cmdk-shell">
+    <div class="cmdk-head">
+      <label id="cmdkTitle" class="sr-only" for="cmdkInput">بحث سريع في المنصة</label>
+      <input id="cmdkInput" type="search" placeholder="ابحث عن مستند، محادثة، أو دورة..." autocomplete="off">
+      <button type="button" class="chat-icon-button" data-close-cmdk aria-label="إغلاق البحث">×</button>
+    </div>
+    <div id="cmdkResults" class="cmdk-results" role="listbox" aria-label="نتائج البحث"></div>
+  </div>
+</dialog>
+
+<aside class="notif-drawer" id="notifDrawer" hidden aria-label="الإشعارات">
+  <div class="notif-drawer-head">
+    <strong>الإشعارات</strong>
+    <div class="notif-drawer-actions">
+      <button class="btn-secondary notif-read-all" id="notifReadAllBtn" type="button">تحديد الكل كمقروء</button>
+      <button class="chat-icon-button" id="notifDrawerClose" type="button" aria-label="إغلاق الإشعارات">×</button>
+    </div>
+  </div>
+  <div class="notif-list" id="notifList"></div>
+</aside>
+
+<script src="/static/js/portal-v2.js" defer></script>
+</body>
+</html>

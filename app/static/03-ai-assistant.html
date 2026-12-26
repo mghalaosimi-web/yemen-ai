@@ -1,58 +1,312 @@
 <!doctype html>
-<html lang="ar" dir="rtl" data-theme="dark">
+<html lang="ar" dir="rtl" data-theme="light">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0B1220">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>try{var t=localStorage.getItem('yai_theme')||'light';document.documentElement.dataset.theme=t;var l=localStorage.getItem('yai_lang')||'ar';document.documentElement.lang=l;document.documentElement.dir=l==='en'?'ltr':'rtl';}catch(e){}</script>
+<meta name="theme-color" content="#1E3A8A">
 <title>Yemen AI | المساعد الذكي</title>
-<link rel="stylesheet" href="/static/css/tokens.css"><link rel="stylesheet" href="/static/css/shell.css"><link rel="stylesheet" href="/static/css/components.css"><link rel="stylesheet" href="/static/css/voice-tools.css"><link rel="stylesheet" href="/static/css/python-tools.css">
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+<link rel="stylesheet" href="/static/css/tokens.css">
+<link rel="stylesheet" href="/static/css/shell.css">
+<link rel="stylesheet" href="/static/css/components.css">
+<link rel="stylesheet" href="/static/css/voice-tools.css">
+<link rel="stylesheet" href="/static/css/python-tools.css">
 </head>
 <body data-page="assistant" class="public-chat-page">
 <div class="chat-app">
   <button class="chat-sidebar-backdrop" id="sidebarBackdrop" type="button" aria-label="إغلاق القائمة"></button>
+
   <aside class="chat-sidebar" id="chatSidebar" aria-label="قائمة المحادثات">
-    <div class="chat-sidebar-brand"><a href="/" class="chat-brand"><span class="brand-mark">ي</span><strong>Yemen AI</strong></a><button class="chat-icon-button" id="sidebarClose" type="button" aria-label="إغلاق القائمة">×</button></div>
-    <button class="new-chat-button" id="newConversation" type="button"><span>＋</span> محادثة جديدة</button>
-    <label class="conversation-search"><span>⌕</span><input id="conversationSearch" type="search" placeholder="ابحث في المحادثات" aria-label="ابحث في المحادثات"></label>
-    <div class="conversation-section-title">الأخيرة</div>
-    <nav class="conversation-list" id="conversationList" aria-label="المحادثات السابقة"><p class="conversation-empty">جارٍ تحميل المحادثات...</p></nav>
+    <div class="chat-sidebar-brand">
+      <a href="/" class="chat-brand">
+        <svg class="brand-svg" viewBox="0 0 40 40" width="32" height="32" fill="none" aria-hidden="true">
+          <rect width="40" height="40" rx="10" fill="#1E3A8A"/>
+          <path d="M9 13.5C12.2 12.6 16.3 13 20 15.2V28.5C16.3 26.4 12.2 26 9 26.8V13.5Z" fill="#FFFFFF" fill-opacity="0.95"/>
+          <path d="M31 13.5C27.8 12.6 23.7 13 20 15.2V28.5C23.7 26.4 27.8 26 31 26.8V13.5Z" fill="#FFFFFF" fill-opacity="0.82"/>
+          <path d="M20 15.2V28.5" stroke="#1E3A8A" stroke-width="1.5" stroke-linecap="round"/>
+          <circle cx="20" cy="9.5" r="2.6" fill="#E5850A"/>
+          <path d="M13 18.2H17M13 21.8H17M23 18.2H27M23 21.8H27" stroke="#E5850A" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <div>
+          <strong>Yemen AI</strong>
+          <small>المساعد الذكي</small>
+        </div>
+      </a>
+      <button class="chat-icon-button" id="sidebarClose" type="button" aria-label="إغلاق القائمة">×</button>
+    </div>
+
+    <button class="new-chat-button" id="newConversation" type="button">
+      <span>＋ محادثة جديدة</span>
+      <kbd>⌘+N</kbd>
+    </button>
+
+    <nav class="sidebar-quick-links" aria-label="التنقل السريع">
+      <a href="/student">الرئيسية</a>
+      <a href="/assistant" class="active" aria-current="page">المساعد الذكي</a>
+      <a href="/student#studentDocsSection">مستنداتي</a>
+    </nav>
+
+    <label class="conversation-search">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"/>
+        <path d="m20 20-3.5-3.5"/>
+      </svg>
+      <input id="conversationSearch" type="search" placeholder="ابحث في المحادثات" aria-label="ابحث في المحادثات">
+    </label>
+
+    <div class="conversation-section-title">سجل المحادثات</div>
+    <nav class="conversation-list" id="conversationList" aria-label="المحادثات السابقة">
+      <p class="conversation-empty">جارٍ تحميل المحادثات...</p>
+    </nav>
+
     <div class="chat-sidebar-footer">
-      <div class="quota-mini"><div><span>الاستخدام المجاني</span><strong id="usageCount">0 / 8</strong></div><div class="quota-track"><span id="quotaFill"></span></div><small id="usageText">رسائل مجانية للزائر يومياً</small></div>
+      <div class="quota-mini">
+        <div>
+          <span>الاستخدام المجاني</span>
+          <strong id="usageCount">0 / 8</strong>
+        </div>
+        <div class="quota-track"><span id="quotaFill"></span></div>
+        <small id="usageText">رسائل مجانية للزائر يومياً</small>
+      </div>
       <button class="sidebar-action" id="openSettings" type="button"><span>⚙</span> إعدادات المحادثة</button>
-      <div class="sidebar-account"><span class="account-avatar">ي</span><div><strong id="accountLabel">زائر</strong><small>الخطة المجانية</small></div><button id="openAuth" type="button">دخول</button><button id="logoutBtn" type="button" hidden>خروج</button></div>
+      <div class="sidebar-account">
+        <span class="account-avatar" aria-hidden="true">ي</span>
+        <div>
+          <strong id="accountLabel">زائر</strong>
+          <small>الخطة المجانية</small>
+        </div>
+        <button id="openAuth" type="button">دخول</button>
+        <button id="logoutBtn" type="button" hidden>خروج</button>
+      </div>
     </div>
   </aside>
+
   <div class="chat-main-column">
     <header class="chat-topbar">
-      <div class="chat-topbar-start"><button class="chat-icon-button" id="menuToggle" type="button" aria-label="فتح قائمة المحادثات" aria-controls="chatSidebar" aria-expanded="false">☰</button><div class="chat-topbar-title"><strong>Yemen AI</strong><span>مساعدك الذكي</span></div></div>
-      <div class="chat-topbar-actions"><button class="chat-icon-button notif-bell" id="notifBell" type="button" aria-label="الإشعارات" aria-expanded="false" aria-controls="notifDrawer">🔔<span class="notif-badge" id="notifBadge" aria-live="polite" hidden>0</span></button><button class="chat-icon-button lang-toggle" id="langToggle" type="button" aria-label="تغيير اللغة والاتجاه">AR / EN</button><button class="chat-icon-button" id="themeToggle" type="button" aria-label="تغيير المظهر">◐</button></div>
-    </header>
-    <main class="chat-stage" id="chatScrollArea">
-      <section class="chat-welcome" id="chatWelcome">
-        <div class="welcome-mark">ي</div><h1>بماذا يمكنني مساعدتك؟</h1><p>اسأل، تعلّم، حلّل، واكتب. ابدأ محادثتك الآن.</p>
-        <div class="prompt-suggestions"><button type="button" data-prompt="اشرح لي مفهوم الذكاء الاصطناعي بطريقة مبسطة.">اشرح مفهوماً</button><button type="button" data-prompt="ساعدني في إعداد خطة تعلم عملية.">خطة تعلم</button><button type="button" data-prompt="راجع هذا الكود واشرح الأخطاء المحتملة.">مراجعة كود</button></div>
-      </section>
-      <div class="messages public-messages" id="messages" aria-live="polite" hidden></div>
-    </main>
-    <footer class="chat-composer-area">
-      <section class="chat-settings-panel" id="settingsPanel" hidden aria-label="إعدادات المحادثة">
-        <div class="settings-panel-heading"><strong>إعدادات المحادثة</strong><button id="settingsClose" type="button" aria-label="إغلاق الإعدادات">×</button></div>
-        <label class="setting-field">لغة الإجابة<select id="responseLanguage"><option value="auto">تلقائي حسب السؤال</option><option value="ar">العربية</option><option value="en">English</option></select></label>
-        <label class="setting-field">مستوى التفصيل<select id="responseDetail"><option value="balanced">متوازن</option><option value="brief">مختصر</option><option value="detailed">مفصل</option></select></label>
-        <label class="setting-field">أسلوب الإجابة<select id="responseStyle"><option value="clear">واضح ومباشر</option><option value="academic">أكاديمي</option><option value="technical">تقني</option></select></label>
-        <label class="setting-field">نطاق البحث والمصادر<select id="retrievalMode"><option value="automatic">تلقائي (محلي أولاً)</option><option value="internal_only">المصادر المحلية فقط</option><option value="selected_document_only">المستند المحدد فقط</option><option value="comprehensive">بحث شامل (مع المصادر الخارجية)</option></select></label>
-      </section>
-      <div class="composer-shell">
-        <div class="composer-tools"><button class="attachment-button" id="pythonToolsToggle" type="button" aria-expanded="false">أدوات التحليل</button><label class="attachment-button" title="إرفاق مستند">＋ إرفاق مستند<input id="fileUpload" type="file" accept=".pdf,.docx,.txt,.md" hidden></label><div class="export-tools"><select id="exportFormat" class="export-select" aria-label="صيغة التصدير"><option value="docx">DOCX</option><option value="xlsx">XLSX</option><option value="pptx">PPTX</option><option value="pdf">PDF</option><option value="qr">QR</option></select><button class="attachment-button" id="exportChatBtn" type="button">تصدير</button></div><small id="activeDoc" hidden></small></div><section class="python-tools-panel" id="pythonToolsPanel" hidden aria-label="أدوات Python"><div class="python-tools-heading"><strong>أدوات Python المتاحة</strong><span id="pythonToolsStatus">جارٍ فحص المكتبات...</span></div><div class="python-tool-grid"><section><h3>التعرف على النصوص في الصور</h3><input id="pythonOcrFile" type="file" accept="image/png,image/jpeg,image/webp,image/tiff"><button id="pythonRunOcr" type="button">استخراج النص OCR</button><pre id="pythonOcrResult" aria-live="polite"></pre></section><section><h3>تحليل البيانات والرسوم</h3><input id="pythonDataFile" type="file" accept=".csv,.xlsx"><button id="pythonAnalyzeData" type="button">تحليل الملف</button><div id="pythonDataSummary"></div><div class="python-chart-controls" id="pythonChartControls" hidden><label>المحور X<select id="pythonChartX"></select></label><label>المحور Y<select id="pythonChartY"></select></label><label>نوع الرسم<select id="pythonChartKind"><option value="bar">أعمدة</option><option value="line">خطي</option><option value="scatter">مبعثر</option><option value="histogram">توزيع تكراري</option><option value="box">صندوقي</option></select></label><button id="pythonBuildChart" type="button">إنشاء الرسم التفاعلي</button></div><div id="pythonChart" class="python-chart" aria-live="polite"></div></section></div></section>
-        <div class="voice-tools" aria-label="أدوات الصوت"><button class="voice-tool-button" id="voiceRecordButton" type="button" aria-pressed="false">تسجيل صوتي</button><label class="voice-file-label" for="voiceFileInput">＋ إرفاق ملف صوتي</label><input id="voiceFileInput" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm" hidden><label class="voice-auto-label"><input id="voiceAutoSpeak" type="checkbox"> قراءة الردود تلقائياً</label><span class="voice-status" id="voiceStatus" role="status" aria-live="polite" hidden></span></div>
-        <section class="voice-audio-panel" id="voiceAudioPanel" hidden aria-label="معاينة الملف الصوتي"><div class="voice-audio-meta"><strong id="voiceAudioName">تسجيل صوتي</strong><audio id="voiceAudioPreview" controls preload="metadata"></audio><div class="voice-transcript-preview" id="voiceTranscriptPreview"></div></div><div class="voice-audio-actions"><button id="voiceInsertTranscript" type="button">إضافة النص إلى الرسالة</button><button id="voiceClearAudio" type="button">إزالة</button></div></section>
-        <form id="chatForm" class="composer public-composer"><textarea id="message" rows="1" maxlength="12000" placeholder="اسأل Yemen AI..." aria-label="رسالتك" required></textarea><button class="send-button" type="submit" id="sendMessage" aria-label="إرسال الرسالة">↑</button></form>
-        <div class="composer-footnote"><span id="chatStatus" hidden></span><span>تحقق من المعلومات المهمة دائماً.</span></div>
+      <div class="chat-topbar-start">
+        <button class="chat-icon-button" id="menuToggle" type="button" aria-label="فتح قائمة المحادثات" aria-controls="chatSidebar" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16"/>
+          </svg>
+        </button>
+        <nav class="chat-breadcrumb" aria-label="مسار المستند">
+          <span>المستندات</span>
+          <span class="crumb-sep" aria-hidden="true">/</span>
+          <strong id="topbarDocName">محادثة عامة</strong>
+        </nav>
       </div>
-    </footer>
+
+      <div class="chat-topbar-actions">
+        <button class="chat-icon-button" id="cmdkOpen" type="button" aria-label="بحث سريع" aria-haspopup="dialog" aria-controls="cmdkDialog">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"/>
+            <path d="m20 20-3.5-3.5"/>
+          </svg>
+        </button>
+        <button class="chat-icon-button notif-bell" id="notifBell" type="button" aria-label="الإشعارات" aria-expanded="false" aria-controls="notifDrawer">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>
+            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+          </svg>
+          <span class="notif-badge" id="notifBadge" aria-live="polite" hidden>0</span>
+        </button>
+        <button class="chat-icon-button" id="themeToggle" type="button" aria-label="تغيير المظهر">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </button>
+        <button class="chat-icon-button lang-toggle" id="langToggle" type="button" aria-label="تغيير اللغة والاتجاه">العربية / EN</button>
+        <button class="btn-secondary doc-viewer-toggle" id="docViewerToggle" type="button" aria-controls="docViewerPane" aria-expanded="true">عرض المستند</button>
+      </div>
+    </header>
+
+    <div class="split-workspace" id="splitWorkspace">
+      <div class="chat-pane">
+        <main class="chat-stage" id="chatScrollArea">
+          <section class="chat-welcome" id="chatWelcome">
+            <div class="welcome-mark">
+              <svg class="brand-svg" viewBox="0 0 40 40" width="44" height="44" fill="none" aria-hidden="true">
+                <rect width="40" height="40" rx="10" fill="#1E3A8A"/>
+                <path d="M9 13.5C12.2 12.6 16.3 13 20 15.2V28.5C16.3 26.4 12.2 26 9 26.8V13.5Z" fill="#FFFFFF" fill-opacity="0.95"/>
+                <path d="M31 13.5C27.8 12.6 23.7 13 20 15.2V28.5C23.7 26.4 27.8 26 31 26.8V13.5Z" fill="#FFFFFF" fill-opacity="0.82"/>
+                <path d="M20 15.2V28.5" stroke="#1E3A8A" stroke-width="1.5" stroke-linecap="round"/>
+                <circle cx="20" cy="9.5" r="2.6" fill="#E5850A"/>
+                <path d="M13 18.2H17M13 21.8H17M23 18.2H27M23 21.8H27" stroke="#E5850A" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <h1>بماذا يمكنني مساعدتك؟</h1>
+            <p>اسأل، تعلّم، حلّل، واكتب مع ربط الإجابات بالمستندات والمصادر الموثقة.</p>
+            <div class="prompt-suggestions">
+              <button type="button" data-prompt="اشرح لي مفهوم الذكاء الاصطناعي بطريقة مبسطة.">اشرح مفهوماً</button>
+              <button type="button" data-prompt="ساعدني في إعداد خطة تعلم عملية.">خطة تعلم</button>
+              <button type="button" data-prompt="راجع هذا الكود واشرح الأخطاء المحتملة.">مراجعة كود</button>
+            </div>
+          </section>
+          <div class="messages public-messages" id="messages" aria-live="polite" hidden></div>
+        </main>
+
+        <footer class="chat-composer-area">
+          <section class="chat-settings-panel" id="settingsPanel" hidden aria-label="إعدادات المحادثة">
+            <div class="settings-panel-heading">
+              <strong>إعدادات المحادثة</strong>
+              <button id="settingsClose" type="button" aria-label="إغلاق الإعدادات">×</button>
+            </div>
+            <label class="setting-field">لغة الإجابة
+              <select id="responseLanguage">
+                <option value="auto">تلقائي حسب السؤال</option>
+                <option value="ar">العربية</option>
+                <option value="en">English</option>
+              </select>
+            </label>
+            <label class="setting-field">مستوى التفصيل
+              <select id="responseDetail">
+                <option value="balanced">متوازن</option>
+                <option value="brief">مختصر</option>
+                <option value="detailed">مفصل</option>
+              </select>
+            </label>
+            <label class="setting-field">أسلوب الإجابة
+              <select id="responseStyle">
+                <option value="clear">واضح ومباشر</option>
+                <option value="academic">أكاديمي</option>
+                <option value="technical">تقني</option>
+              </select>
+            </label>
+            <label class="setting-field">نطاق البحث والمصادر
+              <select id="retrievalMode">
+                <option value="automatic">تلقائي (محلي أولاً)</option>
+                <option value="internal_only">المصادر المحلية فقط</option>
+                <option value="selected_document_only">المستند المحدد فقط</option>
+                <option value="comprehensive">بحث شامل (مع المصادر الخارجية)</option>
+              </select>
+            </label>
+          </section>
+
+          <div class="composer-shell">
+            <div class="composer-tools">
+              <button class="attachment-button" id="pythonToolsToggle" type="button" aria-expanded="false">أدوات التحليل</button>
+              <label class="attachment-button" title="إرفاق مستند">＋ إرفاق مستند
+                <input id="fileUpload" type="file" accept=".pdf,.docx,.txt,.md" hidden>
+              </label>
+              <small id="activeDoc" hidden></small>
+              <div class="export-tools">
+                <select id="exportFormat" class="export-select" aria-label="صيغة التصدير">
+                  <option value="docx">DOCX</option>
+                  <option value="xlsx">XLSX</option>
+                  <option value="pptx">PPTX</option>
+                  <option value="pdf">PDF</option>
+                  <option value="qr">QR</option>
+                </select>
+                <button class="attachment-button" id="exportChatBtn" type="button">تصدير</button>
+              </div>
+            </div>
+
+            <section class="python-tools-panel" id="pythonToolsPanel" hidden aria-label="أدوات Python">
+              <div class="python-tools-heading">
+                <strong>أدوات Python المتاحة</strong>
+                <span id="pythonToolsStatus">جارٍ فحص المكتبات...</span>
+              </div>
+              <div class="python-tool-grid">
+                <section>
+                  <h3>التعرف على النصوص في الصور</h3>
+                  <input id="pythonOcrFile" type="file" accept="image/png,image/jpeg,image/webp,image/tiff">
+                  <button id="pythonRunOcr" type="button">استخراج النص OCR</button>
+                  <pre id="pythonOcrResult" aria-live="polite"></pre>
+                </section>
+                <section>
+                  <h3>تحليل البيانات والرسوم</h3>
+                  <input id="pythonDataFile" type="file" accept=".csv,.xlsx">
+                  <button id="pythonAnalyzeData" type="button">تحليل الملف</button>
+                  <div id="pythonDataSummary"></div>
+                  <div class="python-chart-controls" id="pythonChartControls" hidden>
+                    <label>المحور X<select id="pythonChartX"></select></label>
+                    <label>المحور Y<select id="pythonChartY"></select></label>
+                    <label>نوع الرسم
+                      <select id="pythonChartKind">
+                        <option value="bar">أعمدة</option>
+                        <option value="line">خطي</option>
+                        <option value="scatter">مبعثر</option>
+                        <option value="histogram">توزيع تكراري</option>
+                        <option value="box">صندوقي</option>
+                      </select>
+                    </label>
+                    <button id="pythonBuildChart" type="button">إنشاء الرسم التفاعلي</button>
+                  </div>
+                  <div id="pythonChart" class="python-chart" aria-live="polite"></div>
+                </section>
+              </div>
+            </section>
+
+            <div class="voice-tools" aria-label="أدوات الصوت">
+              <button class="voice-tool-button" id="voiceRecordButton" type="button" aria-pressed="false">تسجيل صوتي</button>
+              <label class="voice-file-label" for="voiceFileInput">＋ إرفاق ملف صوتي</label>
+              <input id="voiceFileInput" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm" hidden>
+              <label class="voice-auto-label"><input id="voiceAutoSpeak" type="checkbox"> قراءة الردود تلقائياً</label>
+              <span class="voice-status" id="voiceStatus" role="status" aria-live="polite" hidden></span>
+            </div>
+
+            <section class="voice-audio-panel" id="voiceAudioPanel" hidden aria-label="معاينة الملف الصوتي">
+              <div class="voice-audio-meta">
+                <strong id="voiceAudioName">تسجيل صوتي</strong>
+                <audio id="voiceAudioPreview" controls preload="metadata"></audio>
+                <div class="voice-transcript-preview" id="voiceTranscriptPreview"></div>
+              </div>
+              <div class="voice-audio-actions">
+                <button id="voiceInsertTranscript" type="button">إضافة النص إلى الرسالة</button>
+                <button id="voiceClearAudio" type="button">إزالة</button>
+              </div>
+            </section>
+
+            <form id="chatForm" class="composer public-composer">
+              <textarea id="message" rows="1" maxlength="12000" placeholder="اسأل Yemen AI..." aria-label="رسالتك" required></textarea>
+              <button class="send-button" type="submit" id="sendMessage" aria-label="إرسال الرسالة">↑</button>
+            </form>
+
+            <div class="composer-footnote">
+              <span id="chatStatus" hidden></span>
+              <span>تحقق من المعلومات المهمة دائماً.</span>
+            </div>
+          </div>
+        </footer>
+      </div>
+
+      <div class="split-resizer" id="splitResizer" role="separator" aria-orientation="vertical" aria-label="تغيير عرض لوحة المستند" tabindex="0"></div>
+
+      <aside class="doc-viewer-pane" id="docViewerPane" aria-label="عارض المستند">
+        <div class="doc-viewer-toolbar">
+          <strong class="doc-viewer-title" id="viewerDocTitle">عارض المستند</strong>
+          <div class="doc-viewer-controls">
+            <button type="button" class="chat-icon-button" id="viewerZoomOut" aria-label="تصغير النص">−</button>
+            <span class="doc-zoom-label" id="viewerZoomLabel">100%</span>
+            <button type="button" class="chat-icon-button" id="viewerZoomIn" aria-label="تكبير النص">＋</button>
+            <span class="doc-page-label" id="viewerPageLabel">— / —</span>
+            <button type="button" class="chat-icon-button" id="viewerFullscreenBtn" aria-label="ملء الشاشة" aria-pressed="false">⛶</button>
+            <button type="button" class="chat-icon-button" id="viewerCloseBtn" aria-label="إغلاق عارض المستند">×</button>
+          </div>
+        </div>
+        <div class="doc-viewer-body" id="viewerDocBody">
+          <article class="doc-viewer-page doc-viewer-empty">
+            <svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="#1E3A8A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 6h14l10 10v24a2 2 0 0 1-2 2H14a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/>
+              <path d="M28 6v10h10"/>
+              <path d="M18 24h12M18 30h12M18 36h8" stroke="#E5850A"/>
+            </svg>
+            <h2>لا يوجد مستند محدد بعد</h2>
+            <p class="muted">ارفع مستند PDF أو DOCX لعرضه هنا مع تظليل الاقتباسات تلقائياً</p>
+          </article>
+        </div>
+      </aside>
+    </div>
   </div>
 </div>
+
 <aside class="source-drawer" id="sourceDrawer" hidden aria-label="تفاصيل المصدر والدليل">
-  <div class="source-drawer-head"><strong id="sourceDrawerTitle">تفاصيل المصدر</strong><button class="chat-icon-button" id="sourceDrawerClose" type="button" aria-label="إغلاق لوحة المصدر">×</button></div>
+  <div class="source-drawer-head">
+    <strong id="sourceDrawerTitle">تفاصيل المصدر</strong>
+    <button class="chat-icon-button" id="sourceDrawerClose" type="button" aria-label="إغلاق لوحة المصدر">×</button>
+  </div>
   <div class="source-drawer-meta" id="sourceDrawerMeta"></div>
   <p class="source-drawer-excerpt" id="sourceDrawerExcerpt"></p>
   <div class="source-drawer-actions">
@@ -60,17 +314,77 @@
     <button class="btn-secondary" id="sourceFeedbackBtn" type="button" hidden>الإبلاغ عن ملاحظة في الدليل</button>
   </div>
 </aside>
+
 <div class="auth-modal" id="authModal" hidden>
- <div class="auth-modal-backdrop" data-close-auth></div><section class="auth-modal-card" role="dialog" aria-modal="true" aria-labelledby="authTitle">
-  <button class="modal-close" type="button" data-close-auth aria-label="إغلاق">×</button>
-  <div class="brand"><span class="brand-mark">ي</span><div><strong>Yemen AI</strong><small>حساب مجاني</small></div></div>
-  <h2 id="authTitle">انضم إلى Yemen AI</h2><p class="muted">أنشئ حساباً مجانياً لحفظ محادثاتك وفتح ميزات المستندات.</p>
-  <div class="auth-mode-tabs"><button type="button" class="active" data-auth-mode="register">إنشاء حساب</button><button type="button" data-auth-mode="login">تسجيل الدخول</button></div>
-  <form id="registerForm"><label class="field"><span>اسم المستخدم</span><input id="registerUsername" minlength="3" maxlength="64" pattern="[A-Za-z0-9_.-]+" autocomplete="username" required placeholder="اسم مستخدم باللغة الإنجليزية"></label><label class="field"><span>كلمة المرور (8 أحرف على الأقل)</span><input id="registerPassword" type="password" minlength="8" maxlength="256" autocomplete="new-password" required></label><button class="btn-primary auth-submit" type="submit">إنشاء حساب مجاني</button><p id="registerStatus" class="field-error" role="alert"></p></form>
-  <form id="loginForm" hidden><label class="field"><span>اسم المستخدم</span><input id="username" autocomplete="username" required></label><label class="field"><span>كلمة المرور</span><input id="password" type="password" autocomplete="current-password" required></label><button class="btn-primary auth-submit" type="submit">تسجيل الدخول</button><p id="loginStatus" class="field-error" role="alert"></p></form>
- </section>
+  <div class="auth-modal-backdrop" data-close-auth></div>
+  <section class="auth-modal-card" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <button class="modal-close" type="button" data-close-auth aria-label="إغلاق">×</button>
+    <div class="brand">
+      <svg class="brand-svg" viewBox="0 0 40 40" width="36" height="36" fill="none" aria-hidden="true">
+        <rect width="40" height="40" rx="10" fill="#1E3A8A"/>
+        <path d="M9 13.5C12.2 12.6 16.3 13 20 15.2V28.5C16.3 26.4 12.2 26 9 26.8V13.5Z" fill="#FFFFFF" fill-opacity="0.95"/>
+        <path d="M31 13.5C27.8 12.6 23.7 13 20 15.2V28.5C23.7 26.4 27.8 26 31 26.8V13.5Z" fill="#FFFFFF" fill-opacity="0.82"/>
+        <path d="M20 15.2V28.5" stroke="#1E3A8A" stroke-width="1.5" stroke-linecap="round"/>
+        <circle cx="20" cy="9.5" r="2.6" fill="#E5850A"/>
+        <path d="M13 18.2H17M13 21.8H17M23 18.2H27M23 21.8H27" stroke="#E5850A" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <div><strong>Yemen AI</strong><small>حساب مجاني</small></div>
+    </div>
+    <h2 id="authTitle">انضم إلى Yemen AI</h2>
+    <p class="muted">أنشئ حساباً مجانياً لحفظ محادثاتك وفتح ميزات المستندات.</p>
+    <div class="auth-mode-tabs">
+      <button type="button" class="active" data-auth-mode="register">إنشاء حساب</button>
+      <button type="button" data-auth-mode="login">تسجيل الدخول</button>
+    </div>
+    <form id="registerForm">
+      <label class="field"><span>اسم المستخدم</span><input id="registerUsername" minlength="3" maxlength="64" pattern="[A-Za-z0-9_.-]+" autocomplete="username" required placeholder="اسم مستخدم باللغة الإنجليزية"></label>
+      <label class="field"><span>كلمة المرور (8 أحرف على الأقل)</span><input id="registerPassword" type="password" minlength="8" maxlength="256" autocomplete="new-password" required></label>
+      <button class="btn-primary auth-submit" type="submit">إنشاء حساب مجاني</button>
+      <p id="registerStatus" class="field-error" role="alert"></p>
+    </form>
+    <form id="loginForm" hidden>
+      <label class="field"><span>اسم المستخدم</span><input id="username" autocomplete="username" required></label>
+      <label class="field"><span>كلمة المرور</span><input id="password" type="password" autocomplete="current-password" required></label>
+      <button class="btn-primary auth-submit" type="submit">تسجيل الدخول</button>
+      <p id="loginStatus" class="field-error" role="alert"></p>
+    </form>
+  </section>
 </div>
-<aside class="notif-drawer" id="notifDrawer" hidden aria-label="الإشعارات"><div class="notif-drawer-head"><strong>الإشعارات</strong><div class="notif-drawer-actions"><button class="btn-secondary notif-read-all" id="notifReadAllBtn" type="button">تحديد الكل كمقروء</button><button class="chat-icon-button" id="notifDrawerClose" type="button" aria-label="إغلاق الإشعارات">×</button></div></div><div class="notif-list" id="notifList"></div></aside>
-<div class="auth-modal" id="exportQrModal" hidden><div class="auth-modal-backdrop" id="exportQrBackdrop"></div><section class="auth-modal-card qr-modal-card" role="dialog" aria-modal="true" aria-labelledby="exportQrTitle"><button class="modal-close" type="button" id="exportQrClose" aria-label="إغلاق">×</button><h2 id="exportQrTitle">رمز QR للمحادثة</h2><div class="qr-preview-wrap"><img id="exportQrImg" alt="QR Code"></div><div class="qr-preview-actions"><a class="btn-primary" id="exportQrDownload" download="yemen-ai-export.png">تحميل الصورة</a></div></section></div>
-<script src="/static/js/portal-v2.js" defer></script><script src="/static/js/voice-tools.js" defer></script><script src="/static/js/python-tools-ui.js" defer></script>
-</body></html>
+
+<dialog id="cmdkDialog" class="cmdk-dialog" aria-labelledby="cmdkTitle">
+  <div class="cmdk-shell">
+    <div class="cmdk-head">
+      <label id="cmdkTitle" class="sr-only" for="cmdkInput">بحث سريع</label>
+      <input id="cmdkInput" type="search" placeholder="ابحث في المحادثات أو المستندات أو الأوامر..." autocomplete="off">
+      <button type="button" class="chat-icon-button" data-close-cmdk aria-label="إغلاق البحث">×</button>
+    </div>
+    <div id="cmdkResults" class="cmdk-results" role="listbox" aria-label="نتائج البحث"></div>
+  </div>
+</dialog>
+
+<aside class="notif-drawer" id="notifDrawer" hidden aria-label="الإشعارات">
+  <div class="notif-drawer-head">
+    <strong>الإشعارات</strong>
+    <div class="notif-drawer-actions">
+      <button class="btn-secondary notif-read-all" id="notifReadAllBtn" type="button">تحديد الكل كمقروء</button>
+      <button class="chat-icon-button" id="notifDrawerClose" type="button" aria-label="إغلاق الإشعارات">×</button>
+    </div>
+  </div>
+  <div class="notif-list" id="notifList"></div>
+</aside>
+
+<div class="auth-modal" id="exportQrModal" hidden>
+  <div class="auth-modal-backdrop" id="exportQrBackdrop"></div>
+  <section class="auth-modal-card qr-modal-card" role="dialog" aria-modal="true" aria-labelledby="exportQrTitle">
+    <button class="modal-close" type="button" id="exportQrClose" aria-label="إغلاق">×</button>
+    <h2 id="exportQrTitle">رمز QR للمحادثة</h2>
+    <div class="qr-preview-wrap"><img id="exportQrImg" alt="QR Code"></div>
+    <div class="qr-preview-actions"><a class="btn-primary" id="exportQrDownload" download="yemen-ai-export.png">تحميل الصورة</a></div>
+  </section>
+</div>
+
+<script src="/static/js/portal-v2.js" defer></script>
+<script src="/static/js/voice-tools.js" defer></script>
+<script src="/static/js/python-tools-ui.js" defer></script>
+</body>
+</html>
