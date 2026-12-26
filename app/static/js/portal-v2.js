@@ -639,7 +639,7 @@
     const blocks = [];
     let s = String(raw || '').replace(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
       const idx = blocks.length;
-      blocks.push(`<div class="msg-code-wrap"><div class="msg-code-bar"><span>${esc(lang || 'code')}</span><button type="button" class="msg-copy-btn" data-copy-code>${esc(t('نسخ', 'Copy'))}</button></div><pre class="msg-code"><code>${esc(code.trim())}</code></pre></div>`);
+      blocks.push(`<div class="msg-code-wrap"><div class="msg-code-bar"><span>${esc(lang || 'code')}</span><button type="button" class="msg-copy-btn" data-copy-code>${esc(t('نسخ', 'Copy'))}</button></div><pre class="msg-code" dir="ltr"><code>${esc(code.trim())}</code></pre></div>`);
       return `@@CODEBLOCK_${idx}@@`;
     });
     s = esc(s);
