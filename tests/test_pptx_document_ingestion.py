@@ -146,7 +146,7 @@ def test_chat_document_upload_accepts_xlsx_and_csv(tmp_path):
 
     csv_response = client.post(
         "/api/chat/documents",
-        files={"file": ("chat-data.csv", b"Metric,Value\\nSessions,25\\n", "text/csv")},
+        files={"file": ("chat-data.csv", b"Metric,Value\nSessions,25\n", "text/csv")},
     )
     assert csv_response.status_code == 200
     assert csv_response.json()["pages"] == 1
