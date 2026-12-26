@@ -22,9 +22,11 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements.txt ruff
       - name: Compile Python sources
-        run: python -m compileall -q app backend tests
+        run: python -m compileall -q app backend scripts tests
+      - name: Lint and security checks (ruff)
+        run: ruff check app/api/notifications.py app/api/developer.py backend/services/notification_service.py scripts/backup_sqlite.py
       - name: Run pytest suite
         run: pytest -q --tb=short
       - name: Build Docker image
