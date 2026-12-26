@@ -17,8 +17,11 @@ MAX_INLINE_CHARS = 8 * 1024 * 1024
 ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
 ANALYSIS_INTENT = re.compile(
     r"(?:حلل|حلّل|احسب|أحسب|استخرج\s+(?:لي\s+)?(?:الإحصائيات|احصائيات)|"
-    r"لخص\s+(?:لي\s+)?(?:البيانات|الجدول)|متوسط|المجموع|"
-    r"analy[sz]e|calculat\w*|summari[sz]\w*|statistics|average|\bmean\b|\bsum\b)",
+    r"لخص\s+(?:لي\s+)?(?:البيانات|الجدول)|(?:احصائيات|إحصائيات)\s+(?:الجدول|البيانات)|"
+    r"(?:ما|كم)\s+(?:هو\s+)?(?:متوسط|مجموع)|"
+    r"analy[sz]e|calculat\w*|summari[sz]\w*|"
+    r"(?:show|give|compute|find)\s+(?:me\s+)?(?:the\s+)?(?:statistics|average|mean|sum)|"
+    r"statistics\s+(?:for|of)\s+(?:this|the)\s+(?:table|dataset))",
     re.IGNORECASE,
 )
 CSV_BLOCK = re.compile(r"```\s*(csv|tsv)\s*\n(.*?)\n\s*```", re.IGNORECASE | re.DOTALL)
