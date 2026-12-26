@@ -98,3 +98,15 @@ def test_hybrid_provider_resets_circuit_after_success():
     assert provider.status()["cloud_circuit"]["state"] == "closed"
     assert cloud.calls == 1
     assert local.calls == 0
+
+
+def test_provider_endpoint_requires_http_scheme_and_rejects_embedded_credentials():
+    import pytest
+
+    from backend.ai.provider import _validated_http_url
+
+    assert _validated_http_url("http://127.0.0.1:11434") == "http://127.0.0.1:11434"
+    with pytest.raises(RuntimeError):
+        _validated_http_url("file:///etc/passwd")
+    with pytest.raises(RuntimeError):
+        _validated_http_url("https://user:secret@example.com")
