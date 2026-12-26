@@ -93,3 +93,15 @@ def test_pillow_exception_expires_and_audit_execution_errors_fail():
 
 def test_clean_dependency_audit_passes():
     assert evaluate_audit(0, '{"dependencies": []}', date(2026, 12, 26))[0] == 0
+
+
+def test_pillow_exception_is_disabled_if_runtime_code_references_imagemath(tmp_path):
+    from scripts.pip_audit_gate import find_imagemath_usage
+
+    (tmp_path / "app").mkdir()
+    (tmp_path / "backend").mkdir()
+    (tmp_path / "app" / "image_ops.py").write_text(
+        "from PIL import ImageMath\\n", encoding="utf-8"
+    )
+
+    assert find_imagemath_usage(tmp_path) == ["app/image_ops.py"]
