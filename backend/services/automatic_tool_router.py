@@ -201,6 +201,25 @@ class AutomaticToolRouter:
             else:
                 lines.append("- No missing values were found.")
 
+        grouped = result.get("grouped_summary", {})
+        trends = result.get("time_trends", {})
+        if grouped:
+            group_names = ", ".join(grouped.keys())
+            lines.append(
+                f"- ملخصات التجميع متاحة حسب: {group_names}."
+                if is_arabic
+                else f"- Grouped summaries are available by: {group_names}."
+            )
+        if trends:
+            trend_text = ", ".join(
+                f"{key}: {value.get('direction')}" for key, value in trends.items()
+            )
+            lines.append(
+                f"- اتجاهات البيانات الزمنية: {trend_text}."
+                if is_arabic
+                else f"- Time-based trends: {trend_text}."
+            )
+
         answer = "\n".join(lines)
         evidence = answer + "\n" + json.dumps(
             {
@@ -213,6 +232,8 @@ class AutomaticToolRouter:
                 "outlier_summary": result.get("outlier_summary", {}),
                 "categorical_summary": result.get("categorical_summary", {}),
                 "correlation": result.get("correlation", {}),
+                "grouped_summary": grouped,
+                "time_trends": trends,
             },
             ensure_ascii=False,
             sort_keys=True,
