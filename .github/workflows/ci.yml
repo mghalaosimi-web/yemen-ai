@@ -25,8 +25,10 @@ jobs:
           pip install -r requirements.txt ruff
       - name: Compile Python sources
         run: python -m compileall -q app backend scripts tests
-      - name: Lint and security checks (ruff)
-        run: ruff check app/api/notifications.py app/api/developer.py backend/services/notification_service.py scripts/backup_sqlite.py
+      - name: Lint (Ruff)
+        run: ruff check --select E,F,W,I,UP --ignore E501 app/api/notifications.py app/api/developer.py backend/services/notification_service.py scripts/backup_sqlite.py
+      - name: Security lint (Ruff)
+        run: ruff check --select S --ignore S110,S112 app/api/notifications.py app/api/developer.py backend/services/notification_service.py scripts/backup_sqlite.py
       - name: Run pytest suite
         run: pytest -q --tb=short
       - name: Build Docker image
