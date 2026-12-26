@@ -31,7 +31,7 @@ def require_admin(claims=Depends(get_user_claims)):
 
 
 @router.get("/knowledge/domains")
-def get_knowledge_domains(user=Depends(get_user_claims)):
+def get_knowledge_domains(user=Depends(require_admin)):
     summary = personal_service.get_profile_summary()
     standard_domains = [
         "ai", "programming", "software_engineering", "mathematics",
@@ -45,7 +45,7 @@ def get_knowledge_domains(user=Depends(get_user_claims)):
 
 
 @router.get("/knowledge/stats")
-def get_knowledge_stats(user=Depends(get_user_claims)):
+def get_knowledge_stats(user=Depends(require_admin)):
     intel = get_intelligence()
     h = intel.health()
     p_summary = personal_service.get_profile_summary()
@@ -94,7 +94,7 @@ def get_knowledge_conflicts(user=Depends(require_admin)):
 
 
 @router.get("/training/runs")
-def list_training_runs_v101(user=Depends(get_user_claims)):
+def list_training_runs_v101(user=Depends(require_admin)):
     with connect() as c:
         rows = [dict(r) for r in c.execute("SELECT * FROM training_reports ORDER BY id DESC LIMIT 50").fetchall()]
     return {
@@ -104,7 +104,7 @@ def list_training_runs_v101(user=Depends(get_user_claims)):
 
 
 @router.get("/personal-context/status")
-def get_personal_context_status(user=Depends(get_user_claims)):
+def get_personal_context_status(user=Depends(require_admin)):
     summary = personal_service.get_profile_summary()
     st = "imported" if summary["total_facts"] > 0 else "awaiting_source"
     return {
