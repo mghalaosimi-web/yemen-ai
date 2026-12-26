@@ -121,13 +121,152 @@ def catalog() -> dict[str, Any]:
     }
     result["automatic_chat_routing"] = {
         "enabled": True,
-        "tools": ["tabular_analysis"],
-        "trigger": "Explicit analysis request plus a recognizable Markdown table or fenced CSV/TSV block in the message.",
+        "tools": ["tabular_analysis", "csv_file_analysis", "xlsx_file_analysis"],
+        "trigger": "Explicit analysis request plus a recognizable inline Markdown/CSV/TSV table, or an authenticated CSV/XLSX chat attachment.",
         "mode": "local_deterministic",
         "manual_tool_selection_required": False,
-        "limitations": "Only inline tables are auto-routed. Uploaded files continue through their dedicated authenticated document/tool endpoints.",
+        "limitations": "CSV/XLSX chat attachments are indexed and analyzed automatically. Other document types are indexed for grounded questions; chart creation remains an explicit tool action.",
     }
     return result
+
+
+def registry() -> dict[str, Any]:
+    """Return the live capability registry with real dependencies, routes and access boundaries."""
+    state = catalog()
+
+    def package(group: str, name: str) -> dict[str, Any]:
+        return state.get(group, {}).get(name, {})
+
+    def status_for(
+        dependencies: list[tuple[str, str]],
+        *,
+        automatically_routable: bool = False,
+        api_only: bool = False,
+        configured: bool = True,
+    ) -> str:
+        entries = [package(group, name) for group, name in dependencies]
+        if any(not item.get("installed", False) for item in entries):
+            return "NOT_INSTALLED"
+        if not configured or any(
+            item.get("installed", False) and not item.get("available", False)
+            for item in entries
+        ):
+            return "NOT_CONFIGURED"
+        if automatically_routable:
+            return "AUTOMATICALLY_ROUTABLE"
+        if api_only:
+            return "API_ONLY"
+        return "AVAILABLE"
+
+    ocr_available = bool(package("image_audio", "pytesseract").get("available"))
+
+    tools = [
+        {
+            "name": "inline_table_analysis",
+            "description": "Analyze explicit Markdown/CSV/TSV tables supplied in a chat message.",
+            "method": "POST /api/chat",
+            "input_schema": {"message": "string containing an explicit analysis request and table"},
+            "output_schema": {"answer": "string", "evidence": "computed statistics"},
+            "permission": "public chat with existing rate limits; authenticated users also supported",
+            "limits": {"rows": MAX_ROWS, "columns": MAX_COLUMNS, "message_bytes": 8 * 1024 * 1024},
+            "dependencies": ["pandas"],
+            "status": status_for([("data_science", "pandas")], automatically_routable=True),
+            "automatically_routable": True,
+        },
+        {
+            "name": "analyze_file",
+            "description": "Analyze uploaded CSV and XLSX data and return descriptive statistics.",
+            "method": "POST /api/tools/analyze-file",
+            "input_schema": {"file": "CSV or XLSX multipart upload"},
+            "output_schema": {"rows": "integer", "columns": "array", "numeric_statistics": "object", "missing_values": "object"},
+            "permission": "authenticated",
+            "limits": {"file_bytes": 8 * 1024 * 1024, "rows": MAX_ROWS, "columns": MAX_COLUMNS},
+            "dependencies": ["pandas", "openpyxl for XLSX"],
+            "status": status_for(
+                [("data_science", "pandas"), ("automation_documents", "openpyxl")],
+                automatically_routable=True,
+            ),
+            "automatically_routable": True,
+        },
+        {
+            "name": "chart_file",
+            "description": "Build a local Plotly chart from an uploaded CSV or XLSX file.",
+            "method": "POST /api/tools/chart-file",
+            "input_schema": {"file": "CSV or XLSX", "x": "column name", "y": "column name", "kind": "bar|line|scatter|histogram|box|pie"},
+            "output_schema": {"chart": "Plotly figure JSON"},
+            "permission": "authenticated",
+            "limits": {"file_bytes": 8 * 1024 * 1024, "rows": MAX_ROWS, "columns": MAX_COLUMNS},
+            "dependencies": ["pandas", "openpyxl for XLSX", "plotly"],
+            "status": status_for(
+                [("data_science", "pandas"), ("visualization", "plotly")],
+                api_only=True,
+            ),
+            "automatically_routable": False,
+        },
+        {
+            "name": "ocr_image",
+            "description": "Extract Arabic and English text from uploaded PNG/JPEG/WEBP/TIFF images.",
+            "method": "POST /api/tools/ocr",
+            "input_schema": {"file": "image upload", "language": "ara|eng|ara+eng"},
+            "output_schema": {"text": "string", "language": "string", "engine": "tesseract"},
+            "permission": "authenticated",
+            "limits": {"file_bytes": MAX_IMAGE_BYTES},
+            "dependencies": ["Pillow", "pytesseract", "Tesseract binary", "ara and eng tessdata"],
+            "status": "AVAILABLE" if ocr_available else (
+                "NOT_CONFIGURED" if package("image_audio", "pillow").get("installed")
+                and package("image_audio", "pytesseract").get("installed")
+                else "NOT_INSTALLED"
+            ),
+            "automatically_routable": False,
+        },
+        {
+            "name": "export_content",
+            "description": "Export conversation content as PDF, DOCX, XLSX, PPTX, CSV, Markdown or TXT.",
+            "method": "POST /api/export/content",
+            "input_schema": {"format": "pdf|docx|xlsx|pptx|csv|md|txt", "title": "string", "content": "string"},
+            "output_schema": {"file": "download attachment"},
+            "permission": "authenticated",
+            "limits": {"content_bytes": 200 * 1024},
+            "dependencies": ["reportlab", "python-docx", "openpyxl", "python-pptx"],
+            "status": "AVAILABLE" if all(
+                _available(module) for module in ("reportlab", "docx", "openpyxl", "pptx")
+            ) else "NOT_INSTALLED",
+            "automatically_routable": False,
+        },
+        {
+            "name": "geospatial_analysis",
+            "description": "GIS processing is not exposed through a dedicated public tool route in this deployment.",
+            "method": None,
+            "input_schema": None,
+            "output_schema": None,
+            "permission": "not exposed",
+            "limits": {},
+            "dependencies": ["shapely", "pyproj", "geopandas"],
+            "status": "UNAVAILABLE" if any(_available(module) for module in ("shapely", "pyproj", "geopandas")) else "NOT_INSTALLED",
+            "automatically_routable": False,
+        },
+        {
+            "name": "arbitrary_python_execution",
+            "description": "Running user-supplied Python, shell or SQL code on the application server is intentionally unsupported.",
+            "method": None,
+            "input_schema": None,
+            "output_schema": None,
+            "permission": "not exposed",
+            "limits": {},
+            "dependencies": [],
+            "status": "UNSUPPORTED",
+            "automatically_routable": False,
+        },
+    ]
+    return {
+        "version": "1.0",
+        "tools": tools,
+        "status_values": [
+            "AVAILABLE", "UNAVAILABLE", "NOT_INSTALLED", "NOT_CONFIGURED",
+            "UNSUPPORTED", "API_ONLY", "AUTOMATICALLY_ROUTABLE",
+        ],
+    }
+
 
 
 def analyze_records(records: list[dict[str, Any]]) -> dict[str, Any]:
