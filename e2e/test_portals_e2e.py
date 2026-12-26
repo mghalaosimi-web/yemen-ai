@@ -104,13 +104,15 @@ def test_each_role_can_access_only_authorized_portals(live_server, role):
         try:
             allowed = PORTAL_ACCESS[role]
             for path in PROTECTED_PORTALS:
-                response = page.goto(f"{live_server}{path}", wait_until="domcontentloaded")
-                assert response is not None
+                response = page.request.get(
+                    f"{live_server}{path}",
+                    max_redirects=0,
+                )
                 if path in allowed:
                     assert response.status == 200, f"{role} should access {path}"
-                    assert page.url.endswith(path), f"{role} was redirected away from {path}"
                 else:
-                    assert "?denied=1" in page.url, f"{role} unexpectedly accessed {path}"
+                    assert response.status == 303, f"{role} must be redirected away from {path}"
+                    assert response.headers.get("location", "").startswith("/?denied=1")
         finally:
             context.close()
             browser.close()
