@@ -934,7 +934,7 @@
               ),
               analysis.truncated_to_10000_rows ? t('ملاحظة: تم الاقتصار على أول 10,000 صف.', 'Note: Analysis is limited to the first 10,000 rows.') : ''
             ].filter(Boolean);
-            drawMsg('assistant', lines.join('\\n'));
+            drawMsg('assistant', lines.join('\n'));
           } catch (analysisError) {
             toast(t('تم إرفاق الملف، لكن تعذر إكمال التحليل التلقائي: ', 'File attached, but automatic analysis failed: ') + analysisError.message, 'warn');
           }
