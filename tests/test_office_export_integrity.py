@@ -34,7 +34,7 @@ def test_xlsx_export_is_valid_and_uses_right_to_left_sheet_alignment():
     assert sheet["A1"].value == "العنوان"
     assert sheet["B1"].value == "تقرير اليمن"
     assert sheet["B1"].alignment.horizontal == "right"
-    assert sheet["B3"].value == "English result"
+    assert sheet["B4"].value == "English result"
     workbook.close()
 
 
