@@ -170,6 +170,11 @@ def clear_conversation(session_id):
         cur=c.execute('DELETE FROM conversations WHERE session_id=?',(session_id,)); return cur.rowcount
 
 
+def clear_answer_feedback(session_id):
+    with connect() as c:
+        return c.execute('DELETE FROM answer_feedback WHERE session_id=?',(session_id,)).rowcount
+
+
 def create_user_safe(username,password_hash,role='user'):
     with connect() as c:
         try:

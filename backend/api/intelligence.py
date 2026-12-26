@@ -7,7 +7,7 @@ from app.core.config import UPLOAD_DIR
 from app.data.database import (
     conversation_history, clear_conversation,
     recent_memories, clear_memories,
-    add_answer_feedback, memory_stats,
+    add_answer_feedback, clear_answer_feedback, memory_stats,
     list_knowledge,
 )
 
@@ -77,9 +77,13 @@ def memory(session_id: str, claims=Depends(get_claims)):
 @router.delete('/memory/{session_id}')
 def forget(session_id: str, claims=Depends(get_claims)):
     sid = _scoped_session_id(claims, session_id)
+    cleared_messages = clear_conversation(sid)
+    cleared_memories = clear_memories(sid)
+    cleared_feedback = clear_answer_feedback(sid)
     return {
-        'cleared_messages': clear_conversation(sid),
-        'cleared_memories': clear_memories(sid),
+        'cleared_messages': cleared_messages,
+        'cleared_memories': cleared_memories,
+        'cleared_feedback': cleared_feedback,
     }
 
 
