@@ -315,3 +315,16 @@ img, svg { max-inline-size: 100%; }
   }
 }
 
+
+
+/* WCAG AA: improve muted copy contrast on the student portal in light theme. */
+html[data-theme="light"] body[data-page="student"] {
+  --text-secondary: #52637A;
+  --text-muted: #52637A;
+}
+
+/* Preserve readable muted text in the dark student theme as well. */
+html[data-theme="dark"] body[data-page="student"] {
+  --text-secondary: #AAB7C8;
+  --text-muted: #AAB7C8;
+}

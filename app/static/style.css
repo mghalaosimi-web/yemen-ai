@@ -93,3 +93,14 @@ code{background:var(--surface-soft);padding:4px 8px;border-radius:6px;color:var(
 .toast-host{position:fixed;left:20px;bottom:20px;z-index:110;display:grid;gap:8px}.toast{background:var(--nav);color:#f5f1e8;padding:11px 16px;border-radius:9px;font-size:12px;border-right:4px solid var(--brass)}.toast.error{border-right-color:var(--danger)}
 .mobile-menu{display:none}@media(max-width:1020px){.metric-grid,.training-metrics{grid-template-columns:repeat(2,1fr)}.landing-shell,.content-grid,.training-grid,.chat-layout{grid-template-columns:1fr}.inline-form{grid-template-columns:1fr}}
 @media(max-width:780px){.sidebar{transform:translateX(110%)}.menu-open .sidebar{transform:none}.main-area{margin-right:0;width:100%}.mobile-menu{display:block;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:8px;width:36px;height:36px}}
+
+
+/* Training portal: accessible eyebrow contrast in both color schemes. */
+body:not(.dark) .page-hero .eyebrow { color: #75551f; }
+body.dark .page-hero .eyebrow { color: #c7a05a; }
+
+/* Developer portal: WCAG AA contrast for small brass eyebrow labels. */
+body:not(.dark) .dev-identity .eyebrow,
+body:not(.dark) #graphOverview .eyebrow { color: #75551f; }
+body.dark .dev-identity .eyebrow,
+body.dark #graphOverview .eyebrow { color: #c7a05a; }
