@@ -150,6 +150,22 @@ const clearAfterSend=()=>{
 };
 const hasPendingAudio=()=>Boolean(finalTranscript.trim()||$('voiceAudioPanel')&&!$('voiceAudioPanel').hidden);
 window.YemenAIVoice={isRecording:()=>recording||starting||Boolean(finalizationPromise&&!finalizationComplete),isFinalizing:()=>Boolean(finalizationPromise&&!finalizationComplete),stopAndGetTranscript,clearAfterSend,hasPendingAudio,stopSpeaking};
+let voiceSubmitPending=false;
+$('chatForm')?.addEventListener('submit',async event=>{
+ if(voiceSubmitPending)return;
+ if(!(starting||recording||recorder&&recorder.state!=='inactive'))return;
+ event.preventDefault();
+ event.stopImmediatePropagation();
+ voiceSubmitPending=true;
+ try{
+  await stopAndGetTranscript();
+ }catch(error){
+  setStatus(error.message||'تعذر إنهاء التسجيل قبل إرسال الرسالة.',true);
+ }finally{
+  voiceSubmitPending=false;
+  $('chatForm')?.requestSubmit();
+ }
+},true);
 recordButton.addEventListener('click',async()=>{
  if(starting){setStatus('جارٍ إلغاء بدء التسجيل...');try{await stopRecording()}catch(error){setStatus(error.message||'تعذر إلغاء بدء التسجيل.',true)}return}
  if(!recording){await startRecording();return}
