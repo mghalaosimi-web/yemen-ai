@@ -300,3 +300,62 @@ def test_media_recorder_start_failure_releases_microphone_and_shows_recovery(bro
     assert browser_page.locator("#voiceRecordButton").get_attribute("aria-pressed") == "false"
     assert browser_page.locator("#voiceRecordButton").get_attribute("aria-pressed") == "false"
     assert len(calls) == 0
+
+
+def test_local_whisper_fallback_transcribes_recording_without_browser_speech_api(browser_page):
+    calls = []
+    mock_chat(browser_page, calls)
+    browser_page.route(
+        "**/static/js/local-transcriber.js",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/javascript",
+            body="export async function transcribeAudioBlob(blob, language) { window.__localStt = { size: blob.size, language }; return 'تم تفريغ التسجيل محلياً'; }",
+        ),
+    )
+    browser_page.add_init_script(
+        """
+        Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: undefined });
+        Object.defineProperty(window, 'webkitSpeechRecognition', { configurable: true, value: undefined });
+        class FakeRecorder {
+          constructor() { this.state = 'inactive'; this.mimeType = 'audio/webm'; }
+          start() { this.state = 'recording'; }
+          stop() {
+            this.ondataavailable?.({ data: new Blob(['recorded-audio'], { type: this.mimeType }) });
+            this.state = 'inactive';
+            this.onstop?.();
+          }
+        }
+        const track = { readyState: 'live', enabled: true, stop() { this.readyState = 'ended'; } };
+        Object.defineProperty(window, 'MediaRecorder', { configurable: true, value: FakeRecorder });
+        Object.defineProperty(navigator, 'mediaDevices', {
+          configurable: true,
+          value: { getUserMedia: async () => ({ active: true, getAudioTracks: () => [track], getTracks: () => [track] }) }
+        });
+        """
+    )
+    browser_page.reload(wait_until="networkidle")
+    browser_page.locator("#voiceRecordButton").click()
+    browser_page.locator("#sendMessage").click()
+    browser_page.get_by_text("E2E assistant reply").wait_for(timeout=15000)
+    assert len(calls) == 1
+    assert "تم تفريغ التسجيل محلياً" in calls[0]["message"]
+    assert browser_page.evaluate("window.__localStt.size > 0") is True
+    assert browser_page.evaluate("window.__localStt.language") == "ar-SA"
+
+
+def test_selected_audio_file_can_be_transcribed_locally(browser_page):
+    browser_page.route(
+        "**/static/js/local-transcriber.js",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/javascript",
+            body="export async function transcribeAudioBlob(blob, language) { return 'نص الملف الصوتي'; }",
+        ),
+    )
+    browser_page.locator("#voiceFileInput").set_input_files(
+        {"name": "sample.webm", "mimeType": "audio/webm", "buffer": b"fake-audio"}
+    )
+    browser_page.locator("#voiceTranscribeButton").click()
+    browser_page.get_by_text("نص الملف الصوتي").wait_for(timeout=5000)
+    assert browser_page.locator("#voiceInsertTranscript").is_enabled()

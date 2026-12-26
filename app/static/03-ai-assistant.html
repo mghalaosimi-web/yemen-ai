@@ -228,7 +228,7 @@
 
             <div class="composer-menu" id="composerMenu" hidden role="menu" aria-label="إجراءات المحادثة">
               <label class="composer-menu-item" for="fileUpload" role="menuitem">إرفاق مستند</label>
-              <label class="composer-menu-item" for="voiceFileInput" role="menuitem">اختيار ملف صوتي للمعاينة فقط</label>
+              <label class="composer-menu-item" for="voiceFileInput" role="menuitem">اختيار ملف صوتي للتفريغ</label>
               <button class="composer-menu-item" id="composerAnalysisAction" type="button" role="menuitem">أدوات التحليل وOCR</button>
               <button class="composer-menu-item" id="composerSettingsAction" type="button" role="menuitem">إعدادات المحادثة</button>
               <div class="composer-menu-export">
@@ -250,8 +250,10 @@
                 <strong id="voiceAudioName">تسجيل صوتي</strong>
                 <audio id="voiceAudioPreview" controls preload="metadata"></audio>
                 <div class="voice-transcript-preview" id="voiceTranscriptPreview"></div>
+                <small class="voice-privacy-note">يعمل نموذج Whisper على جهازك؛ لا يُرفع التسجيل إلى خادم Yemen AI. يُنزّل النموذج أول مرة ويُحفظ في ذاكرة المتصفح.</small>
               </div>
               <div class="voice-audio-actions">
+                <button id="voiceTranscribeButton" type="button">تفريغ محلياً</button>
                 <button id="voiceInsertTranscript" type="button">إضافة النص إلى الرسالة</button>
                 <button id="voiceClearAudio" type="button">إزالة</button>
               </div>
