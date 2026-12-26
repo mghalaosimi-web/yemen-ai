@@ -17,7 +17,7 @@ class RecordsInput(BaseModel):
 class ChartInput(RecordsInput):
     x: str = Field(min_length=1, max_length=200)
     y: str = Field(default="", max_length=200)
-    kind: str = Field(default="bar", pattern="^(bar|line|scatter|histogram|box)$")
+    kind: str = Field(default="bar", pattern="^(bar|line|scatter|histogram|box|pie)$")
 
 
 @router.get("/catalog")
@@ -111,7 +111,7 @@ async def chart_file(
     file: UploadFile = File(...),
     x: str = Form(..., min_length=1, max_length=200),
     y: str = Form(default="", max_length=200),
-    kind: str = Form(default="bar", pattern="^(bar|line|scatter|histogram|box)$"),
+    kind: str = Form(default="bar", pattern="^(bar|line|scatter|histogram|box|pie)$"),
     claims=Depends(get_claims),
 ):
     frame = await _read_table_upload(file)

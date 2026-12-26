@@ -20,7 +20,7 @@ class ToolRuntimeTests(unittest.TestCase):
 
     def test_chart_rejects_unsupported_kind(self):
         with self.assertRaises(ValueError):
-            tool_runtime.build_chart([{"x": "a", "y": 1}], "x", "y", "pie")
+            tool_runtime.build_chart([{"x": "a", "y": 1}], "x", "y", "radar")
 
     def test_chart_returns_plotly_figure_json(self):
         result = tool_runtime.build_chart([{"x": "A", "y": 2}, {"x": "B", "y": 4}], "x", "y", "bar")

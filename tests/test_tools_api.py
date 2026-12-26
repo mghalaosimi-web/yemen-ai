@@ -105,3 +105,21 @@ def test_ocr_rejects_unsupported_media_type_and_corrupt_image():
     )
     assert unsupported.status_code == 415
     assert corrupt.status_code == 422
+
+
+def test_csv_upload_can_generate_pie_chart():
+    client = make_client()
+    response = client.post(
+        "/api/tools/chart-file",
+        data={"x": "category", "y": "amount", "kind": "pie"},
+        files={
+            "file": (
+                "sample.csv",
+                b"category,amount\nA,2\nB,4\n",
+                "text/csv",
+            )
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["chart"]["data"][0]["type"] == "pie"
