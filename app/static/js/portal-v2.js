@@ -781,6 +781,7 @@
     const setZoom = (v) => { zoom = Math.max(60, Math.min(200, v)); if (body) body.style.fontSize = `${zoom}%`; if (zoomLabel) zoomLabel.textContent = `${zoom}%`; };
     const setOpen = (open) => { pane.hidden = !open; pane.classList.toggle('is-open', open); document.body.classList.toggle('split-view-open', open); toggleBtn?.setAttribute('aria-expanded', String(open)); };
     setZoom(100);
+    setOpen(false);
     zoomOut?.addEventListener('click', () => setZoom(zoom - 10));
     zoomIn?.addEventListener('click', () => setZoom(zoom + 10));
     fsBtn?.addEventListener('click', () => fsBtn.setAttribute('aria-pressed', String(pane.classList.toggle('is-fullscreen'))));
@@ -840,6 +841,35 @@
 
     initSplitResizer();
     const docViewer = initDocViewer();
+
+    // Unified composer action menu: all actions stay anchored to the input.
+    const composerMenu = $('#composerMenu'), composerAdd = $('#composerAddButton');
+    const setComposerMenu = (open) => {
+      if (!composerMenu || !composerAdd) return;
+      composerMenu.hidden = !open;
+      composerAdd.setAttribute('aria-expanded', String(open));
+    };
+    composerAdd?.addEventListener('click', () => setComposerMenu(composerMenu.hidden));
+    composerMenu?.addEventListener('click', (event) => {
+      if (event.target.closest('label, button')) setComposerMenu(false);
+    });
+    document.addEventListener('click', (event) => {
+      if (composerMenu && !composerMenu.hidden && !event.target.closest('#composerMenu, #composerAddButton')) setComposerMenu(false);
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && composerMenu && !composerMenu.hidden) {
+        setComposerMenu(false); composerAdd?.focus();
+      }
+    });
+    $('#composerAnalysisAction')?.addEventListener('click', () => {
+      setComposerMenu(false);
+      $('#pythonToolsToggle')?.click();
+    });
+    $('[data-open-analysis]').forEach((button) => button.addEventListener('click', () => {
+      $('#pythonToolsPanel').hidden = false;
+      $('#pythonToolsToggle')?.setAttribute('aria-expanded', 'true');
+      $('#pythonToolsToggle')?.click();
+    }));
 
     $('#fileUpload')?.addEventListener('change', async (e) => {
       if (document.body.dataset.authenticated !== 'true') { e.target.value = ''; openAuthModal('register'); toast(t('أنشئ حساباً مجانياً أولاً لإرفاق المستندات', 'Sign in first to upload documents'), 'warn'); return; }
@@ -903,7 +933,7 @@
       if (openItem) await loadConv(openItem.dataset.openSession);
     });
     $('#conversationSearch')?.addEventListener('input', renderHistory);
-    $('#newConversation')?.addEventListener('click', () => { activeConversationId = newId(); localStorage.setItem('yemen_ai_session', activeConversationId); showEmpty(); closeSidebar(); $('#message')?.focus(); renderHistory(); });
+    $('#newConversation')?.addEventListener('click', () => { window.YemenAIVoice?.stopSpeaking(); activeConversationId = newId(); localStorage.setItem('yemen_ai_session', activeConversationId); showEmpty(); closeSidebar(); $('#message')?.focus(); renderHistory(); });
     $$('[data-prompt]').forEach((b) => b.addEventListener('click', () => { const m = $('#message'); if (!m) return; m.value = b.dataset.prompt; m.style.height = 'auto'; m.style.height = `${Math.min(m.scrollHeight, 180)}px`; m.focus(); }));
 
     $('#chatForm')?.addEventListener('submit', async (e) => {
@@ -919,6 +949,8 @@
         }
       } catch (voiceError) {
         toast(voiceError.message || t('تعذر إنهاء التسجيل الصوتي.', 'Unable to finish the voice recording.'), 'error');
+        if (sendButton) { sendButton.disabled = false; delete sendButton.dataset.sending; }
+        return;
       }
       const q = (msgEl.value || '').trim();
       if (!q) {
@@ -936,9 +968,9 @@
       if (welcome) welcome.hidden = true; messages.hidden = false;
       messages.insertAdjacentHTML('beforeend', `<article class="message user"><div class="message-content">${esc(q)}</div></article><article class="message assistant" id="pending"><div class="message-content">${esc(t('جارٍ إعداد الرد...', 'Thinking...'))}</div></article>`);
       msgEl.value = ''; msgEl.style.height = 'auto'; msgEl.dispatchEvent(new Event('input', { bubbles: true }));
-      window.YemenAIVoice?.clearAfterSend();
       try {
         const d = await api('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: prompt, session_id: activeConversationId, document_id: activeDocumentId && mode === 'selected_document_only' ? activeDocumentId : null, retrieval_mode: mode }) });
+        window.YemenAIVoice?.clearAfterSend();
         $('#pending')?.remove();
         const sources = d.sources?.length ? `<div class="message-sources">${d.sources.map((s, i) => {
           const idx = window.__yaiSources.push(s) - 1;
@@ -953,6 +985,12 @@
         if (d.usage?.daily_limit) text('chatStatus', `${t('الحد المجاني اليومي:', 'Daily limit:')} ${d.usage.daily_limit}`);
         await refreshPublicConversationList();
       } catch (err) {
+        if (!msgEl.value.trim()) {
+          msgEl.value = q;
+          msgEl.style.height = 'auto';
+          msgEl.style.height = `${Math.min(msgEl.scrollHeight, 180)}px`;
+          msgEl.dispatchEvent(new Event('input', { bubbles: true }));
+        }
         const p = $('#pending .message-content');
         if (p) { p.textContent = err.message; p.parentElement?.classList.add('error'); p.parentElement?.removeAttribute('id'); }
         toast(err.message, 'error');
