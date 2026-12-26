@@ -95,7 +95,7 @@ class SemanticQueryExpander:
         # 1. Dialect replacements
         # Use the original wording for dialect detection because the normalizer
         # now canonicalizes dialect tokens before retrieval-token generation.
-        words = re.findall(r'[\\w\\u0600-\\u06ff]+', str(query or '').lower())
+        words = re.findall(r'[\w\u0600-\u06ff]+', str(query or '').lower())
         for w in words:
             if w in self.DIALECT_MAP:
                 msa_target, cat, conf = self.DIALECT_MAP[w]
