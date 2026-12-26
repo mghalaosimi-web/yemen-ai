@@ -51,7 +51,7 @@ const stopRecording=()=>{
 };
 const startRecording=async()=>{
  if(starting||recording)return;
- starting=true;stopSpeaking();setStatus('جارٍ طلب إذن الميكروفون...');
+ starting=true;stopSpeaking();const autoSpeak=$('voiceAutoSpeak');if(autoSpeak)autoSpeak.checked=true;setStatus('جارٍ طلب إذن الميكروفون...');
  try{
   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error('تسجيل الصوت غير مدعوم في هذا المتصفح.');
   if(!window.isSecureContext)throw Error('يلزم فتح الموقع عبر HTTPS للسماح باستخدام الميكروفون.');
