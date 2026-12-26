@@ -121,11 +121,11 @@ def catalog() -> dict[str, Any]:
     }
     result["automatic_chat_routing"] = {
         "enabled": True,
-        "tools": ["tabular_analysis"],
-        "trigger": "Explicit analysis request plus a recognizable Markdown table or fenced CSV/TSV block in the message.",
+        "tools": ["tabular_analysis", "csv_file_analysis", "xlsx_file_analysis"],
+        "trigger": "Explicit analysis request plus a recognizable inline Markdown/CSV/TSV table, or an authenticated CSV/XLSX chat attachment.",
         "mode": "local_deterministic",
         "manual_tool_selection_required": False,
-        "limitations": "Only inline tables are auto-routed. Uploaded files continue through their dedicated authenticated document/tool endpoints.",
+        "limitations": "CSV/XLSX chat attachments are indexed and analyzed automatically. Other document types are indexed for grounded questions; chart creation remains an explicit tool action.",
     }
     return result
 
