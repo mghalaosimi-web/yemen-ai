@@ -248,7 +248,7 @@ def _validate_chat_document_upload(path: Path, ext: str) -> None:
 
     if ext in {".txt", ".md", ".csv"}:
         raw = path.read_bytes()
-        if b"\\x00" in raw:
+        if b"\x00" in raw:
             raise ValueError("Text documents must not contain binary null bytes")
         try:
             raw.decode("utf-8-sig")
