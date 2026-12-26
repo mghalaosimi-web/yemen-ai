@@ -45,3 +45,41 @@ def test_empty_pptx_is_rejected(tmp_path):
         assert "no readable text" in str(exc).lower()
     else:
         raise AssertionError("An empty presentation must not be indexed")
+
+
+def test_chat_document_upload_accepts_pptx(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    from app.services.auth_service import create_token
+
+    presentation = Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[5])
+    slide.shapes.title.text = "Yemen AI"
+    slide.shapes.add_textbox(Inches(1), Inches(2), Inches(5), Inches(1)).text = (
+        "Uploaded PowerPoint content for grounded questions."
+    )
+    payload = tmp_path / "chat-upload.pptx"
+    presentation.save(payload)
+
+    client = TestClient(app)
+    client.headers.update(
+        {"Authorization": f"Bearer {create_token('pptx-upload-user', 'user')}"}
+    )
+    with payload.open("rb") as handle:
+        response = client.post(
+            "/api/chat/documents",
+            files={
+                "file": (
+                    "chat-upload.pptx",
+                    handle,
+                    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                )
+            },
+        )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["filename"] == "chat-upload.pptx"
+    assert result["pages"] == 1
+    assert result["chunks"] >= 1
