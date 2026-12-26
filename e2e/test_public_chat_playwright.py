@@ -165,7 +165,7 @@ def test_mobile_composer_remains_available(browser_page, width):
 
 def test_failed_chat_api_preserves_composer_text(browser_page):
     browser_page.route(
-        "**/api/chat",
+        "**/api/chat*",
         lambda route: route.fulfill(
             status=503,
             content_type="application/json",
@@ -401,6 +401,7 @@ def test_markdown_table_renders_safely_and_scrolls_on_mobile(browser_page):
     browser_page.locator("#message").fill("اعرض نتيجة التحليل في جدول")
     browser_page.locator("#sendMessage").click()
 
+    browser_page.get_by_text("سأعرض الرسم من بيانات الملف.", exact=False).wait_for(timeout=15000)
     content = browser_page.locator(".message.assistant .message-content").last
     table = content.locator("table.msg-table")
     table.wait_for(timeout=15000)
