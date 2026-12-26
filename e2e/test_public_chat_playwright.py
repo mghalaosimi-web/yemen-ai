@@ -359,3 +359,25 @@ def test_selected_audio_file_can_be_transcribed_locally(browser_page):
     browser_page.locator("#voiceTranscribeButton").click()
     browser_page.get_by_text("نص الملف الصوتي").wait_for(timeout=5000)
     assert browser_page.locator("#voiceInsertTranscript").is_enabled()
+
+
+def test_mixed_arabic_and_ltr_content_uses_direction_isolation(browser_page):
+    answer = "## ملخص\\nاستخدم API مع `fetch()` وافتح https://example.com\\n```js\\nconst value = 1;\\n```"
+    browser_page.route(
+        "**/api/chat",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({"reply": answer, "sources": [], "usage": {"daily_limit": 8}}),
+        ),
+    )
+    browser_page.locator("#message").fill("نسّق النص المختلط")
+    browser_page.locator("#sendMessage").click()
+    content = browser_page.locator(".message.assistant .message-content").last
+    content.get_by_text("ملخص").wait_for(timeout=15000)
+
+    assert content.get_attribute("dir") == "auto"
+    assert content.locator("h3.msg-heading").get_attribute("dir") == "auto"
+    assert content.locator("bdi[dir='ltr'] code.msg-inline-code").inner_text() == "fetch()"
+    assert content.locator("a.msg-link").get_attribute("dir") == "ltr"
+    assert content.locator("pre.msg-code").get_attribute("dir") == "ltr"
