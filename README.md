@@ -533,3 +533,19 @@ python scripts/sqlite_backup.py --restore backups/yemen_ai.sqlite3 --target data
 The database and its `.sha256` sidecar are written with restrictive local permissions. Copy both files to an approved durable location. This utility does not make an ephemeral cloud filesystem persistent and does not upload backups anywhere.
 
 Automatic public seed indexing is disabled by default. To opt in for a deployment that intentionally indexes only repository-managed `knowledge_seed/` content, set `YEMEN_AI_AUTO_TRAIN=true`. Uploaded course/user files are not included in the default public worker scope. The worker remains an in-process helper, not a durable background queue.
+
+---
+
+## Unified Language, Voice & Automatic Capabilities Master Plan
+
+> **Document ID:** `YAI-LANGUAGE-VOICE-PLAN-001` · **Version:** `1.0.0` · **Baseline:** 2026-12-26  
+> **Status:** Master engineering plan — planning baseline; it does not claim implementation or production readiness.  
+> **Cost policy:** `0 USD — ZERO COST`; no paid services, subscriptions, card requirements, or automatic paid fallback.
+
+Yemen AI must understand a user's natural-language goal and automatically select and execute the required registered capabilities. Users must not be required to choose models, libraries, OCR engines, speech engines, retrieval modes, or technical tools. The orchestrator decides based on intent, evidence needs, permissions, availability, resource limits, and zero-cost policy.
+
+The full handover-ready plan covers automatic intent routing, bounded task planning, reasoning and evidence grounding, Arabic/English language quality, RTL/LTR and bidirectional typography, paragraph/line/list/table/code/math formatting, voice input and playback, local transcription, files and OCR, data analysis, charts, document exports, memory, privacy, capability contracts, free/open-source dependencies, testing, benchmarks, delivery phases, acceptance criteria, and mandatory instructions for future AI agents.
+
+**Read the complete engineering plan:** [docs/UNIFIED_LANGUAGE_VOICE_CAPABILITIES_PLAN.md](docs/UNIFIED_LANGUAGE_VOICE_CAPABILITIES_PLAN.md) · [Open on GitHub](https://github.com/mghalaosimi-web/yemen-ai/blob/docs/yemen-ai-unified-language-voice-capabilities-plan-2026-12-26/docs/UNIFIED_LANGUAGE_VOICE_CAPABILITIES_PLAN.md)
+
+**Mandatory rule:** the plan is a target, not proof that features work. Agents must inspect current source and tests, reuse existing components, implement on feature branches, and verify actual runtime behavior before claiming completion.
