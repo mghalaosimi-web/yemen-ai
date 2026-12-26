@@ -385,9 +385,9 @@ def test_mixed_arabic_and_ltr_content_uses_direction_isolation(browser_page):
 
 def test_markdown_table_renders_safely_and_scrolls_on_mobile(browser_page):
     answer = (
-        "| الاسم | القيمة |\\n"
-        "| --- | ---: |\\n"
-        "| أ | 2 |\\n"
+        "| الاسم | القيمة |\n"
+        "| --- | ---: |\n"
+        "| أ | 2 |\n"
         "| <img src=x onerror=alert(1)> | 3 |"
     )
     browser_page.route(
