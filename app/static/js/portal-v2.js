@@ -1185,9 +1185,13 @@
         }).join('')}</div></details>` : '';
         messages.insertAdjacentHTML('beforeend', `<article class="message assistant"><div class="message-content" dir="auto">${formatRichMessage(d.reply || d.detail || t('لم يصل رد نصي.', 'No text reply.'))}</div>${sources}<div class="msg-actions"><button type="button" class="msg-copy-btn" data-copy-reply>${esc(t('نسخ الرد', 'Copy reply'))}</button></div></article>`);
         const chartRequested = /\b(chart|plot|graph)\b|رسم|مخطط|بياني/.test(q.toLowerCase());
-        if (chartRequested && activeChatTableFile && activeChatTableAnalysis) {
-          try { await appendChatChart(messages.lastElementChild, q); }
-          catch (chartError) { toast(t('تعذر إنشاء الرسم: ', 'Could not create chart: ') + chartError.message, 'warn'); }
+        if (chartRequested) {
+          if (activeChatTableFile && activeChatTableAnalysis) {
+            try { await appendChatChart(messages.lastElementChild, q); }
+            catch (chartError) { toast(t('تعذر إنشاء الرسم: ', 'Could not create chart: ') + chartError.message, 'warn'); }
+          } else {
+            toast(t('أرفق ملف CSV أو XLSX أولاً لإنشاء رسم من بياناته.', 'Attach a CSV or XLSX file first to create a chart from its data.'), 'warn');
+          }
         }
         const curDay = new Date().toISOString().slice(0, 10), key = `yai_usage_${document.body.dataset.authenticated === 'true' ? 'account' : 'guest'}`;
         let u = { day: curDay, count: 0 }; try { u = JSON.parse(localStorage.getItem(key) || '{}'); } catch {}
