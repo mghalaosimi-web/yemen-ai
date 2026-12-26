@@ -194,7 +194,7 @@ class AutomaticToolRouter:
                 lines.append("- No missing values were found.")
 
         answer = "\n".join(lines)
-        evidence = json.dumps(
+        evidence = answer + "\\n" + json.dumps(
             {
                 "rows": result["rows"],
                 "columns": result["columns"],
