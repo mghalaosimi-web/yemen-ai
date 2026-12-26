@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import io
+import os
 from typing import Tuple
 
 import arabic_reshaper
@@ -11,6 +12,9 @@ from bidi.algorithm import get_display
 from docx import Document
 from pptx import Presentation
 from reportlab.lib.pagesizes import A4
+from reportlab.lib.utils import simpleSplit
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
 
@@ -19,6 +23,39 @@ def _shape_ar(text: str) -> str:
         return get_display(arabic_reshaper.reshape(text))
     except Exception:
         return text
+
+
+def _register_arabic_pdf_font() -> Tuple[str | None, str | None]:
+    """Register a system-installed Arabic-capable TrueType font for embedded PDF text."""
+    candidates = (
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+    )
+    for regular_path in candidates:
+        if not os.path.isfile(regular_path):
+            continue
+        bold_path = regular_path.replace("-Regular.ttf", "-Bold.ttf").replace(".ttf", "-Bold.ttf")
+        if regular_path.endswith("DejaVuSans.ttf"):
+            bold_path = regular_path.replace("DejaVuSans.ttf", "DejaVuSans-Bold.ttf")
+        regular_name = "YemenAIArabic"
+        bold_name = "YemenAIArabicBold"
+        try:
+            if regular_name not in pdfmetrics.getRegisteredFontNames():
+                pdfmetrics.registerFont(TTFont(regular_name, regular_path))
+            if os.path.isfile(bold_path) and bold_name not in pdfmetrics.getRegisteredFontNames():
+                pdfmetrics.registerFont(TTFont(bold_name, bold_path))
+            return regular_name, bold_name if bold_name in pdfmetrics.getRegisteredFontNames() else regular_name
+        except Exception:
+            continue
+    return None, None
+
+
+def _contains_arabic(text: str) -> bool:
+    return any(
+        "\\u0600" <= char <= "\\u06ff" or "\\ufb50" <= char <= "\\ufdff"
+        for char in text
+    )
 
 
 def generate_export_bytes(fmt: str, title: str, content: str) -> Tuple[bytes, str, str]:
@@ -80,28 +117,46 @@ def generate_export_bytes(fmt: str, title: str, content: str) -> Tuple[bytes, st
         return buf.getvalue(), "application/vnd.openxmlformats-officedocument.presentationml.presentation", "yemen-ai-export.pptx"
 
     if fmt == "pdf":
+        regular_font, bold_font = _register_arabic_pdf_font()
+        source_text = f"{clean_title}\\n{clean_content}"
+        if _contains_arabic(source_text) and not regular_font:
+            raise ValueError("Arabic PDF export requires an Arabic-capable system font; install fonts-dejavu-core")
+        body_font = regular_font or "Helvetica"
+        heading_font = bold_font or "Helvetica-Bold"
         buf = io.BytesIO()
-        c = canvas.Canvas(buf, pagesize=A4)
+        pdf = canvas.Canvas(buf, pagesize=A4, pageCompression=1)
         width, height = A4
-        y = height - 50
-        c.setFont("Helvetica-Bold", 14)
-        c.drawRightString(width - 40, y, _shape_ar(clean_title))
-        y -= 28
-        c.setFont("Helvetica", 11)
+        left_margin = 40
+        right_margin = width - 40
+        max_width = right_margin - left_margin
+        y = height - 48
+        page_number = 1
+
+        def draw_wrapped(text: str, font_name: str, font_size: int, leading: int) -> None:
+            nonlocal y, page_number
+            shaped = _shape_ar(text)
+            for segment in simpleSplit(shaped, font_name, font_size, max_width):
+                if y < 55:
+                    pdf.showPage()
+                    page_number += 1
+                    y = height - 48
+                    pdf.setFont(body_font, 9)
+                    pdf.drawCentredString(width / 2, 25, str(page_number))
+                    y = height - 48
+                pdf.setFont(font_name, font_size)
+                pdf.drawRightString(right_margin, y, segment)
+                y -= leading
+
+        draw_wrapped(clean_title, heading_font, 15, 24)
+        y -= 8
         for line in clean_content.splitlines():
-            line = line.strip()
-            if not line:
-                y -= 10
+            if not line.strip():
+                y -= 9
                 continue
-            for seg_start in range(0, len(line), 85):
-                seg = line[seg_start : seg_start + 85]
-                if y < 50:
-                    c.showPage()
-                    y = height - 50
-                    c.setFont("Helvetica", 11)
-                c.drawRightString(width - 40, y, _shape_ar(seg))
-                y -= 18
-        c.save()
+            draw_wrapped(line.strip(), body_font, 11, 17)
+        pdf.setFont(body_font, 9)
+        pdf.drawCentredString(width / 2, 25, str(page_number))
+        pdf.save()
         return buf.getvalue(), "application/pdf", "yemen-ai-export.pdf"
 
     if fmt == "qr":
