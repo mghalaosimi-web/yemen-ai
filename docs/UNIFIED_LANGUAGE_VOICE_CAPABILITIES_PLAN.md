@@ -853,7 +853,7 @@ Earlier merged PRs #34 and #36–#40 provide text exports, chat document ingesti
 
 ### Active validation
 
-- PR #53 — automatic in-chat charts from active CSV/XLSX attachments. Compile, Ruff, security lint and pytest passed; Playwright and Docker remain in progress.
+- PR #53 — automatic in-chat charts from active CSV/XLSX attachments. An earlier head passed compile/lint/pytest but failed Playwright because the CSV/XLSX extension check prevented automatic analysis. The extension check and async wait path were corrected in current head 6fb3893a; fresh full CI is queued.
 
 ### Remaining acceptance work
 
