@@ -105,3 +105,16 @@ def test_ocr_rejects_unsupported_media_type_and_corrupt_image():
     )
     assert unsupported.status_code == 415
     assert corrupt.status_code == 422
+
+
+def test_table_upload_at_exact_row_limit_is_not_reported_as_truncated():
+    rows = "value\\n" + "".join(f"{i}\\n" for i in range(10000))
+    client = make_client()
+    response = client.post(
+        "/api/tools/analyze-file",
+        files={"file": ("exact-limit.csv", rows.encode(), "text/csv")},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["rows"] == 10000
+    assert response.json()["truncated_to_10000_rows"] is False
