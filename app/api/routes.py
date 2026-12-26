@@ -221,11 +221,11 @@ def _validate_chat_document_upload(path: Path, ext: str) -> None:
         return
 
     image_signatures = {
-        ".png": b"\\x89PNG\\r\\n\\x1a\\n",
-        ".jpg": b"\\xff\\xd8\\xff",
-        ".jpeg": b"\\xff\\xd8\\xff",
-        ".tif": (b"II*\\x00", b"MM\\x00*"),
-        ".tiff": (b"II*\\x00", b"MM\\x00*"),
+        ".png": b"\x89PNG\r\n\x1a\n",
+        ".jpg": b"\xff\xd8\xff",
+        ".jpeg": b"\xff\xd8\xff",
+        ".tif": (b"II*\x00", b"MM\x00*"),
+        ".tiff": (b"II*\x00", b"MM\x00*"),
     }
     if ext in image_signatures or ext == ".webp":
         with path.open("rb") as handle:
