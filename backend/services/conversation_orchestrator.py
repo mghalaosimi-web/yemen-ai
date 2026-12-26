@@ -214,11 +214,17 @@ class ConversationOrchestrator:
 
         ret_ms = round((time.perf_counter() - t_ret_start) * 1000, 2)
 
+        # Automatic local tools run only for explicit, supported requests. Strict
+        # document conversations remain inside their selected-document evidence scope.
+        tool_execution = None
+        if not document_id:
+            tool_execution = service.automatic_tool_router.execute(original_message)
+
         # Step 14: Evidence Consistency Analysis
         consistency_report = service.consistency_analyzer.analyze(hits)
 
         # Step 15 & 16: Answer Planning
-        raw_confidence = float(hits[0].get('hybrid_score', 0.25)) if hits else 0.10
+        raw_confidence = 0.98 if tool_execution else (float(hits[0].get('hybrid_score', 0.25)) if hits else 0.10)
         analysis_adapter = service.analyzer.analyze(search_query, active_document=document_id)
         answer_plan = service.planner.plan(
             analysis_adapter, resolved_ctx, len(hits), raw_confidence, is_document_active=bool(document_id)
@@ -235,10 +241,22 @@ class ConversationOrchestrator:
         external_sources: List[Dict[str, Any]] = []
         cloud_answered = False
         research_plan = {'status': 'not_needed', 'use_external': False, 'connectors': [], 'max_sources': 0}
-        local_answer, local_meta = service.brain.answer(
-            search_query, hits, history, relevant_memories, grounded_only=bool(document_id)
-        )
-        local_confidence = float((local_meta or {}).get('confidence', 0.0) or 0.0)
+        if tool_execution:
+            local_answer = tool_execution['answer']
+            local_meta = {
+                'confidence': 0.98,
+                'intent': 'automatic_tool_execution',
+                'tool_execution': {
+                    'tool': tool_execution['tool'],
+                    'rows': tool_execution['rows'],
+                    'columns': tool_execution['columns'],
+                },
+            }
+        else:
+            local_answer, local_meta = service.brain.answer(
+                search_query, hits, history, relevant_memories, grounded_only=bool(document_id)
+            )
+        local_confidence = 0.98 if tool_execution else float((local_meta or {}).get('confidence', 0.0) or 0.0)
         try:
             provider_status = service.provider.status() if hasattr(service.provider, 'status') else {}
         except Exception:
@@ -247,14 +265,20 @@ class ConversationOrchestrator:
             getattr(service.provider, 'name', 'echo') != 'echo'
             and bool((provider_status or {}).get('configured', True))
         )
-        route = classify_response_route(
+        route = ({
+            'mode': 'local_knowledge',
+            'use_gemini': False,
+            'use_external': False,
+            'reason': 'explicit_local_tool_request',
+            'retrieval_mode': retrieval_mode,
+        } if tool_execution else classify_response_route(
             understanding,
             local_confidence,
             original_message,
             document_id=document_id,
             provider_available=provider_available,
             retrieval_mode=retrieval_mode,
-        )
+        ))
         connector_outcomes: List[Dict[str, Any]] = []
         if route['mode'] in {'document_local', 'local_simple', 'local_knowledge', 'local_degraded'}:
             answer, meta = local_answer, local_meta
@@ -262,7 +286,7 @@ class ConversationOrchestrator:
             meta['routing'] = route['mode']
             meta['routing_reason'] = route['reason']
             meta['retrieval_mode'] = route.get('retrieval_mode', retrieval_mode)
-            provider = 'LocalKnowledgeEngine'
+            provider = 'LocalToolRuntime' if tool_execution else 'LocalKnowledgeEngine'
             status = 'ok'  # Local operation remains healthy even when Gemini is not configured.
             if route['mode'] == 'local_degraded':
                 meta['gemini_unavailable'] = True
@@ -383,7 +407,21 @@ class ConversationOrchestrator:
                     'content_inspected': bool(item.get('content_inspected', False))
                 }
             })
-        grounding_hits = list(hits) + external_evidence
+        tool_evidence = []
+        if tool_execution:
+            tool_evidence.append({
+                'id': 'tool_' + hashlib.sha256(tool_execution['evidence_text'].encode('utf-8')).hexdigest()[:24],
+                'text': tool_execution['evidence_text'],
+                'hybrid_score': 0.98,
+                'metadata': {
+                    'source': 'automatic_tool_runtime',
+                    'source_type': 'automatic_tool',
+                    'tool': tool_execution['tool'],
+                    'owner_scope': 'session_input',
+                    'evidence_kind': 'computed_from_user_supplied_table',
+                },
+            })
+        grounding_hits = list(hits) + tool_evidence + external_evidence
         final_answer, grounded_claims, grounding_stats = service.grounding_engine.verify_and_ground(
             answer, grounding_hits, is_document_active=bool(document_id), active_document_id=document_id
         )
@@ -393,10 +431,28 @@ class ConversationOrchestrator:
         grd_ms = round((time.perf_counter() - t_grd_start) * 1000, 2)
 
         meta = dict(meta or {})
+        if tool_execution:
+            meta['automatic_tool_execution'] = {
+                'executed': True,
+                'tool': tool_execution['tool'],
+                'input_rows': tool_execution['rows'],
+                'columns': tool_execution['columns'],
+                'numeric_columns': tool_execution['numeric_columns'],
+                'missing_values': tool_execution['missing_values'],
+                'execution_mode': 'local_deterministic',
+            }
         if 'research_plan' in locals():
             meta['research_plan'] = research_plan
         conflicts = service.control.conflicts(hits)
         evidence = service.control.evidence_trace(search_query, hits)
+        if tool_execution:
+            evidence.append({
+                'source': 'automatic_tool_runtime',
+                'tool': tool_execution['tool'],
+                'evidence_kind': 'computed_from_user_supplied_table',
+                'input_rows': tool_execution['rows'],
+                'columns': tool_execution['columns'],
+            })
         if external_sources:
             evidence.extend(
                 {'source': s.get('source'), 'title': s.get('title'), 'url': s.get('url'), 'source_id': s.get('source_id'), 'evidence_id': s.get('evidence_id'), 'verification_status': s.get('verification_status', 'unverified'), 'evidence_kind': 'discovery_snippet', 'content_inspected': bool(s.get('content_inspected', False))}
@@ -406,7 +462,7 @@ class ConversationOrchestrator:
         # Step 21: Calibrate Knowledge Confidence Profile
         calibrated_conf = service.confidence_profile.compute(
             retrieval_score=raw_confidence,
-            hits=hits,
+            hits=grounding_hits,
             has_conflict=consistency_report.has_conflict
         )
 
@@ -499,6 +555,13 @@ class ConversationOrchestrator:
             'score': h.get('hybrid_score', h.get('score', 0)),
             'excerpt': h.get('text', '')[:260]
         } for h in hits[:5]]
+        if tool_execution:
+            sources.append({
+                'source': 'automatic_tool_runtime',
+                'tool': tool_execution['tool'],
+                'evidence_kind': 'computed_from_user_supplied_table',
+                'excerpt': tool_execution['evidence_text'][:260],
+            })
         sources.extend({
             'source': item.get('source', 'external'),
             'title': item.get('title', ''),
