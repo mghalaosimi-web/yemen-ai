@@ -162,7 +162,8 @@ class ClaimGroundingEngine:
             ))
 
         final_answer = " ".join(verified_sentences).strip()
-        if is_document_active and not final_answer:
+        abstained = bool(is_document_active and not final_answer)
+        if abstained:
             final_answer = self.ABSTAIN_DOCUMENT_MSG
         elif not final_answer:
             final_answer = draft_answer
@@ -172,7 +173,7 @@ class ClaimGroundingEngine:
             'grounded_claims': len([c for c in grounded_claims if c.status in {'supported', 'weakly_supported'}]),
             'unsupported_claims': unsupported_count,
             'conflicted_claims': conflicted_count,
-            'abstained': False
+            'abstained': abstained
         }
 
         return final_answer, grounded_claims, stats
