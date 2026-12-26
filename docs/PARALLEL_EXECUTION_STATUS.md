@@ -75,7 +75,7 @@ The following implementation branches were created independently and are being i
 
 | Workstream | PR | Current evidence | Status |
 |---|---|---|---|
-| A — Chat file pipeline, PPTX/XLSX/CSV extraction and upload validation | [#36](https://github.com/mghalaosimi-web/yemen-ai/pull/36) | Parser, authenticated upload, signature and archive-bound tests added; latest CI pending | IN_PROGRESS |
+| A — Chat file pipeline, PPTX/XLSX/CSV extraction and upload validation | [#36](https://github.com/mghalaosimi-web/yemen-ai/pull/36) | CI run #251 passed; merged as 4003a1cdca908499d4b79c3a6cdddb415bff17ef. Upload parsing, provenance, auto CSV/XLSX analysis and archive/signature validation integrated | INTEGRATED |
 | B — Scanned PDF Arabic OCR language correction | [#37](https://github.com/mghalaosimi-web/yemen-ai/pull/37) | CI run #232 passed; merged as commit fc2b85b8b0323f255cf5efe5b2d3bbfe901fcb5e | INTEGRATED |
 | C — Statistical analysis and exact row-limit reporting | [#35](https://github.com/mghalaosimi-web/yemen-ai/pull/35) | Median, std, quartiles, duplicates, IQR outliers, categories, correlation and exact-10k boundary test added; CI rerun in progress after correcting test fixture | IN_PROGRESS |
 | D — Chart generation | [#40](https://github.com/mghalaosimi-web/yemen-ai/pull/40) | Adds Pie chart support to local Plotly API and analysis panel; first CI found a stale unsupported-kind test and missing multipart regex update; both fixed, rerun queued | IN_PROGRESS |
@@ -84,14 +84,14 @@ The following implementation branches were created independently and are being i
 | G — Memory deletion and isolation | [#38](https://github.com/mghalaosimi-web/yemen-ai/pull/38) | CI run #237 passed; merged as commit 15b6f7046bb5f1d370a6927b58b17ac6885e1da6 | INTEGRATED |
 | H — Tool Registry | [#41](https://github.com/mghalaosimi-web/yemen-ai/pull/41) | Adds authenticated live registry endpoint, status taxonomy, routes, permissions, dependencies, limits and UI rendering; CI in progress | IN_PROGRESS |
 | I — PDF Arabic font embedding | [#39](https://github.com/mghalaosimi-web/yemen-ai/pull/39) | DejaVu TrueType embedding and width-based wrapping added. First CI run exposed that pypdf cannot round-trip shaped Arabic without a ToUnicode map; test now checks embedded font and Latin extraction, rerun pending | IN_PROGRESS |
-| J — Upload security | [#36](https://github.com/mghalaosimi-web/yemen-ai/pull/36) | PDF magic, OOXML package, archive traversal/size/count and UTF-8 text validation added; CI pending | IN_PROGRESS |
+| J — Upload security | [#36](https://github.com/mghalaosimi-web/yemen-ai/pull/36) | PDF signature, OOXML package, archive path/count/expanded-size and UTF-8 text validation merged with CI run #251 | INTEGRATED |
 | K — Performance | — | No new production load or memory measurements captured | NOT_STARTED |
 | L — Quality suite | #34–#39 | PR #34 CI passed and PR #37 CI passed; PRs #35, #36, #38, #39 and #40 are queued/in progress or awaiting rerun; no blanket pass claimed | IN_PROGRESS |
 | M — Documentation | [#33](https://github.com/mghalaosimi-web/yemen-ai/pull/33) | Baseline ledger established; this update records the actual implementation branches and evidence | IN_PROGRESS |
 
 ### Integration and deployment record
 
-- PR #34 merged to main at f168f9cf77b1da290e2df408d6f7c9882a14daf1.\n- PR #37 merged to main at fc2b85b8b0323f255cf5efe5b2d3bbfe901fcb5e after CI run #232 passed.\n- PR #38 merged to main at 15b6f7046bb5f1d370a6927b58b17ac6885e1da6 after CI run #237 passed; Render deploy dep-dco22i48egts73aieoj0 reached Live.\n- PR #39 merged to main at bb41340d507bb4e60435006aac8c194a93110a4c after CI run #243 passed.
+- PR #34 merged to main at f168f9cf77b1da290e2df408d6f7c9882a14daf1.\n- PR #37 merged to main at fc2b85b8b0323f255cf5efe5b2d3bbfe901fcb5e after CI run #232 passed.\n- PR #38 merged to main at 15b6f7046bb5f1d370a6927b58b17ac6885e1da6 after CI run #237 passed; Render deploy dep-dco22i48egts73aieoj0 reached Live.\n- PR #39 merged to main at bb41340d507bb4e60435006aac8c194a93110a4c after CI run #243 passed.\n- PR #36 merged to main at 4003a1cdca908499d4b79c3a6cdddb415bff17ef after CI run #251 passed.
 - Render service srv-dcn8o1ei0phs73f36ie0 remains on the Free plan, branch main, auto-deploy enabled, and health check path /api/health.
 - Render deploy dep-dco205om7kps738tp1u0 for the PR #34 merge commit reached Live.
 - External HTTP retrieval of /api/health was not available from this execution environment. Render's deployment reached Live with the configured health-check path, but an independent API smoke request is still pending.
