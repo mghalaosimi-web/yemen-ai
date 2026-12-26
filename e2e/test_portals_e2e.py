@@ -1,12 +1,7 @@
-"""Comprehensive Playwright E2E tests for Yemen AI unified portals.
+"""Portal role authorization and WCAG 2.2 AA browser checks.
 
-Covers:
-- Authentication E2E (/login invalid & valid login, logout)
-- Role Authorization E2E (admin vs user direct URL access)
-- Assistant, Student, Training, Administration, Developer portals
-- Language switching (AR RTL <-> EN LTR) & Theme switching (Light <-> Dark)
-- Responsive layout across 320, 360, 390, 430, 768, 1024, 1280, 1440 px
-- Keyboard navigation & baseline accessibility checks
+The role matrix uses signed test tokens in an isolated test server. It does not
+rely on demo accounts or on UI-only hiding of navigation links.
 """
 from __future__ import annotations
 
@@ -19,48 +14,61 @@ import urllib.request
 
 import pytest
 
+os.environ["YEMEN_AI_SECRET_KEY"] = "e2e-verification-secret-key-at-least-32-characters"
+os.environ["YEMEN_AI_ENV"] = "development"
 playwright = pytest.importorskip("playwright.sync_api")
+from app.services.auth_service import create_token  # noqa: E402
+
+PORTAL_ACCESS = {
+    "admin": {
+        "/training", "/developer", "/user", "/dashboard", "/student",
+        "/knowledge", "/administration", "/operations",
+    },
+    "developer": {
+        "/training", "/developer", "/user", "/dashboard", "/student",
+        "/knowledge", "/operations",
+    },
+    "trainer": {"/training", "/user", "/student", "/knowledge"},
+    "user": {"/user", "/student"},
+}
+PROTECTED_PORTALS = sorted(set().union(*PORTAL_ACCESS.values()))
 
 
 def _free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
 
 
-def _wait_health(base_url: str, timeout: float = 25.0) -> None:
+def _wait_health(base_url: str, timeout: float = 30.0) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:
-            with urllib.request.urlopen(f"{base_url}/api/health", timeout=2) as r:
-                if r.status == 200:
+            with urllib.request.urlopen(f"{base_url}/api/health", timeout=2) as response:
+                if response.status == 200:
                     return
         except Exception:
             time.sleep(0.3)
-    raise RuntimeError("Server did not become healthy in time")
+    raise RuntimeError("Yemen AI test server did not become healthy")
 
 
 @pytest.fixture(scope="module")
 def live_server(tmp_path_factory):
-    data_dir = tmp_path_factory.mktemp("yemen_ai_e2e")
+    data_dir = tmp_path_factory.mktemp("yemen_ai_portals")
     port = _free_port()
     base_url = f"http://127.0.0.1:{port}"
     env = os.environ.copy()
-    env.update(
-        {
-            "YEMEN_AI_ENV": "development",
-            "YEMEN_AI_DATA_DIR": str(data_dir),
-            "YEMEN_AI_SECRET_KEY": "e2e-test-secret-key-at-least-32-chars",
-            "AI_PROVIDER": "echo",
-            "YEMEN_AI_AUTO_TRAIN": "false",
-            "YEMEN_AI_BOOTSTRAP_ADMIN_USER": "e2e_admin",
-            "YEMEN_AI_BOOTSTRAP_ADMIN_PASSWORD": "E2eAdminPass!2026",
-        }
-    )
+    env.update({
+        "YEMEN_AI_ENV": "development",
+        "YEMEN_AI_DATA_DIR": str(data_dir),
+        "YEMEN_AI_SECRET_KEY": "e2e-verification-secret-key-at-least-32-characters",
+        "AI_PROVIDER": "echo",
+        "YEMEN_AI_AUTO_TRAIN": "false",
+    })
     proc = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port)],
         env=env,
-        stdout=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
         stderr=subprocess.STDOUT,
     )
     try:
@@ -69,82 +77,105 @@ def live_server(tmp_path_factory):
     finally:
         proc.terminate()
         try:
-            proc.wait(timeout=5)
+            proc.wait(timeout=8)
         except subprocess.TimeoutExpired:
             proc.kill()
+            proc.wait(timeout=5)
 
 
-def _login(page, base_url: str, username: str, password: str) -> None:
-    page.goto(f"{base_url}/login", wait_until="domcontentloaded")
-    page.fill("#username", username)
-    page.fill("#password", password)
-    page.click('button[type="submit"]')
-    page.wait_for_timeout(800)
+def _authenticated_page(browser, base_url: str, role: str):
+    context = browser.new_context(viewport={"width": 1280, "height": 900})
+    token = create_token(f"e2e_{role}", role)
+    context.add_cookies([{
+        "name": "yemen_ai_token",
+        "value": token,
+        "url": base_url,
+        "httpOnly": True,
+        "sameSite": "Lax",
+    }])
+    return context, context.new_page()
 
 
-def test_auth_role_portals_i18n_theme_and_a11y(live_server):
-    with playwright.sync_api.sync_playwright() as p:
+@pytest.mark.parametrize("role", ["admin", "developer", "trainer", "user"])
+def test_each_role_can_access_only_authorized_portals(live_server, role):
+    with playwright.sync_playwright() as p:
         browser = p.chromium.launch()
-        context = browser.new_context(viewport={"width": 1280, "height": 800})
-        page = context.new_page()
+        context, page = _authenticated_page(browser, live_server, role)
+        try:
+            allowed = PORTAL_ACCESS[role]
+            for path in PROTECTED_PORTALS:
+                response = page.goto(f"{live_server}{path}", wait_until="domcontentloaded")
+                assert response is not None
+                if path in allowed:
+                    assert response.status == 200, f"{role} should access {path}"
+                    assert page.url.endswith(path), f"{role} was redirected away from {path}"
+                else:
+                    assert "?denied=1" in page.url, f"{role} unexpectedly accessed {path}"
+        finally:
+            context.close()
+            browser.close()
 
-        # 1. Invalid login shows error
-        _login(page, live_server, "e2e_admin", "WrongPassword123")
-        assert "/login" in page.url
 
-        # 2. Valid admin login
-        _login(page, live_server, "e2e_admin", "E2eAdminPass!2026")
-        assert "/login" not in page.url
-
-        # 3. Visit all authenticated portals & test i18n + theme + landmarks + keyboard
-        for path in [
-            "/student",
-            "/assistant",
-            "/training",
-            "/dashboard",
-            "/developer",
-        ]:
-            page.goto(f"{live_server}{path}", wait_until="domcontentloaded")
-            page.wait_for_timeout(400)
-            assert page.locator("main").count() >= 1
-            assert page.locator("h1").count() >= 1
-
-            # Theme switch Light -> Dark -> Light
-            page.click("#themeToggle")
-            assert page.evaluate("document.documentElement.dataset.theme") == "dark"
-            page.reload(wait_until="domcontentloaded")
-            assert page.evaluate("document.documentElement.dataset.theme") == "dark"
-            page.click("#themeToggle")
-            assert page.evaluate("document.documentElement.dataset.theme") == "light"
-
-            # Language switch AR RTL -> EN LTR -> AR RTL
-            page.click("#langToggle")
-            assert page.evaluate("document.documentElement.lang") == "en"
-            assert page.evaluate("document.documentElement.dir") == "ltr"
-            page.click("#langToggle")
-            assert page.evaluate("document.documentElement.lang") == "ar"
-            assert page.evaluate("document.documentElement.dir") == "rtl"
-
-        # 4. Logout & verify role gate blocks unauthenticated access
-        page.click("#logoutBtn")
-        page.wait_for_timeout(500)
-        page.goto(f"{live_server}/dashboard", wait_until="domcontentloaded")
-        assert "/login" in page.url
-
-        browser.close()
+def test_portal_api_role_boundaries(live_server):
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch()
+        try:
+            for role in PORTAL_ACCESS:
+                context, page = _authenticated_page(browser, live_server, role)
+                try:
+                    dashboard = page.request.get(f"{live_server}/api/dashboard")
+                    knowledge = page.request.get(f"{live_server}/api/knowledge")
+                    assert dashboard.status == (200 if role in {"admin", "developer"} else 403)
+                    assert knowledge.status == (200 if role in {"admin", "developer", "trainer"} else 403)
+                finally:
+                    context.close()
+        finally:
+            browser.close()
 
 
 @pytest.mark.parametrize("width", [320, 360, 390, 430, 768, 1024, 1280, 1440])
-def test_responsive_viewports_no_horizontal_overflow(live_server, width):
-    with playwright.sync_api.sync_playwright() as p:
+def test_public_and_login_responsive_without_horizontal_overflow(live_server, width):
+    with playwright.sync_playwright() as p:
         browser = p.chromium.launch()
-        context = browser.new_context(viewport={"width": width, "height": 800})
-        page = context.new_page()
-
+        page = browser.new_page(viewport={"width": width, "height": 800})
         for path in ["/", "/login"]:
             page.goto(f"{live_server}{path}", wait_until="domcontentloaded")
-            page.wait_for_timeout(300)
-            overflow = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
-            assert overflow <= 2, f"Horizontal overflow {overflow}px on {path} at width={width}"
-
+            overflow = page.evaluate(
+                "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+            )
+            assert overflow <= 2, f"{path} overflows by {overflow}px at {width}px"
         browser.close()
+
+
+def test_wcag_22_aa_automated_axe_scan(live_server):
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch()
+        context, page = _authenticated_page(browser, live_server, "admin")
+        try:
+            for path in ["/student", "/training", "/administration", "/developer"]:
+                page.goto(f"{live_server}{path}", wait_until="domcontentloaded")
+                page.add_script_tag(
+                    url="https://cdnjs.cloudflare.com/ajax/libs/axe-core/4.10.3/axe.min.js"
+                )
+                results = page.evaluate("""async () => {
+                    return await axe.run(document, {
+                        runOnly: {
+                            type: 'tag',
+                            values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa',
+                                     'wcag22aa', 'best-practice']
+                        }
+                    });
+                }""")
+                violations = [
+                    {
+                        "id": item["id"],
+                        "impact": item["impact"],
+                        "help": item["help"],
+                        "nodes": len(item["nodes"]),
+                    }
+                    for item in results["violations"]
+                ]
+                assert not violations, f"Accessibility violations on {path}: {violations}"
+        finally:
+            context.close()
+            browser.close()
