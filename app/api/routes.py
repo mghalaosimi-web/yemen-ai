@@ -154,7 +154,7 @@ def add_dataset(name:str,description:str='',claims=Depends(require('admin','deve
     i=create_dataset(name.strip(),description);add_activity(claims['role'],'dataset_created',name);return {'id':i,'message':'Dataset created successfully'}
 @router.post('/datasets/upload')
 async def upload_dataset(name:str=Form(...),description:str=Form(''),file:UploadFile=File(...),claims=Depends(require('admin','developer','trainer'))):
-    safe=Path((file.filename or '').replace('\\\\','/')).name; ext=Path(safe).suffix.lower()
+    safe=Path((file.filename or '').replace('\\','/')).name; ext=Path(safe).suffix.lower()
     if not safe or ext not in ALLOWED_UPLOAD_EXTENSIONS:raise HTTPException(400,'Unsupported file type')
     target=UPLOAD_DIR/f'{uuid.uuid4().hex}_{safe}'; size=0
     try:
