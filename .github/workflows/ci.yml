@@ -31,5 +31,11 @@ jobs:
         run: ruff check --select S --ignore S110,S112 app/api/notifications.py app/api/developer.py backend/services/notification_service.py scripts/backup_sqlite.py
       - name: Run pytest suite
         run: pytest -q --tb=short
+      - name: Install Playwright test dependencies
+        run: |
+          pip install -r requirements-e2e.txt
+          python -m playwright install --with-deps chromium
+      - name: Run public assistant Playwright E2E
+        run: pytest -q tests/e2e/test_public_chat_playwright.py --tb=short
       - name: Build Docker image
         run: docker build --pull -t yemen-ai-ci .
