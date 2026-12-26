@@ -157,4 +157,7 @@ def test_capability_registry_reports_real_routes_status_and_access():
     assert tools["analyze_file"]["method"] == "POST /api/tools/analyze-file"
     assert tools["analyze_file"]["permission"] == "authenticated"
     assert tools["analyze_file"]["automatically_routable"] is True
+    from app.core.config import MAX_MESSAGE_CHARS
+    assert tools["inline_table_analysis"]["limits"]["message_characters"] == MAX_MESSAGE_CHARS
+    assert "openpyxl for XLSX" in tools["chart_file"]["dependencies"]
     assert tools["arbitrary_python_execution"]["status"] == "UNSUPPORTED"
