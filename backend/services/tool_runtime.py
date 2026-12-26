@@ -130,6 +130,135 @@ def catalog() -> dict[str, Any]:
     return result
 
 
+def registry() -> dict[str, Any]:
+    """Return the live capability registry with real dependencies, routes and access boundaries."""
+    state = catalog()
+
+    def package(group: str, name: str) -> dict[str, Any]:
+        return state.get(group, {}).get(name, {})
+
+    def status_for(
+        dependencies: list[tuple[str, str]],
+        *,
+        automatically_routable: bool = False,
+        api_only: bool = False,
+        configured: bool = True,
+    ) -> str:
+        entries = [package(group, name) for group, name in dependencies]
+        if any(not item.get("installed", False) for item in entries):
+            return "NOT_INSTALLED"
+        if not configured or any(
+            item.get("installed", False) and not item.get("available", False)
+            for item in entries
+        ):
+            return "NOT_CONFIGURED"
+        if automatically_routable:
+            return "AUTOMATICALLY_ROUTABLE"
+        if api_only:
+            return "API_ONLY"
+        return "AVAILABLE"
+
+    ocr_available = bool(package("image_audio", "pytesseract").get("available"))
+    pandas_available = bool(package("data_science", "pandas").get("available"))
+    xlsx_available = bool(package("automation_documents", "openpyxl").get("available"))
+    plotly_available = bool(package("visualization", "plotly").get("available"))
+
+    tools = [
+        {
+            "name": "inline_table_analysis",
+            "description": "Analyze explicit Markdown/CSV/TSV tables supplied in a chat message.",
+            "method": "POST /api/chat",
+            "input_schema": {"message": "string containing an explicit analysis request and table"},
+            "output_schema": {"answer": "string", "evidence": "computed statistics"},
+            "permission": "public chat with existing rate limits; authenticated users also supported",
+            "limits": {"rows": MAX_ROWS, "columns": MAX_COLUMNS, "message_bytes": MAX_INLINE_CHARS},
+            "dependencies": ["pandas"],
+            "status": status_for([("data_science", "pandas")], automatically_routable=True),
+            "automatically_routable": True,
+        },
+        {
+            "name": "analyze_file",
+            "description": "Analyze uploaded CSV and XLSX data and return descriptive statistics.",
+            "method": "POST /api/tools/analyze-file",
+            "input_schema": {"file": "CSV or XLSX multipart upload"},
+            "output_schema": {"rows": "integer", "columns": "array", "numeric_statistics": "object", "missing_values": "object"},
+            "permission": "authenticated",
+            "limits": {"file_bytes": 8 * 1024 * 1024, "rows": MAX_ROWS, "columns": MAX_COLUMNS},
+            "dependencies": ["pandas", "openpyxl for XLSX"],
+            "status": status_for(
+                [("data_science", "pandas"), ("automation_documents", "openpyxl")],
+                automatically_routable=True,
+            ),
+            "automatically_routable": True,
+        },
+        {
+            "name": "chart_file",
+            "description": "Build a local Plotly chart from an uploaded CSV or XLSX file.",
+            "method": "POST /api/tools/chart-file",
+            "input_schema": {"file": "CSV or XLSX", "x": "column name", "y": "column name", "kind": "bar|line|scatter|histogram|box|pie"},
+            "output_schema": {"chart": "Plotly figure JSON"},
+            "permission": "authenticated",
+            "limits": {"file_bytes": 8 * 1024 * 1024, "rows": MAX_ROWS, "columns": MAX_COLUMNS},
+            "dependencies": ["pandas", "openpyxl for XLSX", "plotly"],
+            "status": status_for(
+                [("data_science", "pandas"), ("visualization", "plotly")],
+                api_only=True,
+            ),
+            "automatically_routable": False,
+        },
+        {
+            "name": "ocr_image",
+            "description": "Extract Arabic and English text from uploaded PNG/JPEG/WEBP/TIFF images.",
+            "method": "POST /api/tools/ocr",
+            "input_schema": {"file": "image upload", "language": "ara|eng|ara+eng"},
+            "output_schema": {"text": "string", "language": "string", "engine": "tesseract"},
+            "permission": "authenticated",
+            "limits": {"file_bytes": MAX_IMAGE_BYTES},
+            "dependencies": ["Pillow", "pytesseract", "Tesseract binary", "ara and eng tessdata"],
+            "status": "AVAILABLE" if ocr_available else (
+                "NOT_CONFIGURED" if package("image_audio", "pillow").get("installed")
+                and package("image_audio", "pytesseract").get("installed")
+                else "NOT_INSTALLED"
+            ),
+            "automatically_routable": False,
+        },
+        {
+            "name": "export_content",
+            "description": "Export conversation content as PDF, DOCX, XLSX, PPTX, CSV, Markdown or TXT.",
+            "method": "POST /api/export/content",
+            "input_schema": {"format": "pdf|docx|xlsx|pptx|csv|md|txt", "title": "string", "content": "string"},
+            "output_schema": {"file": "download attachment"},
+            "permission": "authenticated",
+            "limits": {"content_bytes": 200 * 1024},
+            "dependencies": ["reportlab", "python-docx", "openpyxl", "python-pptx"],
+            "status": "AVAILABLE" if all(
+                _available(module) for module in ("reportlab", "docx", "openpyxl", "pptx")
+            ) else "NOT_INSTALLED",
+            "automatically_routable": False,
+        },
+        {
+            "name": "arbitrary_python_execution",
+            "description": "Running user-supplied Python, shell or SQL code on the application server is intentionally unsupported.",
+            "method": None,
+            "input_schema": None,
+            "output_schema": None,
+            "permission": "not exposed",
+            "limits": {},
+            "dependencies": [],
+            "status": "UNSUPPORTED",
+            "automatically_routable": False,
+        },
+    ]
+    return {
+        "version": "1.0",
+        "tools": tools,
+        "status_values": [
+            "AVAILABLE", "UNAVAILABLE", "NOT_INSTALLED", "NOT_CONFIGURED",
+            "UNSUPPORTED", "API_ONLY", "AUTOMATICALLY_ROUTABLE",
+        ],
+    }
+
+
 def analyze_records(records: list[dict[str, Any]]) -> dict[str, Any]:
     if not records:
         raise ValueError("records must contain at least one row")
