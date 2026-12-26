@@ -468,8 +468,15 @@ class ConversationOrchestrator:
         # Step 24: Store memory turn
         service.memory.remember_turn(session_id, original_message, final_answer)
 
-        # Step 25: Ingest into knowledge graph
-        service.graph.ingest_text(original_message + ' ' + final_answer[:4000], source_ref='chat:' + session_id)
+        # Step 25: Do not promote generated conversation content into curated knowledge.
+        # Conversation continuity is handled by MemoryService above. The knowledge graph
+        # is a retrieval source and must only receive content through explicit, governed
+        # ingestion paths; otherwise unsupported model output can become future evidence.
+        meta['knowledge_graph_ingestion'] = {
+            'performed': False,
+            'reason': 'conversation_content_is_not_curated_knowledge',
+            'conversation_memory_stored': True,
+        }
 
         sources = [{
             'source': h.get('metadata', {}).get('source', 'knowledge'),
