@@ -49,10 +49,18 @@ class ClaimGroundingEngine:
         
         # 1. Strict Document Mode Abstention Check
         if is_document_active:
+            # Strict document mode must have an explicit scope identifier. Without it,
+            # no evidence can be proven to belong to the selected document.
+            if not active_document_id:
+                return (
+                    self.ABSTAIN_DOCUMENT_MSG,
+                    [GroundedClaim(claim_text=self.ABSTAIN_DOCUMENT_MSG, status='unsupported', confidence=0.0)],
+                    {'grounded_claims': 0, 'unsupported_claims': 1, 'abstained': True, 'reason': 'missing_active_document_id'}
+                )
             # Filter hits that strictly belong to active document
             doc_hits = [
                 h for h in evidence_hits
-                if active_document_id is None or str(h.get('metadata', {}).get('document_id')) == str(active_document_id)
+                if str(h.get('metadata', {}).get('document_id')) == str(active_document_id)
             ]
             if not doc_hits:
                 return (
