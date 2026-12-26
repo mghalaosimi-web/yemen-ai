@@ -81,7 +81,7 @@ The following implementation branches were created independently and are being i
 | D — Chart generation | [#40](https://github.com/mghalaosimi-web/yemen-ai/pull/40) | Adds Pie chart support to local Plotly API and analysis panel; CI pending. Chat-inline chart rendering and automatic chart routing remain open | IN_PROGRESS |
 | E — Conversation export UI and text formats | [#34](https://github.com/mghalaosimi-web/yemen-ai/pull/34) | CI run #220 passed; merged as commit f168f9cf77b1da290e2df408d6f7c9882a14daf1; Render deploy dep-dco205om7kps738tp1u0 is Live | INTEGRATED |
 | F — Reasoning/evidence gates | — | Existing PR #26–#31 protections remain in main; new end-to-end verification still required | IN_PROGRESS |
-| G — Memory deletion and isolation | [#38](https://github.com/mghalaosimi-web/yemen-ai/pull/38) | Added deletion of session memories and feedback plus cross-user preservation tests; CI in progress | IN_PROGRESS |
+| G — Memory deletion and isolation | [#38](https://github.com/mghalaosimi-web/yemen-ai/pull/38) | CI run #237 passed; merged as commit 15b6f7046bb5f1d370a6927b58b17ac6885e1da6 | INTEGRATED |
 | H — Tool Registry | — | Existing package catalog remains; requested capability-level registry/status contract not yet implemented | NOT_STARTED |
 | I — PDF Arabic font embedding | [#39](https://github.com/mghalaosimi-web/yemen-ai/pull/39) | DejaVu TrueType embedding and width-based wrapping added. First CI run exposed that pypdf cannot round-trip shaped Arabic without a ToUnicode map; test now checks embedded font and Latin extraction, rerun pending | IN_PROGRESS |
 | J — Upload security | [#36](https://github.com/mghalaosimi-web/yemen-ai/pull/36) | PDF magic, OOXML package, archive traversal/size/count and UTF-8 text validation added; CI pending | IN_PROGRESS |
@@ -91,7 +91,7 @@ The following implementation branches were created independently and are being i
 
 ### Integration and deployment record
 
-- PR #34 merged to main at f168f9cf77b1da290e2df408d6f7c9882a14daf1.\n- PR #37 merged to main at fc2b85b8b0323f255cf5efe5b2d3bbfe901fcb5e after CI run #232 passed.
+- PR #34 merged to main at f168f9cf77b1da290e2df408d6f7c9882a14daf1.\n- PR #37 merged to main at fc2b85b8b0323f255cf5efe5b2d3bbfe901fcb5e after CI run #232 passed.\n- PR #38 merged to main at 15b6f7046bb5f1d370a6927b58b17ac6885e1da6 after CI run #237 passed.
 - Render service srv-dcn8o1ei0phs73f36ie0 remains on the Free plan, branch main, auto-deploy enabled, and health check path /api/health.
 - Render deploy dep-dco205om7kps738tp1u0 for the PR #34 merge commit reached Live.
 - External HTTP retrieval of /api/health was not available from this execution environment. Render's deployment reached Live with the configured health-check path, but an independent API smoke request is still pending.
