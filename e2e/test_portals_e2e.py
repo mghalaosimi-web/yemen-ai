@@ -191,7 +191,7 @@ def test_keyboard_focus_and_text_spacing_reflow(live_server):
                     assert state["visible"], f"{path}: keyboard focus landed on a non-visible element: {state}"
                     assert state["focusVisible"], f"{path}: keyboard focus is not exposed as focus-visible: {state}"
                     focused_controls += 1
-                assert focused_controls >= 3, f\"{path}: only {focused_controls} keyboard-focusable controls found\"
+                assert focused_controls >= 3, f"{path}: only {focused_controls} keyboard-focusable controls found"
 
                 # WCAG 1.4.12 text-spacing stress values, followed by 200%/400%
                 # equivalent viewport widths from a 1280 CSS-pixel baseline.
