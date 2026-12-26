@@ -24,3 +24,29 @@ def test_clearing_conversation_also_deletes_its_memory_and_feedback():
     assert conversation_history(session_id) == []
     assert recent_memories(session_id) == []
     assert memory_stats(session_id) == {"memories": 0, "feedback": 0}
+
+
+def test_conversation_delete_is_scoped_to_authenticated_user():
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    from app.services.auth_service import create_token
+
+    alice_session = "alice:shared-session"
+    bob_session = "bob:shared-session"
+    save_message(alice_session, "user", "Alice private message")
+    save_memory(alice_session, "context", "Alice private memory", 0.9)
+    save_message(bob_session, "user", "Bob private message")
+    save_memory(bob_session, "context", "Bob private memory", 0.9)
+
+    client = TestClient(app)
+    client.headers.update(
+        {"Authorization": f"Bearer {create_token('alice', 'user')}"}
+    )
+    response = client.delete("/api/conversations/shared-session")
+
+    assert response.status_code == 200
+    assert conversation_history(alice_session) == []
+    assert recent_memories(alice_session) == []
+    assert conversation_history(bob_session)[0]["content"] == "Bob private message"
+    assert recent_memories(bob_session)[0]["content"] == "Bob private memory"
