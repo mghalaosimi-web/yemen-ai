@@ -220,6 +220,38 @@ def _validate_chat_document_upload(path: Path, ext: str) -> None:
             raise ValueError("The uploaded file does not have a valid PDF signature")
         return
 
+    image_signatures = {
+        ".png": b"\x89PNG\r\n\x1a\n",
+        ".jpg": b"\xff\xd8\xff",
+        ".jpeg": b"\xff\xd8\xff",
+        ".tif": (b"II*\x00", b"MM\x00*"),
+        ".tiff": (b"II*\x00", b"MM\x00*"),
+    }
+    if ext in image_signatures or ext == ".webp":
+        with path.open("rb") as handle:
+            header = handle.read(12)
+        signature = image_signatures.get(ext)
+        if ext == ".webp":
+            valid_signature = len(header) >= 12 and header[:4] == b"RIFF" and header[8:12] == b"WEBP"
+        elif isinstance(signature, tuple):
+            valid_signature = any(header.startswith(item) for item in signature)
+        else:
+            valid_signature = bool(signature and header.startswith(signature))
+        if not valid_signature:
+            raise ValueError("Image file signature does not match its extension")
+        try:
+            from PIL import Image
+            with Image.open(path) as image:
+                image.verify()
+            with Image.open(path) as image:
+                if image.width * image.height > 20_000_000:
+                    raise ValueError("Image exceeds the 20 megapixel OCR limit")
+        except ValueError:
+            raise
+        except Exception as exc:
+            raise ValueError(f"Invalid image upload: {exc}") from exc
+        return
+
     office_parts = {
         ".docx": "word/document.xml",
         ".pptx": "ppt/presentation.xml",
@@ -262,7 +294,7 @@ def _validate_chat_document_upload(path: Path, ext: str) -> None:
 @router.post('/chat/documents')
 async def upload_chat_document(file:UploadFile=File(...),claims=Depends(get_claims)):
     safe=Path(file.filename or '').name; ext=Path(safe).suffix.lower()
-    if ext not in {'.pdf','.docx','.pptx','.xlsx','.csv','.txt','.md'}: raise HTTPException(400,'يدعم المساعد PDF وDOCX وPPTX وXLSX وCSV وTXT وMD')
+    if ext not in {'.pdf','.docx','.pptx','.xlsx','.csv','.txt','.md','.png','.jpg','.jpeg','.webp','.tif','.tiff'}: raise HTTPException(400,'يدعم المساعد المستندات والجداول والصور PNG وJPG وWEBP وTIFF')
     doc_id=uuid.uuid4().hex
     target=UPLOAD_DIR/f'chat_{claims["sub"]}_{doc_id}_{safe}'; size=0
     try:
