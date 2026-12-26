@@ -160,25 +160,27 @@
   </main>
 </div>
 
-<nav class="bottom-nav" aria-label="التنقل السريع للجوال">
-  <a href="/student" class="active" aria-current="page"><b>⌂</b>الرئيسية</a>
-  <a href="/assistant"><b>✦</b>المساعد</a>
-  <a href="#studentDocsSection"><b>▤</b>مستنداتي</a>
-  <a href="#studentCoursesSection"><b>✓</b>الاختبارات</a>
-  <button type="button" id="mobileMoreBtn" aria-controls="mobileNavDrawer" aria-haspopup="dialog"><b>☰</b>المزيد</button>
+<nav class="bottom-nav student-bottom-nav" aria-label="التنقل السريع للجوال">
+  <a href="/student" class="active" aria-current="page"><b aria-hidden="true">⌂</b><span>الرئيسية</span></a>
+  <a href="#studentCoursesSection"><b aria-hidden="true">▤</b><span>المقررات</span></a>
+  <a href="/assistant#voiceRecordButton"><b aria-hidden="true">🎙</b><span>تسجيل</span></a>
+  <a href="#studentDocsSection"><b aria-hidden="true">▣</b><span>مكتبتي</span></a>
+  <button type="button" id="mobileMoreBtn" aria-controls="mobileNavDrawer" aria-haspopup="dialog" aria-label="فتح الإضافات"><b aria-hidden="true">＋</b><span>الإضافات</span></button>
 </nav>
 
-<dialog id="mobileNavDrawer" class="mobile-nav-drawer" aria-label="قائمة التنقل">
+<dialog id="mobileNavDrawer" class="mobile-nav-drawer student-more-drawer" aria-label="الإضافات والوصول السريع">
   <form method="dialog" class="mobile-nav-head">
-    <strong>يمن AI • بوابة الطالب</strong>
+    <strong>الإضافات والوصول السريع</strong>
     <button type="submit" class="chat-icon-button" aria-label="إغلاق القائمة">×</button>
   </form>
-  <nav class="mobile-nav-list" aria-label="روابط البوابة">
-    <a href="/student" class="active">الرئيسية</a>
-    <a href="/assistant">المساعد الذكي</a>
-    <a href="#studentDocsSection">مستنداتي</a>
-    <a href="#studentCoursesSection">الدورات الحالية</a>
-    <a href="/knowledge">تحليل المستندات والمعرفة</a>
+  <nav class="mobile-nav-list" aria-label="أدوات الطالب">
+    <a href="/assistant">المساعد الذكي والمحادثات</a>
+    <a href="/assistant#voiceRecordButton">التسجيل الصوتي</a>
+    <a href="#studentCoursesSection">المقررات والدورات</a>
+    <a href="#studentDocsSection">مكتبة المستندات</a>
+    <a href="/knowledge">أدوات تحليل المستندات والمعرفة</a>
+    <a href="/assistant#pythonToolsToggle">أدوات التحليل وOCR</a>
+    <label class="student-drawer-upload" for="studentQuickUpload">＋ إرفاق مستند جديد</label>
   </nav>
 </dialog>
 
