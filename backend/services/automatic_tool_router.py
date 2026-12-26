@@ -142,7 +142,7 @@ class AutomaticToolRouter:
             # execute this capability; never pretend that analysis took place.
             return None
 
-        is_arabic = bool(re.search(r"[\\u0600-\\u06ff]", original))
+        is_arabic = bool(re.search(r"[\u0600-\u06ff]", original))
         numeric = result.get("numeric_summary") or {}
         missing = {key: value for key, value in result.get("missing_values", {}).items() if value}
         if is_arabic:
@@ -153,7 +153,7 @@ class AutomaticToolRouter:
                 f"- أسماء الأعمدة: {', '.join(result['columns'])}.",
             ]
             if numeric:
-                lines.append("\\n**ملخص الأعمدة الرقمية**")
+                lines.append("\n**ملخص الأعمدة الرقمية**")
                 for column, stats in numeric.items():
                     lines.append(
                         f"- **{column}:** المتوسط {_format_number(stats.get('mean'))}، "
@@ -163,7 +163,7 @@ class AutomaticToolRouter:
             else:
                 lines.append("- لم يتضمن الجدول أعمدة رقمية قابلة للتلخيص الإحصائي.")
             if missing:
-                lines.append("\\n**القيم المفقودة**")
+                lines.append("\n**القيم المفقودة**")
                 lines.extend(f"- {column}: {count}." for column, count in missing.items())
             else:
                 lines.append("- لا توجد قيم مفقودة في الجدول.")
@@ -175,7 +175,7 @@ class AutomaticToolRouter:
                 f"- Column names: {', '.join(result['columns'])}.",
             ]
             if numeric:
-                lines.append("\\n**Numeric column summary**")
+                lines.append("\n**Numeric column summary**")
                 for column, stats in numeric.items():
                     lines.append(
                         f"- **{column}:** mean {_format_number(stats.get('mean'))}, "
@@ -185,7 +185,7 @@ class AutomaticToolRouter:
             else:
                 lines.append("- No numeric columns were available for statistical summary.")
             if missing:
-                lines.append("\\n**Missing values**")
+                lines.append("\n**Missing values**")
                 lines.extend(f"- {column}: {count}." for column, count in missing.items())
             else:
                 lines.append("- No missing values were found.")
