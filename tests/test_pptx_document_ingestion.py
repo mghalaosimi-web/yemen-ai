@@ -106,3 +106,46 @@ def test_xlsx_extraction_preserves_sheet_order_and_rows(tmp_path):
     assert "Metric | Value" in pages[0][1]
     assert "Users | 12" in pages[0][1]
     assert "Yemen AI | Active" in pages[1][1]
+
+
+def test_chat_document_upload_accepts_xlsx_and_csv(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    from app.services.auth_service import create_token
+
+    workbook = Presentation()  # only used to keep this test's module imports stable
+    del workbook
+    from openpyxl import Workbook
+
+    excel = Workbook()
+    sheet = excel.active
+    sheet.append(["Metric", "Value"])
+    sheet.append(["Sessions", 25])
+    xlsx_path = tmp_path / "chat-data.xlsx"
+    excel.save(xlsx_path)
+
+    client = TestClient(app)
+    client.headers.update(
+        {"Authorization": f"Bearer {create_token('table-upload-user', 'user')}"}
+    )
+    with xlsx_path.open("rb") as handle:
+        xlsx_response = client.post(
+            "/api/chat/documents",
+            files={
+                "file": (
+                    "chat-data.xlsx",
+                    handle,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                )
+            },
+        )
+    assert xlsx_response.status_code == 200
+    assert xlsx_response.json()["pages"] == 1
+
+    csv_response = client.post(
+        "/api/chat/documents",
+        files={"file": ("chat-data.csv", b"Metric,Value\\nSessions,25\\n", "text/csv")},
+    )
+    assert csv_response.status_code == 200
+    assert csv_response.json()["pages"] == 1
