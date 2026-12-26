@@ -36,6 +36,6 @@ jobs:
           pip install -r requirements-e2e.txt
           python -m playwright install --with-deps chromium
       - name: Run public assistant Playwright E2E
-        run: pytest -q tests/e2e/test_public_chat_playwright.py --tb=short
+        run: pytest -q e2e/test_public_chat_playwright.py --tb=short
       - name: Build Docker image
         run: docker build --pull -t yemen-ai-ci .
