@@ -96,7 +96,10 @@ const beginRecording=async()=>{
    throw Error('الميكروفون غير جاهز للتسجيل. تحقق من إذن الميكروفون ومن عدم استخدامه بواسطة تطبيق آخر.');
   }
   const mimeCandidates=['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/mp4'];
-  const supportedMime=mimeCandidates.find(type=>typeof MediaRecorder.isTypeSupported!=='function'||MediaRecorder.isTypeSupported(type));
+  const supportedMime=typeof MediaRecorder.isTypeSupported==='function'
+   ?mimeCandidates.find(type=>MediaRecorder.isTypeSupported(type))
+   :null;
+  // If the browser cannot report supported MIME types, let it choose its default.
   recorder=new MediaRecorder(stream,supportedMime?{mimeType:supportedMime}:undefined);
   recorder.ondataavailable=event=>{if(event.data?.size)chunks.push(event.data)};
   recorder.onerror=event=>{
