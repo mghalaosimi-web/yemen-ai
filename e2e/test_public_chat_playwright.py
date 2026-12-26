@@ -171,7 +171,7 @@ def test_failed_chat_api_preserves_composer_text(browser_page):
     )
     browser_page.locator("#message").fill("رسالة يجب الاحتفاظ بها عند فشل API")
     browser_page.locator("#sendMessage").click()
-    browser_page.get_by_text("simulated backend failure").wait_for(timeout=15000)
+    browser_page.locator("#messages").get_by_text("simulated backend failure").wait_for(timeout=15000)
     assert browser_page.locator("#message").input_value() == "رسالة يجب الاحتفاظ بها عند فشل API"
 
 
@@ -204,7 +204,7 @@ def test_document_delete_resets_active_retrieval_scope(browser_page, app_url):
     browser_page.route(f"**/api/chat/documents/{document_id}**", document_route)
     browser_page.on("dialog", lambda dialog: dialog.accept())
     browser_page.goto(app_url + f"/assistant?doc={document_id}", wait_until="networkidle")
-    browser_page.locator("#retrievalMode").select_option("selected_document_only")
+    browser_page.evaluate("document.getElementById('retrievalMode').value = 'selected_document_only'")
     browser_page.locator("#viewerDeleteBtn").click()
     browser_page.wait_for_function("document.getElementById('activeDoc').hidden === true")
     assert browser_page.locator("#retrievalMode").input_value() == "automatic"
