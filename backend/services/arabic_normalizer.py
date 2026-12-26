@@ -44,7 +44,9 @@ class ArabicNormalizer:
 
     def normalize_dialect(self, text: str) -> str:
         t = text
-        for d_term, msa_term in DIALECT_MAP.items():
+        # Match longer expressions first so phrase-level mappings such as
+        # 'ايش هو' are not partially consumed by the shorter 'ايش' rule.
+        for d_term, msa_term in sorted(DIALECT_MAP.items(), key=lambda item: len(item[0]), reverse=True):
             pattern = r'\b' + re.escape(d_term) + r'\b'
             t = re.sub(pattern, msa_term, t)
         return t
@@ -57,6 +59,9 @@ class ArabicNormalizer:
 
         # Dialect normalization step
         dialect_norm = self.normalize_dialect(t)
+        # Retrieval tokens must use the dialect-normalized text too; previously
+        # this value was only exposed as metadata while search still used raw dialect.
+        t = dialect_norm
 
         # 2. Letter normalization
         t = re.sub(r'[إأآا]', 'ا', t)
