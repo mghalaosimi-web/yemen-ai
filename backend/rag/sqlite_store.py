@@ -2,6 +2,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import threading
 from datetime import datetime, timezone
@@ -13,12 +14,20 @@ def _content_fingerprint(text: str) -> str:
     return hashlib.sha256(text.strip().encode('utf-8')).hexdigest()
 
 
+def _fts5_match_query(query: str) -> str:
+    tokens = [t for t in re.findall(r'[\w\u0600-\u06FF]+', str(query or '')) if t]
+    if not tokens:
+        return ''
+    return ' OR '.join(f'"{t}"' for t in tokens[:24])
+
+
 class SqliteVectorStore:
-    """WAL-mode SQLite vector store compatible with JsonVectorStore interface."""
+    """WAL-mode SQLite vector store compatible with JsonVectorStore interface, with optional FTS5 lexical index."""
 
     def __init__(self, path: str = "data/vector_store.db"):
         self.path = str(path)
         self.lock = threading.Lock()
+        self.fts_enabled = False
         os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
         self._init_db()
         self.items: List[Dict[str, Any]] = []
@@ -44,6 +53,28 @@ class SqliteVectorStore:
                 )
                 """
             )
+            try:
+                c.execute(
+                    """
+                    CREATE VIRTUAL TABLE IF NOT EXISTS vectors_fts USING fts5(
+                        content_fp UNINDEXED,
+                        text,
+                        tokenize='unicode61'
+                    )
+                    """
+                )
+                c.execute(
+                    """
+                    INSERT INTO vectors_fts(content_fp, text)
+                    SELECT v.content_fp, v.text FROM vectors v
+                    WHERE NOT EXISTS (
+                        SELECT 1 FROM vectors_fts f WHERE f.content_fp = v.content_fp
+                    )
+                    """
+                )
+                self.fts_enabled = True
+            except sqlite3.OperationalError:
+                self.fts_enabled = False
 
     def _load(self) -> None:
         with self._connect() as c:
@@ -83,6 +114,14 @@ class SqliteVectorStore:
                     "INSERT INTO vectors(content_fp, text, vector_json, metadata_json, created_at) VALUES (?, ?, ?, ?, ?)",
                     (fp, cleaned, json.dumps(vec), json.dumps(meta, ensure_ascii=False), now),
                 )
+                if self.fts_enabled:
+                    try:
+                        c.execute(
+                            "INSERT INTO vectors_fts(content_fp, text) VALUES (?, ?)",
+                            (fp, cleaned),
+                        )
+                    except sqlite3.OperationalError:
+                        pass
                 item = {
                     "id": cur.lastrowid,
                     "content_fp": fp,
@@ -104,6 +143,54 @@ class SqliteVectorStore:
         scored.sort(key=lambda x: x["score"], reverse=True)
         return scored[:limit]
 
+    def lexical_search(self, query: str, limit: int = 10, items: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+        pool = items if items is not None else self.items
+        if not pool:
+            return []
+        by_fp = {it.get("content_fp"): it for it in pool if it.get("content_fp")}
+        fts_query = _fts5_match_query(query)
+        if self.fts_enabled and fts_query:
+            try:
+                fetch_limit = max(limit * 4, 40) if items is not None else limit
+                with self._connect() as c:
+                    rows = c.execute(
+                        """
+                        SELECT content_fp, bm25(vectors_fts) AS bm25_score
+                        FROM vectors_fts
+                        WHERE vectors_fts MATCH ?
+                        ORDER BY bm25_score
+                        LIMIT ?
+                        """,
+                        (fts_query, fetch_limit),
+                    ).fetchall()
+                results: List[Dict[str, Any]] = []
+                for row in rows:
+                    item = by_fp.get(row["content_fp"])
+                    if item is None:
+                        continue
+                    abs_bm25 = max(0.0, -float(row["bm25_score"]))
+                    norm_score = round(abs_bm25 / (1.0 + abs_bm25), 4) if abs_bm25 > 0 else 0.1
+                    results.append({**item, "score": norm_score, "lexical_score": norm_score})
+                    if len(results) >= limit:
+                        break
+                return results
+            except sqlite3.OperationalError:
+                pass
+
+        # Safe fallback when FTS5 is unavailable or query cannot use FTS5
+        q_tokens = set(re.findall(r'[\w\u0600-\u06FF]+', str(query or '').lower()))
+        if not q_tokens:
+            return []
+        fallback_hits: List[Dict[str, Any]] = []
+        for item in pool:
+            d_tokens = set(re.findall(r'[\w\u0600-\u06FF]+', str(item.get("text", "")).lower()))
+            overlap = len(q_tokens & d_tokens)
+            if overlap > 0:
+                score = round(overlap / len(q_tokens), 4)
+                fallback_hits.append({**item, "score": score, "lexical_score": score})
+        fallback_hits.sort(key=lambda x: x["score"], reverse=True)
+        return fallback_hits[:limit]
+
     def remove_where(self, predicate: Callable[[Dict[str, Any]], bool]) -> int:
         with self.lock:
             to_remove = [x["content_fp"] for x in self.items if predicate(x)]
@@ -111,6 +198,11 @@ class SqliteVectorStore:
                 return 0
             with self._connect() as c:
                 c.executemany("DELETE FROM vectors WHERE content_fp = ?", [(fp,) for fp in to_remove])
+                if self.fts_enabled:
+                    try:
+                        c.executemany("DELETE FROM vectors_fts WHERE content_fp = ?", [(fp,) for fp in to_remove])
+                    except sqlite3.OperationalError:
+                        pass
             removed_set = set(to_remove)
             self.items = [x for x in self.items if x["content_fp"] not in removed_set]
             return len(to_remove)
@@ -120,4 +212,5 @@ class SqliteVectorStore:
             "backend": "sqlite_wal",
             "path": self.path,
             "count": len(self.items),
+            "fts5_enabled": self.fts_enabled,
         }

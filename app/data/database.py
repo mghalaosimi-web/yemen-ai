@@ -42,13 +42,56 @@ def initialize_database():
       CREATE TABLE IF NOT EXISTS training_reports(id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT UNIQUE NOT NULL, documents_processed INTEGER DEFAULT 0, chunks_created INTEGER DEFAULT 0, concepts_created INTEGER DEFAULT 0, relationships_created INTEGER DEFAULT 0, bilingual_links_created INTEGER DEFAULT 0, duplicates_skipped INTEGER DEFAULT 0, conflicts_detected INTEGER DEFAULT 0, failures INTEGER DEFAULT 0, duration_seconds REAL DEFAULT 0.0, status TEXT DEFAULT 'completed', details_json TEXT DEFAULT '{}', created_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS batch_training_jobs(id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT UNIQUE NOT NULL, status TEXT DEFAULT 'pending', total_sources INTEGER DEFAULT 0, processed_sources INTEGER DEFAULT 0, successful_sources INTEGER DEFAULT 0, failed_sources INTEGER DEFAULT 0, current_source TEXT DEFAULT '', started_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, completed_at TEXT DEFAULT '');
 
+      CREATE TABLE IF NOT EXISTS notifications(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          owner_username TEXT DEFAULT '',
+          target_role TEXT DEFAULT '',
+          category TEXT NOT NULL DEFAULT 'system',
+          level TEXT NOT NULL DEFAULT 'info',
+          title TEXT NOT NULL,
+          message TEXT DEFAULT '',
+          metadata_json TEXT DEFAULT '{}',
+          is_read INTEGER NOT NULL DEFAULT 0,
+          read_at TEXT DEFAULT '',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS notification_preferences(
+          username TEXT PRIMARY KEY,
+          in_app_enabled INTEGER NOT NULL DEFAULT 1,
+          sse_enabled INTEGER NOT NULL DEFAULT 1,
+          email_enabled INTEGER NOT NULL DEFAULT 0,
+          muted_categories_json TEXT NOT NULL DEFAULT '[]',
+          min_level TEXT NOT NULL DEFAULT 'info',
+          updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+      );
+
       CREATE INDEX IF NOT EXISTS idx_pf_domain ON personal_facts(domain);
       CREATE INDEX IF NOT EXISTS idx_pf_status ON personal_facts(status);
       CREATE INDEX IF NOT EXISTS idx_pf_visibility ON personal_facts(visibility);
       CREATE INDEX IF NOT EXISTS idx_kp_domain ON knowledge_packs(domain);
       CREATE INDEX IF NOT EXISTS idx_kp_scope ON knowledge_packs(scope);
       CREATE INDEX IF NOT EXISTS idx_ks_source ON knowledge_sources(source_id);
+      CREATE INDEX IF NOT EXISTS idx_notif_owner ON notifications(owner_username, is_read, created_at);
+      CREATE INDEX IF NOT EXISTS idx_notif_role ON notifications(target_role, is_read, created_at);
       ''')
+      existing_api_key_cols = {
+          row['name'] if isinstance(row, sqlite3.Row) else row[1]
+          for row in c.execute('PRAGMA table_info(api_keys)').fetchall()
+      }
+      api_key_migrations = {
+          'key_prefix': "TEXT DEFAULT ''",
+          'owner_username': "TEXT DEFAULT ''",
+          'scopes_json': "TEXT DEFAULT '[\"read\"]'",
+          'rate_limit_rpm': 'INTEGER DEFAULT 60',
+          'expires_at': "TEXT DEFAULT ''",
+          'revoked_at': "TEXT DEFAULT ''",
+          'last_used_at': "TEXT DEFAULT ''",
+      }
+      for col_name, col_def in api_key_migrations.items():
+          if col_name not in existing_api_key_cols:
+              c.execute(f'ALTER TABLE api_keys ADD COLUMN {col_name} {col_def}')
+      c.execute('CREATE INDEX IF NOT EXISTS idx_api_keys_owner ON api_keys(owner_username)')
+      c.execute('CREATE INDEX IF NOT EXISTS idx_api_keys_prefix ON api_keys(key_prefix)')
 
 def add_activity(portal,action,details=''):
     with connect() as c:c.execute('INSERT INTO activities(portal,action,details) VALUES (?,?,?)',(portal,action,details))
@@ -315,3 +358,15 @@ def list_study_courses(subject: str | None = None):
                 'SELECT id, subject, title, content, uploader, created_at FROM study_courses ORDER BY id DESC'
             ).fetchall()
         return [dict(r) for r in rows]
+
+
+def cleanup_old_notifications(days: int = 30) -> int:
+    """Delete notifications older than `days` days and return the number removed."""
+    days_val = max(1, int(days))
+    with connect() as c:
+        cur = c.execute(
+            "DELETE FROM notifications WHERE created_at < datetime('now', ?)",
+            (f'-{days_val} days',),
+        )
+        return cur.rowcount
+

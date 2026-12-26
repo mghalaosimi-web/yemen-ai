@@ -423,6 +423,8 @@ class ExportContentPayload(BaseModel):
 
 @router.post('/export/content')
 def export_content(payload: ExportContentPayload, claims=Depends(get_claims)):
+    if len((payload.content or '').encode('utf-8')) > 200 * 1024:
+        raise HTTPException(413, 'Export content exceeds 200KB limit')
     from backend.services.export_service import generate_export_bytes
     try:
         data, media_type, filename = generate_export_bytes(payload.format, payload.title, payload.content)

@@ -3,12 +3,29 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import os
 import threading
 import uuid
 from fastapi import HTTPException
 from app.core.config import SECRET_KEY, TOKEN_TTL_MINUTES
-from app.data.database import revoke_jti, is_jti_revoked
+from app.data import database as _db
+
+logger = logging.getLogger(__name__)
+
+
+def is_jti_revoked(jti: str) -> bool:
+    """Fail-closed JTI revocation check: return True if revoked or if DB lookup fails."""
+    try:
+        return bool(_db.is_jti_revoked(jti))
+    except Exception as exc:
+        logger.error("Token revocation DB check failed (fail-closed) for jti=%s: %s", jti, exc)
+        return True
+
+
+def revoke_jti(jti: str, exp: int, now_ts: int) -> None:
+    _db.revoke_jti(jti, exp, now_ts)
+
 
 _LEGACY_SALT = b'yemen-ai-v4'
 _PBKDF2_ITERS = 260000
@@ -90,8 +107,8 @@ def revoke_token(value: str | None) -> bool:
         _REVOKED_TOKENS[jti] = exp
     try:
         revoke_jti(jti, exp, now_ts)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Failed to persist revoked jti=%s to DB: %s", jti, exc)
     return True
 
 
@@ -115,8 +132,9 @@ def decode_token(value: str) -> dict:
                     raise ValueError
             except ValueError:
                 raise
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.error("Token revocation check error (fail-closed) for jti=%s: %s", jti, exc)
+                raise ValueError("Token revocation check unavailable")
         return payload
     except Exception:
         raise HTTPException(401, 'Invalid or expired token')

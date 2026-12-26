@@ -1,13 +1,16 @@
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 import os
 from urllib.parse import urlencode
+import uuid
 from app.data.database import initialize_database, ensure_demo_users, ensure_bootstrap_admin
 from app.services.auth_service import hash_password, verify_password, decode_token
 from app.api.routes import router
+from app.api.notifications import router as notifications_router
+from app.api.developer import router as developer_router
 from backend.api.intelligence import router as intelligence_router
 from backend.api.training import router as training_router, ensure_auto_training_started
 from backend.api.models import router as models_router
@@ -32,7 +35,7 @@ if ENVIRONMENT != 'production':
 else:
     _boot_user = os.getenv('YEMEN_AI_BOOTSTRAP_ADMIN_USER', '').strip()
     _boot_pass = os.getenv('YEMEN_AI_BOOTSTRAP_ADMIN_PASSWORD', '')
-    if _boot_user and len(_boot_pass) >= 6:
+    if _boot_user and len(_boot_pass) >= 12:
         ensure_bootstrap_admin(_boot_user, hash_password(_boot_pass))
 
 # ── Canonical IntelligenceService singleton ───────────────────────────────────
@@ -48,7 +51,15 @@ import_seed_knowledge()
 ensure_auto_training_started()
 
 # ── FastAPI application ───────────────────────────────────────────────────────
-app = FastAPI(title='Yemen AI', version=APP_VERSION, description='Yemen AI intelligent platform')
+_enable_docs = ENVIRONMENT != 'production' or os.getenv('YEMEN_AI_ENABLE_DOCS', '').lower() == 'true'
+app = FastAPI(
+    title='Yemen AI',
+    version=APP_VERSION,
+    description='Yemen AI intelligent platform',
+    docs_url='/docs' if _enable_docs else None,
+    redoc_url='/redoc' if _enable_docs else None,
+    openapi_url='/openapi.json' if _enable_docs else None,
+)
 if CORS_ORIGINS:
     app.add_middleware(
         CORSMiddleware,
@@ -58,6 +69,8 @@ if CORS_ORIGINS:
         allow_headers=['Authorization', 'Content-Type'],
     )
 app.include_router(router)
+app.include_router(notifications_router)
+app.include_router(developer_router)
 app.include_router(intelligence_router)
 app.include_router(training_router)
 app.include_router(models_router)
@@ -65,6 +78,32 @@ app.include_router(graph_router)
 app.include_router(sources_router)
 app.include_router(tools_router)
 app.mount('/static', StaticFiles(directory=STATIC), name='static')
+
+
+@app.exception_handler(HTTPException)
+async def http_error_envelope(request: Request, exc: HTTPException):
+    req_id = getattr(request.state, 'request_id', None) or uuid.uuid4().hex[:12]
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            'detail': exc.detail,
+            'error': {'code': f'HTTP_{exc.status_code}', 'message': str(exc.detail), 'request_id': req_id},
+        },
+        headers=getattr(exc, 'headers', None) or {},
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_error_envelope(request: Request, exc: Exception):
+    req_id = getattr(request.state, 'request_id', None) or uuid.uuid4().hex[:12]
+    return JSONResponse(
+        status_code=500,
+        content={
+            'detail': 'Internal server error',
+            'error': {'code': 'INTERNAL_ERROR', 'message': 'Internal server error', 'request_id': req_id},
+        },
+    )
+
 
 PORTALS = {
     '/training': {'admin', 'developer', 'trainer'},
@@ -89,6 +128,7 @@ PORTALS = {
 
 @app.middleware('http')
 async def portal_gate(request: Request, call_next):
+    request.state.request_id = request.headers.get('X-Request-ID') or uuid.uuid4().hex[:12]
     path = request.url.path
     if path in PORTALS:
         token = request.cookies.get('yemen_ai_token')
@@ -100,7 +140,13 @@ async def portal_gate(request: Request, call_next):
             return RedirectResponse('/login?' + urlencode({'next': path}), status_code=303)
         if claims.get('role') not in PORTALS[path]:
             return RedirectResponse('/?denied=1', status_code=303)
-    return await call_next(request)
+    response = await call_next(request)
+    response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    response.headers.setdefault('X-Frame-Options', 'DENY')
+    response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+    response.headers.setdefault('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=()')
+    response.headers.setdefault('X-Request-ID', request.state.request_id)
+    return response
 
 
 @app.middleware('http')

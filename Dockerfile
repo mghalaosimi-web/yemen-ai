@@ -10,7 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
-RUN mkdir -p /app/data/uploads/courses /app/data/exports \
+RUN mkdir -p /app/data/uploads/courses /app/data/exports /app/data/backups \
     && groupadd --system yemenai \
     && useradd --system --gid yemenai --home-dir /app --shell /usr/sbin/nologin yemenai \
     && chown -R yemenai:yemenai /app/data

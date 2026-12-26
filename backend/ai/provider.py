@@ -1,7 +1,79 @@
 from __future__ import annotations
 from abc import ABC, abstractmethod
-import os, urllib.request, urllib.error, json
-from backend.ai.circuit_breaker import CircuitBreaker
+from datetime import datetime, timezone
+import json
+import os
+import threading
+import time
+import urllib.request
+
+
+class QuotaGuard:
+    """Lightweight thread-safe circuit breaker for cloud provider errors and 429 rate limits."""
+
+    def __init__(self, failure_threshold: int = 3, cooldown_seconds: float = 60.0):
+        self.failure_threshold = max(1, int(failure_threshold))
+        self.cooldown_seconds = max(1.0, float(cooldown_seconds))
+        self._lock = threading.Lock()
+        self._consecutive_failures = 0
+        self._open_until = 0.0
+        self._last_error: str | None = None
+        self._last_trip_reason: str | None = None
+        self._trip_count = 0
+
+    def allow_request(self) -> bool:
+        with self._lock:
+            return time.monotonic() >= self._open_until
+
+    def record_success(self) -> None:
+        with self._lock:
+            self._consecutive_failures = 0
+            self._open_until = 0.0
+            self._last_error = None
+
+    def record_failure(self, exc: Exception | str) -> str:
+        err_str = str(exc or '')
+        err_lower = err_str.lower()
+        is_quota = (
+            getattr(exc, 'code', None) == 429
+            or '429' in err_lower
+            or 'rate limit' in err_lower
+            or 'rate_limit' in err_lower
+            or 'quota' in err_lower
+            or 'resource_exhausted' in err_lower
+        )
+        reason = 'rate_limit_429' if is_quota else f'cloud_error:{type(exc).__name__ if isinstance(exc, Exception) else "error"}'
+        with self._lock:
+            self._consecutive_failures += 1
+            self._last_error = err_str[:240]
+            if is_quota or self._consecutive_failures >= self.failure_threshold:
+                self._open_until = time.monotonic() + self.cooldown_seconds
+                self._trip_count += 1
+                self._last_trip_reason = reason
+        return reason
+
+    def reset(self) -> None:
+        with self._lock:
+            self._consecutive_failures = 0
+            self._open_until = 0.0
+            self._last_error = None
+            self._last_trip_reason = None
+
+    def state(self) -> dict:
+        with self._lock:
+            now = time.monotonic()
+            remaining = max(0.0, self._open_until - now)
+            return {
+                'open': remaining > 0.0,
+                'consecutive_failures': self._consecutive_failures,
+                'failure_threshold': self.failure_threshold,
+                'cooldown_seconds': self.cooldown_seconds,
+                'cooldown_remaining_s': round(remaining, 2),
+                'trip_count': self._trip_count,
+                'last_error': self._last_error,
+                'last_trip_reason': self._last_trip_reason,
+            }
+
 
 class AIProvider(ABC):
     name = 'unknown'
@@ -77,11 +149,37 @@ class GeminiProvider(OpenAICompatibleProvider):
 class HybridProvider(AIProvider):
     name = 'hybrid'
 
-    def __init__(self, cloud_provider=None, local_provider=None):
+    def __init__(
+        self,
+        cloud_provider=None,
+        local_provider=None,
+        quota_guard: QuotaGuard | None = None,
+        failure_threshold: int | None = None,
+        cooldown_seconds: float | None = None,
+    ):
         self.cloud = cloud_provider or OpenAICompatibleProvider()
         self.local = local_provider or OllamaProvider()
         self.fallback = EchoProvider()
-        self.cloud_circuit = CircuitBreaker(failure_threshold=3, reset_timeout=60)
+        thresh = failure_threshold if failure_threshold is not None else int(os.getenv('YEMEN_AI_CIRCUIT_THRESHOLD', '3'))
+        cd = cooldown_seconds if cooldown_seconds is not None else float(os.getenv('YEMEN_AI_QUOTA_COOLDOWN_SECONDS', '60'))
+        self.quota_guard = quota_guard or QuotaGuard(failure_threshold=thresh, cooldown_seconds=cd)
+        self.last_fallback_reason: str | None = None
+        self.fallback_history: list[dict] = []
+        self._fb_lock = threading.Lock()
+
+    def _record_fallback(self, source: str, target: str, reason: str, error: str = '') -> None:
+        event = {
+            'timestamp': datetime.now(timezone.utc).isoformat(),
+            'from': source,
+            'to': target,
+            'reason': reason,
+            'error': str(error)[:200],
+        }
+        with self._fb_lock:
+            self.last_fallback_reason = reason
+            self.fallback_history.append(event)
+            if len(self.fallback_history) > 20:
+                self.fallback_history = self.fallback_history[-20:]
 
     def generate_primary(self, prompt, system=''):
         """Call the configured cloud model without silently switching research directors."""
@@ -90,40 +188,40 @@ class HybridProvider(AIProvider):
         cloud_status = self.cloud.status()
         if not cloud_status.get('configured') or not cloud_status.get('api_key_configured'):
             raise RuntimeError('Gemini primary model or API key is not configured')
-        if not self.cloud_circuit.allow_request():
-            raise RuntimeError('Gemini provider circuit is open; retry after cooldown')
+        if not self.quota_guard.allow_request():
+            self._record_fallback('cloud', 'local', 'quota_guard_open', 'Cloud provider in cooldown window')
+            raise RuntimeError('Cloud provider is in QuotaGuard cooldown')
         try:
-            answer = self.cloud.generate(prompt, system=system)
-            self.cloud_circuit.record_success()
-            return answer
+            self.last_fallback_reason = None
+            res = self.cloud.generate(prompt, system=system)
+            self.quota_guard.record_success()
+            return res
         except Exception as exc:
-            headers = getattr(exc, 'headers', None)
-            retry_after = headers.get('Retry-After') if headers is not None else None
-            self.cloud_circuit.record_failure(
-                exc,
-                retry_after=retry_after,
-                immediate=getattr(exc, 'code', None) == 429 or getattr(exc, 'status_code', None) == 429,
-            )
+            reason = self.quota_guard.record_failure(exc)
+            self._record_fallback('cloud', 'local', reason, str(exc))
             raise
 
     def generate(self, prompt, system='', context=''):
         effective_prompt = f"{context}\n\n{prompt}" if context else prompt
-        if self.cloud.status().get('configured') and self.cloud_circuit.allow_request():
-            try:
-                answer = self.cloud.generate(effective_prompt, system=system)
-                self.cloud_circuit.record_success()
-                return answer
-            except Exception as exc:
-                headers = getattr(exc, 'headers', None)
-                retry_after = headers.get('Retry-After') if headers is not None else None
-                self.cloud_circuit.record_failure(
-                    exc,
-                    retry_after=retry_after,
-                    immediate=getattr(exc, 'code', None) == 429 or getattr(exc, 'status_code', None) == 429,
-                )
+        self.last_fallback_reason = None
+        if self.cloud.status().get('configured'):
+            if self.quota_guard.allow_request():
+                try:
+                    res = self.cloud.generate(effective_prompt, system=system)
+                    self.quota_guard.record_success()
+                    return res
+                except Exception as exc:
+                    reason = self.quota_guard.record_failure(exc)
+                    self._record_fallback('cloud', 'local', reason, str(exc))
+            else:
+                self._record_fallback('cloud', 'local', 'quota_guard_open', 'Cloud provider in cooldown window')
         try:
             return self.local.generate(effective_prompt, system=system)
-        except Exception:
+        except Exception as exc:
+            if not self.last_fallback_reason:
+                self._record_fallback('local', 'echo', f'local_error:{type(exc).__name__}', str(exc))
+            else:
+                self._record_fallback('local', 'echo', f'{self.last_fallback_reason}+local_error', str(exc))
             return self.fallback.generate(effective_prompt, system=system)
 
     def status(self):
@@ -133,6 +231,8 @@ class HybridProvider(AIProvider):
             'mode': 'hybrid_cloud_local',
             'primary_role': 'Gemini' if 'generativelanguage.googleapis.com' in str(getattr(self.cloud, 'base_url', '')) else 'configured_cloud_model',
             'cloud': self.cloud.status(),
-            'cloud_circuit': self.cloud_circuit.status(),
             'local': self.local.status(),
+            'quota_guard': self.quota_guard.state(),
+            'last_fallback_reason': self.last_fallback_reason,
+            'fallback_count': len(self.fallback_history),
         }

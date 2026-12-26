@@ -29,9 +29,11 @@ Implements the complete closed-loop 25-step intelligence interaction pipeline:
 23. Update ConversationState
 """
 from __future__ import annotations
+import math
+import os
 import time
 import hashlib
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Tuple
 from backend.services.input_understanding_engine import InputUnderstandingEngine, InputUnderstandingResult
 from backend.services.context_resolver import ContextResolver, ResolvedContext
 from backend.services.knowledge_router import KnowledgeRouter, KnowledgeSearchPlan, MultiSourceRetrievalResult
@@ -41,6 +43,74 @@ from backend.services.mismatch_detector import AnswerKnowledgeMismatchDetector
 from backend.services.external_research import ExternalResearchAgent
 from backend.services import source_registry
 from backend.services.response_routing import classify_response_route
+
+
+def _estimate_tokens(text: str) -> int:
+    if not text:
+        return 0
+    return max(len(text.split()), math.ceil(len(text) / 3.5))
+
+
+def _truncate_to_tokens(text: str, max_tokens: int) -> Tuple[str, bool]:
+    if not text or max_tokens <= 0:
+        return ('', bool(text))
+    if _estimate_tokens(text) <= max_tokens:
+        return (text, False)
+    char_budget = max(40, int(max_tokens * 3.5))
+    clipped = text[:char_budget]
+    last_space = clipped.rfind(' ')
+    if last_space > char_budget * 0.6:
+        clipped = clipped[:last_space]
+    return (clipped.rstrip() + '...', True)
+
+
+def _compress_context_hits(hits: List[Dict[str, Any]], max_tokens: int = 1200) -> Tuple[str, bool]:
+    selected: List[str] = []
+    used_tokens = 0
+    compressed = False
+    for h in (hits or [])[:8]:
+        chunk = str(h.get('text', '') or '').strip()
+        if not chunk:
+            continue
+        t = _estimate_tokens(chunk)
+        if used_tokens + t <= max_tokens:
+            selected.append(chunk)
+            used_tokens += t
+        else:
+            remaining = max_tokens - used_tokens
+            if remaining >= 40:
+                clipped, _ = _truncate_to_tokens(chunk, remaining)
+                if clipped:
+                    selected.append(clipped)
+            compressed = True
+            break
+    return ('\n\n'.join(selected), compressed)
+
+
+def _compress_history_turns(history: List[Dict[str, Any]], max_tokens: int = 500) -> Tuple[str, bool]:
+    turns = [t for t in (history or [])[-6:] if t.get('content')]
+    selected_rev: List[str] = []
+    used_tokens = 0
+    compressed = False
+    for turn in reversed(turns):
+        role = str(turn.get('role', 'user')).upper()
+        content, was_clipped = _truncate_to_tokens(str(turn.get('content', '')).strip(), 140)
+        if was_clipped:
+            compressed = True
+        line = f"{role}: {content}"
+        t = _estimate_tokens(line)
+        if used_tokens + t <= max_tokens:
+            selected_rev.append(line)
+            used_tokens += t
+        else:
+            remaining = max_tokens - used_tokens
+            if remaining >= 30 and not selected_rev:
+                clipped, _ = _truncate_to_tokens(line, remaining)
+                selected_rev.append(clipped)
+            compressed = True
+            break
+    selected_rev.reverse()
+    return ('\n'.join(selected_rev), compressed)
 
 
 class ConversationOrchestrator:
@@ -196,6 +266,7 @@ class ConversationOrchestrator:
             status = 'ok'  # Local operation remains healthy even when Gemini is not configured.
             if route['mode'] == 'local_degraded':
                 meta['gemini_unavailable'] = True
+                meta['fallback_reason'] = getattr(service.provider, 'last_fallback_reason', None) or route.get('reason') or 'provider_unavailable'
                 meta['answer_limitation'] = 'Local knowledge was used because Gemini is unavailable or not configured.'
         else:
             # Sequential escalation: local retrieval first, Gemini second.
@@ -221,13 +292,18 @@ class ConversationOrchestrator:
                             for item in external_sources
                         )
 
-            context_text = '\n\n'.join(h.get('text', '') for h in hits[:8])
-            history_turns = [
-                f"{str(turn.get('role', 'user')).upper()}: {str(turn.get('content', ''))[:400]}"
-                for turn in (history or [])[-6:]
-                if turn.get('content')
-            ]
-            history_text = '\n'.join(history_turns)
+            max_ctx_tokens = int(os.getenv('YEMEN_AI_MAX_CONTEXT_TOKENS', '1200'))
+            max_hist_tokens = int(os.getenv('YEMEN_AI_MAX_HISTORY_TOKENS', '500'))
+            max_ext_tokens = int(os.getenv('YEMEN_AI_MAX_EXTERNAL_TOKENS', '600'))
+            context_text, ctx_compressed = _compress_context_hits(hits, max_tokens=max_ctx_tokens)
+            history_text, hist_compressed = _compress_history_turns(history, max_tokens=max_hist_tokens)
+            external_context, ext_compressed = _truncate_to_tokens(external_context, max_ext_tokens)
+            compression_meta = {
+                'context_tokens_est': _estimate_tokens(context_text),
+                'history_tokens_est': _estimate_tokens(history_text),
+                'external_tokens_est': _estimate_tokens(external_context),
+                'compressed': bool(ctx_compressed or hist_compressed or ext_compressed),
+            }
             system = (
                 'You are Yemen AI. Answer in the user language, preferring clear Arabic for Arabic input. '
                 'Maintain continuity with the recent conversation context when relevant. '
@@ -255,15 +331,26 @@ class ConversationOrchestrator:
                     'local_first_pass_confidence': local_confidence,
                     'external_sources': external_sources,
                     'routing': 'local_first_then_gemini',
+                    'context_compression': compression_meta,
                 }
+                provider_fb_reason = getattr(service.provider, 'last_fallback_reason', None)
+                if provider_fb_reason:
+                    meta['fallback_reason'] = provider_fb_reason
                 provider = 'Gemini' if 'gemini' in str(service.provider.status()).lower() or 'generativelanguage.googleapis.com' in str(service.provider.status()).lower() else provider_name
                 status = 'ok'
                 cloud_answered = True
-            except Exception:
+            except Exception as exc:
                 # Gemini failure never disables the local knowledge service.
                 answer, meta = local_answer, local_meta
                 meta = dict(meta or {})
-                meta.update({'routing': 'local_fallback_after_gemini_failure', 'gemini_unavailable': True})
+                provider_fb_reason = getattr(service.provider, 'last_fallback_reason', None)
+                fallback_reason = provider_fb_reason or f"{type(exc).__name__}: {str(exc)[:180]}"
+                meta.update({
+                    'routing': 'local_fallback_after_gemini_failure',
+                    'gemini_unavailable': True,
+                    'fallback_reason': fallback_reason,
+                    'context_compression': compression_meta,
+                })
                 provider = 'LocalKnowledgeEngine'
                 status = 'degraded'
 

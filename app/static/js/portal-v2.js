@@ -7,8 +7,10 @@ let activeConversationId=null;let refreshPublicConversationList=async()=>{};
 const text=(id,v)=>{const e=$('#'+id);if(e)e.textContent=v};
 const render=(id,a,fn)=>{const e=$('#'+id);if(e)e.innerHTML=Array.isArray(a)&&a.length?a.map(fn).join(''):'<div class="empty">لا توجد بيانات متاحة حالياً من الخادم.</div>'};
 document.documentElement.dataset.theme=localStorage.getItem('yai_theme')||'dark';
+const applyLang=lang=>{const en=lang==='en';document.documentElement.lang=en?'en':'ar';document.documentElement.dir=en?'ltr':'rtl';localStorage.setItem('yai_lang',en?'en':'ar');const b=$('#langToggle');if(b){b.setAttribute('aria-pressed',String(en));b.textContent=en?'AR / EN':'EN / AR'}};
+applyLang(localStorage.getItem('yai_lang')||(document.documentElement.lang==='en'?'en':'ar'));
 $('#themeToggle')?.addEventListener('click',()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;localStorage.setItem('yai_theme',t)});
-$('#langToggle')?.addEventListener('click',()=>{const en=document.documentElement.lang!=='en';document.documentElement.lang=en?'en':'ar';document.documentElement.dir=en?'ltr':'rtl';toast(en?'Direction changed to LTR. Interface labels remain Arabic where no translation is configured.':'تمت إعادة اتجاه الواجهة إلى RTL')});
+$('#langToggle')?.addEventListener('click',()=>{const next=document.documentElement.lang==='en'?'ar':'en';applyLang(next);toast(next==='en'?'Switched to LTR (EN)':'تمت إعادة اتجاه الواجهة إلى RTL (AR)')});
 $('#menuToggle')?.addEventListener('click',()=>{const opened=document.body.classList.toggle('menu-open');$('#menuToggle')?.setAttribute('aria-expanded',String(opened))});
 $('#logoutBtn')?.addEventListener('click',async()=>{try{await api('/api/auth/logout',{method:'POST'})}catch{}localStorage.removeItem('yemen_ai_session');location.href='/'});
 const me=async()=>{try{const u=await api('/api/auth/me');$$('[data-profile]').forEach(e=>e.textContent=u.username);$$('[data-role]').forEach(e=>e.textContent=u.role);return u}catch(e){return null}};
@@ -48,7 +50,12 @@ $('#newCourseForm')?.addEventListener('submit',async e=>{e.preventDefault();try{
 $('#adminKnowledge')?.addEventListener('click',async e=>{const b=e.target.closest('[data-delete-knowledge]');if(!b||!confirm('حذف عنصر المعرفة وإزالة مقاطعه من الفهرس؟'))return;try{await api('/api/knowledge/'+b.dataset.deleteKnowledge,{method:'DELETE'});toast('تم الحذف');loadAdminData()}catch(x){toast(x.message)}});
 $('#adminModelForm')?.addEventListener('submit',async e=>{e.preventDefault();try{const d=await api('/api/models/config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:$('#adminProvider').value,model:$('#adminModel').value.trim(),base_url:$('#adminBaseUrl').value.trim()})});text('adminModelRuntime',d.runtime?.status||d.message||'تم تطبيق الإعداد');toast('تم تطبيق إعداد مزود الذكاء الاصطناعي')}catch(x){toast(x.message)}});
 $('#refreshAdmin')?.addEventListener('click',()=>{loadUsers();loadAdminData()});
-}async function operations(){await me();try{const h=await api('/api/health');text('apiHealth',h.status||'غير معروف');text('version',h.version||'—')}catch{text('apiHealth','غير متاح')}try{const d=await api('/api/models/config');const c=d.config||{};text('modelConfig',JSON.stringify({provider:c.provider||'—',model:c.model||'—',base_url:c.base_url||'—'},null,2))}catch{text('modelConfig','غير متاح')}try{const g=await api('/api/graph/overview');text('graphStats',JSON.stringify(g))}catch{text('graphStats','غير متاح')}try{const a=await api('/api/system/events');render('systemEvents',a,x=>'<div class="list-row">'+esc(x.event||x.action||JSON.stringify(x))+'</div>')}catch{render('systemEvents',[])}$('#rebuildIndex')?.addEventListener('click',async()=>{if(!confirm('تأكيد إعادة بناء فهرس المعرفة؟ قد تستغرق العملية بعض الوقت.'))return;const b=$('#rebuildIndex');b.disabled=true;try{const d=await api('/api/intelligence/rebuild-index',{method:'POST'});toast(d.message||'تم إرسال طلب إعادة البناء')}catch(x){toast(x.message)}finally{b.disabled=false}})}
+}async function operations(){await me();try{const h=await api('/api/health');text('apiHealth',h.status||'غير معروف');text('version',h.version||'—')}catch{text('apiHealth','غير متاح')}try{const rt=await api('/api/admin/runtime');const envLabel=rt.cpu_percent!=null||rt.memory_mb!=null?((rt.cpu_percent!=null?rt.cpu_percent+'% CPU':'')+(rt.memory_mb!=null?' · '+rt.memory_mb+' MB':'')):((rt.environment||'—')+' · Py '+(rt.python_version||'—'));text('runtimeEnv',envLabel);text('runtimeBuild',(rt.build_id||'—')+(rt.process_id?' · PID '+rt.process_id:''));if(rt.version)text('version',rt.version)}catch{text('runtimeEnv','غير متاح');text('runtimeBuild','—')}try{const d=await api('/api/models/config');const c=d.config||{};text('modelConfig',JSON.stringify({provider:c.provider||'—',model:c.model||'—',base_url:c.base_url||'—'},null,2))}catch{text('modelConfig','غير متاح')}try{const g=await api('/api/graph/overview');text('graphStats',JSON.stringify(g))}catch{text('graphStats','غير متاح')}try{const a=await api('/api/system/events');render('systemEvents',a,x=>'<div class="list-row">'+esc(x.event||x.action||JSON.stringify(x))+'</div>')}catch{render('systemEvents',[])}
+const loadDevKeys=async()=>{try{const d=await api('/api/v1/developer/keys');const items=Array.isArray(d)?d:(d.keys||d.items||[]);render('devKeysList',items,k=>{const kid=k.id??k.key_id??k.name;const status=k.active===false?'معطل':'نشط';return '<div class="list-row"><div><b>'+esc(k.name||'مفتاح API')+'</b><div class="muted">'+esc(k.prefix||k.key_prefix||('ID #'+kid))+' · '+esc(k.created_at||'')+'</div></div><div style="display:flex;align-items:center;gap:8px"><span class="status">'+esc(status)+'</span><button class="btn-secondary" type="button" data-delete-dev-key="'+esc(kid)+'">حذف</button></div></div>'})}catch{render('devKeysList',[])}};
+await loadDevKeys();
+$('#devKeyForm')?.addEventListener('submit',async e=>{e.preventDefault();const name=$('#devKeyName')?.value.trim();if(!name)return;const btn=e.target.querySelector('button[type=submit]');if(btn)btn.disabled=true;try{const d=await api('/api/v1/developer/keys',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});const rawKey=d.key||d.api_key||d.token||d.secret;const box=$('#devKeyCreated');if(box&&rawKey){box.hidden=false;box.innerHTML='<div><strong>تم إنشاء المفتاح (احفظه الآن):</strong><div class="dev-key-code">'+esc(rawKey)+'</div></div><button class="btn-secondary" type="button" id="copyDevKeyBtn">نسخ</button>';$('#copyDevKeyBtn')?.addEventListener('click',()=>{navigator.clipboard?.writeText(rawKey);toast('تم نسخ المفتاح')})}toast(d.message||'تم إنشاء مفتاح API');e.target.reset();await loadDevKeys()}catch(x){toast(x.message)}finally{if(btn)btn.disabled=false}});
+$('#devKeysList')?.addEventListener('click',async e=>{const del=e.target.closest('[data-delete-dev-key]');if(!del)return;if(!confirm('حذف مفتاح API هذا نهائياً؟'))return;try{await api('/api/v1/developer/keys/'+encodeURIComponent(del.dataset.deleteDevKey),{method:'DELETE'});toast('تم حذف المفتاح');await loadDevKeys()}catch(x){toast(x.message)}});
+$('#rebuildIndex')?.addEventListener('click',async()=>{if(!confirm('تأكيد إعادة بناء فهرس المعرفة؟ قد تستغرق العملية بعض الوقت.'))return;const b=$('#rebuildIndex');b.disabled=true;try{const d=await api('/api/intelligence/rebuild-index',{method:'POST'});toast(d.message||'تم إرسال طلب إعادة البناء')}catch(x){toast(x.message)}finally{b.disabled=false}})}
 document.addEventListener('click',async e=>{const ingest=e.target.closest('[data-ingest]'),train=e.target.closest('[data-train]');if(ingest){ingest.disabled=true;try{await api('/api/datasets/'+ingest.dataset.ingest+'/ingest',{method:'POST'});toast('بدأت عملية الفهرسة')}catch(x){toast(x.message)}finally{ingest.disabled=false}}if(train){train.disabled=true;try{const d=await api('/api/training/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dataset_id:Number(train.dataset.train)})});toast(d.message||'بدأ التدريب')}catch(x){toast(x.message)}finally{train.disabled=false}}});
 function openAuthModal(mode='register'){const modal=$('#authModal');if(!modal)return;modal.hidden=false;setAuthMode(mode)}
 function closeAuthModal(){const modal=$('#authModal');if(modal)modal.hidden=true}
@@ -97,5 +104,100 @@ await refreshPublicConversationList();
 const current=localStorage.getItem('yemen_ai_session');
 if(current&&historyItems.some(x=>x.id===current)){activeConversationId=current;await loadConversation(current)}else{activeConversationId=newId();localStorage.setItem('yemen_ai_session',activeConversationId);showEmpty();renderHistory()}
 }
-const p=document.body.dataset.page;if(p==='student')student();if(p==='knowledge')knowledge();if(p==='administration')administration();if(p==='operations')operations();if(p==='assistant')initAssistant();
+const p=document.body.dataset.page;
+function initNotifications(){
+  const bell=$('#notifBell'),drawer=$('#notifDrawer'),badge=$('#notifBadge'),list=$('#notifList'),closeBtn=$('#notifDrawerClose'),readAllBtn=$('#notifReadAllBtn');
+  if(!bell||!drawer)return;
+  let items=[],pollTimer=null,es=null;
+  const renderNotifs=()=>{
+    const unread=items.filter(n=>!n.read&&!n.is_read).length;
+    if(badge){badge.textContent=unread>99?'99+':String(unread);badge.hidden=unread===0}
+    if(!list)return;
+    list.innerHTML=items.length?items.map(n=>{
+      const nid=n.id??n.notification_id;
+      const isRead=Boolean(n.read||n.is_read);
+      return '<div class="notif-item '+(isRead?'':'unread')+'">'
+        +'<div class="notif-item-head"><strong>'+esc(n.title||n.type||'إشعار')+'</strong>'+(isRead?'':'<button class="btn-secondary notif-mark-btn" type="button" data-notif-read="'+esc(nid)+'">تحديد كمقروء</button>')+'</div>'
+        +'<div class="notif-item-body">'+esc(n.message||n.body||n.detail||'')+'</div>'
+        +'<div class="notif-item-foot"><span>'+esc(n.created_at||'')+'</span><span>'+(isRead?'مقروء':'جديد')+'</span></div>'
+        +'</div>';
+    }).join(''):'<div class="empty">لا توجد إشعارات حالياً.</div>';
+  };
+  const loadNotifs=async()=>{
+    try{
+      const d=await api('/api/v1/notifications');
+      items=Array.isArray(d)?d:(d.notifications||d.items||[]);
+      renderNotifs();
+    }catch{renderNotifs()}
+  };
+  const startPolling=()=>{if(!pollTimer)pollTimer=setInterval(loadNotifs,30000)};
+  const connectStream=()=>{
+    if(!window.EventSource){startPolling();return}
+    try{
+      es=new EventSource('/api/v1/notifications/stream');
+      const onData=ev=>{try{const n=JSON.parse(ev.data);if(n&&typeof n==='object'){if(Array.isArray(n.notifications||n.items))items=n.notifications||n.items;else items=[n,...items.filter(x=>(x.id??x.notification_id)!==(n.id??n.notification_id))];renderNotifs()}else loadNotifs()}catch{loadNotifs()}};
+      es.onmessage=onData;
+      es.addEventListener('notification',onData);
+      es.onerror=()=>{es?.close();es=null;startPolling()};
+    }catch{startPolling()}
+  };
+  bell.addEventListener('click',()=>{
+    const opening=drawer.hidden;
+    drawer.hidden=!opening;
+    bell.setAttribute('aria-expanded',String(opening));
+    if(opening)loadNotifs();
+  });
+  closeBtn?.addEventListener('click',()=>{drawer.hidden=true;bell.setAttribute('aria-expanded','false')});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!drawer.hidden){drawer.hidden=true;bell.setAttribute('aria-expanded','false')}});
+  readAllBtn?.addEventListener('click',async()=>{
+    try{await api('/api/v1/notifications/read-all',{method:'POST'});items=items.map(n=>({...n,read:true,is_read:true}));renderNotifs();toast('تم تحديد جميع الإشعارات كمقروءة')}catch(x){toast(x.message)}
+  });
+  list?.addEventListener('click',async e=>{
+    const btn=e.target.closest('[data-notif-read]');
+    if(!btn)return;
+    const id=btn.dataset.notifRead;
+    try{await api('/api/v1/notifications/'+encodeURIComponent(id)+'/read',{method:'PATCH'});items=items.map(n=>(String(n.id??n.notification_id)===String(id)?{...n,read:true,is_read:true}:n));renderNotifs()}catch(x){toast(x.message)}
+  });
+  loadNotifs();
+  connectStream();
+}
+function initExportChat(){
+  const btn=$('#exportChatBtn'),fmtEl=$('#exportFormat'),qrModal=$('#exportQrModal'),qrImg=$('#exportQrImg'),qrDl=$('#exportQrDownload'),qrClose=$('#exportQrClose'),qrBackdrop=$('#exportQrBackdrop');
+  if(!btn)return;
+  let activeQrUrl=null;
+  const closeQr=()=>{if(qrModal)qrModal.hidden=true;if(activeQrUrl){URL.revokeObjectURL(activeQrUrl);activeQrUrl=null}};
+  qrClose?.addEventListener('click',closeQr);
+  qrBackdrop?.addEventListener('click',closeQr);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&qrModal&&!qrModal.hidden)closeQr()});
+  btn.addEventListener('click',async()=>{
+    const fmt=fmtEl?.value||'docx';
+    const msgEls=$$('#messages .message');
+    const content=msgEls.map(el=>{const who=el.classList.contains('user')?'المستخدم':'Yemen AI';return who+': '+(el.querySelector('.message-content')?.innerText||el.innerText||'').trim()}).filter(Boolean).join('\n\n');
+    if(!content){toast('لا توجد رسائل لتصديرها');return}
+    const orig=btn.textContent;btn.disabled=true;btn.textContent='...';
+    try{
+      const r=await fetch('/api/export/content',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({format:fmt,title:'Yemen AI — سجل المحادثة',content})});
+      if(!r.ok){let d={};try{d=await r.json()}catch{}throw Error(d.detail||d.message||'فشل التصدير')}
+      const blob=await r.blob();
+      const url=URL.createObjectURL(blob);
+      if(fmt==='qr'&&qrModal&&qrImg){
+        if(activeQrUrl)URL.revokeObjectURL(activeQrUrl);
+        activeQrUrl=url;
+        qrImg.src=url;
+        if(qrDl)qrDl.href=url;
+        qrModal.hidden=false;
+        toast('تم إنشاء رمز QR');
+      }else{
+        const a=document.createElement('a');
+        a.href=url;a.download='yemen-ai-export.'+(fmt==='qr'?'png':fmt);
+        document.body.appendChild(a);a.click();a.remove();
+        URL.revokeObjectURL(url);
+        toast('تم تصدير المحادثة ('+fmt.toUpperCase()+')');
+      }
+    }catch(x){toast(x.message)}finally{btn.disabled=false;btn.textContent=orig}
+  });
+}
+initNotifications();
+initExportChat();
+if(p==='student')student();if(p==='knowledge')knowledge();if(p==='administration')administration();if(p==='operations')operations();if(p==='assistant')initAssistant();
 })();
