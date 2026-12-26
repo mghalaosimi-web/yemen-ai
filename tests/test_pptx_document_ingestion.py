@@ -104,6 +104,8 @@ def test_xlsx_extraction_preserves_sheet_order_and_rows(tmp_path):
     pages = read_document_pages(str(path))
 
     assert [page for page, _, _ in pages] == [1, 2]
+    assert pages[0][2]["sheet"] == "Overview"
+    assert pages[1][2]["sheet"] == "Details"
     assert "Metric | Value" in pages[0][1]
     assert "Users | 12" in pages[0][1]
     assert "Yemen AI | Active" in pages[1][1]
