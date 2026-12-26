@@ -86,7 +86,7 @@ const clearAfterSend=()=>{
  chunks=[];finalTranscript='';recognitionError='';finalizationPromise=null;setStatus('');
 };
 const hasPendingAudio=()=>Boolean(finalTranscript.trim()||$('voiceAudioPanel')&&!$('voiceAudioPanel').hidden);
-window.YemenAIVoice={isRecording:()=>recording||starting,isFinalizing:()=>Boolean(finalizationPromise),stopAndGetTranscript,clearAfterSend,hasPendingAudio,stopSpeaking};
+window.YemenAIVoice={isRecording:()=>recording||starting||Boolean(finalizationPromise),isFinalizing:()=>Boolean(finalizationPromise),stopAndGetTranscript,clearAfterSend,hasPendingAudio,stopSpeaking};
 recordButton.addEventListener('click',()=>recording?stopRecording():startRecording());
 $('voiceFileInput')?.addEventListener('change',event=>{const file=event.target.files?.[0];if(!file)return;if(!file.type.startsWith('audio/')){setStatus('اختر ملفاً صوتياً صالحاً.',true);event.target.value='';return}showAudio(file);if($('voiceAudioName'))$('voiceAudioName').textContent=file.name;setStatus('تم اختيار الملف للمعاينة المحلية فقط؛ لا يُرفع إلى الخادم تلقائياً.')});
 $('voiceClearAudio')?.addEventListener('click',()=>{if(recording)stopRecording();clearAfterSend()});
