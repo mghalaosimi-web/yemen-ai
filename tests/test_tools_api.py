@@ -123,3 +123,16 @@ def test_csv_upload_can_generate_pie_chart():
 
     assert response.status_code == 200
     assert response.json()["chart"]["data"][0]["type"] == "pie"
+
+
+def test_table_upload_at_exact_row_limit_is_not_reported_as_truncated():
+    rows = "value\\n" + "".join(f"{i}\\n" for i in range(10000))
+    client = make_client()
+    response = client.post(
+        "/api/tools/analyze-file",
+        files={"file": ("exact-limit.csv", rows.encode(), "text/csv")},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["rows"] == 10000
+    assert response.json()["truncated_to_10000_rows"] is False
