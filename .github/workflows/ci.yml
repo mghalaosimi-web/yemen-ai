@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [main]
+    branches: [main, "fix/ci-e2e-rag-verification-2026-12-27"]
   pull_request:
     branches: [main]
 
@@ -24,18 +24,28 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt ruff
       - name: Compile Python sources
-        run: python -m compileall -q app backend scripts tests
+        run: python -m compileall -q app backend scripts tests e2e
       - name: Lint (Ruff)
         run: ruff check --select E,F,W,I,UP --ignore E501 app/api/notifications.py app/api/developer.py backend/services/notification_service.py scripts/backup_sqlite.py
       - name: Security lint (Ruff)
         run: ruff check --select S --ignore S110,S112 app/api/notifications.py app/api/developer.py backend/services/notification_service.py scripts/backup_sqlite.py
-      - name: Run pytest suite
-        run: pytest -q --tb=short
+      - name: Run full pytest suite
+        run: pytest -q --tb=short --junitxml=pytest-results.xml
       - name: Install Playwright test dependencies
         run: |
           pip install -r requirements-e2e.txt
           python -m playwright install --with-deps chromium
       - name: Run public assistant Playwright E2E
         run: pytest -q e2e/test_public_chat_playwright.py --tb=short
+      - name: Run portal authorization, isolation and accessibility E2E
+        run: pytest -q e2e/test_portals_e2e.py --tb=short
       - name: Build Docker image
         run: docker build --pull -t yemen-ai-ci .
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yemen-ai-ci-evidence
+          path: |
+            pytest-results.xml
+          if-no-files-found: warn
