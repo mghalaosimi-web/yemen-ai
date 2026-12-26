@@ -2,7 +2,9 @@ import uuid
 
 from app.data.database import (
     add_answer_feedback,
+    clear_answer_feedback,
     clear_conversation,
+    clear_memories,
     conversation_history,
     memory_stats,
     recent_memories,
@@ -19,8 +21,12 @@ def test_clearing_conversation_also_deletes_its_memory_and_feedback():
     add_answer_feedback(session_id, "Question", "Answer", 2, "Temporary feedback")
 
     deleted_messages = clear_conversation(session_id)
+    deleted_memories = clear_memories(session_id)
+    deleted_feedback = clear_answer_feedback(session_id)
 
     assert deleted_messages == 2
+    assert deleted_memories == 1
+    assert deleted_feedback == 1
     assert conversation_history(session_id) == []
     assert recent_memories(session_id) == []
     assert memory_stats(session_id) == {"memories": 0, "feedback": 0}
