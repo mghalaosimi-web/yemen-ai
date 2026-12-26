@@ -121,13 +121,157 @@ def catalog() -> dict[str, Any]:
     }
     result["automatic_chat_routing"] = {
         "enabled": True,
-        "tools": ["tabular_analysis"],
-        "trigger": "Explicit analysis request plus a recognizable Markdown table or fenced CSV/TSV block in the message.",
+        "tools": ["tabular_analysis", "csv_file_analysis", "xlsx_file_analysis"],
+        "trigger": "Explicit analysis request plus a recognizable inline Markdown/CSV/TSV table, or an authenticated CSV/XLSX chat attachment.",
         "mode": "local_deterministic",
         "manual_tool_selection_required": False,
-        "limitations": "Only inline tables are auto-routed. Uploaded files continue through their dedicated authenticated document/tool endpoints.",
+        "limitations": "CSV/XLSX chat attachments are indexed and analyzed automatically. Other document types are indexed for grounded questions; chart creation remains an explicit tool action.",
     }
     return result
+
+
+def registry() -> dict[str, Any]:
+    """Return the live capability registry with real dependencies, routes and access boundaries."""
+    state = catalog()
+
+    def package(group: str, name: str) -> dict[str, Any]:
+        return state.get(group, {}).get(name, {})
+
+    def status_for(
+        dependencies: list[tuple[str, str]],
+        *,
+        automatically_routable: bool = False,
+        api_only: bool = False,
+        configured: bool = True,
+    ) -> str:
+        entries = [package(group, name) for group, name in dependencies]
+        if any(not item.get("installed", False) for item in entries):
+            return "NOT_INSTALLED"
+        if not configured or any(
+            item.get("installed", False) and not item.get("available", False)
+            for item in entries
+        ):
+            return "NOT_CONFIGURED"
+        if automatically_routable:
+            return "AUTOMATICALLY_ROUTABLE"
+        if api_only:
+            return "API_ONLY"
+        return "AVAILABLE"
+
+    ocr_available = bool(package("image_audio", "pytesseract").get("available"))
+
+    tools = [
+        {
+            "name": "inline_table_analysis",
+            "description": "Analyze explicit Markdown/CSV/TSV tables supplied in a chat message.",
+            "method": "POST /api/chat",
+            "input_schema": {"message": "string containing an explicit analysis request and table"},
+            "output_schema": {"answer": "string", "evidence": "computed statistics"},
+            "permission": "public chat with existing rate limits; authenticated users also supported",
+            "limits": {"rows": MAX_ROWS, "columns": MAX_COLUMNS, "message_bytes": 8 * 1024 * 1024},
+            "dependencies": ["pandas"],
+            "status": status_for([("data_science", "pandas")], automatically_routable=True),
+            "automatically_routable": True,
+        },
+        {
+            "name": "analyze_file",
+            "description": "Analyze uploaded CSV and XLSX data and return descriptive statistics.",
+            "method": "POST /api/tools/analyze-file",
+            "input_schema": {"file": "CSV or XLSX multipart upload"},
+            "output_schema": {"rows": "integer", "columns": "array", "numeric_statistics": "object", "missing_values": "object"},
+            "permission": "authenticated",
+            "limits": {"file_bytes": 8 * 1024 * 1024, "rows": MAX_ROWS, "columns": MAX_COLUMNS},
+            "dependencies": ["pandas", "openpyxl for XLSX"],
+            "status": status_for(
+                [("data_science", "pandas"), ("automation_documents", "openpyxl")],
+                automatically_routable=True,
+            ),
+            "automatically_routable": True,
+        },
+        {
+            "name": "chart_file",
+            "description": "Build a local Plotly chart from an uploaded CSV or XLSX file.",
+            "method": "POST /api/tools/chart-file",
+            "input_schema": {"file": "CSV or XLSX", "x": "column name", "y": "column name", "kind": "bar|line|scatter|histogram|box|pie"},
+            "output_schema": {"chart": "Plotly figure JSON"},
+            "permission": "authenticated",
+            "limits": {"file_bytes": 8 * 1024 * 1024, "rows": MAX_ROWS, "columns": MAX_COLUMNS},
+            "dependencies": ["pandas", "openpyxl for XLSX", "plotly"],
+            "status": status_for(
+                [
+                    ("data_science", "pandas"),
+                    ("automation_documents", "openpyxl"),
+                    ("visualization", "plotly"),
+                ],
+                api_only=True,
+            ),
+            "automatically_routable": False,
+        },
+        {
+            "name": "ocr_image",
+            "description": "Extract Arabic and English text from uploaded PNG/JPEG/WEBP/TIFF images.",
+            "method": "POST /api/tools/ocr",
+            "input_schema": {"file": "image upload", "language": "ara|eng|ara+eng"},
+            "output_schema": {"text": "string", "language": "string", "engine": "tesseract"},
+            "permission": "authenticated",
+            "limits": {"file_bytes": MAX_IMAGE_BYTES},
+            "dependencies": ["Pillow", "pytesseract", "Tesseract binary", "ara and eng tessdata"],
+            "status": "AVAILABLE" if ocr_available else (
+                "NOT_CONFIGURED" if package("image_audio", "pillow").get("installed")
+                and package("image_audio", "pytesseract").get("installed")
+                else "NOT_INSTALLED"
+            ),
+            "automatically_routable": False,
+        },
+        {
+            "name": "export_content",
+            "description": "Export conversation content as PDF, DOCX, XLSX, PPTX, CSV, Markdown or TXT.",
+            "method": "POST /api/export/content",
+            "input_schema": {"format": "pdf|docx|xlsx|pptx|csv|md|txt", "title": "string", "content": "string"},
+            "output_schema": {"file": "download attachment"},
+            "permission": "authenticated",
+            "limits": {"content_bytes": 200 * 1024},
+            "dependencies": ["reportlab", "python-docx", "openpyxl", "python-pptx"],
+            "status": "AVAILABLE" if all(
+                _available(module) for module in ("reportlab", "docx", "openpyxl", "pptx")
+            ) else "NOT_INSTALLED",
+            "automatically_routable": False,
+        },
+        {
+            "name": "geospatial_analysis",
+            "description": "GIS processing is not exposed through a dedicated public tool route in this deployment.",
+            "method": None,
+            "input_schema": None,
+            "output_schema": None,
+            "permission": "not exposed",
+            "limits": {},
+            "dependencies": ["shapely", "pyproj", "geopandas"],
+            "status": "UNAVAILABLE" if any(_available(module) for module in ("shapely", "pyproj", "geopandas")) else "NOT_INSTALLED",
+            "automatically_routable": False,
+        },
+        {
+            "name": "arbitrary_python_execution",
+            "description": "Running user-supplied Python, shell or SQL code on the application server is intentionally unsupported.",
+            "method": None,
+            "input_schema": None,
+            "output_schema": None,
+            "permission": "not exposed",
+            "limits": {},
+            "dependencies": [],
+            "status": "UNSUPPORTED",
+            "automatically_routable": False,
+        },
+    ]
+    return {
+        "version": "1.0",
+        "tools": tools,
+        "status_values": [
+            "AVAILABLE", "UNAVAILABLE", "NOT_INSTALLED", "NOT_CONFIGURED",
+            "UNSUPPORTED", "API_ONLY", "AUTOMATICALLY_ROUTABLE",
+        ],
+    }
+
+
 
 
 def analyze_records(records: list[dict[str, Any]]) -> dict[str, Any]:
@@ -140,20 +284,153 @@ def analyze_records(records: list[dict[str, Any]]) -> dict[str, Any]:
     frame = pd.DataFrame.from_records(records)
     if frame.empty or len(frame.columns) > MAX_COLUMNS:
         raise ValueError(f"maximum columns is {MAX_COLUMNS}")
+
     numeric = frame.select_dtypes(include="number")
-    summary = {}
+    numeric_summary = json.loads(numeric.describe().to_json()) if not numeric.empty else {}
+    numeric_statistics: dict[str, Any] = {}
+    outlier_summary: dict[str, Any] = {}
+
+    for column in numeric.columns:
+        values = numeric[column].dropna()
+        if values.empty:
+            numeric_statistics[str(column)] = {
+                "count": 0, "mean": None, "median": None, "std": None,
+                "min": None, "max": None,
+            }
+            outlier_summary[str(column)] = {
+                "method": "iqr_1_5", "count": 0,
+                "lower_bound": None, "upper_bound": None,
+            }
+            continue
+
+        def finite_number(value: Any) -> float | None:
+            return float(value) if pd.notna(value) else None
+
+        q1 = float(values.quantile(0.25))
+        q3 = float(values.quantile(0.75))
+        iqr = q3 - q1
+        lower = q1 - 1.5 * iqr
+        upper = q3 + 1.5 * iqr
+        outliers = values[(values < lower) | (values > upper)]
+
+        numeric_statistics[str(column)] = {
+            "count": int(values.count()),
+            "mean": finite_number(values.mean()),
+            "median": finite_number(values.median()),
+            "std": finite_number(values.std()),
+            "min": finite_number(values.min()),
+            "max": finite_number(values.max()),
+            "q1": q1,
+            "q3": q3,
+        }
+        outlier_summary[str(column)] = {
+            "method": "iqr_1_5",
+            "count": int(outliers.count()),
+            "lower_bound": lower,
+            "upper_bound": upper,
+        }
+
+    categorical_summary: dict[str, Any] = {}
+    categorical = frame.select_dtypes(exclude="number")
+    for column in categorical.columns:
+        values = frame[column].dropna()
+        counts = values.astype(str).value_counts().head(5)
+        categorical_summary[str(column)] = {
+            "unique_count": int(values.nunique()),
+            "top_values": [
+                {"value": str(value), "count": int(count)}
+                for value, count in counts.items()
+            ],
+        }
+
+    grouped_summary: dict[str, Any] = {}
     if not numeric.empty:
-        summary = json.loads(numeric.describe().to_json())
+        for column in list(categorical.columns)[:5]:
+            grouped = frame.groupby(column, dropna=False, sort=False)
+            group_rows = []
+            for group_value, subset in grouped:
+                if len(group_rows) >= 20:
+                    break
+                numeric_values: dict[str, Any] = {}
+                for numeric_column in list(numeric.columns)[:10]:
+                    values = subset[numeric_column].dropna()
+                    numeric_values[str(numeric_column)] = {
+                        "count": int(values.count()),
+                        "mean": float(values.mean()) if not values.empty else None,
+                        "median": float(values.median()) if not values.empty else None,
+                    }
+                group_rows.append({
+                    "group": None if pd.isna(group_value) else str(group_value),
+                    "rows": int(len(subset)),
+                    "numeric": numeric_values,
+                })
+            grouped_summary[str(column)] = {
+                "groups": group_rows,
+                "truncated": int(grouped.ngroups) > 20 or len(numeric.columns) > 10,
+            }
+
+    time_trends: dict[str, Any] = {}
+    date_candidates = [column for column in frame.columns if column not in numeric.columns][:5]
+    for date_column in date_candidates:
+        if date_column in numeric.columns:
+            continue
+        raw_dates = frame[date_column]
+        if pd.api.types.is_datetime64_any_dtype(raw_dates):
+            parsed_dates = pd.to_datetime(raw_dates, errors="coerce", utc=True)
+        else:
+            date_strings = raw_dates.astype(str)
+            if not date_strings.str.contains(r"[-/:T]", regex=True).any():
+                continue
+            parsed_dates = pd.to_datetime(raw_dates, errors="coerce", utc=True)
+        valid_dates = parsed_dates.notna()
+        if int(valid_dates.sum()) < 3 or float(valid_dates.mean()) < 0.8:
+            continue
+        for numeric_column in list(numeric.columns)[:10]:
+            points = pd.DataFrame({
+                "date": parsed_dates,
+                "value": numeric[numeric_column],
+            }).dropna().sort_values("date")
+            series = points.groupby("date")["value"].mean().sort_index()
+            if len(series) < 3:
+                continue
+            first_value = float(series.iloc[0])
+            last_value = float(series.iloc[-1])
+            direction = (
+                "increasing" if last_value > first_value
+                else "decreasing" if last_value < first_value
+                else "stable"
+            )
+            time_trends[f"{date_column}:{numeric_column}"] = {
+                "date_column": str(date_column),
+                "value_column": str(numeric_column),
+                "points": int(len(series)),
+                "method": "first_vs_last_mean",
+                "direction": direction,
+                "start_value": first_value,
+                "end_value": last_value,
+            }
+
+    correlation = (
+        json.loads(numeric.corr().to_json())
+        if len(numeric.columns) > 1
+        else {}
+    )
     missing = {str(k): int(v) for k, v in frame.isna().sum().items()}
     return {
         "rows": int(len(frame)),
         "columns": [str(c) for c in frame.columns],
         "dtypes": {str(k): str(v) for k, v in frame.dtypes.items()},
         "missing_values": missing,
-        "numeric_summary": summary,
+        "numeric_summary": numeric_summary,
+        "numeric_statistics": numeric_statistics,
+        "duplicate_rows": int(frame.duplicated().sum()),
+        "outlier_summary": outlier_summary,
+        "categorical_summary": categorical_summary,
+        "grouped_summary": grouped_summary,
+        "time_trends": time_trends,
+        "correlation": correlation,
         "sample": json.loads(frame.head(10).to_json(orient="records", date_format="iso")),
     }
-
 
 def build_chart(records: list[dict[str, Any]], x: str, y: str, kind: str = "bar") -> dict[str, Any]:
     if not records or len(records) > MAX_ROWS:
