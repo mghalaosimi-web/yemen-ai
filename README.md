@@ -571,7 +571,7 @@ At 2026-12-26T20:58:40Z, Render health returned status=ok, version=10.2.0, pipel
 
 ### Active work
 
-- PR #53 adds automatic in-chat chart generation from an active CSV/XLSX attachment, local Plotly rendering and a safe table fallback. Compile, Ruff, security lint and pytest have passed on the current head; Playwright and Docker are pending.
+- PR #53 adds automatic in-chat chart generation from an active CSV/XLSX attachment, local Plotly rendering and a safe table fallback. An earlier head passed compile/lint/pytest but failed browser E2E because the CSV/XLSX extension check prevented automatic analysis. That check and the upload/analysis wait path were corrected in current head 6fb3893a; a fresh full CI run is queued, so no current-head pass is claimed.
 
 ### Remaining work
 
