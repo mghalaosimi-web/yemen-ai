@@ -39,7 +39,7 @@ def test_pdf_requires_pdf_magic_signature(tmp_path):
 
 def test_text_upload_rejects_binary_null_bytes(tmp_path):
     path = tmp_path / "binary.txt"
-    path.write_bytes(b"safe text\\x00hidden")
+    path.write_bytes(b"safe text\x00hidden")
 
     with pytest.raises(ValueError, match="null bytes"):
         _validate_chat_document_upload(path, ".txt")
