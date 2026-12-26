@@ -421,6 +421,8 @@ def clear_history(session_id:str,request:Request,claims=Depends(get_optional_cla
     owner,role=_conversation_owner(request,claims)
     sid=f"{owner}:{session_id}"[:160]
     deleted=clear_conversation(sid)
+    clear_memories(sid)
+    clear_answer_feedback(sid)
     add_activity(role,'conversation_cleared',sid[:120])
     return {'message':'Conversation cleared','deleted':deleted}
 @router.get('/seed/status')
