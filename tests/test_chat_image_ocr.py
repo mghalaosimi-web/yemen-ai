@@ -59,3 +59,40 @@ def test_image_upload_rejects_mismatched_extension_signature(tmp_path):
         assert "signature" in str(exc).lower()
     else:
         raise AssertionError("Invalid image signatures must be rejected")
+
+
+def test_chat_document_ingestion_runs_outside_event_loop_and_uses_worker_thread(tmp_path, monkeypatch):
+    import asyncio
+
+    import app.api.routes as routes
+    from app.services.ai_service import ai_service
+
+    monkeypatch.setattr(routes, "UPLOAD_DIR", tmp_path)
+
+    def fake_ingest(path, metadata_base):
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError("CPU-heavy ingestion must not run on the event loop")
+        assert metadata_base["owner"] == "worker-user"
+        return {
+            "chunks": 1,
+            "items": [{"metadata": {"page": 1, "ocr": False}}],
+        }
+
+    monkeypatch.setattr(ai_service.intelligence, "ingest", fake_ingest)
+
+    client = TestClient(app)
+    client.headers.update(
+        {"Authorization": f"Bearer {create_token('worker-user', 'user')}"}
+    )
+    response = client.post(
+        "/api/chat/documents",
+        files={"file": ("notes.txt", b"Bounded worker-pool ingestion test.", "text/plain")},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["chunks"] == 1
+    assert response.json()["pages"] == 1
