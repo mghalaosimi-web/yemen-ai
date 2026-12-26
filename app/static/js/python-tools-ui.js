@@ -46,7 +46,9 @@ async function loadCatalog(){
      const purpose=document.createElement('p');purpose.textContent=item.description||'';
      const route=document.createElement('small');route.textContent='المسار: '+(item.method||'غير مفعّل')+' · الصلاحية: '+(item.permission||'—');
      const deps=document.createElement('small');deps.textContent='الاعتماديات: '+(item.dependencies||[]).join('، ');
-     card.append(title,state,purpose,route,deps);registryHost.append(card);
+     const limits=document.createElement('small');limits.textContent='الحدود: '+Object.entries(item.limits||{}).map(([key,value])=>key+': '+value).join(' · ');
+     const schema=document.createElement('small');schema.textContent='المدخلات: '+JSON.stringify(item.input_schema||{});
+     card.append(title,state,purpose,route,deps,limits,schema);registryHost.append(card);
     }
    }
   }catch(registryError){
