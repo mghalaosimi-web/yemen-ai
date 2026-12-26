@@ -206,6 +206,7 @@ class AutomaticToolRouter:
             {
                 "rows": result["rows"],
                 "columns": result["columns"],
+                "numeric_summary": result.get("numeric_summary", numeric),
                 "numeric_statistics": numeric,
                 "missing_values": result.get("missing_values", {}),
                 "duplicate_rows": result.get("duplicate_rows", 0),
