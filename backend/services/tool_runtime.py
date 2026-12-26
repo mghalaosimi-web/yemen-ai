@@ -10,6 +10,8 @@ import io
 import json
 from typing import Any
 
+from app.core.config import MAX_MESSAGE_CHARS
+
 MAX_ROWS = 10_000
 MAX_COLUMNS = 50
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
@@ -168,7 +170,7 @@ def registry() -> dict[str, Any]:
             "input_schema": {"message": "string containing an explicit analysis request and table"},
             "output_schema": {"answer": "string", "evidence": "computed statistics"},
             "permission": "public chat with existing rate limits; authenticated users also supported",
-            "limits": {"rows": MAX_ROWS, "columns": MAX_COLUMNS, "message_bytes": 8 * 1024 * 1024},
+            "limits": {"rows": MAX_ROWS, "columns": MAX_COLUMNS, "message_characters": MAX_MESSAGE_CHARS},
             "dependencies": ["pandas"],
             "status": status_for([("data_science", "pandas")], automatically_routable=True),
             "automatically_routable": True,
