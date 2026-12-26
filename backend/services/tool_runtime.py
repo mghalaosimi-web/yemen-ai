@@ -159,9 +159,6 @@ def registry() -> dict[str, Any]:
         return "AVAILABLE"
 
     ocr_available = bool(package("image_audio", "pytesseract").get("available"))
-    pandas_available = bool(package("data_science", "pandas").get("available"))
-    xlsx_available = bool(package("automation_documents", "openpyxl").get("available"))
-    plotly_available = bool(package("visualization", "plotly").get("available"))
 
     tools = [
         {
@@ -171,7 +168,7 @@ def registry() -> dict[str, Any]:
             "input_schema": {"message": "string containing an explicit analysis request and table"},
             "output_schema": {"answer": "string", "evidence": "computed statistics"},
             "permission": "public chat with existing rate limits; authenticated users also supported",
-            "limits": {"rows": MAX_ROWS, "columns": MAX_COLUMNS, "message_bytes": MAX_INLINE_CHARS},
+            "limits": {"rows": MAX_ROWS, "columns": MAX_COLUMNS, "message_bytes": 8 * 1024 * 1024},
             "dependencies": ["pandas"],
             "status": status_for([("data_science", "pandas")], automatically_routable=True),
             "automatically_routable": True,
@@ -234,6 +231,18 @@ def registry() -> dict[str, Any]:
             "status": "AVAILABLE" if all(
                 _available(module) for module in ("reportlab", "docx", "openpyxl", "pptx")
             ) else "NOT_INSTALLED",
+            "automatically_routable": False,
+        },
+        {
+            "name": "geospatial_analysis",
+            "description": "GIS processing is not exposed through a dedicated public tool route in this deployment.",
+            "method": None,
+            "input_schema": None,
+            "output_schema": None,
+            "permission": "not exposed",
+            "limits": {},
+            "dependencies": ["shapely", "pyproj", "geopandas"],
+            "status": "UNAVAILABLE" if any(_available(module) for module in ("shapely", "pyproj", "geopandas")) else "NOT_INSTALLED",
             "automatically_routable": False,
         },
         {
