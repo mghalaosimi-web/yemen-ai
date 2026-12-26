@@ -402,7 +402,6 @@ def test_markdown_table_renders_safely_and_scrolls_on_mobile(browser_page):
     browser_page.locator("#message").fill("اعرض نتيجة التحليل في جدول")
     browser_page.locator("#sendMessage").click()
 
-    browser_page.get_by_text("سأعرض الرسم من بيانات الملف.", exact=False).wait_for(timeout=15000)
     content = browser_page.locator(".message.assistant .message-content").last
     table = content.locator("table.msg-table")
     table.wait_for(timeout=15000)
@@ -489,6 +488,7 @@ def test_requested_chart_from_active_csv_is_rendered_inside_chat(browser_page):
     browser_page.locator("#activeDoc").filter(has_text="sales.csv").wait_for(timeout=15000)
     browser_page.locator("#message").fill("ارسم مخططاً بيانياً للمبيعات")
     browser_page.locator("#sendMessage").click()
+    browser_page.get_by_text("سأعرض الرسم من بيانات الملف.", exact=False).wait_for(timeout=15000)
 
     assert len(chart_calls) == 1, browser_page.locator("body").inner_text()
     plot = browser_page.locator(".message-chart-plot")
