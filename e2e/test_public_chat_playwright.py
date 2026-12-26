@@ -381,3 +381,35 @@ def test_mixed_arabic_and_ltr_content_uses_direction_isolation(browser_page):
     assert content.locator("bdi[dir='ltr'] code.msg-inline-code").inner_text() == "fetch()"
     assert content.locator("a.msg-link").get_attribute("dir") == "ltr"
     assert content.locator("pre.msg-code").get_attribute("dir") == "ltr"
+
+
+def test_markdown_table_renders_safely_and_scrolls_on_mobile(browser_page):
+    answer = (
+        "| الاسم | القيمة |\\n"
+        "| --- | ---: |\\n"
+        "| أ | 2 |\\n"
+        "| <img src=x onerror=alert(1)> | 3 |"
+    )
+    browser_page.route(
+        "**/api/chat",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({"reply": answer, "sources": [], "usage": {"daily_limit": 8}}),
+        ),
+    )
+    browser_page.locator("#message").fill("اعرض نتيجة التحليل في جدول")
+    browser_page.locator("#sendMessage").click()
+
+    content = browser_page.locator(".message.assistant .message-content").last
+    table = content.locator("table.msg-table")
+    table.wait_for(timeout=15000)
+
+    assert table.locator("thead th").all_inner_texts() == ["الاسم", "القيمة"]
+    assert table.locator("tbody tr").count() == 2
+    assert "<img src=x onerror=alert(1)>" in table.locator("tbody tr").nth(1).inner_text()
+    assert content.locator("img").count() == 0
+
+    browser_page.set_viewport_size({"width": 320, "height": 844})
+    wrapper = content.locator(".msg-table-wrap")
+    assert wrapper.evaluate("(node) => node.scrollWidth > node.clientWidth")
