@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from typing import Dict, Any, List
-from backend.services.local_brain import normalize, tokens
+from backend.services.local_brain import tokens
 from backend.services.query_analyzer import QueryAnalysis
 
 
@@ -42,6 +42,12 @@ class ResponseCritic:
         'you are yemen ai', 'supplied evidence', 'knowledge:'
     ]
 
+    @classmethod
+    def has_forbidden_leak(cls, answer: str) -> bool:
+        """Return whether an answer contains a known internal prompt/context marker."""
+        candidate = str(answer or "").casefold()
+        return any(marker in candidate for marker in cls.FORBIDDEN_LEAKS)
+
     def evaluate(
         self,
         query: str,
@@ -54,11 +60,10 @@ class ResponseCritic:
         if not answer or not answer.strip():
             return QualityScore(0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 
-        norm_ans = normalize(answer)
-        low_ans = answer.lower()
+        low_ans = answer.casefold()
 
         # 1. Internal Leak & Prompt Safety Check
-        if any(leak in low_ans for leak in self.FORBIDDEN_LEAKS):
+        if self.has_forbidden_leak(answer):
             return QualityScore(0.1, 0.1, 0.1, 1.0, 0.1, 0.1)
 
         # 2. Language Matching
