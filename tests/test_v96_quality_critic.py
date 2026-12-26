@@ -47,3 +47,9 @@ def test_language_mismatch_penalized(critic, analyzer):
 
     assert score.language_match <= 0.20
     assert score.overall < 0.60
+
+
+
+def test_forbidden_leak_detector_is_case_insensitive(critic):
+    assert critic.has_forbidden_leak("SYSTEM PROMPT: hidden context") is True
+    assert critic.has_forbidden_leak("A normal answer without internal markers.") is False
