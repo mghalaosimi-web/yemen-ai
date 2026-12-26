@@ -53,7 +53,7 @@ def _register_arabic_pdf_font() -> Tuple[str | None, str | None]:
 
 def _contains_arabic(text: str) -> bool:
     return any(
-        "\\u0600" <= char <= "\\u06ff" or "\\ufb50" <= char <= "\\ufdff"
+        "\u0600" <= char <= "\u06ff" or "\ufb50" <= char <= "\ufdff"
         for char in text
     )
 
