@@ -76,7 +76,7 @@ The following implementation branches were created independently and are being i
 | Workstream | PR | Current evidence | Status |
 |---|---|---|---|
 | A — Chat file pipeline, PPTX/XLSX/CSV extraction and upload validation | [#36](https://github.com/mghalaosimi-web/yemen-ai/pull/36) | Parser, authenticated upload, signature and archive-bound tests added; latest CI pending | IN_PROGRESS |
-| B — Scanned PDF Arabic OCR language correction | [#37](https://github.com/mghalaosimi-web/yemen-ai/pull/37) | Regression test asserts Tesseract language ara+eng; CI run #232 passed | TESTED |
+| B — Scanned PDF Arabic OCR language correction | [#37](https://github.com/mghalaosimi-web/yemen-ai/pull/37) | CI run #232 passed; merged as commit fc2b85b8b0323f255cf5efe5b2d3bbfe901fcb5e | INTEGRATED |
 | C — Statistical analysis and exact row-limit reporting | [#35](https://github.com/mghalaosimi-web/yemen-ai/pull/35) | Median, std, quartiles, duplicates, IQR outliers, categories, correlation and exact-10k boundary test added; CI rerun in progress after correcting test fixture | IN_PROGRESS |
 | D — Chart generation | [#40](https://github.com/mghalaosimi-web/yemen-ai/pull/40) | Adds Pie chart support to local Plotly API and analysis panel; CI pending. Chat-inline chart rendering and automatic chart routing remain open | IN_PROGRESS |
 | E — Conversation export UI and text formats | [#34](https://github.com/mghalaosimi-web/yemen-ai/pull/34) | CI run #220 passed; merged as commit f168f9cf77b1da290e2df408d6f7c9882a14daf1; Render deploy dep-dco205om7kps738tp1u0 is Live | INTEGRATED |
@@ -91,7 +91,7 @@ The following implementation branches were created independently and are being i
 
 ### Integration and deployment record
 
-- PR #34 merged to main at f168f9cf77b1da290e2df408d6f7c9882a14daf1.
+- PR #34 merged to main at f168f9cf77b1da290e2df408d6f7c9882a14daf1.\n- PR #37 merged to main at fc2b85b8b0323f255cf5efe5b2d3bbfe901fcb5e after CI run #232 passed.
 - Render service srv-dcn8o1ei0phs73f36ie0 remains on the Free plan, branch main, auto-deploy enabled, and health check path /api/health.
 - Render deploy dep-dco205om7kps738tp1u0 for the PR #34 merge commit reached Live.
 - External HTTP retrieval of /api/health was not available from this execution environment. Render's deployment reached Live with the configured health-check path, but an independent API smoke request is still pending.
