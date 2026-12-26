@@ -30,7 +30,7 @@ jobs:
       - name: Security lint (Ruff)
         run: ruff check --select S --ignore S110,S112 app backend scripts
       - name: Dependency vulnerability audit
-        run: pip-audit -r requirements.txt -r requirements-e2e.txt
+        run: python scripts/pip_audit_gate.py
       - name: Run pytest suite
         run: pytest -q --tb=short
       - name: Install Playwright test dependencies
