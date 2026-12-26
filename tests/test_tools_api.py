@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from io import BytesIO
 
+import pytest
 from fastapi.testclient import TestClient
 from openpyxl import Workbook
 
@@ -9,14 +10,15 @@ from app.main import app
 from app.services.auth_service import create_token
 
 
-def make_client():
-    client = TestClient(app)
-    client.headers.update({"Authorization": f"Bearer {create_token('tools-e2e-user', 'user')}"})
-    return client
+@pytest.fixture
+def client(monkeypatch):
+    monkeypatch.setattr("app.services.auth_service.is_jti_revoked", lambda _jti: False)
+    test_client = TestClient(app)
+    test_client.headers.update({"Authorization": f"Bearer {create_token('tools-e2e-user', 'user')}"})
+    return test_client
 
 
-def test_csv_upload_analysis_reports_statistics_and_missing_values():
-    client = make_client()
+def test_csv_upload_analysis_reports_statistics_and_missing_values(client):
     response = client.post(
         "/api/tools/analyze-file",
         files={"file": ("sample.csv", b"name,value\nA,1\nB,\nC,3\n", "text/csv")},
@@ -29,7 +31,7 @@ def test_csv_upload_analysis_reports_statistics_and_missing_values():
     assert result["numeric_summary"]["value"]["mean"] == 2.0
 
 
-def test_xlsx_upload_analysis_reads_workbook():
+def test_xlsx_upload_analysis_reads_workbook(client):
     workbook = Workbook()
     sheet = workbook.active
     sheet.append(["category", "amount"])
@@ -37,7 +39,6 @@ def test_xlsx_upload_analysis_reads_workbook():
     sheet.append(["B", 9])
     payload = BytesIO()
     workbook.save(payload)
-    client = make_client()
     response = client.post(
         "/api/tools/analyze-file",
         files={"file": ("sample.xlsx", payload.getvalue(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
@@ -47,8 +48,7 @@ def test_xlsx_upload_analysis_reads_workbook():
     assert response.json()["numeric_summary"]["amount"]["mean"] == 7.0
 
 
-def test_csv_upload_can_generate_interactive_chart():
-    client = make_client()
+def test_csv_upload_can_generate_interactive_chart(client):
     response = client.post(
         "/api/tools/chart-file",
         data={"x": "category", "y": "amount", "kind": "line"},
@@ -59,8 +59,7 @@ def test_csv_upload_can_generate_interactive_chart():
     assert response.json()["chart"]["layout"]
 
 
-def test_table_upload_rejects_unsupported_extension():
-    client = make_client()
+def test_table_upload_rejects_unsupported_extension(client):
     response = client.post(
         "/api/tools/analyze-file",
         files={"file": ("payload.exe", b"not a table", "application/octet-stream")},
@@ -68,10 +67,9 @@ def test_table_upload_rejects_unsupported_extension():
     assert response.status_code == 415
 
 
-def test_table_upload_rejects_more_than_fifty_columns():
+def test_table_upload_rejects_more_than_fifty_columns(client):
     header = ",".join(f"c{i}" for i in range(51))
     row = ",".join("1" for _ in range(51))
-    client = make_client()
     response = client.post(
         "/api/tools/analyze-file",
         files={"file": ("wide.csv", f"{header}\n{row}\n".encode(), "text/csv")},
@@ -80,9 +78,8 @@ def test_table_upload_rejects_more_than_fifty_columns():
     assert "Maximum columns" in response.json()["detail"]
 
 
-def test_table_upload_reports_real_row_truncation():
+def test_table_upload_reports_real_row_truncation(client):
     rows = "name,value\n" + "".join(f"item{i},{i}\n" for i in range(10001))
-    client = make_client()
     response = client.post(
         "/api/tools/analyze-file",
         files={"file": ("large.csv", rows.encode(), "text/csv")},
@@ -93,8 +90,7 @@ def test_table_upload_reports_real_row_truncation():
     assert result["truncated_to_10000_rows"] is True
 
 
-def test_ocr_rejects_unsupported_media_type_and_corrupt_image():
-    client = make_client()
+def test_ocr_rejects_unsupported_media_type_and_corrupt_image(client):
     unsupported = client.post(
         "/api/tools/ocr",
         files={"file": ("payload.pdf", b"pdf", "application/pdf")},
