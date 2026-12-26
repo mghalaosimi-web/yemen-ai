@@ -1193,7 +1193,9 @@
           return `<button type="button" class="source-chip-btn citation-chip" data-source-idx="${idx}">${esc(`[${i + 1}] ${s.title || s.source || t('مصدر', 'Source')}${s.page ? ` · ${t('ص', 'p.')} ${s.page}` : ''}`)}</button>${ext}`;
         }).join('')}</div></details>` : '';
         messages.insertAdjacentHTML('beforeend', `<article class="message assistant"><div class="message-content" dir="auto">${formatRichMessage(d.reply || d.detail || t('لم يصل رد نصي.', 'No text reply.'))}</div>${sources}<div class="msg-actions"><button type="button" class="msg-copy-btn" data-copy-reply>${esc(t('نسخ الرد', 'Copy reply'))}</button></div></article>`);
-        const chartRequested = /\b(chart|plot|graph)\b|رسم|مخطط|بياني/.test(q.toLowerCase());
+        const chartIntentText = q.toLowerCase();
+        const chartNegated = /لا\s*(?:أريد|اريد|ترسم|تنشئ|تعمل)|بدون\s*(?:رسم|مخطط)|\b(?:no|don't|do not|without)\s+(?:chart|plot|graph)\b/.test(chartIntentText);
+        const chartRequested = !chartNegated && (/\b(chart|plot|graph)\b|رسم|مخطط|بياني/.test(chartIntentText));
         if (chartRequested) {
           const requestedFile = activeChatTableFile;
           const pendingAnalysis = activeChatTableAnalysisPromise;
