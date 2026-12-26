@@ -24,6 +24,10 @@ class ChartInput(RecordsInput):
 def tools_catalog(claims=Depends(get_claims)):
     return tool_runtime.catalog()
 
+@router.get("/registry")
+def tools_registry(claims=Depends(get_claims)):
+    return tool_runtime.registry()
+
 
 @router.get("/plotly.js")
 def plotly_bundle(claims=Depends(get_claims)):
@@ -100,7 +104,7 @@ async def analyze_file(file: UploadFile = File(...), claims=Depends(get_claims))
     try:
         result = tool_runtime.analyze_records(records)
         result["source_filename"] = Path(file.filename or "dataset").name
-        result["truncated_to_10000_rows"] = len(frame) == 10000
+        result["truncated_to_10000_rows"] = bool(frame.attrs.get("truncated_to_max_rows", False))
         return result
     except (ValueError, ImportError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

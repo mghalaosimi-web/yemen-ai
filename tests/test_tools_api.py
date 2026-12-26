@@ -123,3 +123,41 @@ def test_csv_upload_can_generate_pie_chart():
 
     assert response.status_code == 200
     assert response.json()["chart"]["data"][0]["type"] == "pie"
+
+
+def test_table_upload_at_exact_row_limit_is_not_reported_as_truncated():
+    rows = "value\n" + "".join(f"{i}\n" for i in range(10000))
+    client = make_client()
+    response = client.post(
+        "/api/tools/analyze-file",
+        files={"file": ("exact-limit.csv", rows.encode(), "text/csv")},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["rows"] == 10000
+    assert response.json()["truncated_to_10000_rows"] is False
+
+
+def test_capability_registry_reports_real_routes_status_and_access():
+    client = make_client()
+    response = client.get("/api/tools/registry")
+
+    assert response.status_code == 200
+    registry = response.json()
+    tools = {item["name"]: item for item in registry["tools"]}
+    assert {
+        "AVAILABLE",
+        "UNAVAILABLE",
+        "NOT_INSTALLED",
+        "NOT_CONFIGURED",
+        "UNSUPPORTED",
+        "API_ONLY",
+        "AUTOMATICALLY_ROUTABLE",
+    } == set(registry["status_values"])
+    assert tools["analyze_file"]["method"] == "POST /api/tools/analyze-file"
+    assert tools["analyze_file"]["permission"] == "authenticated"
+    assert tools["analyze_file"]["automatically_routable"] is True
+    from app.core.config import MAX_MESSAGE_CHARS
+    assert tools["inline_table_analysis"]["limits"]["message_characters"] == MAX_MESSAGE_CHARS
+    assert "openpyxl for XLSX" in tools["chart_file"]["dependencies"]
+    assert tools["arbitrary_python_execution"]["status"] == "UNSUPPORTED"

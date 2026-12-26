@@ -146,7 +146,7 @@ class AutomaticToolRouter:
             return None
 
         is_arabic = bool(re.search(r"[\u0600-\u06ff]", original))
-        numeric = result.get("numeric_summary") or {}
+        numeric = result.get("numeric_statistics") or result.get("numeric_summary") or {}
         missing = {key: value for key, value in result.get("missing_values", {}).items() if value}
         if is_arabic:
             lines = [
@@ -154,14 +154,18 @@ class AutomaticToolRouter:
                 f"- عدد الصفوف: {result['rows']}.",
                 f"- عدد الأعمدة: {len(result['columns'])}.",
                 f"- أسماء الأعمدة: {', '.join(result['columns'])}.",
+                f"- الصفوف المكررة: {result.get('duplicate_rows', 0)}.",
             ]
             if numeric:
                 lines.append("\n**ملخص الأعمدة الرقمية**")
                 for column, stats in numeric.items():
                     lines.append(
                         f"- **{column}:** المتوسط {_format_number(stats.get('mean'))}، "
+                        f"الوسيط {_format_number(stats.get('median'))}، "
+                        f"الانحراف المعياري {_format_number(stats.get('std'))}، "
                         f"الأدنى {_format_number(stats.get('min'))}، "
-                        f"الأعلى {_format_number(stats.get('max'))}."
+                        f"الأعلى {_format_number(stats.get('max'))}، "
+                        f"القيم الشاذة {result.get('outlier_summary', {}).get(column, {}).get('count', 0)}."
                     )
             else:
                 lines.append("- لم يتضمن الجدول أعمدة رقمية قابلة للتلخيص الإحصائي.")
@@ -176,14 +180,18 @@ class AutomaticToolRouter:
                 f"- Rows: {result['rows']}.",
                 f"- Columns: {len(result['columns'])}.",
                 f"- Column names: {', '.join(result['columns'])}.",
+                f"- Duplicate rows: {result.get('duplicate_rows', 0)}.",
             ]
             if numeric:
                 lines.append("\n**Numeric column summary**")
                 for column, stats in numeric.items():
                     lines.append(
                         f"- **{column}:** mean {_format_number(stats.get('mean'))}, "
+                        f"median {_format_number(stats.get('median'))}, "
+                        f"standard deviation {_format_number(stats.get('std'))}, "
                         f"minimum {_format_number(stats.get('min'))}, "
-                        f"maximum {_format_number(stats.get('max'))}."
+                        f"maximum {_format_number(stats.get('max'))}, "
+                        f"outliers {result.get('outlier_summary', {}).get(column, {}).get('count', 0)}."
                     )
             else:
                 lines.append("- No numeric columns were available for statistical summary.")
@@ -193,13 +201,39 @@ class AutomaticToolRouter:
             else:
                 lines.append("- No missing values were found.")
 
+        grouped = result.get("grouped_summary", {})
+        trends = result.get("time_trends", {})
+        if grouped:
+            group_names = ", ".join(grouped.keys())
+            lines.append(
+                f"- ملخصات التجميع متاحة حسب: {group_names}."
+                if is_arabic
+                else f"- Grouped summaries are available by: {group_names}."
+            )
+        if trends:
+            trend_text = ", ".join(
+                f"{key}: {value.get('direction')}" for key, value in trends.items()
+            )
+            lines.append(
+                f"- اتجاهات البيانات الزمنية: {trend_text}."
+                if is_arabic
+                else f"- Time-based trends: {trend_text}."
+            )
+
         answer = "\n".join(lines)
         evidence = answer + "\n" + json.dumps(
             {
                 "rows": result["rows"],
                 "columns": result["columns"],
-                "numeric_summary": numeric,
+                "numeric_summary": result.get("numeric_summary", numeric),
+                "numeric_statistics": numeric,
                 "missing_values": result.get("missing_values", {}),
+                "duplicate_rows": result.get("duplicate_rows", 0),
+                "outlier_summary": result.get("outlier_summary", {}),
+                "categorical_summary": result.get("categorical_summary", {}),
+                "correlation": result.get("correlation", {}),
+                "grouped_summary": grouped,
+                "time_trends": trends,
             },
             ensure_ascii=False,
             sort_keys=True,

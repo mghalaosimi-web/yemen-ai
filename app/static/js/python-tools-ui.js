@@ -33,7 +33,29 @@ async function loadCatalog(){
    const notes=catalog.runtime_notes;
    if(notes){const note=document.createElement('div');note.className='python-tools-runtime-note';note.textContent=Object.values(notes).join(' · ');host.append(note)}
   }
-  status('المثبتة: '+installed+' من '+total+' · القابلة للاستخدام حالياً: '+available);
+  try{
+    const registry=await api('/api/tools/registry');
+    const registryHost=$('pythonToolsRegistry');
+    if(registryHost){
+     registryHost.replaceChildren();
+     const labels={AVAILABLE:'متاحة',UNAVAILABLE:'غير متاحة',NOT_INSTALLED:'غير مثبتة',NOT_CONFIGURED:'غير مهيأة',UNSUPPORTED:'غير مدعومة',API_ONLY:'عبر API فقط',AUTOMATICALLY_ROUTABLE:'توجيه تلقائي'};
+     for(const item of (registry.tools||[])){
+      const card=document.createElement('article');card.className='python-library-card';
+      const title=document.createElement('strong');title.textContent=item.name;
+      const state=document.createElement('span');state.className='python-library-state';state.textContent=labels[item.status]||item.status;
+      const purpose=document.createElement('p');purpose.textContent=item.description||'';
+      const route=document.createElement('small');route.textContent='المسار: '+(item.method||'غير مفعّل')+' · الصلاحية: '+(item.permission||'—');
+      const deps=document.createElement('small');deps.textContent='الاعتماديات: '+(item.dependencies||[]).join('، ');
+      const limits=document.createElement('small');limits.textContent='الحدود: '+Object.entries(item.limits||{}).map(([key,value])=>key+': '+value).join(' · ');
+      const schema=document.createElement('small');schema.textContent='المدخلات: '+JSON.stringify(item.input_schema||{});
+      card.append(title,state,purpose,route,deps,limits,schema);registryHost.append(card);
+     }
+    }
+   }catch(registryError){
+    const registryHost=$('pythonToolsRegistry');
+    if(registryHost)registryHost.textContent='تعذر تحميل سجل الأدوات: '+registryError.message;
+   }
+   status('المثبتة: '+installed+' من '+total+' · القابلة للاستخدام حالياً: '+available);
  }catch(error){status('تعذر فحص المكتبات: '+error.message);const host=$('pythonToolsCatalog');if(host)host.textContent=error.message}
 }
 $('pythonRunOcr')?.addEventListener('click',async()=>{const file=$('pythonOcrFile')?.files?.[0],button=$('pythonRunOcr'),output=$('pythonOcrResult');if(!file){toast('اختر صورة أولاً');return}const body=new FormData();body.append('file',file);button.disabled=true;output.textContent='جارٍ استخراج النص العربي والإنجليزي...';try{const result=await api('/api/tools/ocr',{method:'POST',body});output.textContent=result.text||'لم يتم العثور على نص واضح في الصورة.'}catch(error){output.textContent=error.message}finally{button.disabled=false}});
