@@ -31,6 +31,8 @@ jobs:
         run: ruff check --select S --ignore S110,S112 app/api/notifications.py app/api/developer.py backend/services/notification_service.py scripts/backup_sqlite.py
       - name: Run full pytest suite
         run: pytest -q --tb=short --junitxml=pytest-results.xml
+      - name: Capture bilingual RAG benchmark metrics
+        run: pytest -q -s tests/benchmarks/test_rag_bilingual_benchmark.py::test_bilingual_rag_precision_recall_latency 2>&1 | tee rag-benchmark.txt
       - name: Install Playwright test dependencies
         run: |
           pip install -r requirements-e2e.txt
@@ -48,4 +50,5 @@ jobs:
           name: yemen-ai-ci-evidence
           path: |
             pytest-results.xml
+            rag-benchmark.txt
           if-no-files-found: warn

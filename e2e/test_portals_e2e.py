@@ -149,6 +149,73 @@ def test_public_and_login_responsive_without_horizontal_overflow(live_server, wi
         browser.close()
 
 
+
+def test_keyboard_focus_and_text_spacing_reflow(live_server):
+    """Exercise keyboard focus and WCAG text-spacing/reflow conditions."""
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        try:
+            for path in ["/", "/login"]:
+                page.goto(f"{live_server}{path}", wait_until="domcontentloaded")
+
+                # Keyboard navigation must move focus to a visible, real control.
+                focused_controls = 0
+                for _ in range(12):
+                    page.keyboard.press("Tab")
+                    state = page.evaluate("""() => {
+                        const el = document.activeElement;
+                        if (!el || el === document.body || el === document.documentElement) {
+                            return { end: true };
+                        }
+                        const rect = el.getBoundingClientRect();
+                        const style = getComputedStyle(el);
+                        return {
+                            end: false,
+                            visible: rect.width > 0 && rect.height > 0 &&
+                                     style.visibility !== "hidden" && style.display !== "none" &&
+                                     Number(style.opacity) > 0,
+                            focusVisible: el.matches(":focus-visible"),
+                            tag: el.tagName,
+                            id: el.id,
+                            className: String(el.className),
+                            html: el.outerHTML.slice(0, 500),
+                            visibility: style.visibility,
+                            display: style.display,
+                            opacity: style.opacity,
+                            rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+                        };
+                    }""")
+                    if state["end"]:
+                        break
+                    assert state["visible"], f"{path}: keyboard focus landed on a non-visible element: {state}"
+                    assert state["focusVisible"], f"{path}: keyboard focus is not exposed as focus-visible: {state}"
+                    focused_controls += 1
+                assert focused_controls >= 3, f"{path}: only {focused_controls} keyboard-focusable controls found"
+
+                # WCAG 1.4.12 text-spacing stress values, followed by 200%/400%
+                # equivalent viewport widths from a 1280 CSS-pixel baseline.
+                page.add_style_tag(content="""
+                    * {
+                        line-height: 1.5 !important;
+                        letter-spacing: 0.12em !important;
+                        word-spacing: 0.16em !important;
+                    }
+                    p { margin-block-end: 2em !important; }
+                """)
+                for width in [640, 320]:
+                    page.set_viewport_size({"width": width, "height": 900})
+                    overflow = page.evaluate(
+                        "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+                    )
+                    assert overflow <= 2, (
+                        f"{path} overflows by {overflow}px at {width}px "
+                        "with WCAG text-spacing overrides"
+                    )
+        finally:
+            browser.close()
+
+
 def test_wcag_22_aa_automated_axe_scan(live_server):
     with playwright.sync_playwright() as p:
         browser = p.chromium.launch()
