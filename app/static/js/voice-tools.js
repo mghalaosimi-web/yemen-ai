@@ -19,9 +19,20 @@ const mapRecognitionError=code=>({ 'not-allowed':'لم يُسمح باستخدا
 const requestMicrophone=async()=>{
  let accepted=false,timer;
  const pending=navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
- pending.then(value=>{if(!accepted)value.getTracks().forEach(track=>track.stop())}).catch(()=>{});
- try{return await Promise.race([pending,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('انتهت مهلة طلب إذن الميكروفون بعد 15 ثانية.')),PERMISSION_TIMEOUT_MS)})]).then(value=>{accepted=true;return value})}
- finally{clearTimeout(timer)}
+ try{
+  const acquired=await Promise.race([
+   pending,
+   new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('انتهت مهلة طلب إذن الميكروفون بعد 15 ثانية.')),PERMISSION_TIMEOUT_MS)})
+  ]);
+  // Mark the stream accepted before any cleanup callback can observe it.
+  accepted=true;
+  return acquired;
+ }finally{
+  clearTimeout(timer);
+  // If permission timed out or the request failed, stop a late-arriving stream.
+  // Never attach this cleanup before Promise.race settles: that can stop a valid stream.
+  if(!accepted)pending.then(lateStream=>lateStream.getTracks().forEach(track=>track.stop())).catch(()=>{});
+ }
 };
 const startRecognition=()=>{
  if(!SpeechRecognition){recognitionError='التفريغ المباشر غير مدعوم في هذا المتصفح؛ التسجيل محفوظ محلياً ولا يوجد مسار تفريغ خادمي مهيأ حالياً.';return}
@@ -153,22 +164,6 @@ const clearAfterSend=()=>{
 };
 const hasPendingAudio=()=>Boolean(finalTranscript.trim()||$('voiceAudioPanel')&&!$('voiceAudioPanel').hidden);
 window.YemenAIVoice={isRecording:()=>recording||starting||Boolean(finalizationPromise&&!finalizationComplete),isFinalizing:()=>Boolean(finalizationPromise&&!finalizationComplete),stopAndGetTranscript,clearAfterSend,hasPendingAudio,stopSpeaking};
-let voiceSubmitPending=false;
-$('chatForm')?.addEventListener('submit',async event=>{
- if(voiceSubmitPending)return;
- if(!(starting||recording||recorder&&recorder.state!=='inactive'))return;
- event.preventDefault();
- event.stopImmediatePropagation();
- voiceSubmitPending=true;
- try{
-  await stopAndGetTranscript();
- }catch(error){
-  setStatus(error.message||'تعذر إنهاء التسجيل قبل إرسال الرسالة.',true);
- }finally{
-  voiceSubmitPending=false;
-  $('chatForm')?.requestSubmit();
- }
-},true);
 recordButton.addEventListener('click',async()=>{
  if(starting){setStatus('جارٍ إلغاء بدء التسجيل...');try{await stopRecording()}catch(error){setStatus(error.message||'تعذر إلغاء بدء التسجيل.',true)}return}
  if(!recording){await startRecording();return}
