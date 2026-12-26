@@ -64,6 +64,7 @@ def read_document_pages(path: str):
             except Exception as e: raise ValueError(f'Could not read PDF: {e}')
 
     if suffix == '.xlsx':
+        workbook = None
         try:
             from openpyxl import load_workbook
 
@@ -82,7 +83,6 @@ def read_document_pages(path: str):
                 text = _clean("\\n".join(lines))
                 if text:
                     pages.append((sheet_number, text, {"ocr": False}))
-            workbook.close()
             if not pages:
                 raise ValueError("XLSX contains no readable cells")
             return pages
@@ -90,6 +90,9 @@ def read_document_pages(path: str):
             raise
         except Exception as e:
             raise ValueError(f"Could not read XLSX: {e}")
+        finally:
+            if workbook is not None:
+                workbook.close()
 
     if suffix == '.pptx':
         try:
