@@ -29,7 +29,7 @@ The main branch includes substantial improvements to chat file ingestion, OCR, d
 
 ## 3. Active PR
 
-- PR #53 — automatic in-chat chart generation from active CSV/XLSX attachments, local Plotly rendering and safe table fallback. Compile, Ruff, security lint and pytest passed on the current head; Playwright and Docker remain pending.
+- PR #53 — automatic in-chat chart generation from active CSV/XLSX attachments, local Plotly rendering and safe table fallback. An earlier head passed compile/lint/pytest but failed Playwright because the CSV/XLSX extension check prevented automatic analysis. Current head 6fb3893a contains the fix; fresh full CI is queued and not yet verified.
 
 ## 4. Production verification
 
