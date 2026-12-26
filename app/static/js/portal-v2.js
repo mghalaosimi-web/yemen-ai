@@ -1040,6 +1040,7 @@
       const kind = /\b(pie|donut)\b|دائري|دائرة/.test(lower) ? 'pie'
         : /\bscatter\b|انتشار/.test(lower) ? 'scatter'
         : /\bhistogram\b|مدرج/.test(lower) ? 'histogram'
+        : /\bbox(?:\s*plot)?\b|صندوقي/.test(lower) ? 'box'
         : /\bline\b|خطي|اتجاه/.test(lower) ? 'line'
         : 'bar';
       let x = '';
