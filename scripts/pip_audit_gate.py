@@ -82,7 +82,7 @@ def main() -> int:
         "--format=json",
         "--desc=off",
     ]
-    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    result = subprocess.run(command, capture_output=True, text=True, check=False)  # noqa: S603 - fixed argv, no shell, no user-controlled command input
     status, message = evaluate_audit(
         result.returncode,
         result.stdout,
