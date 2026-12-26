@@ -31,6 +31,7 @@ from backend.services.user_interaction_profile import UserInteractionProfileServ
 from backend.services.knowledge_quality_validator import KnowledgeQualityValidator
 from backend.services.knowledge_pack_registry import KnowledgePackRegistry
 from backend.services.access_control import KnowledgeAccessContext, filter_by_access_scope
+from backend.services.automatic_tool_router import AutomaticToolRouter
 
 
 class IntelligenceService:
@@ -64,6 +65,7 @@ class IntelligenceService:
         self.user_profile = UserInteractionProfileService()
         self.quality_validator = KnowledgeQualityValidator()
         self.pack_registry = KnowledgePackRegistry()
+        self.automatic_tool_router = AutomaticToolRouter()
 
         # v10.2 Conversation Orchestrator
         from backend.services.conversation_orchestrator import ConversationOrchestrator
