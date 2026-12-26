@@ -1078,7 +1078,14 @@
       content.append(section);
       if (await ensureChatPlotly()) {
         try {
-          await window.Plotly.newPlot(host, result.chart.data, result.chart.layout, { responsive: true, displaylogo: false });
+          const layout = {
+            ...(result.chart.layout || {}),
+            font: { ...(result.chart.layout?.font || {}), family: 'Tahoma, Arial, sans-serif' },
+            autosize: true,
+            xaxis: { ...(result.chart.layout?.xaxis || {}), automargin: true },
+            yaxis: { ...(result.chart.layout?.yaxis || {}), automargin: true },
+          };
+          await window.Plotly.newPlot(host, result.chart.data, layout, { responsive: true, displaylogo: false });
         } catch {
           appendChartFallback(host, result.chart);
         }
