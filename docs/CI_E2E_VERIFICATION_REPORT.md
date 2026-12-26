@@ -3,9 +3,10 @@
 - Baseline commit: `70811e39a51c3fffe14b2b2b554e94d17e609bed`
 - Merged implementation commit: `b2cd5230929161b168fe9135dd5440fa9229b538`
 - Verification branch: `fix/ci-e2e-rag-verification-2026-12-27`
-- Final verification: GitHub Actions run [#375](https://github.com/mghalaosimi-web/yemen-ai/actions/runs/52022245905)
-- Run conclusion: **success**
-- Evidence artifact: `yemen-ai-ci-evidence` (artifact ID `17940944061`)
+- Implementation merge verification: GitHub Actions run [#375](https://github.com/mghalaosimi-web/yemen-ai/actions/runs/52022245905) — **success**
+- Extended verification: GitHub Actions run [#382](https://github.com/mghalaosimi-web/yemen-ai/actions/runs/52025253472) — **success**
+- Extended verification commit: `b8178cfe1b299e715dec035773b8349b8b4e455e`
+- Latest evidence artifact: `yemen-ai-ci-evidence` (artifact ID `17942500726`)
 
 ## Verification status
 
@@ -17,9 +18,9 @@ The implementation was merged to `main` in commit `b2cd5230929161b168fe9135dd544
 | Ruff lint | Passed | CI #375 — “All checks passed!” |
 | Security lint | Passed | CI #375 — “All checks passed!” |
 | Full Pytest suite | Passed | 337 passed, 5 subtests passed; JUnit XML: 342 tests, 0 failures, 0 errors, 0 skipped |
-| Public assistant Playwright E2E | Passed | 19 passed |
-| Portal role authorization, API boundaries, private-document isolation and automated accessibility E2E | Passed | 14 passed |
-| Docker image build | Passed | CI #375 |
+| Public assistant Playwright E2E | Passed | 19 passed (CI #382) |
+| Portal role authorization, API boundaries, private-document isolation, axe scan, keyboard focus and text-spacing/reflow E2E | Passed | 15 passed (CI #382) |
+| Docker image build | Passed | CI #382 |
 | Test evidence upload | Passed | Artifact `yemen-ai-ci-evidence` |
 
 ## Test counts
@@ -27,8 +28,8 @@ The implementation was merged to `main` in commit `b2cd5230929161b168fe9135dd544
 From the CI job log:
 - Pytest: **337 passed**, **5 subtests passed**, **1 warning**, completed in 69.15s.
 - JUnit XML summary: **342 tests**, **0 failures**, **0 errors**, **0 skipped**.
-- Public assistant Playwright: **19 passed** in 33.24s.
-- Portal Playwright: **14 passed** in 13.20s.
+- Public assistant Playwright: **19 passed** in 32.66s (CI #382).
+- Portal Playwright: **15 passed** in 11.74s (CI #382), including keyboard focus and text-spacing/reflow checks.
 
 The single pytest warning is a Starlette/httpx deprecation warning. The CI log also contains Node.js deprecation warnings for `punycode` and `url.parse()`, plus a GitHub Actions Node.js 20 deprecation notice. None caused the run to fail.
 
@@ -36,11 +37,23 @@ The single pytest warning is a Starlette/httpx deprecation warning. The CI log a
 
 The bilingual RAG benchmark test passed as part of the full Pytest suite. The implementation samples 10 latency measurements for each of 6 golden queries (60 samples), uses a fixed denominator of 3 for Precision@3, and asserts thresholds for Precision@3, Recall@3, MRR, p95 latency, and maximum latency.
 
-**Numeric benchmark values are not available in the retained CI evidence.** The uploaded JUnit artifact records the benchmark test as passed but does not include captured stdout, and the available workflow log does not expose the printed metric line. Therefore, do not infer or publish Precision@3, Recall@3, MRR, mean latency, p95, or max latency values from the passing test status.
+The benchmark is now run as a dedicated CI step with stdout retained in the evidence artifact. Latest measured values from CI #382:
+
+| Metric | Measured value |
+|---|---:|
+| Samples | 60 (10 per query × 6 queries) |
+| Precision@3 | **0.333** |
+| Recall@3 | **1.000** |
+| MRR | **1.000** |
+| Mean latency | **1.84 ms** |
+| p95 latency (nearest-rank) | **2.93 ms** |
+| Maximum latency | **4.45 ms** |
+
+These values describe the fixed local benchmark corpus and ephemeral CI runner only. They are not production latency or concurrent-load measurements.
 
 ## Accessibility
 
-The portal E2E job passed its automated axe-core scan on representative authenticated portals using WCAG 2.0 A/AA, WCAG 2.1 A/AA, WCAG 2.2 AA, and best-practice tags.
+The portal E2E job passed its automated axe-core scan on representative authenticated portals using WCAG 2.0 A/AA, WCAG 2.1 A/AA, WCAG 2.2 AA, and best-practice tags. CI #382 also passed keyboard-focus traversal checks and WCAG 1.4.12 text-spacing/reflow stress checks at 640px and 320px viewport widths (200%/400%-equivalent widths from a 1280px baseline).
 
 Automated scanning is not a complete WCAG conformance audit. The following manual checks have **not been attested** in the retained evidence and remain required before claiming full WCAG 2.2 AA conformance:
 
@@ -55,8 +68,9 @@ Manual review status: **Not yet attested**.
 
 ## Final disposition
 
-- **Code and automated CI/E2E verification:** merged to `main`; CI #375 succeeded on the merge commit.
-- **RAG benchmark execution:** passed; numeric measurements were not retained in the available evidence.
+- **Implementation and initial automated CI/E2E verification:** merged to `main`; CI #375 succeeded on the merge commit.
+- **Extended automated CI/E2E verification:** CI #382 succeeded, including the new keyboard/reflow tests and Docker build.
+- **RAG benchmark execution:** passed with captured numeric measurements shown above.
 - **Manual WCAG 2.2 AA review:** outstanding; no human conformance claim is made.
 
 The earlier pre-merge/pending template language has been replaced with the verified post-merge state. This report does not claim complete manual accessibility sign-off.
