@@ -1,1 +1,13 @@
 .python-tools-panel{margin:0 0 12px;padding:14px;border:1px solid var(--border,#334155);border-radius:14px;background:var(--surface,#111827);max-height:48vh;overflow:auto}.python-tools-heading{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px}.python-tools-heading span{font-size:12px;color:var(--muted,#94a3b8)}.python-tool-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.python-tool-grid section{min-width:0;padding:12px;border:1px solid var(--border,#334155);border-radius:10px}.python-tool-grid h3{font-size:14px;margin:0 0 10px}.python-tool-grid input,.python-tool-grid select{max-width:100%;width:100%;margin:6px 0;padding:8px;border:1px solid var(--border,#475569);border-radius:8px;background:var(--surface-2,#0b1220);color:inherit}.python-tool-grid button{margin:6px 0;padding:8px 12px;border:0;border-radius:8px;background:var(--accent,#2563eb);color:white;cursor:pointer}.python-tool-grid button:disabled{opacity:.5;cursor:wait}.python-tool-grid pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;font-size:12px}.python-chart{min-height:20px;overflow:auto}.python-chart-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}.python-chart-controls label{font-size:12px}.python-chart-controls button{grid-column:1/-1}@media(max-width:600px){.python-tools-panel{max-height:55vh}.python-tools-heading{align-items:flex-start;flex-direction:column}}
+
+
+/* Live library catalog inside the analysis tools panel */
+.python-tools-catalog{margin-top:16px;padding-top:14px;border-top:1px solid var(--border,#dbe2ea)}
+.python-tools-catalog h3{margin:0 0 10px;font-size:14px}
+.python-tools-catalog-group{margin:0 0 12px}
+.python-tools-catalog-group h4{margin:0 0 7px;font-size:12px;color:var(--muted,#64748b)}
+.python-tools-catalog-items{display:flex;flex-wrap:wrap;gap:7px}
+.python-library-chip{display:inline-flex;align-items:center;border:1px solid var(--border,#dbe2ea);border-radius:999px;padding:5px 9px;font-size:11px;background:var(--surface,#fff);color:var(--text,#172033)}
+.python-library-chip.is-installed{border-color:#16a34a66;background:color-mix(in srgb,#16a34a 8%,transparent)}
+.python-library-chip.is-missing{opacity:.68}
+.python-tools-runtime-note{font-size:11px;line-height:1.6;color:var(--muted,#64748b);margin:8px 0 0}
