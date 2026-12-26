@@ -571,8 +571,13 @@ At 2026-12-26T20:58:40Z, Render health returned status=ok, version=10.2.0, pipel
 
 ### Active work
 
-- PR #53 adds automatic in-chat chart generation from an active CSV/XLSX attachment, local Plotly rendering and a safe table fallback. An earlier head passed compile/lint/pytest but failed browser E2E because the CSV/XLSX extension check prevented automatic analysis. That check and the upload/analysis wait path were corrected in current head 6fb3893a; a fresh full CI run is queued, so no current-head pass is claimed.
+- PR #53 adds automatic in-chat chart generation from an active CSV/XLSX attachment, local Plotly rendering and a safe table fallback. Current head 8fc0715e contains fixes for CSV/XLSX automatic analysis, pending-analysis coordination and an exact Playwright chat-route mock; its fresh full CI run is pending. Earlier E2E runs exposed a chart flow/route-matching failure, so no chart integration is claimed yet.
 
 ### Remaining work
 
 Full long-term per-user memory, chart restoration after reload, complete table/chart export formatting, broad security review, and sustained performance testing remain open. Yemen AI remains IN DEVELOPMENT until every mandatory acceptance criterion has direct evidence.
+
+
+### Additional security validation
+
+- PR #55 expands Ruff security lint to all application/backend/scripts Python code and adds a blocking pip-audit of runtime and E2E requirements. Its first broad scan surfaced 26 findings; the SQL-query, URL-fetch, XML parsing, secret-sentinel and smoke-test issues were reviewed and addressed. The latest scan is pending; dependency audit results are not yet available.
