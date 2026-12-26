@@ -419,6 +419,8 @@ def test_markdown_table_renders_safely_and_scrolls_on_mobile(browser_page):
 def test_requested_chart_from_active_csv_is_rendered_inside_chat(browser_page):
     browser_page.on("console", lambda message: print("BROWSER CONSOLE:", message.text))
     browser_page.on("pageerror", lambda error: print("BROWSER PAGE ERROR:", error))
+    browser_page.on("request", lambda request: print("BROWSER REQUEST:", request.method, request.url))
+    browser_page.on("requestfailed", lambda request: print("BROWSER REQUEST FAILED:", request.url, request.failure))
     browser_page.evaluate("document.body.dataset.authenticated = 'true'")
     browser_page.route(
         "**/api/chat/documents",
