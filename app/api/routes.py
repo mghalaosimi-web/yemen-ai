@@ -1,9 +1,10 @@
 from fastapi import APIRouter,HTTPException,UploadFile,File,Form,Header,Response,Cookie,Request,Depends
 from fastapi.responses import StreamingResponse
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel,Field
 from pathlib import Path, PurePosixPath
 from datetime import datetime,timezone
-import uuid,csv,io,sqlite3,time,threading,re,zipfile
+import uuid,csv,io,sqlite3,time,threading,re,zipfile,asyncio
 from app.core.config import UPLOAD_DIR,MAX_UPLOAD_MB,APP_VERSION,MAX_MESSAGE_CHARS,ALLOWED_UPLOAD_EXTENSIONS,TOKEN_TTL_MINUTES,COOKIE_SECURE
 from app.data.database import *
 from app.services.ai_service import ai_service
@@ -20,6 +21,8 @@ router.include_router(v101_router)
 _public_usage_lock=threading.Lock()
 _public_usage={}
 _registration_usage={}
+# Keep CPU-heavy document parsing/OCR bounded on the single Render Free instance.
+_document_ingest_semaphore = asyncio.Semaphore(2)
 def _request_ip(request:Request)->str:
     forwarded=request.headers.get('X-Forwarded-For','').split(',')[0].strip()
     return forwarded or (request.client.host if request.client else 'unknown')
@@ -304,10 +307,20 @@ async def upload_chat_document(file:UploadFile=File(...),claims=Depends(get_clai
                 if size>MAX_UPLOAD_MB*1024*1024: raise HTTPException(413,'الملف كبير جدًا')
                 f.write(chunk)
         try:
-            _validate_chat_document_upload(target, ext)
+            await run_in_threadpool(_validate_chat_document_upload, target, ext)
         except ValueError as exc:
             raise HTTPException(415, str(exc)) from exc
-        result=ai_service.intelligence.ingest(str(target),metadata_base={'source':safe,'document_id':doc_id,'owner':claims['sub'],'source_mode':'strict'})
+        async with _document_ingest_semaphore:
+            result = await run_in_threadpool(
+                ai_service.intelligence.ingest,
+                str(target),
+                metadata_base={
+                    'source': safe,
+                    'document_id': doc_id,
+                    'owner': claims['sub'],
+                    'source_mode': 'strict',
+                },
+            )
         if not result['chunks']: raise HTTPException(400,'لم يتم استخراج محتوى قابل للاستخدام من الملف')
         add_activity(claims['role'],'chat_document_uploaded',safe)
         return {'document_id':doc_id,'filename':safe,'chunks':result['chunks'],'strict_source':True,'pages':len(sorted({x.get('metadata',{}).get('page') for x in result.get('items',[]) if x.get('metadata',{}).get('page')})),'ocr_pages':len({x.get('metadata',{}).get('page') for x in result.get('items',[]) if x.get('metadata',{}).get('ocr')}),'message':'تمت قراءة المستند وبناء فهرس صفحات. الإجابات التالية ستلتزم بهذا المستند كمصدر.'}
