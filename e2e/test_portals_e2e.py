@@ -173,7 +173,14 @@ def test_wcag_22_aa_automated_axe_scan(live_server):
                         "id": item["id"],
                         "impact": item["impact"],
                         "help": item["help"],
-                        "nodes": len(item["nodes"]),
+                        "nodes": [
+                            {
+                                "target": node.get("target"),
+                                "html": node.get("html"),
+                                "failureSummary": node.get("failureSummary"),
+                            }
+                            for node in item["nodes"]
+                        ],
                     }
                     for item in results["violations"]
                 ]
