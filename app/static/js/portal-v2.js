@@ -926,7 +926,7 @@
     const drawMsg = (role, content) => {
       if (!messages) return;
       const kind = role === 'user' ? 'user' : 'assistant';
-      messages.insertAdjacentHTML('beforeend', `<article class="message ${kind}"><div class="message-content">${kind === 'assistant' ? formatRichMessage(cleanPrompt(content)) : esc(cleanPrompt(content))}</div>${kind === 'assistant' ? `<div class="msg-actions"><button type="button" class="msg-copy-btn" data-copy-reply>${esc(t('نسخ الرد', 'Copy reply'))}</button></div>` : ''}</article>`);
+      messages.insertAdjacentHTML('beforeend', `<article class="message ${kind}"><div class="message-content" dir="auto">${kind === 'assistant' ? formatRichMessage(cleanPrompt(content)) : esc(cleanPrompt(content))}</div>${kind === 'assistant' ? `<div class="msg-actions"><button type="button" class="msg-copy-btn" data-copy-reply>${esc(t('نسخ الرد', 'Copy reply'))}</button></div>` : ''}</article>`);
     };
     const showEmpty = () => { if (messages) { messages.innerHTML = ''; messages.hidden = true; } if (welcome) welcome.hidden = false; };
     const showConv = (items) => {
