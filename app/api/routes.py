@@ -213,8 +213,26 @@ def knowledge_add(payload:Knowledge,claims=Depends(require('admin','developer','
     ai_service.intelligence.rag.store.add(payload.content,{'source':payload.source,'knowledge_id':i,'title':payload.title,'training_artifact':'manual_knowledge'})
     add_activity(claims['role'],'knowledge_added',payload.title)
     return {'id':i,'message':'Knowledge added and indexed','indexed':True}
-def _validate_chat_document_upload(path: Path, ext: str) -> None:
-    """Validate document signatures and bound OOXML archive expansion before parsing."""
+def _validate_chat_document_upload(path: Path, ext: str, content_type: str | None = None) -> None:
+    """Validate declared MIME, document signatures and bounded OOXML archives."""
+    expected_mimes = {
+        ".pdf": {"application/pdf"},
+        ".docx": {"application/vnd.openxmlformats-officedocument.wordprocessingml.document"},
+        ".pptx": {"application/vnd.openxmlformats-officedocument.presentationml.presentation"},
+        ".xlsx": {"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},
+        ".csv": {"text/csv", "application/csv", "application/vnd.ms-excel"},
+        ".txt": {"text/plain"},
+        ".md": {"text/markdown", "text/x-markdown", "text/plain"},
+        ".png": {"image/png"},
+        ".jpg": {"image/jpeg"},
+        ".jpeg": {"image/jpeg"},
+        ".webp": {"image/webp"},
+        ".tif": {"image/tiff"},
+        ".tiff": {"image/tiff"},
+    }
+    declared_mime = (content_type or "").split(";", 1)[0].strip().lower()
+    if declared_mime and declared_mime not in expected_mimes.get(ext, set()):
+        raise ValueError("Declared MIME type does not match the file extension")
     ext = (ext or "").lower()
     if ext == ".pdf":
         with path.open("rb") as handle:
@@ -307,7 +325,7 @@ async def upload_chat_document(file:UploadFile=File(...),claims=Depends(get_clai
                 if size>MAX_UPLOAD_MB*1024*1024: raise HTTPException(413,'الملف كبير جدًا')
                 f.write(chunk)
         try:
-            await run_in_threadpool(_validate_chat_document_upload, target, ext)
+            await run_in_threadpool(_validate_chat_document_upload, target, ext, file.content_type)
         except ValueError as exc:
             raise HTTPException(415, str(exc)) from exc
         async with _document_ingest_semaphore:
