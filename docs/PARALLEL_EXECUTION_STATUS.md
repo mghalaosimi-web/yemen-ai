@@ -1,0 +1,69 @@
+# Yemen AI — Parallel Execution Status
+
+> Baseline snapshot: 2026-12-26 (UTC). This is an evidence-based execution ledger, not a completion declaration. Statuses describe what has been verified from repository source or GitHub CI; production behavior remains unverified where explicitly stated.
+
+## Baseline
+
+| Field | Observed value |
+|---|---|
+| Repository | `mghalaosimi-web/yemen-ai` |
+| Default branch | `main` |
+| Baseline commit | `b054715175bb7cbf72e0344549e1304529193f94` |
+| Latest merged PR | #32 |
+| Open PRs at inspection | 0 |
+| Runtime version declared by README | 10.2.0 |
+| Deployment target declared in repository | Render Free |
+| Render health endpoint | `/api/health`; external verification unavailable from this execution environment (DNS/network resolution failed) |
+| Branch protection | GitHub API reported `protected: false` for `main`; enable appropriate protection before relying on PR gates |
+| CI run | [Run #215](https://github.com/mghalaosimi-web/yemen-ai/actions/runs/52000129263) |
+| CI result | Success; Python compile, Ruff lint/security lint, pytest, Playwright public-chat E2E, Docker build |
+| CI run SHA | `b054715175bb7cbf72e0344549e1304529193f94` |
+
+## Previously merged work
+
+PRs #25–#32 are closed and merged. Their scopes include the unified capability plan, knowledge-ingestion trust boundary, response leak gate, strict document evidence isolation, Yemeni Arabic normalization, mixed-direction rendering, mandatory active-document scope, and automatic routing for explicitly requested inline Markdown/CSV/TSV table analysis.
+
+Important boundary: PR #32 does **not** implement automatic dispatch of uploaded chat attachments; its description explicitly leaves uploaded documents on existing authenticated document/tool routes.
+
+## Workstream ledger
+
+| Workstream | Status | Source evidence / current boundary | Next verification or action |
+|---|---|---|---|
+| A — File and document pipeline | IN_PROGRESS | `POST /api/tools/analyze-file` and `/chart-file` accept CSV/XLSX. Existing document workspace is present. No evidence yet that chat attachments are automatically dispatched to document extraction and analysis. | Trace upload-to-chat attachment lifecycle, owner checks, MIME/signature validation, parsers, provenance and cleanup. |
+| B — OCR | IN_PROGRESS | `/api/tools/ocr` calls pytesseract; Dockerfile installs Tesseract plus Arabic and English language packages. The code checks Pillow image validity. This proves declared build configuration, not that the deployed binary/language data are available at runtime. No PDF-page OCR path verified. | Add runtime capability probe and fixture tests for actual ara/eng OCR; inspect scanned-PDF extraction and resource limits. |
+| C — Data analysis | IMPLEMENTED | `tool_runtime.analyze_records` uses pandas, reports row/column names, dtypes, missing values, numeric describe statistics and sample data; limits are 10,000 rows and 50 columns. | Verify median/outlier/duplicate/grouping/trend behavior against explicit tests; avoid overstating unimplemented analyses. |
+| D — Charts | IMPLEMENTED | Plotly chart generation supports bar, line, scatter, histogram and box; authenticated `/api/tools/plotly.js` serves the renderer locally. | Verify chart rendering in the chat UI, Arabic labels, mobile layout, source attribution and fallback table behavior. |
+| E — Response composer / RTL-LTR | IN_PROGRESS | PR #30 merged mixed-direction handling; the current public chat E2E passes. | Inventory all response block types and verify long tables, math, citations, charts, attachments and accessibility on mobile/desktop. |
+| F — Reasoning and evidence | IN_PROGRESS | Conversation orchestrator contains retrieval, claim grounding, consistency analysis, task decomposition and ResponseCritic; PRs #26–#28 and #31 add safety boundaries. | Trace every route through the gates; test contradictions, unsupported claims, strict document scope and tool-result provenance. |
+| G — Memory isolation | BLOCKED | `MemoryService.context(session_id)` reads history and memories by session ID only. `ConversationOrchestrator.process_turn` calls it with session ID and does not pass user ID. Whether session IDs are globally unique/owner-bound must be verified in storage and API routes before concluding exploitability. `knowledge_v101.py` also exposes profile summary and training-run queries without visible user filters in the inspected handlers. | Trace session ID generation, storage schema, all memory read/write/delete endpoints, and personal knowledge ownership. Add two-user adversarial tests before changing behavior. |
+| H — Tool registry | IN_PROGRESS | `tool_runtime.catalog()` distinguishes installed modules from several missing execution routes and dependencies. | Verify every listed tool's real route, permission, availability state and automatic-routing eligibility. |
+| I — Export | IN_PROGRESS | `export_service.py` generates PDF, DOCX, XLSX, PPTX and QR. No CSV, Markdown or TXT branches were found in the inspected implementation. PDF uses ReportLab Helvetica with Arabic shaping; font embedding/Arabic glyph support has not been demonstrated. | Add valid CSV/MD/TXT outputs, inspect RTL DOCX/PPTX, embed a licensed Arabic PDF font if available, and reopen/parse generated fixtures. |
+| J — Security | IN_PROGRESS | Authentication dependency exists on tool endpoints; dataset upload checks extension and size. OCR route checks client MIME and image decoding. No complete signature/MIME, ownership, CSRF, SSRF, XSS or rate-limit audit completed. | Audit all upload and export routes, identity propagation, session scoping, error/log redaction, and resource exhaustion. |
+| K — Performance / resilience | NOT_STARTED | Render Free is declared in `render.yaml`; no production load or memory measurements captured. | Measure actual request/worker concurrency, memory, cold start, timeouts and file processing on the deployed service. |
+| L — Tests and quality | TESTED | Latest main CI run #215 succeeded, including compile, lint, security lint, pytest, Playwright public chat E2E and Docker build. This does not imply every requested feature has dedicated coverage. | Add capability-specific integration, isolation, parser/OCR/export and production smoke tests. |
+| M — Documentation | IN_PROGRESS | Master plan exists and is linked from README. This ledger is the execution baseline. | Update the master plan and README after verified implementation; write the final closure report only after all closure criteria have evidence. |
+
+## Parallel execution and integration rules
+
+- This environment did not expose a multi-agent coding runtime. No parallel agents are claimed to have been launched.
+- Independent workstreams may be developed on separate branches, but shared contracts and shared files require a designated integrator.
+- Do not merge untested changes or weaken CI to make a branch green.
+- Keep Render Free and do not add paid APIs, workers, databases, or hosting.
+- Do not mark a workstream TESTED, INTEGRATED, DEPLOYED or VERIFIED without corresponding commit, CI, integration or production evidence.
+- The final closure report must not be written as a success report while any mandatory criterion remains open.
+
+## Immediate blockers and risks
+
+1. Production health could not be fetched from this environment: both the web fetch and direct network request failed at DNS/network resolution. This is an environment limitation, not proof that Render is down.
+2. The `main` branch was reported unprotected by GitHub. Configure branch protection/required CI checks in repository settings.
+3. Session-only memory lookup is a high-priority identity-isolation review item. Confirm storage ownership semantics and test cross-user access before making a vulnerability claim or patch.
+4. Tesseract is included in the Docker build instructions, but runtime binary and `ara`/`eng` language availability have not yet been verified against production.
+5. PDF Arabic rendering is not proven by the presence of `arabic-reshaper` and `python-bidi`; the actual PDF font must contain Arabic glyphs and pass extraction/rendering fixtures.
+
+## Evidence links
+
+- [Repository](https://github.com/mghalaosimi-web/yemen-ai)
+- [Baseline commit](https://github.com/mghalaosimi-web/yemen-ai/commit/b054715175bb7cbf72e0344549e1304529193f94)
+- [Merged PR #32](https://github.com/mghalaosimi-web/yemen-ai/pull/32)
+- [CI run #215](https://github.com/mghalaosimi-web/yemen-ai/actions/runs/52000129263)
+- [Master engineering plan](https://github.com/mghalaosimi-web/yemen-ai/blob/main/docs/UNIFIED_LANGUAGE_VOICE_CAPABILITIES_PLAN.md)
