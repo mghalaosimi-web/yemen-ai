@@ -642,6 +642,34 @@
       blocks.push(`<div class="msg-code-wrap"><div class="msg-code-bar"><span>${esc(lang || 'code')}</span><button type="button" class="msg-copy-btn" data-copy-code>${esc(t('نسخ', 'Copy'))}</button></div><pre class="msg-code" dir="ltr"><code>${esc(code.trim())}</code></pre></div>`);
       return `@@CODEBLOCK_${idx}@@`;
     });
+    const tableCells = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(cell => cell.trim());
+    const sourceLines = s.split('\n');
+    const renderedLines = [];
+    for (let i = 0; i < sourceLines.length; i++) {
+      const current = sourceLines[i].trim();
+      const next = sourceLines[i + 1]?.trim() || '';
+      if (current.includes('|') && next.includes('|') && tableCells(next).every(cell => /^:?-{3,}:?$/.test(cell))) {
+        const headers = tableCells(current);
+        const rows = [];
+        let j = i + 2;
+        while (j < sourceLines.length && sourceLines[j].trim().includes('|') && rows.length < 200) {
+          rows.push(tableCells(sourceLines[j]));
+          j++;
+        }
+        const head = headers.map(cell => '<th dir="auto">' + esc(cell) + '</th>').join('');
+        const body = rows.map(row => '<tr>' + headers.map((_, index) => '<td dir="auto">' + esc(row[index] || '') + '</td>').join('') + '</tr>').join('');
+        const idx = blocks.length;
+        const note = j < sourceLines.length && sourceLines[j].trim().includes('|')
+          ? '<div class="msg-table-note">' + esc(t('تم عرض أول 200 صف.', 'Showing the first 200 rows.')) + '</div>'
+          : '';
+        blocks.push('<div class="msg-table-wrap" role="region" aria-label="' + esc(t('جدول الإجابة', 'Response table')) + '" tabindex="0"><table class="msg-table"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table>' + note + '</div>');
+        renderedLines.push('@@TABLEBLOCK_' + idx + '@@');
+        i = j - 1;
+      } else {
+        renderedLines.push(sourceLines[i]);
+      }
+    }
+    s = renderedLines.join('\n');
     s = esc(s);
     s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a class="msg-link" dir="auto" href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
     s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a class="msg-link" dir="ltr" href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
