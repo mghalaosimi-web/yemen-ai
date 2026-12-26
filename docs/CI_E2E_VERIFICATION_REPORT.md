@@ -4,9 +4,9 @@
 - Merged implementation commit: `b2cd5230929161b168fe9135dd5440fa9229b538`
 - Verification branch: `fix/ci-e2e-rag-verification-2026-12-27`
 - Implementation merge verification: GitHub Actions run [#375](https://github.com/mghalaosimi-web/yemen-ai/actions/runs/52022245905) — **success**
-- Extended verification: GitHub Actions run [#382](https://github.com/mghalaosimi-web/yemen-ai/actions/runs/52025253472) — **success**
-- Extended verification commit: `b8178cfe1b299e715dec035773b8349b8b4e455e`
-- Latest evidence artifact: `yemen-ai-ci-evidence` (artifact ID `17942500726`)
+- Extended verification: GitHub Actions run [#384](https://github.com/mghalaosimi-web/yemen-ai/actions/runs/52026682645) on `main` — **success**
+- Final main commit: `517563a023103192949c9de3ef47c81e2c5b7404`
+- Latest evidence artifact: `yemen-ai-ci-evidence` (artifact ID `17942003779`)
 
 ## Verification status
 
@@ -37,7 +37,7 @@ The single pytest warning is a Starlette/httpx deprecation warning. The CI log a
 
 The bilingual RAG benchmark test passed as part of the full Pytest suite. The implementation samples 10 latency measurements for each of 6 golden queries (60 samples), uses a fixed denominator of 3 for Precision@3, and asserts thresholds for Precision@3, Recall@3, MRR, p95 latency, and maximum latency.
 
-The benchmark is now run as a dedicated CI step with stdout retained in the evidence artifact. Latest measured values from CI #382:
+The benchmark is now run as a dedicated CI step with stdout retained in the evidence artifact. Latest measured values from CI #384 (main):
 
 | Metric | Measured value |
 |---|---:|
@@ -45,15 +45,15 @@ The benchmark is now run as a dedicated CI step with stdout retained in the evid
 | Precision@3 | **0.333** |
 | Recall@3 | **1.000** |
 | MRR | **1.000** |
-| Mean latency | **1.84 ms** |
-| p95 latency (nearest-rank) | **2.93 ms** |
-| Maximum latency | **4.45 ms** |
+| Mean latency | **1.43 ms** |
+| p95 latency (nearest-rank) | **2.42 ms** |
+| Maximum latency | **6.59 ms** |
 
 These values describe the fixed local benchmark corpus and ephemeral CI runner only. They are not production latency or concurrent-load measurements.
 
 ## Accessibility
 
-The portal E2E job passed its automated axe-core scan on representative authenticated portals using WCAG 2.0 A/AA, WCAG 2.1 A/AA, WCAG 2.2 AA, and best-practice tags. CI #382 also passed keyboard-focus traversal checks and WCAG 1.4.12 text-spacing/reflow stress checks at 640px and 320px viewport widths (200%/400%-equivalent widths from a 1280px baseline).
+The portal E2E job passed its automated axe-core scan on representative authenticated portals using WCAG 2.0 A/AA, WCAG 2.1 A/AA, WCAG 2.2 AA, and best-practice tags. CI #384 also passed keyboard-focus traversal checks and WCAG 1.4.12 text-spacing/reflow stress checks at 640px and 320px viewport widths (200%/400%-equivalent widths from a 1280px baseline).
 
 Automated scanning is not a complete WCAG conformance audit. The following manual checks have **not been attested** in the retained evidence and remain required before claiming full WCAG 2.2 AA conformance:
 
