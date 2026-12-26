@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -165,7 +166,7 @@ def test_mobile_composer_remains_available(browser_page, width):
 
 def test_failed_chat_api_preserves_composer_text(browser_page):
     browser_page.route(
-        "**/api/chat*",
+        re.compile(r".*/api/chat/?(?:\\?.*)?$"),
         lambda route: route.fulfill(
             status=503,
             content_type="application/json",
