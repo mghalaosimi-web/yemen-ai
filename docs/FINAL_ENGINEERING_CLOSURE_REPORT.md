@@ -85,3 +85,18 @@ NOT CLOSED. The health endpoint is healthy, but open PRs, unresolved mergeabilit
 - PR #44 adds a temporary admin-only access boundary for global personal-context and training records; CI pytest passed while Playwright was still in progress.
 - PR #47 adds a bounded two-worker document-ingestion path, MIME validation, and an event-loop isolation test; CI is pending/in progress.
 - The platform remains NOT CLOSED. Production health is verified, but PRs #44, #46 and #47 are open, PR #43's new deployment had not yet reached Live, and remaining functional, security and performance closure tests are outstanding.
+
+
+## Execution update — 2026-12-26 20:45 UTC
+
+- PR #47 merged (1e968d927a18a8e7d94207e7bcf51ed0d689a281); Render deploy dep-dco2dvh5efls73ec8vbg reached Live. Health response: status=ok, version=10.2.0, build_id=build_v10_2_1798317864.
+- PR #48 merged (cb646f9a53fb4b922c3c6380bd40c608b7b4def1); full CI including Playwright and Docker passed.
+- PR #44 is merged and deployed; full CI passed.
+- PR #46 has passed compile, lint, security lint, pytest and Playwright; Docker build remains in progress.
+- PR #49 has passed pytest and Playwright for private personal-fact subject isolation; Docker build remains in progress.
+- PR #50 has passed pytest and Playwright for Office export RTL and artifact reopening; Docker build remains in progress.
+- PR #51 is under CI for session-scoped feedback corrections.
+- The most recent Render CPU/memory sample is sparse and low-traffic only; no sustained load test or capacity conclusion is claimed.
+- The remaining work includes full production smoke tests, automatic in-chat charts, user-scoped long-term memory, complete export tables/charts, and broad security/performance verification.
+
+**Final decision remains NOT CLOSED.** Several capabilities and security fixes are integrated, but open PRs and unverified acceptance criteria prevent an honest completion declaration.
