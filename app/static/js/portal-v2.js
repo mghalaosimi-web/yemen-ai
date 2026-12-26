@@ -870,7 +870,7 @@
       const panel = $('#settingsPanel'); if (panel) panel.hidden = false;
       closeSidebar();
     });
-    $('[data-open-analysis]').forEach((button) => button.addEventListener('click', () => {
+    $$('[data-open-analysis]').forEach((button) => button.addEventListener('click', () => {
       if ($('#pythonToolsPanel')?.hidden) $('#pythonToolsToggle')?.click();
     }));
 
@@ -939,7 +939,7 @@
     });
     $('#conversationSearch')?.addEventListener('input', renderHistory);
     $('#newConversation')?.addEventListener('click', () => { window.YemenAIVoice?.stopSpeaking(); activeConversationId = newId(); localStorage.setItem('yemen_ai_session', activeConversationId); showEmpty(); closeSidebar(); $('#message')?.focus(); renderHistory(); });
-    $('[data-prompt]').forEach((b) => b.addEventListener('click', () => { const m = $('#message'); if (!m || !b.dataset.prompt) return; m.value = b.dataset.prompt; m.dispatchEvent(new Event('input', { bubbles: true })); $('#chatForm')?.requestSubmit(); }));
+    $$('[data-prompt]').forEach((b) => b.addEventListener('click', () => { const m = $('#message'); if (!m || !b.dataset.prompt) return; m.value = b.dataset.prompt; m.dispatchEvent(new Event('input', { bubbles: true })); $('#chatForm')?.requestSubmit(); }));
 
     $('#chatForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
