@@ -135,7 +135,10 @@ def test_voice_send_finishes_recording_and_posts_final_transcript_once(browser_p
         Object.defineProperty(window, 'MediaRecorder', { configurable: true, value: FakeRecorder });
         Object.defineProperty(navigator, 'mediaDevices', {
           configurable: true,
-          value: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) }
+          value: { getUserMedia: async () => {
+            const track = { readyState: 'live', enabled: true, stop() { this.readyState = 'ended'; } };
+            return { active: true, getAudioTracks: () => [track], getTracks: () => [track] };
+          } }
         });
         """
     )
@@ -238,9 +241,10 @@ def test_send_during_permission_wait_uses_bounded_recognition_shutdown(browser_p
         Object.defineProperty(navigator, 'mediaDevices', {
           configurable: true,
           value: {
-            getUserMedia: () => new Promise(resolve => setTimeout(() => resolve({
-              getTracks: () => [{ stop() { window.__microphoneTrackStopped = true; } }]
-            }), 120))
+            getUserMedia: () => new Promise(resolve => setTimeout(() => {
+              const track = { readyState: 'live', enabled: true, stop() { this.readyState = 'ended'; window.__microphoneTrackStopped = true; } };
+              resolve({ active: true, getAudioTracks: () => [track], getTracks: () => [track] });
+            }, 120))
           }
         });
         """
@@ -253,3 +257,46 @@ def test_send_during_permission_wait_uses_bounded_recognition_shutdown(browser_p
     assert "نص صوتي نهائي" in calls[0]["message"]
     assert browser_page.evaluate("window.__microphoneTrackStopped === true")
     assert browser_page.locator("#voiceRecordButton").get_attribute("aria-pressed") == "false"
+
+
+def test_media_recorder_start_failure_releases_microphone_and_shows_recovery(browser_page):
+    calls = []
+    mock_chat(browser_page, calls)
+    browser_page.add_init_script(
+        """
+        class FakeRecognition {
+          start() {}
+          abort() {}
+        }
+        class FakeRecorder {
+          constructor() { this.state = 'inactive'; this.mimeType = 'audio/webm'; }
+          start() {
+            const error = new DOMException('Recorder cannot start', 'InvalidStateError');
+            throw error;
+          }
+          stop() { this.state = 'inactive'; this.onstop?.(); }
+        }
+        const track = {
+          readyState: 'live',
+          enabled: true,
+          stop() { this.readyState = 'ended'; window.__failedRecorderTrackStopped = true; }
+        };
+        const stream = {
+          active: true,
+          getAudioTracks: () => [track],
+          getTracks: () => [track]
+        };
+        Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: FakeRecognition });
+        Object.defineProperty(window, 'MediaRecorder', { configurable: true, value: FakeRecorder });
+        Object.defineProperty(navigator, 'mediaDevices', {
+          configurable: true,
+          value: { getUserMedia: async () => stream }
+        });
+        """
+    )
+    browser_page.reload(wait_until="networkidle")
+    browser_page.locator("#voiceRecordButton").click()
+    browser_page.wait_for_function("window.__failedRecorderTrackStopped === true", timeout=5000)
+    assert browser_page.locator("#voiceRecordButton").get_attribute("aria-pressed") == "false"
+    assert browser_page.locator("#voiceRecordButton").get_attribute("aria-pressed") == "false"
+    assert len(calls) == 0

@@ -19,9 +19,20 @@ const mapRecognitionError=code=>({ 'not-allowed':'لم يُسمح باستخدا
 const requestMicrophone=async()=>{
  let accepted=false,timer;
  const pending=navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
- pending.then(value=>{if(!accepted)value.getTracks().forEach(track=>track.stop())}).catch(()=>{});
- try{return await Promise.race([pending,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('انتهت مهلة طلب إذن الميكروفون بعد 15 ثانية.')),PERMISSION_TIMEOUT_MS)})]).then(value=>{accepted=true;return value})}
- finally{clearTimeout(timer)}
+ try{
+  const acquired=await Promise.race([
+   pending,
+   new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('انتهت مهلة طلب إذن الميكروفون بعد 15 ثانية.')),PERMISSION_TIMEOUT_MS)})
+  ]);
+  // Mark the stream accepted before any cleanup callback can observe it.
+  accepted=true;
+  return acquired;
+ }finally{
+  clearTimeout(timer);
+  // If permission timed out or the request failed, stop a late-arriving stream.
+  // Never attach this cleanup before Promise.race settles: that can stop a valid stream.
+  if(!accepted)pending.then(lateStream=>lateStream.getTracks().forEach(track=>track.stop())).catch(()=>{});
+ }
 };
 const startRecognition=()=>{
  if(!SpeechRecognition){recognitionError='التفريغ المباشر غير مدعوم في هذا المتصفح؛ التسجيل محفوظ محلياً ولا يوجد مسار تفريغ خادمي مهيأ حالياً.';return}
@@ -91,13 +102,45 @@ const beginRecording=async()=>{
   stream=await requestMicrophone();
   chunks=[];finalTranscript='';recognitionError='';finalizationPromise=null;finalizeResolve=null;finalizationComplete=false;transcriptInserted=false;finalSegments=new Set();recognitionRestarts=0;
   if($('voiceTranscriptPreview'))$('voiceTranscriptPreview').textContent='';
-  recorder=new MediaRecorder(stream);
+  const audioTracks=stream.getAudioTracks();
+  if(!stream.active||!audioTracks.length||audioTracks.every(track=>track.readyState!=='live'||track.enabled===false)){
+   throw Error('الميكروفون غير جاهز للتسجيل. تحقق من إذن الميكروفون ومن عدم استخدامه بواسطة تطبيق آخر.');
+  }
+  const mimeCandidates=['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/mp4'];
+  const supportedMime=typeof MediaRecorder.isTypeSupported==='function'
+   ?mimeCandidates.find(type=>MediaRecorder.isTypeSupported(type))
+   :null;
+  // If the browser cannot report supported MIME types, let it choose its default.
+  recorder=new MediaRecorder(stream,supportedMime?{mimeType:supportedMime}:undefined);
   recorder.ondataavailable=event=>{if(event.data?.size)chunks.push(event.data)};
-  recorder.onerror=event=>{recognitionError=event.error?.message||'حدث خطأ أثناء تسجيل الصوت.';setStatus(recognitionError,true)};
+  recorder.onerror=event=>{
+   const detail=event.error?.message||event.error?.name||'خطأ غير معروف';
+   recognitionError='حدث خطأ في مسجل الصوت: '+detail;
+   setStatus(recognitionError,true);
+  };
   recorder.onstop=()=>{void finalizeRecording()};
-  recorder.start(250);setRecordingUI(true);startRecognition();
+  try{
+   if(recorder.state!=='inactive')throw new DOMException('Recorder is not inactive','InvalidStateError');
+   recorder.start(250);
+  }catch(startError){
+   const name=startError?.name||'';
+   const explanation=name==='NotSupportedError'
+    ?'صيغة التسجيل الصوتي غير مدعومة في هذا المتصفح.'
+    :name==='InvalidStateError'
+     ?'مسجل الصوت قيد التشغيل بالفعل. أوقف التسجيل الحالي ثم حاول مجدداً.'
+     :name==='SecurityError'
+      ?'المتصفح منع بدء التسجيل لأسباب أمنية. افتح الموقع عبر HTTPS واسمح بالميكروفون.'
+      :'لم يتمكن المتصفح من تشغيل مسجل الصوت. أغلق أي تسجيل آخر، وتحقق من إذن الميكروفون ثم حاول مجدداً.';
+   recorder=null;
+   throw Error(explanation);
+  }
+  setRecordingUI(true);startRecognition();
   setStatus(SpeechRecognition?'جارٍ التسجيل والتفريغ الصوتي. اضغط إرسال عند الانتهاء.':'جارٍ التسجيل محلياً. التفريغ غير متاح في هذا المتصفح.',!SpeechRecognition);
- }catch(error){stopTracks();setRecordingUI(false);setStatus(error.message||'تعذر الوصول إلى الميكروفون. تحقق من إذن المتصفح.',true)}
+ }catch(error){
+  try{if(recorder&&recorder.state==='recording')recorder.stop()}catch{}
+  recorder=null;chunks=[];stopTracks();setRecordingUI(false);
+  setStatus(error.message||'تعذر الوصول إلى الميكروفون. تحقق من إذن المتصفح.',true);
+ }
  finally{starting=false}
 };
 const startRecording=()=>{if(startPromise)return startPromise;startPromise=beginRecording().finally(()=>{startPromise=null});return startPromise};
