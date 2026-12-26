@@ -149,11 +149,229 @@
     try { el.textContent = new Intl.DateTimeFormat(isEn() ? 'en-US' : 'ar-YE', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(now); }
     catch { el.textContent = now.toLocaleDateString(); }
   }
+  const STATIC_AR_EN = {
+    'Yemen AI | الدخول المؤسسي': 'Yemen AI | Institutional Sign-In',
+    'Yemen AI | بوابة الطالب': 'Yemen AI | Student Portal',
+    'Yemen AI | المساعد الذكي': 'Yemen AI | AI Assistant',
+    'Yemen AI | بوابة العمليات والتدريب': 'Yemen AI | Operations & Training',
+    'Yemen AI | بوابة الإدارة 05': 'Yemen AI | Administration Portal 05',
+    'Yemen AI | بوابة المطورين والعمليات': 'Yemen AI | Developer & Operations Portal',
+    'الرئيسية': 'Home', 'المساعد': 'Assistant', 'المساعد الذكي': 'AI Assistant',
+    'بوابة الطالب': 'Student Portal', 'التدريب والمعرفة': 'Knowledge & Training',
+    'بوابة العمليات والتدريب': 'Operations & Training', 'بوابة الإدارة 05': 'Administration Portal',
+    'بوابة المطورين والعمليات': 'Developer & Operations', 'المطورون والعمليات': 'Developer & Ops',
+    'الإدارة': 'Administration', 'الإدارة والتحكم المؤسسي': 'Institutional Administration',
+    'تسجيل الدخول': 'Sign in', 'تسجيل الخروج': 'Sign out', 'دخول': 'Sign in', 'خروج': 'Sign out',
+    'إنشاء حساب': 'Create account', 'إنشاء حساب مجاني': 'Create free account', 'حساب مجاني': 'Free account',
+    'زائر': 'Guest', 'يمن AI': 'Yemen AI', 'طالب Yemen AI': 'Yemen AI Student',
+    'العربية / EN': 'EN / AR', 'تغيير اللغة والاتجاه': 'Switch language and direction',
+    'تغيير المظهر': 'Switch theme', 'تبديل المظهر': 'Switch theme',
+    'الإشعارات': 'Notifications', 'إغلاق الإشعارات': 'Close notifications', 'تحديد الكل كمقروء': 'Mark all as read',
+    'فتح القائمة': 'Open menu', 'إغلاق القائمة': 'Close menu', 'إغلاق القائمة الجانبية': 'Close sidebar',
+    'إغلاق': 'Close', 'إلغاء': 'Cancel', 'تأكيد': 'Confirm', 'تأكيد الإجراء': 'Confirm action',
+    'حذف': 'Delete', 'تصدير': 'Export', 'إزالة': 'Remove', 'إضافة': 'Add', 'تسجيل': 'Record',
+    'بحث سريع': 'Quick search', 'بحث سريع...': 'Quick search...', 'بحث سريع في المنصة': 'Quick platform search',
+    'إغلاق البحث': 'Close search', 'نتائج البحث': 'Search results',
+    'التنقل الرئيسي': 'Main navigation', 'التنقل السفلي': 'Bottom navigation', 'التنقل السريع': 'Quick navigation',
+    'التنقل السريع للجوال': 'Mobile quick navigation', 'جلسة المستخدم': 'User session',
+    'أهلاً بك،': 'Welcome,', 'تابع من حيث توقفت': 'Continue where you left off',
+    'المحادثات': 'Conversations', 'المحادثات:': 'Conversations:', 'المحادثات السابقة': 'Previous conversations',
+    'سجل المحادثات': 'Conversation history', 'قائمة المحادثات': 'Conversations list',
+    'فتح قائمة المحادثات': 'Open conversations list', '＋ محادثة جديدة': '＋ New chat',
+    'المستندات': 'Documents', 'مستنداتي': 'My documents', 'مكتبتي': 'My library',
+    'مكتبة المستندات': 'Document library', 'مكتبة المستندات والتحليلات': 'Document Library & Analytics',
+    'المستندات والأبحاث': 'Documents & Research', '＋ إرفاق مستند جديد': '＋ Attach new document',
+    'إرفاق مستند': 'Attach document', 'إرفاق ملف': 'Attach file', 'حذف المستند المحدد': 'Delete selected document',
+    'عارض المستند': 'Document viewer', 'عرض المستند': 'View document', 'إغلاق عارض المستند': 'Close document viewer',
+    'تغيير عرض لوحة المستند': 'Resize document panel', 'مسار المستند': 'Document path',
+    'لا يوجد مستند محدد بعد': 'No document selected yet',
+    'ارفع مستند PDF أو DOCX لعرضه هنا مع تظليل الاقتباسات تلقائياً': 'Upload a PDF or DOCX to view it here with automatic citation highlighting',
+    'الدورات': 'Courses', 'الدورات الحالية': 'Current courses', 'المقررات': 'Courses',
+    'المقررات والدورات': 'Courses & Programs', 'المقررات والدورات الدراسية': 'Courses & Study Programs',
+    'أدوات الطالب': 'Student tools', 'أدوات التحليل': 'Analysis tools', 'أدوات التحليل وOCR': 'Analysis & OCR Tools',
+    'أدوات التحليل وPython': 'Analysis & Python Tools', 'أدوات تحليل المستندات والمعرفة': 'Document & Knowledge Analysis Tools',
+    'الإضافات': 'Add-ons', 'الإضافات والوصول السريع': 'Add-ons & Quick Access', 'فتح الإضافات': 'Open add-ons',
+    'اقتراحات سريعة': 'Quick suggestions', 'بدء إجراء سريع': 'Start quick action',
+    'اسأل عن مستند أو ارفع ملفاً للبدء': 'Ask about a document or upload a file to begin',
+    'اسأل عن مستند أو ارفع ملفاً للبدء...': 'Ask about a document or upload a file to begin...',
+    'اطرح سؤالاً، حلل مستنداً، أو تابع دراستك': 'Ask a question, analyze a document, or continue studying',
+    'قارن بين مستندين': 'Compare two documents', 'لخّص فصلاً': 'Summarize a chapter', 'مراجعة اختبار': 'Quiz review',
+    'ابحث في المكتبة...': 'Search library...', 'ابحث في مكتبة المستندات': 'Search document library',
+    'ابحث عن مستند، محادثة، أو درس...': 'Search for a document, chat, or lesson...',
+    'ابحث عن مستند، محادثة، أو دورة...': 'Search for a document, chat, or course...',
+    'بحث في المستندات': 'Search documents', 'تصفية المكتبة': 'Filter library', 'إرسال واستخراج': 'Send & extract',
+    'الترحيب': 'Welcome', 'الكل': 'All', 'العنوان': 'Title', 'النوع': 'Type', 'الحالة': 'Status',
+    'آخر تحديث': 'Last updated', 'إجراء': 'Action', 'إجراءات': 'Actions',
+    'المساعد الذكي والمحادثات': 'AI Assistant & Conversations',
+    'بماذا يمكنني مساعدتك؟': 'How can I help you?',
+    'اسأل، تعلّم، حلّل، واكتب. ابدأ محادثتك الآن.': 'Ask, learn, analyze, and write. Start your conversation.',
+    'اكتب رسالتك أو تحدث إلى Yemen AI...': 'Type your message or speak to Yemen AI...',
+    'إرسال الرسالة': 'Send message', 'رسالتك': 'Your message',
+    'إجراءات المحادثة': 'Conversation actions', 'إعدادات المحادثة': 'Chat settings', 'إغلاق الإعدادات': 'Close settings',
+    'تصدير المحادثة': 'Export conversation', 'صيغة التصدير': 'Export format', 'رمز QR للمحادثة': 'Chat QR Code',
+    'ابحث في المحادثات': 'Search conversations', 'ابحث في المحادثات أو المستندات أو الأوامر...': 'Search chats, documents, or commands...',
+    'جارٍ تحميل المحادثات...': 'Loading conversations...', 'تحقق من المعلومات المهمة دائماً.': 'Always verify important information.',
+    'نطاق البحث والمصادر': 'Search & Source Scope', 'تلقائي حسب السؤال': 'Auto by question',
+    'المستند المحدد فقط': 'Selected document only', 'المصادر المحلية فقط': 'Local sources only',
+    'بحث شامل (مع المصادر الخارجية)': 'Comprehensive search (with external sources)',
+    'أسلوب الإجابة': 'Response style', 'متوازن': 'Balanced', 'أكاديمي': 'Academic', 'تقني': 'Technical', 'واضح ومباشر': 'Clear & direct',
+    'مستوى التفصيل': 'Detail level', 'مختصر': 'Concise', 'مفصل': 'Detailed',
+    'لغة الإجابة': 'Response language', 'تلقائي (محلي أولاً)': 'Auto (local first)', 'العربية': 'Arabic',
+    'قراءة الردود تلقائياً': 'Auto-read responses', 'الاستخدام المجاني': 'Free usage', 'الخطة المجانية': 'Free plan',
+    'رسائل مجانية للزائر يومياً': 'Free guest messages daily', 'انضم إلى Yemen AI': 'Join Yemen AI',
+    'أنشئ حساباً مجانياً لحفظ محادثاتك وفتح ميزات المستندات.': 'Create a free account to save chats and unlock document features.',
+    'اسم المستخدم': 'Username', 'اسم مستخدم باللغة الإنجليزية': 'English username',
+    'كلمة المرور': 'Password', 'كلمة المرور (8 أحرف على الأقل)': 'Password (at least 8 characters)',
+    'إضافة مرفق أو أداة': 'Add attachment or tool', 'بدء التسجيل الصوتي': 'Start voice recording', 'التسجيل الصوتي': 'Voice recording',
+    'تسجيل صوتي': 'Voice recording', 'اختيار ملف صوتي للتفريغ': 'Choose audio file to transcribe', 'تفريغ محلياً': 'Transcribe locally',
+    'معاينة الملف الصوتي': 'Audio file preview', 'إضافة النص إلى الرسالة': 'Add text to message',
+    'يعمل نموذج Whisper على جهازك؛ لا يُرفع التسجيل إلى خادم Yemen AI. يُنزّل النموذج أول مرة ويُحفظ في ذاكرة المتصفح.': 'Whisper runs locally on your device; audio is never uploaded to Yemen AI servers.',
+    'استخراج النص OCR': 'Extract text (OCR)', 'التعرف على النصوص في الصور': 'Recognize text in images',
+    'تحميل الصورة': 'Upload image', 'تحليل الملف': 'Analyze file', 'تحليل البيانات والرسوم': 'Data & chart analysis',
+    'نوع الرسم': 'Chart type', 'أعمدة': 'Bar', 'خطي': 'Line', 'دائري': 'Pie', 'مبعثر': 'Scatter', 'توزيع تكراري': 'Histogram', 'صندوقي': 'Box plot',
+    'المحور X': 'X Axis', 'المحور Y': 'Y Axis', 'إنشاء الرسم التفاعلي': 'Generate interactive chart',
+    'مكتبات بيئة Yemen AI': 'Yemen AI environment packages', 'المكتبات المثبتة والمتاحة': 'Installed & available packages',
+    'جارٍ فحص المكتبات...': 'Checking packages...', 'جارٍ تحميل كتالوج المكتبات...': 'Loading package catalog...',
+    'سجل الأدوات والقدرات': 'Tools & capabilities log', 'جارٍ تحميل سجل الأدوات...': 'Loading tools log...',
+    'تفاصيل المصدر': 'Source details', 'تفاصيل المصدر والدليل': 'Source & Evidence Details',
+    'إغلاق لوحة المصدر': 'Close source panel', 'فتح المصدر الأصلي': 'Open original source',
+    'اشرح مفهوماً': 'Explain a concept', 'خطة تعلم': 'Study plan', 'مراجعة كود': 'Code review', 'محادثة عامة': 'General chat',
+    'ملء الشاشة': 'Fullscreen', 'تكبير النص': 'Zoom in', 'تصغير النص': 'Zoom out', 'الإبلاغ عن ملاحظة في الدليل': 'Report guide feedback',
+    'نظرة عامة': 'Overview', 'مجموعات البيانات': 'Datasets', 'البيانات': 'Data', 'الإدخال': 'Ingestion',
+    'المعرفة': 'Knowledge', 'التدريب': 'Training', 'المزامنة': 'Auto-Sync', 'خطوط الأنابيب': 'Pipelines',
+    'أقسام التدريب': 'Training sections', 'أقسام التدريب والمعرفة': 'Training & Knowledge sections',
+    'إدارة التدريب ومجموعات البيانات': 'Training & Dataset Management',
+    'متابعة خطوط الأنابيب، عمليات الإدخال، التدريب التلقائي، وسجلات المعرفة عبر واجهات API الفعلية.': 'Monitor pipelines, ingestion jobs, auto-sync, and knowledge records via live APIs.',
+    'العمليات والتدريب / مجموعات البيانات': 'Operations & Training / Datasets',
+    'فتح مساحة المساعد': 'Open Assistant workspace', '＋ إنشاء مجموعة جديدة': '＋ Create new dataset',
+    '↻ تحديث': '↻ Refresh', 'تحديث البيانات': 'Refresh data', '↻ تحديث البيانات': '↻ Refresh data',
+    'مؤشرات التدريب والمعرفة': 'Training & Knowledge Metrics', 'إجمالي المجموعات': 'Total datasets',
+    'مراحل خط الأنابيب': 'Pipeline stages', 'مرفوع': 'Uploaded', 'استخراج النص': 'Text extraction', 'تقسيم': 'Chunking',
+    'فهرسة': 'Indexing', 'مكتمل': 'Completed', 'قيد المعالجة': 'Processing',
+    'تتبع مراحل المعالجة (مرفوع ← استخراج النص ← تقسيم ← فهرسة ← مكتمل) وإدارة العمليات الجماعية.': 'Track pipeline stages (Uploaded → Extract → Chunk → Index → Done) and bulk actions.',
+    'مجموعات البيانات وخطوط المعالجة': 'Datasets & Processing Pipelines', 'جدول مجموعات البيانات': 'Datasets table',
+    'تصفية حالة المجموعات': 'Filter dataset status', 'بحث في مجموعات البيانات': 'Search datasets',
+    'ابحث في مجموعات البيانات...': 'Search datasets...', 'بحث بالاسم أو الملف أو الوصف...': 'Search by name, file, or description...',
+    'إجراءات جماعية': 'Bulk actions', 'تم تحديد 0': '0 selected', 'إعادة معالجة': 'Reprocess', 'حذف المحدد': 'Delete selected', 'تصدير البيانات': 'Export data',
+    'المجموعة / الوصف': 'Dataset / Description', 'الاسم': 'Name', 'الوصف': 'Description', 'الملف': 'File', 'تاريخ الإنشاء': 'Created at', 'تحديد': 'Select',
+    'جارٍ تحميل مجموعات البيانات...': 'Loading datasets...', 'رفع ملف إلى مجموعة بيانات': 'Upload file to dataset',
+    'رفع الملفات': 'Upload files', 'رفع الملفات وإنشاء مجموعة بيانات': 'Upload files & create dataset', 'رفع الملف': 'Upload file', 'رفع': 'Upload',
+    'إنشاء مجموعة بيانات جديدة': 'Create new dataset', 'اسم مجموعة البيانات': 'Dataset name', 'مثال: مراجع التاريخ اليمني': 'e.g. Yemeni History References',
+    'وصف مختصر للمحتوى': 'Short content description', 'اختياري': 'Optional', 'مثال: مقرر الفيزياء 2026': 'e.g. Physics Course 2026',
+    'إنشاء المجموعة': 'Create dataset', 'اسحب الملف إلى هنا أو اضغط للاختيار': 'Drag file here or click to select',
+    'الصيغ المدعومة: PDF, DOCX, TXT, MD, CSV': 'Supported formats: PDF, DOCX, TXT, MD, CSV',
+    'عمليات الإدخال': 'Ingestion jobs', 'عمليات الإدخال (Ingestion Jobs)': 'Ingestion Jobs', 'جارٍ تحميل عمليات الإدخال...': 'Loading ingestion jobs...',
+    'سجلات المعرفة': 'Knowledge records', 'جارٍ تحميل سجلات المعرفة...': 'Loading knowledge records...',
+    'عمليات التدريب': 'Training runs', 'عمليات التدريب والمزامنة': 'Training & Sync Runs',
+    'حالة محرك التدريب': 'Training engine status', 'جارٍ التحقق...': 'Checking...',
+    'المزامنة التلقائية (Auto-Sync)': 'Auto-Sync', 'جارٍ التحقق من حالة المزامنة...': 'Checking sync status...',
+    'بدء المزامنة': 'Start sync', 'إيقاف المزامنة': 'Stop sync', 'فحص فوري': 'Run check now',
+    'تفاصيل مجموعة البيانات': 'Dataset details', 'إغلاق التفاصيل': 'Close details',
+    'بحث في القائمة الجانبية': 'Search sidebar',
+    'أقسام الإدارة': 'Administration sections', 'المستخدمون': 'Users', 'المستخدمون والصلاحيات': 'Users & Permissions',
+    'المستخدمون والأدوار والصلاحيات': 'Users, Roles & Permissions', 'إدارة المستخدمين والصلاحيات': 'Manage Users & Permissions',
+    'تصفية الحسابات حسب الدور، تعديل الصلاحيات، أو إنشاء حساب جديد.': 'Filter accounts by role, edit permissions, or create a new account.',
+    'إجمالي المستخدمين': 'Total users', 'حسابات الطلاب': 'Student accounts', 'مؤشرات الإدارة': 'Administration metrics',
+    '＋ إضافة مستخدم جديد': '＋ Add new user', 'إنشاء حساب مستخدم جديد': 'Create new user account', 'إنشاء الحساب وتمكين الدخول': 'Create account & enable login',
+    'تصفية حسب الدور': 'Filter by role', 'كل الأدوار': 'All roles', 'بحث في المستخدمين': 'Search users', 'بحث باسم المستخدم...': 'Search by username...',
+    'جدول المستخدمين والصلاحيات': 'Users & permissions table', 'الدور': 'Role', 'الدور الحالي': 'Current role', 'الدور المعيّن': 'Assigned role',
+    'مدير': 'Admin', 'مدير (admin)': 'Admin (admin)', 'مدير نظام (admin)': 'System Admin (admin)',
+    'مطور': 'Developer', 'مطور (developer)': 'Developer (developer)', 'مدرب': 'Trainer', 'مدرب (trainer)': 'Trainer (trainer)',
+    'مستخدم / طالب': 'User / Student', 'مستخدم / طالب (user)': 'User / Student (user)',
+    'حفظ الدور': 'Save role', 'مصفوفة الصلاحيات': 'Permissions matrix', 'مصفوفة الصلاحيات (RBAC)': 'RBAC Permissions Matrix',
+    'تفاصيل المستخدم ومصفوفة الصلاحيات': 'User Details & Permissions Matrix', 'إدارة الدور والحساب': 'Manage role & account',
+    'إغلاق لوحة الصلاحيات': 'Close permissions panel', 'المورد': 'Resource', 'قراءة': 'Read', 'كتابة': 'Write',
+    'البيانات والتدريب': 'Data & Training', 'البيانات والتدريب': 'Data & Training', 'قاعدة المعرفة': 'Knowledge base',
+    'فتح بوابة التدريب': 'Open Training Portal', 'مجموعات البيانات ومحرك التدريب': 'Datasets & Training Engine',
+    'إدارة مجموعات البيانات الحالية، تشغيل الفهرسة أو تدريب المعرفة بطريقة RAG.': 'Manage existing datasets and run RAG indexing or knowledge training.',
+    'إضافة معرفة مباشرة': 'Add direct knowledge', 'المصدر': 'Source', 'المحتوى': 'Content', 'حفظ وفهرسة المحتوى': 'Save & index content',
+    'نشر مقرر أو مادة تعليمية': 'Publish course or study material', 'المادة / التخصص': 'Subject / Major',
+    'عنوان الدرس أو الوحدة': 'Lesson or unit title', 'المحتوى التعليمي': 'Educational content', 'نشر المقرر وفهرسته للمساعد': 'Publish & index course for assistant',
+    'التشغيل': 'Operations', 'نماذج الذكاء الاصطناعي': 'AI Models', 'مزود الذكاء الاصطناعي': 'AI Provider',
+    'التحكم بمزود الذكاء الاصطناعي': 'AI Provider Control', 'المزود': 'Provider', 'النموذج': 'Model', 'اسم النموذج': 'Model name',
+    'Ollama محلي': 'Local Ollama', 'Echo محلي تجريبي': 'Local Echo fallback', 'اختبار الاتصال': 'Test connection',
+    'مفاتيح API لا تظهر ولا تُحفظ في هذه الواجهة؛ تبقى ضمن متغيرات البيئة الآمنة.': 'API keys are never displayed or stored in this UI; they remain in secure environment variables.',
+    'الحساب': 'Account', 'إعدادات المنصة': 'Platform settings', 'إعدادات النظام': 'System settings',
+    'إضافة / تحديث إعداد': 'Add / update setting', 'مفتاح الإعداد': 'Setting key', 'القيمة (نص أو JSON)': 'Value (text or JSON)',
+    'حفظ وتطبيق الإعداد': 'Save & apply setting', 'سجل الأنشطة': 'Activity log', 'آخر الأنشطة المحمّلة': 'Latest loaded activities',
+    'تصدير CSV': 'Export CSV', 'تصدير سجل الأنشطة CSV': 'Export activity log CSV',
+    'أحداث النظام': 'System events', 'أحداث النظام والتنبيهات': 'System Events & Alerts', 'حالة الخدمة': 'Service status',
+    'إدارة الحسابات، مصفوفة الصلاحيات (RBAC)، المعرفة، التدريب، إعدادات النماذج، ومراقبة نشاط المنصة من مكان واحد.': 'Manage accounts, RBAC permissions, knowledge, training, model settings, and platform activity from one place.',
+    'مثال: student_ali': 'e.g. student_ali', 'جارٍ التحميل...': 'Loading...',
+    'أقسام المطورين والعمليات': 'Developer & Operations sections', 'أقسام سريعة': 'Quick sections',
+    'الصحة': 'Health', 'صحة النظام': 'System Health', 'صحة النظام والعمليات': 'System Health & Operations',
+    'مؤشرات صحة النظام': 'System health metrics', 'إصدار المنصة': 'Platform version', 'بيئة التشغيل / Python': 'Runtime / Python',
+    'معرف البناء / PID': 'Build ID / PID', 'متصل • مستقر': 'Connected • Healthy',
+    'النماذج': 'Models', 'إعدادات النماذج': 'Model settings', 'إعدادات النموذج النشط': 'Active Model Settings',
+    'نسخ Endpoint': 'Copy Endpoint', 'الرسم': 'Graph', 'الرسم المعرفي': 'Knowledge Graph',
+    'مستكشف الرسم المعرفي': 'Knowledge Graph Explorer', 'مخطط الرسم المعرفي التفاعلي': 'Interactive Knowledge Graph',
+    'جارٍ تحميل الرسم المعرفي...': 'Loading knowledge graph...', 'اضغط على أي عقدة في الرسم لعرض تسميتها.': 'Click any node in the graph to view its label.',
+    'السجلات': 'Logs', 'السجلات والأحداث': 'Logs & Events', 'الأحداث': 'Events',
+    'عارض السجلات التشخيصية': 'Diagnostic Log Viewer', 'بحث في السجلات': 'Search logs', 'بحث في السجلات...': 'Search logs...',
+    'تصفية حسب مستوى السجل': 'Filter by log level', 'نسخ بصيغة JSON': 'Copy as JSON',
+    'المفاتيح': 'Keys', 'مفاتيح API': 'API Keys', 'مفاتيح API للمطورين': 'Developer API Keys',
+    'إنشاء مفتاح جديد': 'Create new key', 'اسم المفتاح': 'Key name', 'مثال: production-cli': 'e.g. production-cli',
+    'المفتاح السري مخفي لأغراض الأمان': 'Secret key is hidden for security',
+    'لا يتم عرض مفاتيح API أو أسرار البيئة في الواجهة.': 'API keys and environment secrets are never exposed in the UI.',
+    'توثيق API': 'API Docs', '↗ فتح توثيق FastAPI': '↗ Open FastAPI Docs',
+    'افتح واجهة التوثيق التفاعلي FastAPI / OpenAPI لاستعراض المسارات واختبارها.': 'Open the interactive FastAPI / OpenAPI documentation to browse and test endpoints.',
+    'منطقة الخطر': 'Danger Zone', 'إعادة بناء الفهرس': 'Rebuild Index',
+    '⚠ إعادة بناء الفهرس (Rebuild Vector Index)': '⚠ Rebuild Vector Index',
+    'عملية تشغيلية حساسة تعيد فهرسة جميع مقاطع المعرفة وتحديث المتجهات. يتطلب تأكيداً قبل التنفيذ.': 'Sensitive operation that re-indexes all knowledge chunks and updates vectors. Requires confirmation.',
+    'تأكيد العملية': 'Confirm operation',
+    'مراقبة صحة الخدمة وإعدادات النموذج النشط والرسم المعرفي والسجلات التشخيصية ومفاتيح API.': 'Monitor service health, active model settings, knowledge graph, diagnostic logs, and API keys.',
+  };
+
+  const _origTextNodes = new WeakMap();
+  const translateStaticDom = (en) => {
+    if (document.title) {
+      if (!document.documentElement.dataset.yaiTitleAr) document.documentElement.dataset.yaiTitleAr = document.title;
+      const origTitle = document.documentElement.dataset.yaiTitleAr;
+      document.title = en ? (STATIC_AR_EN[origTitle] || origTitle) : origTitle;
+    }
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        const p = node.parentElement;
+        if (!p || p.closest('script, style, code, pre, [data-i18n], [data-no-i18n]')) return NodeFilter.FILTER_REJECT;
+        return node.nodeValue && node.nodeValue.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      },
+    });
+    const nodes = [];
+    let n;
+    while ((n = walker.nextNode())) nodes.push(n);
+    for (const tn of nodes) {
+      if (!_origTextNodes.has(tn)) {
+        const raw = tn.nodeValue;
+        const norm = ' '.concat(raw).trim().replace(/\s+/g, ' ');
+        if (!STATIC_AR_EN[norm]) continue;
+        _origTextNodes.set(tn, { raw, norm, lead: raw.match(/^\s*/)[0], trail: raw.match(/\s*$/)[0] });
+      }
+      const meta = _origTextNodes.get(tn);
+      if (en) tn.nodeValue = `${meta.lead}${STATIC_AR_EN[meta.norm]}${meta.trail}`;
+      else tn.nodeValue = meta.raw;
+    }
+    $$('[placeholder], [aria-label], [title]').forEach((el) => {
+      for (const attr of ['placeholder', 'aria-label', 'title']) {
+        if (attr === 'placeholder' && el.hasAttribute('data-i18n-placeholder')) continue;
+        if (attr === 'aria-label' && el.hasAttribute('data-i18n-aria-label')) continue;
+        if (attr === 'title' && el.hasAttribute('data-i18n-title')) continue;
+        const key = `yaiOrig_${attr.replace('-', '_')}`;
+        if (!(key in el.dataset)) {
+          const val = (el.getAttribute(attr) || '').trim();
+          if (val && STATIC_AR_EN[val]) el.dataset[key] = val;
+        }
+        const orig = el.dataset[key];
+        if (orig) el.setAttribute(attr, en ? STATIC_AR_EN[orig] : orig);
+      }
+    });
+  };
+
   const applyLang = (lang) => {
     const en = lang === 'en';
     document.documentElement.lang = en ? 'en' : 'ar';
     document.documentElement.dir = en ? 'ltr' : 'rtl';
     localStorage.setItem('yai_lang', en ? 'en' : 'ar');
+    translateStaticDom(en);
     const langBtn = $('#langToggle');
     if (langBtn) {
       langBtn.setAttribute('aria-pressed', String(en));
@@ -171,6 +389,14 @@
       const k = el.getAttribute('data-i18n-placeholder');
       if (arA !== null || enA !== null) el.placeholder = en ? (enA ?? arA ?? '') : (arA ?? enA ?? '');
       else if (k && I18N_MAP[k]) el.placeholder = I18N_MAP[k][en ? 1 : 0];
+    });
+    $$('[data-i18n-aria-label]').forEach((el) => {
+      const arA = el.getAttribute('data-aria-ar'), enA = el.getAttribute('data-aria-en');
+      if (arA !== null || enA !== null) el.setAttribute('aria-label', en ? (enA ?? arA ?? '') : (arA ?? enA ?? ''));
+    });
+    $$('[data-i18n-title]').forEach((el) => {
+      const arA = el.getAttribute('data-title-ar'), enA = el.getAttribute('data-title-en');
+      if (arA !== null || enA !== null) el.title = en ? (enA ?? arA ?? '') : (arA ?? enA ?? '');
     });
     const setT = (sel, ar, enT) => { const el = $(sel); if (el) el.textContent = en ? enT : ar; };
     const setPh = (sel, ar, enT) => { const el = $(sel); if (el) el.placeholder = en ? enT : ar; };

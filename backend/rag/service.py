@@ -13,6 +13,12 @@ from backend.services.semantic_expander import SemanticQueryExpander
 from backend.rag.retrieval_config import DEFAULT_RETRIEVAL_CONFIG, EvidenceScore
 from backend.rag.reranker import get_default_reranker
 
+try:
+    from rank_bm25 import BM25Okapi
+except ImportError:  # pragma: no cover - optional fallback
+    BM25Okapi = None
+
+
 def _norm(text):
     normalizer = ArabicNormalizer()
     return normalizer.normalize(text).search_tokens
@@ -60,31 +66,57 @@ class RAGService:
             h['text']: h for h in self.store.search(expanded_query, max(limit * 6, 30), items=candidates)
         }
 
-        # BM25 Lexical Calculation
+        # BM25 Lexical Calculation (BM25Okapi when available, with IDF fallback)
         q_tokens = _norm(expanded_query)
         qs = set(q_tokens)
-        N = len(candidates)
-        df = Counter()
-        docs = []
-        for item in candidates:
-            ts = set(_norm(item.get('text', '')))
-            docs.append((item, ts))
-            for t in ts:
-                df[t] += 1
+        q_phrase = ' '.join(_norm(query))
+        tokenized_docs = [_norm(item.get('text', '')) for item in candidates]
+
+        bm25_scores: list[float] | None = None
+        if BM25Okapi is not None and q_tokens and any(tokenized_docs):
+            try:
+                bm25 = BM25Okapi(tokenized_docs)
+                raw_scores = [max(0.0, float(s)) for s in bm25.get_scores(q_tokens)]
+                max_raw = max(raw_scores) if raw_scores else 0.0
+                if max_raw > 0.0:
+                    bm25_scores = [s / max_raw for s in raw_scores]
+            except Exception:
+                bm25_scores = None
 
         lexical_hits = {}
-        for item, ts in docs:
-            common = qs & ts
-            if not common:
-                continue
-            bm25_val = sum(math.log((N + 1) / (df[t] + 1)) + 1 for t in common) / max(1, sum(math.log((N + 1) / (df[t] + 1)) + 1 for t in qs))
-            phrase = ' '.join(q_tokens) in ' '.join(_norm(item.get('text', '')))
-            lex_score = min(1.0, bm25_val + (0.12 if phrase else 0.0))
-            lexical_hits[item['text']] = {
-                'score': lex_score,
-                'text': item['text'],
-                'metadata': item.get('metadata', {})
-            }
+        if bm25_scores is not None:
+            for item, doc_tokens, norm_bm25 in zip(candidates, tokenized_docs, bm25_scores):
+                if norm_bm25 <= 0.0 or not (qs & set(doc_tokens)):
+                    continue
+                phrase = bool(q_phrase) and q_phrase in ' '.join(doc_tokens)
+                lex_score = min(1.0, norm_bm25 + (0.12 if phrase else 0.0))
+                lexical_hits[item['text']] = {
+                    'score': lex_score,
+                    'text': item['text'],
+                    'metadata': item.get('metadata', {}),
+                }
+        else:
+            N = len(candidates)
+            df = Counter()
+            docs = []
+            for item, doc_tokens in zip(candidates, tokenized_docs):
+                ts = set(doc_tokens)
+                docs.append((item, ts, doc_tokens))
+                for t in ts:
+                    df[t] += 1
+
+            for item, ts, doc_tokens in docs:
+                common = qs & ts
+                if not common:
+                    continue
+                bm25_val = sum(math.log((N + 1) / (df[t] + 1)) + 1 for t in common) / max(1, sum(math.log((N + 1) / (df[t] + 1)) + 1 for t in qs))
+                phrase = bool(q_phrase) and q_phrase in ' '.join(doc_tokens)
+                lex_score = min(1.0, bm25_val + (0.12 if phrase else 0.0))
+                lexical_hits[item['text']] = {
+                    'score': lex_score,
+                    'text': item['text'],
+                    'metadata': item.get('metadata', {}),
+                }
 
         # 3. Stage 2 Candidate Merging & Multi-Signal Evidence Scoring
         all_candidate_texts = set(vector_hits) | set(lexical_hits)

@@ -5,9 +5,48 @@ import json
 import os
 import threading
 import time
+import urllib.error
 import urllib.request
 
 from backend.ai.circuit_breaker import CircuitBreaker
+
+
+def _provider_timeout() -> float:
+    try:
+        val = float(os.getenv('YEMEN_AI_PROVIDER_TIMEOUT', '60'))
+    except ValueError:
+        val = 60.0
+    return max(5.0, min(180.0, val))
+
+
+def _provider_retries() -> int:
+    try:
+        val = int(os.getenv('YEMEN_AI_PROVIDER_RETRIES', '1'))
+    except ValueError:
+        val = 1
+    return max(0, min(2, val))
+
+
+def _urlopen_with_retry(req: urllib.request.Request, timeout: float | None = None) -> bytes:
+    effective_timeout = timeout if timeout is not None else _provider_timeout()
+    retries = _provider_retries()
+    last_exc: Exception | None = None
+    for attempt in range(retries + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=effective_timeout) as r:
+                return r.read()
+        except urllib.error.HTTPError as exc:
+            # Never retry client errors or 429 rate limits so QuotaGuard/CircuitBreaker trip immediately.
+            if exc.code < 500 or attempt >= retries:
+                raise
+            last_exc = exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            if attempt >= retries:
+                raise
+            last_exc = exc
+        time.sleep(min(0.5 * (attempt + 1), 1.5))
+    assert last_exc is not None
+    raise last_exc
 
 
 class QuotaGuard:
@@ -97,7 +136,7 @@ class OllamaProvider(AIProvider):
     def generate(self,prompt:str,system:str='')->str:
         payload=json.dumps({'model':self.model,'prompt':prompt,'system':system,'stream':False}).encode('utf-8')
         req=urllib.request.Request(self.base_url+'/api/generate',data=payload,headers={'Content-Type':'application/json'},method='POST')
-        with urllib.request.urlopen(req,timeout=120) as r:data=json.loads(r.read().decode('utf-8'))
+        data=json.loads(_urlopen_with_retry(req).decode('utf-8'))
         answer=data.get('response','').strip()
         if not answer: raise RuntimeError('Ollama returned an empty response')
         return answer
@@ -124,7 +163,7 @@ class OpenAICompatibleProvider(AIProvider):
             )
         )
         req=urllib.request.Request(endpoint,data=payload,headers=headers,method='POST')
-        with urllib.request.urlopen(req,timeout=120) as r:data=json.loads(r.read().decode('utf-8'))
+        data=json.loads(_urlopen_with_retry(req).decode('utf-8'))
         answer=data['choices'][0]['message']['content'].strip()
         if not answer: raise RuntimeError('AI provider returned an empty response')
         return answer
