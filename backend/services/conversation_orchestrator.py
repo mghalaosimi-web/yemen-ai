@@ -257,7 +257,7 @@ class ConversationOrchestrator:
         }
         research_was_requested = bool(needs_research)
         research_was_used = bool(research_plan.get('use_external') and external_sources)
-        if research_was_requested and research_was_used:
+        if research_was_requested:
             system = (
                 'You are Yemen AI. Answer in the user language, preferring clear Arabic for Arabic input. '
                 'Use the supplied external research cautiously. Distinguish inspected source content from snippets and metadata. '
@@ -266,8 +266,9 @@ class ConversationOrchestrator:
             )
             research_section = (
                 'External research results from selected relevant connectors:\\n'
-                f'{external_context}\\n\\n'
-                'Cite only supplied source URLs and distinguish snippets from inspected content.'
+                f'{external_context or "No usable external source was returned for this current-information request."}\\n\\n'
+                'Cite only supplied source URLs and distinguish snippets from inspected content. '
+                'If no usable source was returned, state that current facts could not be externally verified; do not invent citations.'
             )
         else:
             system = (
