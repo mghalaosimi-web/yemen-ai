@@ -36,8 +36,8 @@ def _validated_http_url(value: str) -> str:
     return value.rstrip("/")
 
 
-def _httpx_post_with_retry(url: str, *, json: dict, headers: dict | None = None):
-    retries = _provider_retries()
+def _httpx_post_with_retry(url: str, *, json: dict, headers: dict | None = None, retries: int | None = None):
+    retries = _provider_retries() if retries is None else max(0, int(retries))
     last_exc = None
     for attempt in range(retries + 1):
         try:
@@ -163,6 +163,7 @@ class OpenAICompatibleProvider(AIProvider):
         self.base_url=(base_url or os.getenv('AI_API_BASE_URL','')).rstrip('/')
         self.api_key=api_key or os.getenv('AI_API_KEY','')
         self.model=model or os.getenv('AI_MODEL','')
+        self.request_retries: int | None = None
     def generate(self,prompt:str,system:str='')->str:
         if not self.base_url or not self.model: raise RuntimeError('AI_API_BASE_URL and AI_MODEL are required')
         payload={'model':self.model,'messages':[{'role':'system','content':system or 'You are Yemen AI.'},{'role':'user','content':prompt}],'temperature':0.4}
@@ -178,7 +179,7 @@ class OpenAICompatibleProvider(AIProvider):
             )
         )
         endpoint = _validated_http_url(endpoint)
-        response = _httpx_post_with_retry(endpoint, json=payload, headers=headers)
+        response = _httpx_post_with_retry(endpoint, json=payload, headers=headers, retries=self.request_retries)
         data = response.json()
         answer=(data['choices'][0]['message'].get('content') or '').strip()
         if not answer: raise RuntimeError('AI provider returned an empty response')
@@ -417,6 +418,7 @@ class StrictModelProvider(OpenAICompatibleProvider):
         # Preserve an explicitly empty key; do not inherit AI_API_KEY.
         self.api_key = (api_key or "").strip()
         self.model = (model or "").strip()
+        self.request_retries = 0
 
     def status(self) -> dict:
         key_configured = bool(self.api_key)
