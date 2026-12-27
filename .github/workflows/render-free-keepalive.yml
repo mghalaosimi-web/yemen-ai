@@ -1,6 +1,9 @@
 name: Keep Render Free Service Awake
 
 on:
+  push:
+    paths:
+      - ".github/workflows/render-free-keepalive.yml"
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
