@@ -1,7 +1,7 @@
 import unittest
 
 from backend.ai.provider import HybridProvider
-from backend.services.research_director import ALLOWED_CONNECTORS, ResearchDirector
+from backend.services.research_director import ResearchDirector
 
 
 class FakeCloud:
@@ -27,7 +27,7 @@ class FakeCloud:
 
 
 class ExternalFirstOrchestrationTests(unittest.TestCase):
-    def test_gemini_director_activates_all_21_registered_connectors(self):
+    def test_gemini_director_uses_only_connectors_selected_for_the_question(self):
         class DirectorProvider:
             def status(self):
                 return {
@@ -44,9 +44,8 @@ class ExternalFirstOrchestrationTests(unittest.TestCase):
 
         plan = ResearchDirector().plan(DirectorProvider(), "Explain a technical topic")
         self.assertTrue(plan["use_external"])
-        self.assertEqual(len(plan["connectors"]), 21)
-        self.assertEqual(set(plan["connectors"]), ALLOWED_CONNECTORS)
-        self.assertEqual(plan["max_sources"], 42)
+        self.assertEqual(plan["connectors"], ["wikipedia"])
+        self.assertEqual(plan["max_sources"], 2)
 
     def test_gemini_synthesizes_secondary_cloud_answers(self):
         gemini = FakeCloud(
