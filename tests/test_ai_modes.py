@@ -82,14 +82,33 @@ def test_agent_calls_all_three_models_and_returns_one_gemini_synthesis():
     assert "Mistral assessment" in synthesis_prompt
 
 
-def test_agent_fails_closed_when_any_required_model_is_unavailable():
+def test_agent_uses_successful_assessments_when_one_model_fails():
     openrouter = FakeProvider("openrouter-free", "OpenRouter assessment")
     mistral = FakeProvider("mistral", "Mistral assessment", fail=True)
     gemini = FakeProvider("gemini", "Gemini synthesis")
     agent = AgentProvider(openrouter, mistral, gemini)
 
-    with pytest.raises(RuntimeError, match="required model"):
+    assert agent.generate("question") == "Gemini synthesis"
+    assert agent.last_run_details["status"] == "partial"
+    assert agent.last_run_details["successful_models"] == ["OpenRouter", "Gemini"]
+    assert agent.last_run_details["failed_models"]["Mistral"] == "RuntimeError"
+    assert len(openrouter.calls) == 1
+    assert len(mistral.calls) == 1
+    assert len(gemini.calls) == 2
+
+
+def test_agent_fails_clearly_when_all_models_fail():
+    providers = [
+        FakeProvider("openrouter-free", "", fail=True),
+        FakeProvider("mistral", "", fail=True),
+        FakeProvider("gemini", "", fail=True),
+    ]
+    agent = AgentProvider(*providers)
+
+    with pytest.raises(RuntimeError, match="all assigned models failed"):
         agent.generate("question")
+    assert agent.last_run_details["status"] == "failed"
+    assert len(agent.last_run_details["failed_models"]) == 3
 
 
 def test_unknown_mode_is_rejected():
