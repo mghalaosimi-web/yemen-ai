@@ -34,13 +34,22 @@ def test_guest_chat_rate_limit_is_server_side():
     from app.api.routes import _check_public_chat_limit
     from fastapi import HTTPException
     key = "quota-test-" + uuid4().hex
-    _check_public_chat_limit(key, 8)
-    _check_public_chat_limit(key, 8)
-    _check_public_chat_limit(key, 8)
-    # The per-minute ceiling is enforced before the daily ceiling.
+    # Normal back-and-forth chat is allowed; the anti-abuse ceiling is 10/minute.
+    for _ in range(10):
+        _check_public_chat_limit(key, 30)
     try:
-        _check_public_chat_limit(key, 8)
+        _check_public_chat_limit(key, 30)
     except HTTPException as exc:
         assert exc.status_code == 429
     else:
         raise AssertionError("Expected per-minute public chat limit")
+
+
+def test_guest_chat_limits_are_isolated_by_guest_session():
+    from app.api.routes import _check_public_chat_limit
+    first_guest = "guest-one-" + uuid4().hex
+    second_guest = "guest-two-" + uuid4().hex
+    for _ in range(4):
+        _check_public_chat_limit(first_guest, 30)
+    for _ in range(4):
+        _check_public_chat_limit(second_guest, 30)
