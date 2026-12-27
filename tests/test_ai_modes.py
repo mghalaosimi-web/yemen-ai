@@ -1,5 +1,3 @@
-import concurrent.futures
-
 import pytest
 
 from backend.ai.factory import get_mode_provider
@@ -178,8 +176,10 @@ def test_agent_starts_all_three_provider_calls_concurrently():
 
     class ParallelFake(FakeProvider):
         def generate(self, prompt, system=""):
+            first_call = not self.calls
             self.calls.append((prompt, system))
-            barrier.wait()
+            if first_call:
+                barrier.wait()
             return self.response
 
     openrouter = ParallelFake("openrouter-free", "A")
