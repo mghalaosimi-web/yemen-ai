@@ -458,7 +458,7 @@ class AgentProvider(AIProvider):
         # StrictModelProvider intentionally omits endpoint details from its public status.
         # The internal research director needs the configured Gemini endpoint to verify ownership.
         cloud_status = self.gemini.status() or {}
-        cloud_status["base_url"] = str(getattr(self.gemini, "base_url", "") or "")
+        cloud_status["base_url"] = str(cloud_status.get("base_url") or getattr(self.gemini, "base_url", "") or "")
         return {
             "provider": self.name,
             "configured": any(available.values()),
