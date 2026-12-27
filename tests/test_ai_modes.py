@@ -51,10 +51,23 @@ def test_openrouter_mode_requires_its_own_key(monkeypatch):
         provider.generate("question")
 
 
-def test_balanced_mode_uses_configured_mistral_key(monkeypatch):
+def test_balanced_mode_stays_disabled_without_explicit_no_cost_entitlement(monkeypatch):
     monkeypatch.setenv("MISTRAL_API_KEY", "test-mistral-key")
+    monkeypatch.delenv("MISTRAL_API_ENABLED", raising=False)
+    provider = get_mode_provider("balanced")
+    assert provider.name == "mistral"
+    assert provider.status()["configured"] is False
+    assert provider.status()["enabled"] is False
+    with pytest.raises(RuntimeError, match="disabled"):
+        provider.generate("question")
+
+
+def test_balanced_mode_can_be_enabled_only_by_explicit_configuration(monkeypatch):
+    monkeypatch.setenv("MISTRAL_API_KEY", "test-mistral-key")
+    monkeypatch.setenv("MISTRAL_API_ENABLED", "true")
     provider = get_mode_provider("balanced")
     assert provider.status()["configured"] is True
+    assert provider.status()["enabled"] is True
     assert provider.name == "mistral"
 
 
@@ -182,6 +195,7 @@ def test_single_model_modes_make_exactly_one_provider_request(monkeypatch, mode)
 
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-openrouter-key")
     monkeypatch.setenv("MISTRAL_API_KEY", "test-mistral-key")
+    monkeypatch.setenv("MISTRAL_API_ENABLED", "true")
     monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
     monkeypatch.setenv("OPENROUTER_MODEL", "paid-model-must-be-ignored")
     monkeypatch.setenv("OPENROUTER_BASE_URL", "https://paid-provider.example/v1")
@@ -237,6 +251,7 @@ def test_agent_starts_all_three_provider_calls_concurrently():
 def test_agent_mode_requires_all_three_provider_keys(monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-openrouter-key")
     monkeypatch.setenv("MISTRAL_API_KEY", "test-mistral-key")
+    monkeypatch.setenv("MISTRAL_API_ENABLED", "true")
     monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
     agent = get_mode_provider("agent")
     assert agent.status()["configured"] is True
@@ -248,6 +263,7 @@ def test_mode_availability_endpoint_exposes_only_safe_mode_flags(monkeypatch):
 
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-openrouter-key")
     monkeypatch.setenv("MISTRAL_API_KEY", "test-mistral-key")
+    monkeypatch.setenv("MISTRAL_API_ENABLED", "true")
     monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
     response = TestClient(app).get("/api/ai/modes")
     assert response.status_code == 200
