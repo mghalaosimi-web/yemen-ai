@@ -61,6 +61,35 @@ let googleAuthAvailable = false;
   };
 
   document.addEventListener('click', function (event) {
+    const deleteButton = event.target.closest('[data-del-chat]');
+    if (deleteButton) {
+      event.preventDefault();
+      event.stopPropagation();
+      const sessionId = deleteButton.getAttribute('data-del-chat');
+      const conversation = state.conversations.find(function (item) { return item.id === sessionId; });
+      if (!conversation) return;
+      if (conversation.isDemo) {
+        state.conversations = state.conversations.filter(function (item) { return item.id !== sessionId; });
+        if (state.activeChatId === sessionId) state.activeChatId = null;
+        saveState();
+        renderSidebar();
+        renderMainView();
+        return;
+      }
+      apiRequest('/api/conversations/' + encodeURIComponent(sessionId), { method: 'DELETE' })
+        .then(function () {
+          state.conversations = state.conversations.filter(function (item) { return item.id !== sessionId; });
+          if (state.activeChatId === sessionId) state.activeChatId = null;
+          saveState();
+          renderSidebar();
+          renderMainView();
+          showToast(state.lang === 'ar' ? 'تم حذف المحادثة من الخادم' : 'Conversation deleted from server');
+        })
+        .catch(function (error) {
+          showToast(error.message, 'error');
+        });
+      return;
+    }
     const chatItem = event.target.closest('[data-open-chat]');
     if (chatItem) {
       const sessionId = chatItem.getAttribute('data-open-chat');
@@ -209,6 +238,31 @@ let googleAuthAvailable = false;
       updateSendBtnState();
     }
   };
+
+  // Pinning and renaming are local-only prototype actions; keep their controls
+  // visible but disabled until persistent backend contracts exist.
+  const renderSidebarOriginal = renderSidebar;
+  renderSidebar = function () {
+    renderSidebarOriginal();
+    if (el.sidebarList) {
+      el.sidebarList.querySelectorAll('[data-pin-chat], [data-rename-chat]').forEach(function (button) {
+        button.disabled = true;
+        button.setAttribute('aria-disabled', 'true');
+        button.title = state.lang === 'ar'
+          ? 'هذه الوظيفة غير متصلة بالخادم حالياً.'
+          : 'This action is not connected to the server yet.';
+      });
+    }
+  };
+
+  // The browser SpeechRecognition API has no pause operation.
+  if (el.voicePauseBtn) {
+    el.voicePauseBtn.disabled = true;
+    el.voicePauseBtn.setAttribute('aria-disabled', 'true');
+    el.voicePauseBtn.title = state.lang === 'ar'
+      ? 'الإيقاف المؤقت غير مدعوم في واجهة التعرف الصوتي الحالية.'
+      : 'Pause is not supported by the current speech-recognition interface.';
+  }
 
   // Prototype-only execution lab actions have no corresponding backend route.
   // Keep their positions in the owner's design, but do not let them run fake work.
