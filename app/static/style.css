@@ -123,3 +123,9 @@ body.dark #graphOverview .eyebrow { color: #c7a05a; }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+
+/* Keep the off-canvas mobile navigation from creating page-level horizontal scroll. */
+body.app-body {
+  overflow-x: clip;
+}
