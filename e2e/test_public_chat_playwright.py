@@ -366,6 +366,7 @@ def test_original_composer_remains_available_at_supported_viewports(browser_page
 def test_language_and_theme_controls_switch_rtl_ltr_and_light_dark(browser_page):
     page = browser_page
     assert page.locator("html").get_attribute("dir") == "rtl"
+    page.locator("#openSettingsBtn").click()
     page.locator("#langDropBtn").click()
     page.locator('[data-set-lang="en"]').click()
     assert page.locator("html").get_attribute("dir") == "ltr"
