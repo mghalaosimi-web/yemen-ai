@@ -287,6 +287,7 @@ def test_authenticated_portals_keyboard_rtl_ltr_and_reflow(live_server):
                     )
 
             # Verify the public sign-in language switch changes both language and direction.
+            page.set_viewport_size({"width": 1280, "height": 900})
             page.goto(f"{live_server}/login", wait_until="networkidle")
             assert "open" in (page.locator("#authModal").get_attribute("class") or "")
             assert page.locator("#closeAuthModalBtn").is_visible()
