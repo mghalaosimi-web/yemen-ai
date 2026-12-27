@@ -8,7 +8,7 @@ import json
 import re
 from typing import Any
 
-ALLOWED_CONNECTORS = {"url_reader", "wikipedia", "openalex", "arxiv", "crossref", "semantic_scholar", "europe_pmc", "wikidata", "open_library", "stackoverflow", "world_bank"}
+ALLOWED_CONNECTORS = {"url_reader", "wikipedia", "openalex", "arxiv", "crossref", "semantic_scholar", "europe_pmc", "wikidata", "open_library", "stackoverflow", "world_bank", "pubmed", "pubchem", "clinical_trials", "internet_archive", "library_of_congress", "hacker_news", "gdelt", "gbif", "inaturalist", "github_repositories"}
 
 class ResearchDirector:
     def plan(self, provider: Any, question: str, *, document_id: str | None = None) -> dict[str, Any]:
@@ -31,7 +31,7 @@ class ResearchDirector:
         prompt = (
             "Return ONLY one JSON object. You are the research director for Yemen AI. "
             "Decide if this question needs external research beyond internal knowledge. "
-            "Choose only useful connectors from: url_reader, wikipedia, openalex, arxiv, crossref, semantic_scholar, europe_pmc, wikidata, open_library, stackoverflow, world_bank. "
+            "Choose only useful connectors from: url_reader, wikipedia, openalex, arxiv, crossref, semantic_scholar, europe_pmc, wikidata, open_library, stackoverflow, world_bank, pubmed, pubchem, clinical_trials, internet_archive, library_of_congress, hacker_news, gdelt, gbif, inaturalist, github_repositories. Match domain-specific sources carefully: PubMed/ClinicalTrials for biomedical literature and trial registry; PubChem for chemical identifiers; GBIF/iNaturalist for biodiversity; GitHub for public repository discovery; GDELT/Hacker News for public news and community discussion; Internet Archive/Library of Congress for cataloged cultural and historical records. "
             "Use url_reader only for URLs explicitly supplied in the question. "
             "Use openalex/arxiv/crossref/semantic_scholar for scholarly discovery; europe_pmc for biomedical literature; wikidata/wikipedia for general reference; open_library for bibliographic discovery; stackoverflow for programming questions; world_bank for development/economic projects. "
             "Do not select every connector. Prefer primary/academic sources when suitable. "
