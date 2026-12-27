@@ -101,3 +101,14 @@ def test_unavailable_auth_controls_are_disabled_instead_of_simulated() -> None:
     auth_patch = AUTH_PATCH.read_text(encoding="utf-8")
     assert "googleModeBtn.disabled=true" in auth_patch
     assert "fBtn.disabled=true" in auth_patch
+
+
+def test_assistant_markdown_renderer_supports_structured_rich_content() -> None:
+    html = REFERENCE.read_text(encoding="utf-8")
+    assert "function renderMarkdown(md)" in html
+    assert "msg-content h1" in html
+    assert "msg-content blockquote" in html
+    assert "msg-content .md-table" in html
+    assert "msg-content li::marker" in html
+    assert "data-copy-code" in html
+    assert "rel=\"noopener noreferrer\"" in html
