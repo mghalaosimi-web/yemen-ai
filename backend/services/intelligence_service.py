@@ -85,12 +85,13 @@ class IntelligenceService:
         self.provider = get_ai_provider(self.provider_config)
         return self.health()
 
-    def chat(self, message: str, session_id='default', document_id=None, document_owner=None, user_id='owner', user_role='admin', retrieval_mode='automatic', ai_mode='balanced'):
-        provider_client = get_mode_provider(ai_mode)
+    def chat(self, message: str, session_id='default', document_id=None, document_owner=None, user_id='owner', user_role='admin', retrieval_mode='automatic', ai_mode=None):
+        selected_mode = ai_mode or 'legacy'
+        provider_client = get_mode_provider(ai_mode) if ai_mode else self.provider
         return self.orchestrator.process_turn(
             service=self,
             provider_client=provider_client,
-            ai_mode=ai_mode,
+            ai_mode=selected_mode,
             message=message,
             session_id=session_id,
             document_id=document_id,
