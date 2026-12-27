@@ -263,7 +263,7 @@ class ConversationOrchestrator:
         prompt = (
             f'Recent conversation turns for continuity only (not factual evidence):\\n{history_text or "New conversation."}\\n\\n'
             f'User question:\\n{original_message}\\n\\n'
-            f'External research results from the 21 registered connectors (some may be empty):\\n'
+            f'External research results from only the selected relevant connectors (some may be empty):\\n'
             f'{external_context or "No external source returned usable results."}\\n\\n'
             'Synthesize one answer. State which evidence supports key claims and identify important gaps.'
         )
@@ -287,13 +287,15 @@ class ConversationOrchestrator:
             cloud_answered = True
         except Exception:
             # Fail closed: never replace a failed cloud response with local or canned content.
+            mode_labels = {'fast': 'السريع', 'balanced': 'المتوازن', 'deep': 'المتعمّق', 'agent': 'الوكيل'}
+            mode_label = mode_labels.get(ai_mode, 'المحدد')
             return {
                 'answer': '',
                 'sources': [],
                 'provider': 'Yemen AI',
                 'retrieval_count': 0,
                 'status': 'error',
-                'error_message': 'تعذر تشغيل وضع الذكاء الاصطناعي المحدد حالياً. تحقق من توفر الخدمة وإعداداتها ثم حاول مجدداً.',
+                'error_message': f'وضع {mode_label} غير متاح حالياً. تحقق من إعداداته أو حاول مجدداً لاحقاً.',
                 'session_id': session_id,
                 'reasoning': {
                     'intent': f'ai_mode_{ai_mode}_unavailable',
