@@ -132,6 +132,40 @@ class ExternalResearchSelectionTests(unittest.TestCase):
         self.assertEqual(outcomes[0]["status"], "empty")
         self.assertEqual(outcomes[0]["item_count"], 0)
 
+    def test_selected_search_and_domain_connector_both_execute(self):
+        agent = ExternalResearchAgent()
+        with patch("backend.services.external_research._search_web", return_value=[]) as web_search, patch(
+            "backend.services.external_research._search_openalex", return_value=[{
+                "source": "openalex", "title": "Validation research", "url": "https://example.org/paper",
+                "snippet": "Research abstract",
+            }]
+        ) as openalex:
+            _, sources, outcomes = agent.gather_with_report("Search technical sources", plan={
+                "use_external": True,
+                "connectors": ["web_search", "openalex"],
+                "query": "input validation",
+                "max_sources": 4,
+            })
+        web_search.assert_called_once_with("input validation")
+        openalex.assert_called_once_with("input validation")
+        self.assertEqual(len(sources), 1)
+        self.assertEqual({item["connector"] for item in outcomes}, {"web_search", "openalex"})
+        self.assertEqual(sources[0]["source"], "openalex")
+
+    def test_web_search_timeout_is_reported_without_fabricated_sources(self):
+        agent = ExternalResearchAgent()
+        with patch("backend.services.external_research._search_web", side_effect=TimeoutError), patch(
+            "backend.services.external_research._fetch_url_text"
+        ) as reader:
+            context, sources, outcomes = agent.gather_with_report("Search OWASP", plan={
+                "use_external": True, "connectors": ["web_search"], "query": "OWASP Input Validation", "max_sources": 2
+            })
+        reader.assert_not_called()
+        self.assertEqual(context, "")
+        self.assertEqual(sources, [])
+        self.assertEqual(outcomes[0]["status"], "error")
+        self.assertIn("TimeoutError", outcomes[0]["error"])
+
     def test_disabled_plan_does_not_call_any_connector(self):
         agent = ExternalResearchAgent()
         with patch("backend.services.external_research._search_wikipedia") as wikipedia:
