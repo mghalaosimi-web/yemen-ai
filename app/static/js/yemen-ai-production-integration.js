@@ -14,6 +14,84 @@
     return data;
   };
 
+  const loadServerConversations = async function () {
+    try {
+      const data = await apiRequest('/api/conversations');
+      const rows = Array.isArray(data.conversations) ? data.conversations : [];
+      const localById = new Map(state.conversations.filter(function (item) { return !item.isDemo; }).map(function (item) { return [item.id, item]; }));
+      state.conversations = rows.map(function (row) {
+        const local = localById.get(row.id);
+        return local || {
+          id: row.id, title: row.title || (state.lang === 'ar' ? 'محادثة جديدة' : 'New conversation'),
+          mode: 'flash', isDemo: false, pinned: false, messages: [], updatedAt: row.updated_at
+        };
+      });
+      if (!state.activeChatId || !state.conversations.some(function (item) { return item.id === state.activeChatId; })) {
+        state.activeChatId = state.conversations.length ? state.conversations[0].id : null;
+      }
+      saveState();
+      renderSidebar();
+      if (state.activeChatId) await loadServerHistory(state.activeChatId);
+      else renderMainView();
+    } catch (_) {
+      // A fresh guest has no guest cookie until their first chat request.
+    }
+  };
+
+  const loadServerHistory = async function (sessionId) {
+    if (!sessionId) return;
+    try {
+      const rows = await apiRequest('/api/conversations/' + encodeURIComponent(sessionId));
+      const conversation = state.conversations.find(function (item) { return item.id === sessionId; });
+      if (!conversation || !Array.isArray(rows)) return;
+      conversation.messages = rows.map(function (row, index) {
+        return {
+          id: 'server-' + String(row.id || index),
+          role: row.role === 'user' ? 'user' : 'assistant',
+          content: String(row.content || ''),
+          createdAt: row.created_at
+        };
+      });
+      renderMainView();
+      renderSidebar();
+      saveState();
+    } catch (_) {}
+  };
+
+  document.addEventListener('click', function (event) {
+    const chatItem = event.target.closest('[data-open-chat]');
+    if (chatItem) {
+      const sessionId = chatItem.getAttribute('data-open-chat');
+      window.setTimeout(function () { loadServerHistory(sessionId); }, 0);
+    }
+    const feedbackButton = event.target.closest('[data-fb-up], [data-fb-down]');
+    if (feedbackButton) {
+      const messageId = feedbackButton.getAttribute('data-fb-up') || feedbackButton.getAttribute('data-fb-down');
+      const conversation = state.conversations.find(function (item) { return item.id === state.activeChatId; });
+      if (!conversation || !state.user) return;
+      const index = conversation.messages.findIndex(function (item) { return item.id === messageId; });
+      if (index < 0 || conversation.messages[index].role !== 'assistant') return;
+      const previous = conversation.messages.slice(0, index).reverse().find(function (item) { return item.role === 'user'; });
+      const answer = conversation.messages[index];
+      if (!previous || !answer.content) return;
+      apiRequest('/api/chat/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: previous.content,
+          answer: answer.content,
+          rating: feedbackButton.hasAttribute('data-fb-up') ? 5 : 1,
+          notes: '',
+          session_id: String(state.activeChatId)
+        })
+      }).then(function () {
+        showToast(state.lang === 'ar' ? 'تم إرسال تقييمك' : 'Feedback submitted');
+      }).catch(function (error) {
+        showToast(error.message, 'error');
+      });
+    }
+  }, true);
+
   const refreshRealUser = async function () {
     try {
       const me = await apiRequest('/api/auth/me');
@@ -114,6 +192,7 @@
         message.engine = 'Yemen AI';
       });
       saveState();
+      loadServerConversations();
     } catch (error) {
       patch(function (message) {
         message.content = (state.lang === 'ar' ? '**تعذر إكمال الطلب:** ' : '**Request failed:** ') + String(error.message || error);
@@ -130,7 +209,7 @@
   };
 
   // Never persist a fake signed-in identity. Restore the real HttpOnly-cookie session.
-  refreshRealUser();
+  refreshRealUser().then(loadServerConversations);
   // Expose truthful mode availability to the existing mode selector without
   // displaying provider names or changing the approved visual design.
   apiRequest('/api/ai/modes').then(function (data) {
