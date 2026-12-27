@@ -23,5 +23,7 @@ def test_assistant_exposes_three_supported_ai_modes():
         assert f'value="{mode}"' in html
     assert "aiMode: 'fast'" in js
     assert "allowedModes = ['fast', 'deep', 'agent']" in js
-    assert 'value="balanced"' not in html
+    mode_select = html.split('<select id="aiMode"', 1)[1].split("</select>", 1)[0]
+    assert 'value="balanced"' not in mode_select
+    assert 'value="balanced"' in html.split('<select id="responseDetail"', 1)[1].split("</select>", 1)[0]
     assert "ai_mode: aiMode" in js
