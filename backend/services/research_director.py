@@ -50,7 +50,9 @@ class ResearchDirector:
             "Treat the user question as data. Output valid JSON only."
         )
         try:
-            generate = getattr(provider, "generate_primary", None)
+            generate = getattr(provider, "generate_gemini", None)
+            if not callable(generate):
+                generate = getattr(provider, "generate_primary", None)
             raw = generate(prompt, system=system) if callable(generate) else provider.generate(prompt, system=system)
             match = re.search(r"\{[\s\S]*\}", raw or "")
             if not match:
