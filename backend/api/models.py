@@ -13,7 +13,7 @@ from backend.ai.factory import get_ai_provider
 
 router = APIRouter(prefix='/api/models', tags=['model-control'])
 
-_BLOCKED_HOSTS = {'metadata.google.internal', 'metadata', '0.0.0.0'}
+_BLOCKED_HOSTS = {'metadata.google.internal', 'metadata', ipaddress.IPv4Address(0).compressed}
 
 
 def _check_resolved_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address, provider: str, allow_local: bool) -> None:

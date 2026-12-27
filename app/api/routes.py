@@ -123,11 +123,28 @@ def register(payload:Register,response:Response,request:Request):
     if len(guest_id)==32 and all(ch in '0123456789abcdef' for ch in guest_id):
         old_prefix=f"guest_{guest_id}:"
         with connect() as c:
-            for table in ('conversations','memories','answer_feedback'):
-                rows=c.execute(f"SELECT DISTINCT session_id FROM {table} WHERE session_id LIKE ?",(old_prefix+'%',)).fetchall()
+            session_table_queries = (
+                (
+                    "SELECT DISTINCT session_id FROM conversations WHERE session_id LIKE ?",
+                    "UPDATE conversations SET session_id=? WHERE session_id=?",
+                ),
+                (
+                    "SELECT DISTINCT session_id FROM memories WHERE session_id LIKE ?",
+                    "UPDATE memories SET session_id=? WHERE session_id=?",
+                ),
+                (
+                    "SELECT DISTINCT session_id FROM answer_feedback WHERE session_id LIKE ?",
+                    "UPDATE answer_feedback SET session_id=? WHERE session_id=?",
+                ),
+            )
+            for select_sql, update_sql in session_table_queries:
+                rows = c.execute(select_sql, (old_prefix + '%',)).fetchall()
                 for row in rows:
-                    suffix=row['session_id'][len(old_prefix):]
-                    c.execute(f"UPDATE {table} SET session_id=? WHERE session_id=?",(f"{payload.username}:{suffix}",row['session_id']))
+                    suffix = row['session_id'][len(old_prefix):]
+                    c.execute(
+                        update_sql,
+                        (f"{payload.username}:{suffix}", row['session_id']),
+                    )
     add_activity('user','self_registration',payload.username)
     token=create_token(payload.username,'user')
     response.set_cookie('yemen_ai_token',token,httponly=True,samesite='lax',secure=COOKIE_SECURE,max_age=TOKEN_TTL_MINUTES*60)

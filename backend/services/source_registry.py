@@ -198,10 +198,14 @@ def persist_discovered_sources(items: list[dict[str, Any]]) -> list[dict[str, An
     return persisted
 
 def get_source(source_id: str, actor_id: str, role: str, include_inactive: bool = False) -> dict[str, Any] | None:
-    status_clause = "" if include_inactive else "AND lifecycle_status='active'"
     with connect() as db:
-      row=db.execute(f"""SELECT * FROM source_registry WHERE source_id=? {status_clause}
-        AND (access_scope='public' OR owner_id=?)""",(source_id,actor_id)).fetchone()
+      row = db.execute(
+          """SELECT * FROM source_registry
+             WHERE source_id=?
+               AND (?=1 OR lifecycle_status='active')
+               AND (access_scope='public' OR owner_id=?)""",
+          (source_id, int(include_inactive), actor_id),
+      ).fetchone()
     if not row:return None
     item=dict(row); item["metadata"]=json.loads(item.pop("metadata_json") or "{}"); return item
 
