@@ -129,3 +129,24 @@ body.dark #graphOverview .eyebrow { color: #c7a05a; }
 body.app-body {
   overflow-x: clip;
 }
+
+
+/* Small-screen reflow for dense developer metrics and user-management forms. */
+.metric-card > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.metric-card > div {
+  overflow-wrap: anywhere;
+}
+.inline-form > * {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+}
+@media (max-width: 480px) {
+  .metric-grid,
+  .training-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
