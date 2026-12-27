@@ -150,3 +150,31 @@ body.app-body {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+/* Reflow boundary: keep the document viewport bounded while data tables
+   remain independently scrollable inside their labelled regions. */
+html {
+  max-width: 100%;
+  overflow-x: clip;
+}
+body.app-body {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+}
+.app-shell,
+.main-area,
+.page-content,
+.content-grid,
+.content-grid > *,
+.panel {
+  min-width: 0;
+  max-width: 100%;
+}
+.table-wrap {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
