@@ -216,6 +216,72 @@ def test_keyboard_focus_and_text_spacing_reflow(live_server):
             browser.close()
 
 
+
+def test_authenticated_portals_keyboard_rtl_ltr_and_reflow(live_server):
+    """Check keyboard access, language direction and text reflow in role portals."""
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch()
+        context, page = _authenticated_page(browser, live_server, "admin")
+        try:
+            for path in ["/student", "/training", "/administration", "/developer"]:
+                page.goto(f"{live_server}{path}", wait_until="domcontentloaded")
+                focused = 0
+                for _ in range(20):
+                    page.keyboard.press("Tab")
+                    state = page.evaluate("""() => {
+                        const el = document.activeElement;
+                        if (!el || el === document.body || el === document.documentElement) {
+                            return { end: true };
+                        }
+                        const rect = el.getBoundingClientRect();
+                        const style = getComputedStyle(el);
+                        return {
+                            end: false,
+                            visible: rect.width > 0 && rect.height > 0 &&
+                                     style.visibility !== "hidden" && style.display !== "none" &&
+                                     Number(style.opacity) > 0,
+                            focusVisible: el.matches(":focus-visible"),
+                            tag: el.tagName, id: el.id, className: String(el.className)
+                        };
+                    }""")
+                    if state["end"]:
+                        break
+                    assert state["visible"], f"{path}: hidden keyboard target: {state}"
+                    assert state["focusVisible"], f"{path}: focus indicator state missing: {state}"
+                    focused += 1
+                assert focused >= 3, f"{path}: only {focused} keyboard targets"
+
+                page.add_style_tag(content="""
+                    * {
+                        line-height: 1.5 !important;
+                        letter-spacing: 0.12em !important;
+                        word-spacing: 0.16em !important;
+                    }
+                    p { margin-block-end: 2em !important; }
+                """)
+                for width in [640, 320]:
+                    page.set_viewport_size({"width": width, "height": 900})
+                    overflow = page.evaluate(
+                        "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+                    )
+                    assert overflow <= 2, (
+                        f"{path} overflows by {overflow}px at {width}px with text-spacing overrides"
+                    )
+
+            # Verify the public sign-in language switch changes both language and direction.
+            page.goto(f"{live_server}/login", wait_until="domcontentloaded")
+            initial = page.evaluate("({lang: document.documentElement.lang, dir: document.documentElement.dir})")
+            page.locator("#langToggle").click()
+            english = page.evaluate("({lang: document.documentElement.lang, dir: document.documentElement.dir})")
+            assert english == {"lang": "en", "dir": "ltr"}, f"English direction mismatch: {english}"
+            page.locator("#langToggle").click()
+            arabic = page.evaluate("({lang: document.documentElement.lang, dir: document.documentElement.dir})")
+            assert arabic == {"lang": "ar", "dir": "rtl"}, f"Arabic direction mismatch: {arabic}"
+        finally:
+            context.close()
+            browser.close()
+
+
 def test_wcag_22_aa_automated_axe_scan(live_server):
     with playwright.sync_playwright() as p:
         browser = p.chromium.launch()
