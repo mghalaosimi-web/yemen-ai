@@ -24,6 +24,7 @@ Verifies end-to-end intelligence communication loop across 18 distinct scenarios
 17. Session identity contract
 18. Backward API route compatibility
 """
+import os
 import pytest
 import uuid
 from backend.services.intelligence_service import IntelligenceService
@@ -31,6 +32,8 @@ from backend.services.intelligence_service import IntelligenceService
 
 @pytest.fixture
 def service():
+    if os.getenv('YEMEN_AI_LIVE_EXTERNAL_TESTS') != '1':
+        pytest.skip('Legacy end-to-end suite assumes local RAG/memory; run only in an explicitly configured external Gemini integration environment.')
     return IntelligenceService()
 
 
