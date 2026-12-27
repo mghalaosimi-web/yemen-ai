@@ -41,13 +41,29 @@ def test_single_model_modes_select_exact_provider(monkeypatch, mode, provider_na
     assert not isinstance(provider, AgentProvider)
 
 
-def test_single_model_mode_requires_its_own_key(monkeypatch):
-    monkeypatch.delenv("MISTRAL_API_KEY", raising=False)
+def test_openrouter_mode_requires_its_own_key(monkeypatch):
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
 
-    provider = get_mode_provider("balanced")
+    provider = get_mode_provider("fast")
 
     assert provider.status()["configured"] is False
+    with pytest.raises(RuntimeError, match="OpenRouter"):
+        provider.generate("question")
+
+
+def test_balanced_mode_is_unavailable_without_paid_mistral_api_usage():
+    provider = get_mode_provider("balanced")
+    assert provider.status()["configured"] is False
     with pytest.raises(RuntimeError, match="Mistral"):
+        provider.generate("question")
+
+
+def test_deep_mode_requires_explicit_gemini_free_tier_confirmation(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
+    monkeypatch.delenv("GEMINI_API_FREE_TIER_CONFIRMED", raising=False)
+    provider = get_mode_provider("deep")
+    assert provider.status()["configured"] is False
+    with pytest.raises(RuntimeError, match="free-tier eligibility"):
         provider.generate("question")
 
 
@@ -143,13 +159,14 @@ def test_chat_api_returns_503_without_local_or_canned_fallback(monkeypatch):
     assert response.json()["detail"] == "AI provider is unavailable"
 
 
-@pytest.mark.parametrize("mode", ["fast", "balanced", "deep"])
+@pytest.mark.parametrize("mode", ["fast", "deep"])
 def test_single_model_modes_make_exactly_one_provider_request(monkeypatch, mode):
     import backend.ai.provider as provider_module
 
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-openrouter-key")
     monkeypatch.setenv("MISTRAL_API_KEY", "test-mistral-key")
     monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
+    monkeypatch.setenv("GEMINI_API_FREE_TIER_CONFIRMED", "true")
     calls = []
 
     class Response:
@@ -189,3 +206,10 @@ def test_agent_starts_all_three_provider_calls_concurrently():
 
     assert agent.generate("question") == "C"
     assert [len(item.calls) for item in (openrouter, mistral, gemini)] == [1, 1, 2]
+
+
+def test_agent_mode_is_unavailable_when_mistral_has_no_free_api_access():
+    agent = get_mode_provider("agent")
+    assert agent.status()["configured"] is False
+    with pytest.raises(RuntimeError, match="required model credentials"):
+        agent.generate("question")
