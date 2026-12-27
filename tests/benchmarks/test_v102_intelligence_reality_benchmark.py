@@ -7,6 +7,7 @@ v10.2 100-Query Intelligence Reality Benchmark.
 Evaluates understanding accuracy, routing accuracy, retrieval success,
 answer grounding, and response quality across 100 queries.
 """
+import os
 import pytest
 from backend.services.intelligence_service import IntelligenceService
 
@@ -135,6 +136,8 @@ def service():
 
 
 def test_100_query_benchmark(service):
+    if os.getenv('YEMEN_AI_LIVE_EXTERNAL_TESTS') != '1':
+        pytest.skip('Live 100-query benchmark requires explicitly enabled external Gemini credentials; CI must not call paid APIs.')
     total = len(BENCHMARK_QUERIES)
     successful = 0
 

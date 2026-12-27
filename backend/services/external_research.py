@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+import concurrent.futures
 import hashlib
 import ipaddress
 import re
@@ -720,7 +721,7 @@ class ExternalResearchAgent:
             "connectors": list(self.CONNECTORS),
             "requires_api_key": False,
             "paid_services": False,
-            "limits": {"max_sources_per_request": 12, "explicit_urls": 2, "max_results_per_connector": 2},
+            "limits": {"max_sources_per_request": 42, "explicit_urls": 2, "max_results_per_connector": 2},
             "ssrf_protection": {"dns_pinning": True, "max_redirects": 4, "max_bytes": 2_000_000},
         }
 
@@ -889,7 +890,7 @@ class ExternalResearchAgent:
                 self.last_outcomes = []
                 return "", [], []
             connectors = [x for x in plan.get("connectors", []) if x in self.CONNECTORS]
-            max_sources = max(1, min(int(plan.get("max_sources", 8)), 12))
+            max_sources = max(1, min(int(plan.get("max_sources", 42)), 42))
             query = str(plan.get("query") or text)[:500]
         if not connectors:
             self.last_outcomes = []
@@ -897,8 +898,10 @@ class ExternalResearchAgent:
 
         sources: list[dict[str, Any]] = []
         outcomes: list[dict[str, Any]] = []
-        for name in connectors:
-            items, outcome = self._run_connector(name, text, query)
+        # Fan out to all selected public connectors concurrently; one failure never blocks peers.
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(21, len(connectors))) as pool:
+            results = list(pool.map(lambda name: self._run_connector(name, text, query), connectors))
+        for items, outcome in results:
             sources.extend(items)
             outcomes.append(outcome)
 

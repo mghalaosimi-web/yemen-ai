@@ -1,6 +1,6 @@
 import unittest
 
-from backend.services.research_director import ResearchDirector
+from backend.services.research_director import ALLOWED_CONNECTORS, ResearchDirector
 
 
 class FakeGemini:
@@ -18,12 +18,14 @@ class FakeGemini:
 
 
 class ResearchDirectorTests(unittest.TestCase):
-    def test_gemini_selects_only_allowed_connectors(self):
+    def test_gemini_director_activates_all_registered_connectors(self):
         model = FakeGemini('{"use_external":true,"connectors":["openalex","unknown","crossref"],"query":"AI research","reason":"scholarly question","max_sources":4}')
         plan = ResearchDirector().plan(model, "Find academic research about AI")
         self.assertEqual(plan["status"], "planned", plan)
         self.assertEqual(model.calls, 1)
-        self.assertEqual(plan["connectors"], ["openalex", "crossref"])
+        self.assertEqual(set(plan["connectors"]), ALLOWED_CONNECTORS)
+        self.assertEqual(len(plan["connectors"]), 21)
+        self.assertEqual(plan["max_sources"], 42)
         self.assertTrue(plan["use_external"])
         self.assertEqual(plan["director"], "Gemini")
 

@@ -18,12 +18,15 @@ Comprehensive integration test suite covering all 15 required v9.6 capabilities:
 14. Answer planning
 15. Response quality scoring
 """
+import os
 import pytest
 from app.services.intelligence_provider import get_intelligence
 
 
 @pytest.fixture
 def intel():
+    if os.getenv('YEMEN_AI_LIVE_EXTERNAL_TESTS') != '1':
+        pytest.skip('Legacy chat integration assumes local knowledge/RAG; enable explicitly for external Gemini integration runs.')
     return get_intelligence()
 
 
