@@ -1138,15 +1138,30 @@
     api('/api/ai/modes').then((modeState) => {
       const modeSelect = $('#aiMode');
       if (!modeSelect) return;
+      let firstAvailableMode = null;
       for (const option of modeSelect.options) {
         const state = modeState.modes?.[option.value];
         const baseLabel = option.dataset.baseLabel || option.textContent;
         option.dataset.baseLabel = baseLabel;
-        if (state && !state.enabled) option.textContent = baseLabel + ' — غير متاح مجاناً حالياً';
+        const unavailable = Boolean(state && (!state.enabled || !state.configured));
+        option.disabled = unavailable;
+        if (state && !state.enabled) option.textContent = baseLabel + ' — غير متاح حالياً';
         else if (state && !state.configured) option.textContent = baseLabel + ' — يتطلب إعداداً';
         else option.textContent = baseLabel;
+        if (!unavailable && firstAvailableMode === null) firstAvailableMode = option.value;
       }
-    }).catch(() => { /* Keep the four modes selectable when the status endpoint is temporarily unavailable. */ });
+      if (!firstAvailableMode) {
+        modeSelect.disabled = true;
+        const sendButton = $('#sendMessage');
+        if (sendButton) sendButton.disabled = true;
+        toast(t('لا توجد أوضاع ذكاء اصطناعي متاحة حالياً.', 'No AI modes are currently available.'), 'error');
+        return;
+      }
+      if (modeSelect.selectedOptions[0]?.disabled) {
+        modeSelect.value = firstAvailableMode;
+        localStorage.setItem('yai_chat_aiMode', firstAvailableMode);
+      }
+    }).catch(() => { /* Preserve current choices when the capability endpoint is temporarily unavailable. */ });
     $('#openAuth')?.addEventListener('click', () => openAuthModal('login'));
     $$('[data-close-auth]').forEach((b) => b.addEventListener('click', closeAuthModal));
     $$('[data-auth-mode]').forEach((b) => b.addEventListener('click', () => setAuthMode(b.dataset.authMode)));
