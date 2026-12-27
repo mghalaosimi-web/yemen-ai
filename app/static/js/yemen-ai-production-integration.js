@@ -138,7 +138,7 @@
     const map = { flash: 'fast', deep: 'deep', agent: 'agent' };
     Object.keys(map).forEach(function (key) {
       const option = document.querySelector('[data-set-mode="' + key + '"]');
-      if (option && modes[map[key]] && modes[map[key]].enabled === false) {
+      if (option && modes[map[key]] && (modes[map[key]].enabled === false || modes[map[key]].configured === false)) {
         option.setAttribute('aria-disabled', 'true');
         option.title = state.lang === 'ar' ? 'هذا الوضع غير مفعّل حالياً على الخادم' : 'This mode is not enabled on the server';
       }
