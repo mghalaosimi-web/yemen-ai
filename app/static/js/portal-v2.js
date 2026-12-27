@@ -1128,20 +1128,18 @@
       const el = name === 'retrievalMode' || name === 'aiMode' ? $(`#${name}`) : $(`#response${name[0].toUpperCase()}${name.slice(1)}`);
       if (el) { el.value = localStorage.getItem(`yai_chat_${name}`) || fallback; el.addEventListener('change', () => localStorage.setItem(`yai_chat_${name}`, el.value)); }
     }
-    try {
-      const modeState = await api('/api/ai/modes');
+    api('/api/ai/modes').then((modeState) => {
       const modeSelect = $('#aiMode');
-      if (modeSelect) {
-        for (const option of modeSelect.options) {
-          const state = modeState.modes?.[option.value];
-          const baseLabel = option.dataset.baseLabel || option.textContent;
-          option.dataset.baseLabel = baseLabel;
-          if (state && !state.enabled) option.textContent = baseLabel + ' — غير متاح مجاناً حالياً';
-          else if (state && !state.configured) option.textContent = baseLabel + ' — يتطلب إعداداً';
-          else option.textContent = baseLabel;
-        }
+      if (!modeSelect) return;
+      for (const option of modeSelect.options) {
+        const state = modeState.modes?.[option.value];
+        const baseLabel = option.dataset.baseLabel || option.textContent;
+        option.dataset.baseLabel = baseLabel;
+        if (state && !state.enabled) option.textContent = baseLabel + ' — غير متاح مجاناً حالياً';
+        else if (state && !state.configured) option.textContent = baseLabel + ' — يتطلب إعداداً';
+        else option.textContent = baseLabel;
       }
-    } catch { /* Keep the four modes selectable when the status endpoint is temporarily unavailable. */ }
+    }).catch(() => { /* Keep the four modes selectable when the status endpoint is temporarily unavailable. */ });
     $('#openAuth')?.addEventListener('click', () => openAuthModal('login'));
     $$('[data-close-auth]').forEach((b) => b.addEventListener('click', closeAuthModal));
     $$('[data-auth-mode]').forEach((b) => b.addEventListener('click', () => setAuthMode(b.dataset.authMode)));
