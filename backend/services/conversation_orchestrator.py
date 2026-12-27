@@ -74,6 +74,11 @@ def _needs_external_research(question: str) -> bool:
     return any(marker in text for marker in markers)
 
 
+def _external_evidence_kind(item: Dict[str, Any]) -> str:
+    """Distinguish inspected page excerpts from uninspected search snippets."""
+    return "inspected_page_excerpt" if bool(item.get("content_inspected", False)) else "discovery_snippet"
+
+
 def _should_run_external_research(ai_mode: str, question: str) -> bool:
     """Keep external discovery selective and available only in Deep and Agent modes."""
     return str(ai_mode or "").strip().lower() in {"deep", "agent"} and _needs_external_research(question)
@@ -346,8 +351,8 @@ class ConversationOrchestrator:
 
         # Step 20: Claim Grounding Engine
         t_grd_start = time.perf_counter()
-        # External discovery snippets are explicitly marked as uninspected evidence.
-        # They may inform a cautious synthesis, but never receive an artificial relevance score.
+        # External material is never assigned an artificial relevance score. Mark fetched
+        # page excerpts separately from search-result snippets for accurate provenance.
         external_evidence = []
         for item in external_sources:
             snippet = str(item.get('snippet') or '').strip()
@@ -365,7 +370,7 @@ class ConversationOrchestrator:
                     'source_id': item.get('source_id'),
                     'verification_status': item.get('verification_status', 'unverified'),
                     'owner_scope': 'public',
-                    'evidence_kind': 'discovery_snippet',
+                    'evidence_kind': _external_evidence_kind(item),
                     'content_inspected': bool(item.get('content_inspected', False))
                 }
             })
@@ -389,6 +394,10 @@ class ConversationOrchestrator:
         )
         grounding_stats['mode'] = 'external_only'
         grounding_stats['external_snippets'] = len(external_evidence)
+        grounding_stats['external_pages_inspected'] = sum(
+            1 for item in external_sources if item.get('content_inspected')
+        )
+        # The reader extracts bounded excerpts, not the complete source document.
         grounding_stats['external_content_fully_inspected'] = False
         grd_ms = round((time.perf_counter() - t_grd_start) * 1000, 2)
 
@@ -417,7 +426,7 @@ class ConversationOrchestrator:
             })
         if external_sources:
             evidence.extend(
-                {'source': s.get('source'), 'title': s.get('title'), 'url': s.get('url'), 'source_id': s.get('source_id'), 'evidence_id': s.get('evidence_id'), 'verification_status': s.get('verification_status', 'unverified'), 'evidence_kind': 'discovery_snippet', 'content_inspected': bool(s.get('content_inspected', False))}
+                {'source': s.get('source'), 'title': s.get('title'), 'url': s.get('url'), 'source_id': s.get('source_id'), 'evidence_id': s.get('evidence_id'), 'verification_status': s.get('verification_status', 'unverified'), 'evidence_kind': _external_evidence_kind(s), 'content_inspected': bool(s.get('content_inspected', False))}
                 for s in external_sources
             )
 
@@ -538,7 +547,7 @@ class ConversationOrchestrator:
             'evidence_id': item.get('evidence_id'),
             'verification_status': item.get('verification_status', 'unverified'),
             'excerpt': str(item.get('snippet') or '')[:260],
-            'evidence_kind': 'discovery_snippet',
+            'evidence_kind': _external_evidence_kind(item),
             'content_inspected': bool(item.get('content_inspected', False))
         } for item in external_sources[:6])
 
