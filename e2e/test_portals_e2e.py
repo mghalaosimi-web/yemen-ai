@@ -250,6 +250,8 @@ def test_authenticated_portals_keyboard_rtl_ltr_and_reflow(live_server):
                     assert state["focusVisible"], f"{path}: focus indicator state missing: {state}"
                     focused += 1
                 assert focused >= 3, f"{path}: only {focused} keyboard targets"
+                # Clear the final focus ring so its outline is not miscounted as reflow overflow.
+                page.evaluate("document.activeElement && document.activeElement.blur()")
 
                 page.add_style_tag(content="""
                     * {
