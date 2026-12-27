@@ -35,6 +35,7 @@ def _svc():
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
     session_id: str = Field(default='default', min_length=1, max_length=128)
+    ai_mode: str = Field(default="balanced", pattern="^(fast|balanced|deep|agent)$")
 
 class IngestRequest(BaseModel):
     filename: str = Field(min_length=1, max_length=512)
@@ -55,12 +56,16 @@ def health(claims=Depends(get_claims)):
 @router.post('/chat')
 def chat(body: ChatRequest, claims=Depends(get_claims)):
     sid = _scoped_session_id(claims, body.session_id)
-    return _svc().chat(
+    result = _svc().chat(
         body.message,
         session_id=sid,
         user_id=claims['sub'],
         user_role=claims['role'],
+        ai_mode=body.ai_mode,
     )
+    if result.get('status') == 'error':
+        raise HTTPException(503, result.get('error_message') or 'تعذر تشغيل وضع الذكاء الاصطناعي المحدد حالياً.')
+    return result
 
 
 @router.get('/memory/{session_id}')

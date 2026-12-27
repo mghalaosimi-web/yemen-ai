@@ -277,6 +277,15 @@
                   <button class="composer-action-button composer-analysis-button" id="pythonToolsToggle" type="button" aria-label="أدوات التحليل" aria-expanded="false" aria-controls="pythonToolsPanel" title="أدوات التحليل">
                     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5M4 19h17M8 15l3-4 3 2 5-7"/></svg>
                   </button>
+                  <label class="composer-mode-control" for="aiMode">
+                    <span class="sr-only">وضع الذكاء الاصطناعي</span>
+                    <select id="aiMode" class="export-select composer-mode-select" aria-label="وضع الذكاء الاصطناعي">
+                      <option value="fast">السريع — إجابات فورية</option>
+                      <option value="balanced" selected>المتوازن — إجابات متوازنة</option>
+                      <option value="deep">المتعمّق — تحليل وبحث أعمق</option>
+                      <option value="agent">الوكيل — تعاون النماذج الثلاثة في إجابة واحدة</option>
+                    </select>
+                  </label>
                 </div>
                 <div class="composer-send-group">
                   <label class="voice-auto-label composer-auto-speak"><input id="voiceAutoSpeak" type="checkbox"> قراءة الردود تلقائياً</label>

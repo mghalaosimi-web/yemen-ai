@@ -43,6 +43,20 @@ from backend.services.mismatch_detector import AnswerKnowledgeMismatchDetector
 from backend.services.external_research import ExternalResearchAgent
 from backend.services import source_registry
 from backend.services.response_routing import classify_response_route
+from backend.ai.factory import get_mode_provider
+
+
+def _needs_external_research(question: str) -> bool:
+    """Only route Deep-mode questions to external sources when freshness or citations matter."""
+    text = str(question or "").lower()
+    markers = (
+        "ابحث", "بحث", "مصادر", "مراجع", "دراسة", "أبحاث", "بحث علمي", "أحدث", "آخر",
+        "حالياً", "حاليا", "اليوم", "هذا الأسبوع", "الأسبوع الحالي", "سعر", "أسعار",
+        "قانون", "تحديث", "أخبار", "مصدر موثوق", "استشهاد", "research", "sources",
+        "references", "citation", "latest", "current", "today", "this week", "recent",
+        "news", "price", "pricing", "law", "regulation", "paper", "study", "evidence",
+    )
+    return any(marker in text for marker in markers)
 
 
 def _estimate_tokens(text: str) -> int:
@@ -133,9 +147,12 @@ class ConversationOrchestrator:
         user_id: str = 'owner',
         user_role: str = 'admin',
         retrieval_mode: str = 'automatic',
+        ai_mode: str = 'legacy',
+        provider_client: Any = None,
     ) -> Dict[str, Any]:
         start_time = time.perf_counter()
         original_message = (message or '').strip()
+        provider_client = provider_client or (get_mode_provider(ai_mode) if ai_mode in {'fast', 'balanced', 'deep', 'agent'} else service.provider)
         # Uploaded/internal documents are deliberately outside the current external-only phase.
         document_id = None
         document_owner = None
@@ -209,12 +226,16 @@ class ConversationOrchestrator:
         # Step 17: Cognitive Plan
         plan, relevant_memories = service.cognition.build(search_query, history, memories, hits)
 
-        # Step 18: External-first, Gemini-led multi-model and 21-connector orchestration.
-        provider_name = type(service.provider).__name__
+        # Step 18: Execute only the selected mode's provider; external research is Deep-only and selective.
         external_sources: List[Dict[str, Any]] = []
         cloud_answered = False
         connector_outcomes: List[Dict[str, Any]] = []
-        research_plan = service.research_director.plan(service.provider, original_message, document_id=None)
+        needs_research = ai_mode == 'deep' and _needs_external_research(original_message)
+        research_plan = (
+            service.research_director.plan(provider_client, original_message, document_id=None)
+            if needs_research else
+            {'status': 'not_needed', 'use_external': False, 'connectors': [], 'query': '', 'max_sources': 0}
+        )
         external_context = ''
         if research_plan.get('use_external'):
             external_context, external_sources, connector_outcomes = ExternalResearchAgent().gather_with_report(
@@ -232,7 +253,7 @@ class ConversationOrchestrator:
             'compressed': bool(hist_compressed or ext_compressed),
         }
         system = (
-            'You are Yemen AI. Gemini is the final orchestrator. Answer in the user language, preferring clear Arabic for Arabic input. '
+            'You are Yemen AI. Use only the model or models explicitly assigned to the selected mode. Answer in the user language, preferring clear Arabic for Arabic input. '
             'Use only the supplied external research and the configured cloud-model assessments; do not use internal knowledge bases, '
             'local RAG, local models, stored memories, or unverified assumptions as evidence. '
             'Distinguish inspected source content from metadata/snippets. Cite only URLs actually supplied in external research. '
@@ -242,50 +263,47 @@ class ConversationOrchestrator:
         prompt = (
             f'Recent conversation turns for continuity only (not factual evidence):\\n{history_text or "New conversation."}\\n\\n'
             f'User question:\\n{original_message}\\n\\n'
-            f'External research results from the 21 registered connectors (some may be empty):\\n'
+            f'External research results from only the selected relevant connectors (some may be empty):\\n'
             f'{external_context or "No external source returned usable results."}\\n\\n'
             'Synthesize one answer. State which evidence supports key claims and identify important gaps.'
         )
         try:
-            consensus = getattr(service.provider, 'generate_consensus', None)
-            if callable(consensus):
-                answer, model_outcomes = consensus(prompt, system=system)
-            else:
-                primary_generate = getattr(service.provider, 'generate_primary', None)
-                if not callable(primary_generate):
-                    raise RuntimeError('Gemini primary generation is unavailable')
-                answer = primary_generate(prompt, system=system)
-                model_outcomes = []
+            answer = provider_client.generate(prompt, system=system)
+            if not answer or not str(answer).strip():
+                raise RuntimeError('Selected AI mode returned an empty response')
             meta = {
-                'intent': 'external_first_multi_model_consensus',
+                'intent': f'ai_mode_{ai_mode}',
                 'confidence': 0.75 if external_sources else 0.45,
                 'external_sources': external_sources,
                 'external_connector_count': len(connector_outcomes),
                 'external_connectors': connector_outcomes,
-                'model_consensus': model_outcomes,
-                'routing': 'external_first_gemini_orchestrated',
+                'routing': f'ai_mode_{ai_mode}',
                 'research_director': research_plan,
                 'context_compression': compression_meta,
                 'internal_knowledge_used': False,
             }
-            provider = 'Gemini (final synthesis)'
+            provider = 'Yemen AI'
             status = 'ok'
             cloud_answered = True
-        except Exception as exc:
-            answer = 'تعذر الحصول على إجابة من منظومة الذكاء الاصطناعي الخارجية حالياً. لم يتم استخدام المعرفة المحلية كبديل. حاول مرة أخرى لاحقاً.'
-            meta = {
-                'intent': 'external_first_unavailable',
-                'confidence': 0.0,
-                'routing': 'external_first_fail_closed',
-                'gemini_unavailable': True,
-                'fallback_reason': f'{type(exc).__name__}: {str(exc)[:180]}',
-                'external_sources': external_sources,
-                'external_connectors': connector_outcomes,
-                'research_director': research_plan,
-                'internal_knowledge_used': False,
+        except Exception:
+            # Fail closed: never replace a failed cloud response with local or canned content.
+            mode_labels = {'fast': 'السريع', 'balanced': 'المتوازن', 'deep': 'المتعمّق', 'agent': 'الوكيل'}
+            mode_label = mode_labels.get(ai_mode, 'المحدد')
+            return {
+                'answer': '',
+                'sources': [],
+                'provider': 'Yemen AI',
+                'retrieval_count': 0,
+                'status': 'error',
+                'error_message': f'وضع {mode_label} غير متاح حالياً. تحقق من إعداداته أو حاول مجدداً لاحقاً.',
+                'session_id': session_id,
+                'reasoning': {
+                    'intent': f'ai_mode_{ai_mode}_unavailable',
+                    'routing': 'fail_closed',
+                    'external_research_used': bool(external_sources),
+                    'internal_knowledge_used': False,
+                },
             }
-            provider = 'External AI unavailable'
-            status = 'degraded'
 
         # Step 19: Language Policy Enforcement
         if understanding.detected_language in {'ar', 'mixed'}:
@@ -486,7 +504,7 @@ class ConversationOrchestrator:
         return {
             'answer': final_answer,
             'sources': sources,
-            'provider': provider,
+            'provider': 'Yemen AI',
             'retrieval_count': len(hits),
             'memory_context_count': len(history) + len(memories),
             'status': status,

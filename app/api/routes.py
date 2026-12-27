@@ -8,6 +8,7 @@ import uuid,csv,io,sqlite3,time,threading,re,zipfile,asyncio
 from app.core.config import UPLOAD_DIR,MAX_UPLOAD_MB,APP_VERSION,MAX_MESSAGE_CHARS,ALLOWED_UPLOAD_EXTENSIONS,TOKEN_TTL_MINUTES,COOKIE_SECURE
 from app.data.database import *
 from app.services.ai_service import ai_service
+from backend.ai.factory import get_mode_provider
 from app.services.auth_service import verify_password,create_token,decode_token,hash_password,revoke_token
 from app.services.seed_importer import import_seed_knowledge, seed_status
 from app.services.rate_limiter import limiter as _login_limiter
@@ -51,6 +52,7 @@ class Chat(BaseModel):
     session_id:str=Field(default='default',max_length=128)
     document_id:str|None=Field(default=None,max_length=128)
     retrieval_mode:str=Field(default='automatic',max_length=40)
+    ai_mode: str = Field(default="balanced", pattern="^(fast|balanced|deep|agent)$")
     preferences:str|None=Field(default=None,max_length=500)
 class ChatFeedback(BaseModel):
     message:str=Field(min_length=1,max_length=MAX_MESSAGE_CHARS)
@@ -590,6 +592,18 @@ def get_optional_claims(authorization:str|None=Header(default=None),yemen_ai_tok
     try: return decode_token(token)
     except Exception: raise HTTPException(401,'جلسة الدخول غير صالحة. سجل الدخول مجدداً.')
 
+@router.get('/ai/modes')
+def ai_mode_availability():
+    modes = {}
+    for mode in ('fast', 'balanced', 'deep', 'agent'):
+        state = get_mode_provider(mode).status()
+        modes[mode] = {
+            'enabled': bool(state.get('enabled', True)),
+            'configured': bool(state.get('configured', False)),
+        }
+    return {'modes': modes}
+
+
 @router.post('/chat')
 def chat(payload:Chat,request:Request,response:Response,claims=Depends(get_optional_claims)):
     ip=_request_ip(request)
@@ -608,7 +622,9 @@ def chat(payload:Chat,request:Request,response:Response,claims=Depends(get_optio
     if payload.document_id:
         owned=any(x.get('metadata',{}).get('document_id')==payload.document_id and x.get('metadata',{}).get('owner')==owner for x in ai_service.intelligence.rag.store.items)
         if not owned: raise HTTPException(404,'المستند غير موجود أو لا تملك صلاحية الوصول إليه')
-    result=ai_service.respond(payload.message,session_id,document_id=payload.document_id,document_owner=owner,user_role=role,retrieval_mode=payload.retrieval_mode)
+    result=ai_service.respond(payload.message,session_id,document_id=payload.document_id,document_owner=owner,user_role=role,retrieval_mode=payload.retrieval_mode,ai_mode=payload.ai_mode)
+    if result.get('status') == 'error':
+        raise HTTPException(503, result.get('error_message') or 'تعذر تشغيل وضع الذكاء الاصطناعي المحدد حالياً.')
     add_activity('guest' if not claims else role,'chat',f'message_chars={len(payload.message)}')
     return {**result,'usage':{'tier':'free','daily_limit':daily_limit,'message':'حد مجاني تجريبي؛ يعاد ضبطه يومياً.'}}
 @router.post('/chat/feedback')
