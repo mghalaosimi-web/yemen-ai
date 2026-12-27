@@ -418,7 +418,7 @@ class ConversationOrchestrator:
             meta['mismatch_repaired'] = mismatch_repaired
             meta['evidence_state'] = evidence_state
 
-            if service.control.should_abstain(calibrated_conf, grounding_hits, conflicts) and not document_id and understanding.requires_retrieval and not grounding_hits:
+            if research_was_requested and service.control.should_abstain(calibrated_conf, grounding_hits, conflicts) and not document_id and understanding.requires_retrieval and not grounding_hits:
                 final_answer = 'لم تُرجع المصادر الخارجية أدلة كافية للإجابة بثقة على هذا السؤال. لم أستخدم المعرفة المحلية بديلاً عن المصادر الخارجية.'
                 meta['abstained'] = True
         else:
