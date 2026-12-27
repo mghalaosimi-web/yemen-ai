@@ -69,8 +69,12 @@ Manual review status: **Not yet attested**.
 ## Final disposition
 
 - **Implementation and initial automated CI/E2E verification:** merged to `main`; CI #375 succeeded on the merge commit.
-- **Extended automated CI/E2E verification:** CI #382 succeeded, including the new keyboard/reflow tests and Docker build.
-- **RAG benchmark execution:** passed with captured numeric measurements shown above.
+- **Extended verification:** CI #384 succeeded on `main`; latest portal reflow fixes and expanded accessibility E2E coverage were subsequently merged in PR #60.
+- **Latest full CI:** [run #406](https://github.com/mghalaosimi-web/yemen-ai/actions/runs/52035812831) succeeded on PR #60 head `ec28cd87282e40eeb90add70574c3dd945834c1a`; PR merge commit is `35a62979e8087f8de017aa5609911379705ddd18`.
+- **Latest test results:** Pytest `340 passed, 1 warning, 21 subtests passed`; RAG benchmark `60 samples / 6 queries`, Precision@3 `0.333`, Recall@3 `1.000`, MRR `1.000`, average latency `1.57 ms`, P95 `2.10 ms`, maximum `3.67 ms`; assistant Playwright `19 passed`; portal Playwright `16 passed`; Ruff, security lint, Docker build, and evidence upload succeeded.
+- **Responsive/accessibility regression:** the expanded authenticated-portal test now passes keyboard-focus checks, Arabic RTL/English LTR switching, and text-spacing/reflow checks at 640px and 320px for student, training, administration, and developer portals. Dense data tables remain independently horizontally scrollable inside labelled regions.
 - **Manual WCAG 2.2 AA review:** outstanding; no human conformance claim is made.
 
-The earlier pre-merge/pending template language has been replaced with the verified post-merge state. This report does not claim complete manual accessibility sign-off.
+Latest evidence artifact: `yemen-ai-ci-evidence` (artifact ID `17947100117`; retained until 2027-03-27).
+
+This report distinguishes successful automated verification from the remaining human accessibility sign-off. It does not claim complete manual WCAG 2.2 AA conformance.
