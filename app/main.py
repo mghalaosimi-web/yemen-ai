@@ -38,9 +38,9 @@ def _assistant_template_response():
             if auth_patch.is_file():
                 replacement = auth_patch.read_text(encoding='utf-8').strip()
                 start = html.find('function renderAuthView(view) {')
-                end = html.find('/* =====================================================================\\n       7. EVENT LISTENERS', start)
+                end = html.find('/* =====================================================================' + chr(10) + '       7. EVENT LISTENERS', start)
                 if start >= 0 and end > start:
-                    html = html[:start] + replacement + '\\n      ' + html[end:]
+                    html = html[:start] + replacement + chr(10) + '      ' + html[end:]
             return HTMLResponse(content=html, headers={'Cache-Control': 'no-store'})
         except (OSError, ValueError, EOFError, UnicodeDecodeError):
             pass
