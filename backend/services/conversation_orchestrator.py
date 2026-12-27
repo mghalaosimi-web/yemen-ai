@@ -69,6 +69,7 @@ def _needs_external_research(question: str) -> bool:
         "قانون", "تحديث", "أخبار", "مصدر موثوق", "استشهاد", "research", "sources",
         "references", "citation", "latest", "current", "today", "this week", "recent",
         "news", "price", "pricing", "law", "regulation", "paper", "study", "evidence",
+        "search", "official", "documentation", "docs", "open the page", "verify the source",
     )
     return any(marker in text for marker in markers)
 
@@ -244,7 +245,7 @@ class ConversationOrchestrator:
         external_sources: List[Dict[str, Any]] = []
         cloud_answered = False
         connector_outcomes: List[Dict[str, Any]] = []
-        needs_research = ai_mode == 'deep' and _needs_external_research(original_message)
+        needs_research = ai_mode in {'deep', 'agent'} and _needs_external_research(original_message)
         research_plan = (
             service.research_director.plan(provider_client, original_message, document_id=None)
             if needs_research else
