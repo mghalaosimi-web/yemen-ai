@@ -1,6 +1,6 @@
 import time
 from typing import Dict, Any, List, Optional
-from backend.ai.factory import get_ai_provider
+from backend.ai.factory import get_ai_provider, get_mode_provider
 from backend.rag.service import RAGService
 from backend.services.memory_service import MemoryService
 from backend.services.local_brain import LocalReasoningEngine
@@ -85,9 +85,12 @@ class IntelligenceService:
         self.provider = get_ai_provider(self.provider_config)
         return self.health()
 
-    def chat(self, message: str, session_id='default', document_id=None, document_owner=None, user_id='owner', user_role='admin', retrieval_mode='automatic'):
+    def chat(self, message: str, session_id='default', document_id=None, document_owner=None, user_id='owner', user_role='admin', retrieval_mode='automatic', ai_mode='balanced'):
+        provider_client = get_mode_provider(ai_mode)
         return self.orchestrator.process_turn(
             service=self,
+            provider_client=provider_client,
+            ai_mode=ai_mode,
             message=message,
             session_id=session_id,
             document_id=document_id,
