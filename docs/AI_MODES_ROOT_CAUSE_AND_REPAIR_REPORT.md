@@ -16,7 +16,7 @@ Two defects were confirmed and repaired on the branch:
 
 The repair separates ordinary conversation from source-backed research and allows Agent to synthesize successful assigned-model assessments while retaining failure metadata.
 
-**Production completion is not claimed.** Runtime credentials were not inspected, no live provider call was made, and no production deployment was triggered. GitHub Actions run #473 for PR #65 was in progress when this report was prepared.
+**Production completion is not claimed.** Runtime credentials were not inspected, no live provider call was made, and no production deployment was triggered. GitHub Actions run #477 for PR #65 was in progress when this report was prepared.
 
 ## 2. Symptoms investigated
 
@@ -99,7 +99,7 @@ Added/updated coverage:
 - Existing parallel-submission test remains.
 - Existing provider-routing and safe-mode-status tests remain.
 
-**Execution status:** GitHub Actions run #473 was `in_progress` at report preparation. Final pass/fail and actual test counts are not yet known and must not be inferred.
+**Execution status:** GitHub Actions run #477 was `in_progress` at report preparation. Run #477 was still in progress at the last status check; runs #473–#476 were cancelled when newer commits superseded their heads. Final pass/fail and actual test counts are not yet known and must not be inferred.
 
 Required live conversation scenarios not executed:
 - Greeting in all four modes.
@@ -136,7 +136,7 @@ Unit-test execution and live three-provider execution remain pending; no runtime
 
 1. Balanced's exact reported failure cause requires a real Mistral request in the target runtime; Render confirms the key variable name exists but cannot confirm its value.
 2. OpenRouter/Mistral/Gemini secret values, model access, quota, and provider endpoint reachability remain unverified; only the presence of the three environment variable names was confirmed.
-3. CI run #473 was in progress; append its final outcome and actual test count when complete.
+3. CI run #477 was in progress at the last status check; append its final outcome and actual test count when complete.
 4. PR #65 is draft and has not been merged or deployed.
 5. Resolve the Mistral free-tier documentation/configuration contradiction based on actual API entitlement without changing provider allocation or adding cost.
 
