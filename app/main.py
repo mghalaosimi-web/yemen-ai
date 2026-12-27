@@ -1,8 +1,10 @@
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
+import base64
+import gzip
 import os
 from urllib.parse import urlencode
 import uuid
@@ -22,6 +24,20 @@ from app.core.config import APP_VERSION, ENVIRONMENT, CORS_ORIGINS
 
 BASE = Path(__file__).resolve().parent
 STATIC = BASE / 'static'
+
+
+def _assistant_template_response():
+    template_dir = BASE / 'templates'
+    parts = [template_dir / f'yemen-ai-production.part{index:02d}.b64' for index in range(9)]
+    if all(part.is_file() for part in parts):
+        try:
+            encoded = ''.join(part.read_text(encoding='ascii').strip() for part in parts)
+            compressed = base64.b64decode(encoded, validate=True)
+            html = gzip.decompress(compressed).decode('utf-8')
+            return HTMLResponse(content=html, headers={'Cache-Control': 'no-store'})
+        except (OSError, ValueError, EOFError, UnicodeDecodeError):
+            pass
+    return _assistant_template_response()
 
 # ── Database & users ──────────────────────────────────────────────────────────
 initialize_database()
@@ -184,7 +200,7 @@ def home(request: Request):
 
 @app.get('/login')
 def login_page():
-    return FileResponse(STATIC / '01-public-auth.html')
+    return _assistant_template_response()
 
 
 @app.get('/training')
@@ -213,7 +229,7 @@ def student_portal():
 
 @app.get('/assistant')
 def assistant_portal():
-    return FileResponse(STATIC / '03-ai-assistant.html')
+    return _assistant_template_response()
 
 @app.get('/knowledge')
 def knowledge_portal():
