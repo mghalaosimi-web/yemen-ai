@@ -53,7 +53,7 @@ Inspection of `app/static/js/portal-v2.js`, `app/api/routes.py`, `backend/servic
 
 ### 3.4 Provider configuration uncertainty
 
-`.env.example` says the Mistral Free tier does not include API access and describes Balanced as deliberately disabled, while `backend/ai/factory.py` constructs the strict Mistral provider with `enabled=True`. This is a documentation/configuration contradiction, not proof that the production key is missing or invalid. Actual runtime secrets, quota, account entitlement, and endpoint reachability were not inspected. No secret value was read or recorded.
+`.env.example` says the Mistral Free tier does not include API access and describes Balanced as deliberately disabled, while `backend/ai/factory.py` constructs the strict Mistral provider with `enabled=True`. This is a documentation/configuration contradiction, not proof that the production key is missing or invalid. Render's production service was inspected without reading values: the environment contains the variable names `OPENROUTER_API_KEY`, `MISTRAL_API_KEY`, and `GEMINI_API_KEY`. Key presence does not prove that values are non-empty, valid, entitled, or within quota. No secret value was read or recorded.
 
 ## 4. Mode status
 
@@ -134,8 +134,8 @@ Unit-test execution and live three-provider execution remain pending; no runtime
 
 ## 11. Remaining issues
 
-1. Balanced's exact reported failure cause requires a real Mistral request in the target runtime.
-2. OpenRouter/Gemini key presence, model access, quota, and endpoint reachability remain unverified.
+1. Balanced's exact reported failure cause requires a real Mistral request in the target runtime; Render confirms the key variable name exists but cannot confirm its value.
+2. OpenRouter/Mistral/Gemini secret values, model access, quota, and provider endpoint reachability remain unverified; only the presence of the three environment variable names was confirmed.
 3. CI run #473 was in progress; append its final outcome and actual test count when complete.
 4. PR #65 is draft and has not been merged or deployed.
 5. Resolve the Mistral free-tier documentation/configuration contradiction based on actual API entitlement without changing provider allocation or adding cost.
