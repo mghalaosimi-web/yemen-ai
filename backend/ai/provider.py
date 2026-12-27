@@ -56,7 +56,8 @@ def _httpx_post_with_retry(url: str, *, json: dict, headers: dict | None = None)
                 raise
             last_exc = exc
         time.sleep(min(0.5 * (attempt + 1), 1.5))
-    assert last_exc is not None
+    if last_exc is None:
+        raise RuntimeError("AI provider request failed without a captured exception")
     raise last_exc
 
 
