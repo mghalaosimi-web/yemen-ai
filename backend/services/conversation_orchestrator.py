@@ -147,12 +147,12 @@ class ConversationOrchestrator:
         user_id: str = 'owner',
         user_role: str = 'admin',
         retrieval_mode: str = 'automatic',
-        ai_mode: str = 'balanced',
+        ai_mode: str = 'legacy',
         provider_client: Any = None,
     ) -> Dict[str, Any]:
         start_time = time.perf_counter()
         original_message = (message or '').strip()
-        provider_client = provider_client or get_mode_provider(ai_mode)
+        provider_client = provider_client or (get_mode_provider(ai_mode) if ai_mode in {'fast', 'balanced', 'deep', 'agent'} else service.provider)
         # Uploaded/internal documents are deliberately outside the current external-only phase.
         document_id = None
         document_owner = None
