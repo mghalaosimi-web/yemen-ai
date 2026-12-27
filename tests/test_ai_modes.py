@@ -213,3 +213,17 @@ def test_agent_mode_is_unavailable_when_mistral_has_no_free_api_access():
     assert agent.status()["configured"] is False
     with pytest.raises(RuntimeError, match="required model credentials"):
         agent.generate("question")
+
+
+def test_mode_availability_endpoint_exposes_only_safe_mode_flags():
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    response = TestClient(app).get("/api/ai/modes")
+    assert response.status_code == 200
+    modes = response.json()["modes"]
+    assert set(modes) == {"fast", "balanced", "deep", "agent"}
+    for state in modes.values():
+        assert set(state) == {"enabled", "configured"}
+    assert "api_key" not in response.text.lower()
+    assert "model" not in response.text.lower()
