@@ -92,7 +92,7 @@ def test_agent_fails_clearly_when_all_models_fail():
     with pytest.raises(RuntimeError, match="all assigned models failed"):
         agent.generate("question")
     assert agent.last_run_details["status"] == "failed"
-    assert len(agent.last_run_details["failed_models"]) == 3
+    assert len(agent.last_run_details["failed_models"]) == 2
 
 
 def test_unknown_mode_is_rejected():
@@ -194,10 +194,10 @@ def test_single_model_modes_make_exactly_one_provider_request(monkeypatch, mode)
         assert calls[0][1]["json"]["model"] == "openrouter/free"
 
 
-def test_agent_starts_all_three_provider_calls_concurrently():
+def test_agent_starts_both_provider_calls_concurrently():
     import threading
 
-    barrier = threading.Barrier(3, timeout=3)
+    barrier = threading.Barrier(2, timeout=3)
 
     class ParallelFake(FakeProvider):
         def generate(self, prompt, system=""):
