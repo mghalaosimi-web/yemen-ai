@@ -208,6 +208,24 @@
     }
   };
 
+  // Prototype-only execution lab actions have no corresponding backend route.
+  // Keep their positions in the owner's design, but do not let them run fake work.
+  const unavailableReason = state.lang === 'ar'
+    ? 'هذه الأداة غير متصلة بخدمة فعلية حالياً.'
+    : 'This control is not connected to a live backend capability yet.';
+  if (el.labGrid) {
+    el.labGrid.querySelectorAll('button').forEach(function (button) {
+      button.disabled = true;
+      button.setAttribute('aria-disabled', 'true');
+      button.title = unavailableReason;
+    });
+  }
+  if (el.pickDemoPdfBtn) {
+    el.pickDemoPdfBtn.disabled = true;
+    el.pickDemoPdfBtn.setAttribute('aria-disabled', 'true');
+    el.pickDemoPdfBtn.title = unavailableReason;
+  }
+
   // Never persist a fake signed-in identity. Restore the real HttpOnly-cookie session.
   refreshRealUser().then(loadServerConversations);
   // Expose truthful mode availability to the existing mode selector without
