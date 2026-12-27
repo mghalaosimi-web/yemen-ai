@@ -504,7 +504,7 @@ class ConversationOrchestrator:
         return {
             'answer': final_answer,
             'sources': sources,
-            'provider': provider,
+            'provider': 'Yemen AI',
             'retrieval_count': len(hits),
             'memory_context_count': len(history) + len(memories),
             'status': status,
