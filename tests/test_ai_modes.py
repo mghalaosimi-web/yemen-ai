@@ -3,7 +3,7 @@ import concurrent.futures
 import pytest
 
 from backend.ai.factory import get_mode_provider
-from backend.ai.provider import AgentProvider
+from backend.ai.provider import AgentProvider, StrictModelProvider
 
 
 class FakeProvider:
@@ -39,6 +39,7 @@ def test_single_model_modes_select_exact_provider(monkeypatch, mode, provider_na
     provider = get_mode_provider(mode)
 
     assert provider.name == provider_name
+    assert isinstance(provider, StrictModelProvider)
     assert not isinstance(provider, AgentProvider)
 
 
@@ -82,3 +83,63 @@ def test_agent_fails_closed_when_any_required_model_is_unavailable():
 def test_unknown_mode_is_rejected():
     with pytest.raises(ValueError, match="mode"):
         get_mode_provider("unknown")
+
+
+def test_provider_status_does_not_expose_keys_or_internal_model_ids(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "secret-test-key")
+    monkeypatch.setenv("OPENROUTER_MODEL", "private-model-id")
+    status = get_mode_provider("fast").status()
+    assert status["configured"] is True
+    assert "secret-test-key" not in repr(status)
+    assert "private-model-id" not in repr(status)
+
+
+def test_chat_api_defaults_to_balanced_and_forwards_mode(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.api import routes
+
+    captured = {}
+    def fake_respond(*args, **kwargs):
+        captured.update(kwargs)
+        return {"reply": "test answer", "status": "ok", "sources": []}
+
+    monkeypatch.setattr(routes.ai_service, "respond", fake_respond)
+    response = TestClient(app).post(
+        "/api/chat", json={"message": "hello"},
+        headers={"x-forwarded-for": "192.0.2.101"},
+    )
+    assert response.status_code == 200
+    assert captured["ai_mode"] == "balanced"
+
+
+def test_chat_api_rejects_unknown_mode_before_provider_invocation(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.api import routes
+
+    calls = []
+    monkeypatch.setattr(routes.ai_service, "respond", lambda *args, **kwargs: calls.append(kwargs))
+    response = TestClient(app).post(
+        "/api/chat", json={"message": "hello", "ai_mode": "paid-fallback"},
+        headers={"x-forwarded-for": "192.0.2.102"},
+    )
+    assert response.status_code == 422
+    assert calls == []
+
+
+def test_chat_api_returns_503_without_local_or_canned_fallback(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.api import routes
+
+    monkeypatch.setattr(routes.ai_service, "respond", lambda *args, **kwargs: {
+        "reply": "", "status": "error",
+        "error_message": "AI provider is unavailable",
+    })
+    response = TestClient(app).post(
+        "/api/chat", json={"message": "hello", "ai_mode": "fast"},
+        headers={"x-forwarded-for": "192.0.2.103"},
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"] == "AI provider is unavailable"
