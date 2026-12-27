@@ -412,13 +412,13 @@ def test_authentication_form_uses_the_real_login_endpoint(browser_page):
     assert "open" not in (page.locator("#authModal").get_attribute("class") or "")
 
 
-def test_google_auth_is_clearly_unavailable_when_server_is_not_configured(browser_page):
+def test_unconfigured_google_and_password_recovery_are_disabled(browser_page):
     page = browser_page
     page.locator("#accountFooterBtn").click()
-    page.locator("#googleModeBtn").click()
-    page.get_by_text("تسجيل Google غير مهيأ في الخادم حالياً.").wait_for(
-        timeout=5000
-    )
+    assert page.locator("#googleModeBtn").is_disabled()
+    assert page.locator("#googleModeBtn").get_attribute("aria-disabled") == "true"
+    assert page.locator("#forgotPassBtn").is_disabled()
+    assert page.locator("#forgotPassBtn").get_attribute("aria-disabled") == "true"
     assert page.url.endswith("/assistant")
 
 
