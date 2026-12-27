@@ -1124,8 +1124,8 @@
     if (usage.day !== day) usage = { day, count: 0 };
     updatePublicQuota(usage.count || 0, user ? 30 : 8);
 
-    for (const [name, fallback] of Object.entries({ language: 'auto', detail: 'balanced', style: 'clear', retrievalMode: 'automatic' })) {
-      const el = name === 'retrievalMode' ? $('#retrievalMode') : $(`#response${name[0].toUpperCase()}${name.slice(1)}`);
+    for (const [name, fallback] of Object.entries({ language: 'auto', detail: 'balanced', style: 'clear', retrievalMode: 'automatic', aiMode: 'balanced' })) {
+      const el = name === 'retrievalMode' || name === 'aiMode' ? $(`#${name}`) : $(`#response${name[0].toUpperCase()}${name.slice(1)}`);
       if (el) { el.value = localStorage.getItem(`yai_chat_${name}`) || fallback; el.addEventListener('change', () => localStorage.setItem(`yai_chat_${name}`, el.value)); }
     }
     $('#openAuth')?.addEventListener('click', () => openAuthModal('login'));
@@ -1413,7 +1413,7 @@
         if (voiceButton) voiceButton.disabled = false;
         return;
       }
-      const lang = $('#responseLanguage')?.value || 'auto', detail = $('#responseDetail')?.value || 'balanced', style = $('#responseStyle')?.value || 'clear', mode = $('#retrievalMode')?.value || 'automatic';
+      const lang = $('#responseLanguage')?.value || 'auto', detail = $('#responseDetail')?.value || 'balanced', style = $('#responseStyle')?.value || 'clear', mode = $('#retrievalMode')?.value || 'automatic', aiMode = $('#aiMode')?.value || 'balanced';
       const L = { ar: 'أجب باللغة العربية.', en: 'Answer in English.', auto: 'استخدم لغة السؤال.' };
       const D = { brief: 'اجعل الإجابة مختصرة.', balanced: 'وازن بين الوضوح والتفصيل.', detailed: 'قدّم إجابة مفصلة ومنظمة.' };
       const S = { clear: 'استخدم أسلوباً واضحاً ومباشراً.', academic: 'استخدم أسلوباً أكاديمياً.', technical: 'استخدم أسلوباً تقنياً دقيقاً.' };
@@ -1424,7 +1424,7 @@
       messages.insertAdjacentHTML('beforeend', `<article class="message user"><div class="message-content">${esc(q)}</div></article><article class="message assistant" id="pending"><div class="message-content">${esc(t('جارٍ إعداد الرد...', 'Thinking...'))}</div></article>`);
       msgEl.value = ''; msgEl.style.height = 'auto'; msgEl.dispatchEvent(new Event('input', { bubbles: true }));
       try {
-        const d = await api('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: q, preferences: prefsText, session_id: activeConversationId, document_id: activeDocumentId && mode === 'selected_document_only' ? activeDocumentId : null, retrieval_mode: mode }) });
+        const d = await api('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: q, preferences: prefsText, session_id: activeConversationId, document_id: activeDocumentId && mode === 'selected_document_only' ? activeDocumentId : null, retrieval_mode: mode, ai_mode: aiMode }) });
         window.YemenAIVoice?.clearAfterSend();
         $('#pending')?.remove();
         const sources = d.sources?.length ? `<details class="message-sources"><summary class="message-sources-toggle">${esc(t('عرض المصادر', 'Show sources'))} (${d.sources.length})</summary><div class="message-sources-list">${d.sources.map((s, i) => {
