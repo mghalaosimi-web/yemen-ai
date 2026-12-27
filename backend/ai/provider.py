@@ -216,9 +216,11 @@ class HybridProvider(AIProvider):
         failure_threshold: int | None = None,
         cooldown_seconds: float | None = None,
         secondary_cloud_provider=None,
+        secondary_cloud_providers=None,
     ):
         self.cloud = cloud_provider or OpenAICompatibleProvider()
         self.secondary_cloud = secondary_cloud_provider
+        self.secondary_clouds = list(secondary_cloud_providers or ([] if secondary_cloud_provider is None else [secondary_cloud_provider]))
         self.local = local_provider or OllamaProvider()
         self.fallback = EchoProvider()
         thresh = failure_threshold if failure_threshold is not None else int(os.getenv('YEMEN_AI_CIRCUIT_THRESHOLD', '3'))
@@ -246,15 +248,18 @@ class HybridProvider(AIProvider):
                 self.fallback_history = self.fallback_history[-20:]
 
     def _try_secondary_cloud(self, prompt: str, system: str = '') -> str | None:
-        if not self.secondary_cloud:
-            return None
-        sec_status = self.secondary_cloud.status()
-        if not sec_status.get('configured') or not sec_status.get('api_key_configured', True):
-            return None
-        try:
-            return self.secondary_cloud.generate(prompt, system=system)
-        except Exception:
-            return None
+        candidates = list(self.secondary_clouds or ([] if self.secondary_cloud is None else [self.secondary_cloud]))
+        for candidate in candidates:
+            if not candidate:
+                continue
+            sec_status = candidate.status()
+            if not sec_status.get('configured') or not sec_status.get('api_key_configured', True):
+                continue
+            try:
+                return candidate.generate(prompt, system=system)
+            except Exception:
+                continue
+        return None
 
     def generate_primary(self, prompt, system=''):
         """Call the configured cloud model (Gemini, OpenRouter, Groq, or OpenAI-compatible)."""
