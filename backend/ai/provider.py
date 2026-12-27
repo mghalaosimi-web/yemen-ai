@@ -411,7 +411,7 @@ class HybridProvider(AIProvider):
 class StrictModelProvider(OpenAICompatibleProvider):
     """A single explicitly selected cloud model with no provider or local fallback."""
 
-    def __init__(self, *, name: str, display_name: str, base_url: str, api_key: str, model: str):
+    def __init__(self, *, name: str, display_name: str, base_url: str, api_key: str, model: str, enabled: bool = True, unavailable_reason: str = ""):
         super().__init__(base_url=base_url, api_key=api_key, model=model)
         self.name = name
         self.display_name = display_name
@@ -419,18 +419,24 @@ class StrictModelProvider(OpenAICompatibleProvider):
         self.api_key = (api_key or "").strip()
         self.model = (model or "").strip()
         self.request_retries = 0
+        self.enabled = bool(enabled)
+        self.unavailable_reason = str(unavailable_reason or "")
 
     def status(self) -> dict:
         key_configured = bool(self.api_key)
         return {
             "provider": self.name,
-            "configured": bool(self.base_url and self.model and key_configured),
+            "configured": bool(self.enabled and self.base_url and self.model and key_configured),
+            "enabled": self.enabled,
+            "availability_reason": self.unavailable_reason or None,
             "api_key_configured": key_configured,
             "mode": "single_remote_model",
         }
 
     def generate(self, prompt: str, system: str = "") -> str:
         state = self.status()
+        if not self.enabled:
+            raise RuntimeError(self.unavailable_reason or f"{self.display_name} is not enabled")
         if not state["api_key_configured"]:
             raise RuntimeError(f"{self.display_name} API key is not configured")
         if not state["configured"]:
