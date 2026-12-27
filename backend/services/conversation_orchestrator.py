@@ -136,6 +136,9 @@ class ConversationOrchestrator:
     ) -> Dict[str, Any]:
         start_time = time.perf_counter()
         original_message = (message or '').strip()
+        # Uploaded/internal documents are deliberately outside the current external-only phase.
+        document_id = None
+        document_owner = None
 
         # Step 1 & 2: Empty message validation
         if not original_message:
@@ -331,7 +334,7 @@ class ConversationOrchestrator:
         final_answer, grounded_claims, grounding_stats = service.grounding_engine.verify_and_ground(
             answer, grounding_hits, is_document_active=bool(document_id), active_document_id=document_id
         )
-        grounding_stats['mode'] = 'unified_local_and_external'
+        grounding_stats['mode'] = 'external_only'
         grounding_stats['external_snippets'] = len(external_evidence)
         grounding_stats['external_content_fully_inspected'] = False
         grd_ms = round((time.perf_counter() - t_grd_start) * 1000, 2)
@@ -380,7 +383,7 @@ class ConversationOrchestrator:
             meta['evidence_state'] = evidence_state
 
             if service.control.should_abstain(calibrated_conf, grounding_hits, conflicts) and not document_id and understanding.requires_retrieval and not grounding_hits:
-                final_answer = 'لا أملك أدلة محلية كافية للإجابة بثقة على هذا السؤال. أحتاج إلى معرفة أو مصدر محلي إضافي بدل التخمين.'
+                final_answer = 'لم تُرجع المصادر الخارجية أدلة كافية للإجابة بثقة على هذا السؤال. لم أستخدم المعرفة المحلية بديلاً عن المصادر الخارجية.'
                 meta['abstained'] = True
         else:
             meta['mismatch_repaired'] = False
