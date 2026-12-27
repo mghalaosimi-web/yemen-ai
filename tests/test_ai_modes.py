@@ -51,20 +51,18 @@ def test_openrouter_mode_requires_its_own_key(monkeypatch):
         provider.generate("question")
 
 
-def test_balanced_mode_is_unavailable_without_paid_mistral_api_usage():
+def test_balanced_mode_uses_configured_mistral_key(monkeypatch):
+    monkeypatch.setenv("MISTRAL_API_KEY", "test-mistral-key")
     provider = get_mode_provider("balanced")
-    assert provider.status()["configured"] is False
-    with pytest.raises(RuntimeError, match="Mistral"):
-        provider.generate("question")
+    assert provider.status()["configured"] is True
+    assert provider.name == "mistral"
 
 
-def test_deep_mode_requires_explicit_gemini_free_tier_confirmation(monkeypatch):
+def test_deep_mode_uses_configured_gemini_key(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
-    monkeypatch.delenv("GEMINI_API_FREE_TIER_CONFIRMED", raising=False)
     provider = get_mode_provider("deep")
-    assert provider.status()["configured"] is False
-    with pytest.raises(RuntimeError, match="free-tier eligibility"):
-        provider.generate("question")
+    assert provider.status()["configured"] is True
+    assert provider.name == "gemini"
 
 
 def test_agent_calls_all_three_models_and_returns_one_gemini_synthesis():
@@ -159,14 +157,13 @@ def test_chat_api_returns_503_without_local_or_canned_fallback(monkeypatch):
     assert response.json()["detail"] == "AI provider is unavailable"
 
 
-@pytest.mark.parametrize("mode", ["fast", "deep"])
+@pytest.mark.parametrize("mode", ["fast", "balanced", "deep"])
 def test_single_model_modes_make_exactly_one_provider_request(monkeypatch, mode):
     import backend.ai.provider as provider_module
 
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-openrouter-key")
     monkeypatch.setenv("MISTRAL_API_KEY", "test-mistral-key")
     monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
-    monkeypatch.setenv("GEMINI_API_FREE_TIER_CONFIRMED", "true")
     monkeypatch.setenv("OPENROUTER_MODEL", "paid-model-must-be-ignored")
     monkeypatch.setenv("OPENROUTER_BASE_URL", "https://paid-provider.example/v1")
     calls = []
@@ -186,8 +183,13 @@ def test_single_model_modes_make_exactly_one_provider_request(monkeypatch, mode)
     assert provider.generate("question") == "model answer"
     assert len(calls) == 1
     assert calls[0][1]["headers"]["Authorization"].startswith("Bearer test-")
+    expected_urls = {
+        "fast": "https://openrouter.ai/api/v1/chat/completions",
+        "balanced": "https://api.mistral.ai/v1/chat/completions",
+        "deep": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+    }
+    assert calls[0][0] == expected_urls[mode]
     if mode == "fast":
-        assert calls[0][0] == "https://openrouter.ai/api/v1/chat/completions"
         assert calls[0][1]["json"]["model"] == "openrouter/free"
 
 
@@ -213,27 +215,31 @@ def test_agent_starts_all_three_provider_calls_concurrently():
     assert [len(item.calls) for item in (openrouter, mistral, gemini)] == [1, 1, 2]
 
 
-def test_agent_mode_is_unavailable_when_mistral_has_no_free_api_access():
+def test_agent_mode_requires_all_three_provider_keys(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-openrouter-key")
+    monkeypatch.setenv("MISTRAL_API_KEY", "test-mistral-key")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
     agent = get_mode_provider("agent")
-    assert agent.status()["configured"] is False
-    with pytest.raises(RuntimeError, match="required models"):
-        agent.generate("question")
+    assert agent.status()["configured"] is True
 
 
 def test_mode_availability_endpoint_exposes_only_safe_mode_flags(monkeypatch):
     from fastapi.testclient import TestClient
     from app.main import app
 
-    monkeypatch.delenv("GEMINI_API_FREE_TIER_CONFIRMED", raising=False)
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-openrouter-key")
+    monkeypatch.setenv("MISTRAL_API_KEY", "test-mistral-key")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
     response = TestClient(app).get("/api/ai/modes")
     assert response.status_code == 200
     modes = response.json()["modes"]
     assert set(modes) == {"fast", "balanced", "deep", "agent"}
     for state in modes.values():
         assert set(state) == {"enabled", "configured"}
-    assert modes["balanced"] == {"enabled": False, "configured": False}
-    assert modes["deep"] == {"enabled": False, "configured": False}
-    assert modes["agent"] == {"enabled": False, "configured": False}
+    assert modes["fast"] == {"enabled": True, "configured": True}
+    assert modes["balanced"] == {"enabled": True, "configured": True}
+    assert modes["deep"] == {"enabled": True, "configured": True}
+    assert modes["agent"] == {"enabled": True, "configured": True}
     assert "api_key" not in response.text.lower()
     assert "model" not in response.text.lower()
 
