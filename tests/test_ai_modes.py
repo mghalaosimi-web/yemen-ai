@@ -216,7 +216,7 @@ def test_agent_starts_all_three_provider_calls_concurrently():
 def test_agent_mode_is_unavailable_when_mistral_has_no_free_api_access():
     agent = get_mode_provider("agent")
     assert agent.status()["configured"] is False
-    with pytest.raises(RuntimeError, match="required model credentials"):
+    with pytest.raises(RuntimeError, match="required models"):
         agent.generate("question")
 
 
