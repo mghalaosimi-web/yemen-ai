@@ -32,12 +32,14 @@ def test_template_exposes_only_the_approved_yemen_ai_modes() -> None:
 
 def test_live_adapter_replaces_simulated_responses_with_backend_calls() -> None:
     adapter = ADAPTER.read_text(encoding="utf-8")
-    for endpoint in ("/api/chat", "/api/chat/documents", "/api/ai/modes", "/api/auth/me"):
+    for endpoint in ("/api/chat", "/api/chat/documents", "/api/ai/modes", "/api/auth/me", "/api/conversations", "/api/chat/feedback"):
         assert endpoint in adapter
     assert "runSimulation = async function" in adapter
     assert "credentials: 'same-origin'" in adapter
     assert "document_id: documentId" in adapter
     assert "ai_mode: modeMap[chosenMode]" in adapter
+    assert "loadServerHistory" in adapter
+    assert "loadServerConversations" in adapter
 
 
 def test_real_auth_patch_is_present_and_replaces_prototype_auth() -> None:
