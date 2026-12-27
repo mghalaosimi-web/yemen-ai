@@ -233,7 +233,12 @@ let googleAuthAvailable = false;
   }
 
   // Never persist a fake signed-in identity. Restore the real HttpOnly-cookie session.
-  refreshRealUser().then(loadServerConversations);
+  refreshRealUser().then(function () {
+    if (location.pathname === '/login') {
+      openAuthModal(state.user ? 'account' : 'signin');
+    }
+    return loadServerConversations();
+  });
   apiRequest('/api/auth/google/status').then(function (data) {
     googleAuthAvailable = !!(data && data.enabled);
   }).catch(function () { googleAuthAvailable = false; });
