@@ -5,7 +5,7 @@ class AIService:
     def intelligence(self):
         return get_intelligence()
 
-    def respond(self, message, session_id='default', document_id=None, document_owner=None, user_role='user', retrieval_mode='automatic', ai_mode='balanced'):
+    def respond(self, message, session_id='default', document_id=None, document_owner=None, user_role='user', retrieval_mode='automatic', ai_mode=None):
         result = self.intelligence.chat(
             message,
             session_id=session_id,
