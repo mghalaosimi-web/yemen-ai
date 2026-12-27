@@ -27,24 +27,35 @@ STATIC = BASE / 'static'
 
 
 def _assistant_template_response():
-    template_dir = BASE / 'templates'
-    parts = [template_dir / f'yemen-ai-production.part{index:02d}.b64' for index in range(9)]
-    if all(part.is_file() for part in parts):
-        try:
-            encoded = ''.join(part.read_text(encoding='ascii').strip() for part in parts)
-            compressed = base64.b64decode(encoded, validate=True)
-            html = gzip.decompress(compressed).decode('utf-8')
-            auth_patch = template_dir / 'yemen-ai-production-auth.js'
-            if auth_patch.is_file():
-                replacement = auth_patch.read_text(encoding='utf-8').strip()
-                start = html.find('function renderAuthView(view) {')
-                end = html.find('/* =====================================================================' + chr(10) + '         11. EVENT LISTENERS', start)
-                if start >= 0 and end > start:
-                    html = html[:start] + replacement + chr(10) + '      ' + html[end:]
-            return HTMLResponse(content=html, headers={'Cache-Control': 'no-store'})
-        except (OSError, ValueError, EOFError, UnicodeDecodeError):
-            pass
-    return FileResponse(STATIC / '03-ai-assistant.html')
+    # The owner-approved HTML is the canonical assistant UI. Keep the original
+    # markup/styles/assets intact; apply only the runtime/API integration adapter.
+    reference = BASE.parent / 'reference' / 'yemen-ai.html'
+    if not reference.is_file():
+        return FileResponse(STATIC / '03-ai-assistant.html')
+    try:
+        html = reference.read_text(encoding='utf-8')
+        template_dir = BASE / 'templates'
+        auth_patch = template_dir / 'yemen-ai-production-auth.js'
+        if auth_patch.is_file():
+            auth_js = auth_patch.read_text(encoding='utf-8').strip()
+            auth_start = html.find('function renderAuthView(view) {')
+            auth_end = html.find('/* =====================================================================' + chr(10) + '         11. EVENT LISTENERS', auth_start)
+            if auth_start >= 0 and auth_end > auth_start:
+                html = html[:auth_start] + auth_js + chr(10) + '      ' + html[auth_end:]
+        # Preserve the actual File object for authenticated document ingestion.
+        html = html.replace(
+            "state.attachedFile = { name: f.name, ext: getExt(f.name), size: f.size };",
+            "state.attachedFile = { name: f.name, ext: getExt(f.name), size: f.size, rawFile: f };"
+        )
+        adapter = STATIC / 'js' / 'yemen-ai-production-integration.js'
+        if adapter.is_file():
+            integration = adapter.read_text(encoding='utf-8').strip()
+            marker = '      function init() {'
+            if marker in html:
+                html = html.replace(marker, integration + chr(10) + marker, 1)
+        return HTMLResponse(content=html, headers={'Cache-Control': 'no-store'})
+    except (OSError, UnicodeDecodeError):
+        return FileResponse(STATIC / '03-ai-assistant.html')
 
 # ── Database & users ──────────────────────────────────────────────────────────
 initialize_database()
