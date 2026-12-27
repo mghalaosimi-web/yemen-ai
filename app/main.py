@@ -34,6 +34,13 @@ def _assistant_template_response():
             encoded = ''.join(part.read_text(encoding='ascii').strip() for part in parts)
             compressed = base64.b64decode(encoded, validate=True)
             html = gzip.decompress(compressed).decode('utf-8')
+            auth_patch = template_dir / 'yemen-ai-production-auth.js'
+            if auth_patch.is_file():
+                replacement = auth_patch.read_text(encoding='utf-8').strip()
+                start = html.find('function renderAuthView(view) {')
+                end = html.find('/* =====================================================================\\n       7. EVENT LISTENERS', start)
+                if start >= 0 and end > start:
+                    html = html[:start] + replacement + '\\n      ' + html[end:]
             return HTMLResponse(content=html, headers={'Cache-Control': 'no-store'})
         except (OSError, ValueError, EOFError, UnicodeDecodeError):
             pass
