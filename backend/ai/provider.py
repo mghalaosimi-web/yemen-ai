@@ -481,6 +481,17 @@ class AgentProvider(AIProvider):
         if not assessments:
             self.last_run_details = {"status": "failed", "successful_models": [], "failed_models": failures, "synthesis_provider": None}
             raise RuntimeError("Agent mode unavailable: all assigned models failed")
+        # If only one model produced an answer, return it directly. Recalling the same
+        # provider for "synthesis" doubles quota consumption without adding independent evidence.
+        if len(assessments) == 1:
+            only_label, only_answer = next(iter(assessments.items()))
+            self.last_run_details = {
+                "status": "partial" if failures else "complete",
+                "successful_models": list(assessments),
+                "failed_models": failures,
+                "synthesis_provider": None,
+            }
+            return only_answer
         synthesizer_label = "Gemini" if "Gemini" in assessments else "OpenRouter"
         synthesizer = dict(providers)[synthesizer_label]
         synthesis_prompt = (

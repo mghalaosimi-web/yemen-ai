@@ -34,7 +34,7 @@ def _check_public_chat_limit(key:str,daily_limit:int):
         state=_public_usage.setdefault(key,{'day':day,'count':0,'recent':[]})
         if state['day']!=day: state.update({'day':day,'count':0,'recent':[]})
         state['recent']=[stamp for stamp in state['recent'] if now-stamp<60]
-        if len(state['recent'])>=3: raise HTTPException(429,'تم بلوغ حد الرسائل المؤقت. حاول بعد دقيقة.')
+        if len(state['recent'])>=10: raise HTTPException(429,'تم بلوغ حد الرسائل المؤقت. حاول بعد دقيقة.')
         if state['count']>=daily_limit: raise HTTPException(429,f'انتهت حصتك المجانية لهذا اليوم ({daily_limit} رسالة). عد غداً.')
         state['recent'].append(now)
         state['count']+=1
@@ -615,7 +615,7 @@ def chat(payload:Chat,request:Request,response:Response,claims=Depends(get_optio
         if len(guest_id)!=32 or not all(ch in '0123456789abcdef' for ch in guest_id):
             guest_id=uuid.uuid4().hex
             response.set_cookie('yemen_ai_guest',guest_id,httponly=True,samesite='lax',secure=COOKIE_SECURE,max_age=60*60*24*30)
-        owner='guest_'+guest_id; role='user'; daily_limit=8; quota_key=f'guest:ip:{ip}'
+        owner='guest_'+guest_id; role='user'; daily_limit=8; quota_key=f'guest:{guest_id}:ip:{ip}'
         if payload.document_id: raise HTTPException(401,'أنشئ حساباً مجانياً أولاً لاستخدام المستندات.')
     _check_public_chat_limit(quota_key,daily_limit)
     session_id=f"{owner}:{payload.session_id}"
