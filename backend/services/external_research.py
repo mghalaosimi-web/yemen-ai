@@ -708,10 +708,41 @@ def _search_github_repositories(query: str) -> list[dict[str, Any]]:
         return []
 
 
+def _search_web(query: str) -> list[dict[str, Any]]:
+    """Discover public web pages through DuckDuckGo HTML; no API key or paid service."""
+    try:
+        with httpx.Client(timeout=6.0, headers=_HEADERS, follow_redirects=True) as client:
+            response = client.get("https://html.duckduckgo.com/html/", params={"q": _query_text(query, 180)})
+            if response.status_code != 200:
+                return []
+            soup = BeautifulSoup(response.text, "html.parser")
+            results = []
+            for link in soup.select("a.result__a")[:2]:
+                href = str(link.get("href") or "").strip()
+                title = link.get_text(" ", strip=True)
+                parsed = urllib.parse.urlparse(href)
+                if parsed.hostname and parsed.hostname.endswith("duckduckgo.com"):
+                    target = urllib.parse.parse_qs(parsed.query).get("uddg", [""])[0]
+                    href = urllib.parse.unquote(target)
+                if title and href.startswith(("https://", "http://")):
+                    snippet_node = link.find_parent(class_="result")
+                    snippet = snippet_node.select_one(".result__snippet") if snippet_node else None
+                    results.append({
+                        "source": "web_search_result",
+                        "title": title[:300],
+                        "url": href,
+                        "snippet": snippet.get_text(" ", strip=True)[:900] if snippet else "",
+                        "content_inspected": False,
+                    })
+            return results
+    except Exception:
+        return []
+
+
 class ExternalResearchAgent:
     """Bounded helper that executes the connector plan selected by Gemini."""
 
-    CONNECTORS = ("url_reader", "wikipedia", "openalex", "arxiv", "crossref", "semantic_scholar", "europe_pmc", "wikidata", "open_library", "stackoverflow", "world_bank", "pubmed", "pubchem", "clinical_trials", "internet_archive", "library_of_congress", "hacker_news", "gdelt", "gbif", "inaturalist", "github_repositories")
+    CONNECTORS = ("url_reader", "web_search", "wikipedia", "openalex", "arxiv", "crossref", "semantic_scholar", "europe_pmc", "wikidata", "open_library", "stackoverflow", "world_bank", "pubmed", "pubchem", "clinical_trials", "internet_archive", "library_of_congress", "hacker_news", "gdelt", "gbif", "inaturalist", "github_repositories")
 
     def __init__(self) -> None:
         self.last_outcomes: list[dict[str, Any]] = []
@@ -803,7 +834,9 @@ class ExternalResearchAgent:
                     "latency_ms": round((time.perf_counter() - t0) * 1000, 1),
                     "error": None,
                 }
-            if name == "wikipedia":
+            if name == "web_search":
+                items = _search_web(query)
+            elif name == "wikipedia":
                 items = _search_wikipedia(query)
             elif name == "openalex":
                 items = _search_openalex(query)
@@ -901,9 +934,33 @@ class ExternalResearchAgent:
         # Fan out to all selected public connectors concurrently; one failure never blocks peers.
         with concurrent.futures.ThreadPoolExecutor(max_workers=min(21, len(connectors))) as pool:
             results = list(pool.map(lambda name: self._run_connector(name, text, query), connectors))
-        for items, outcome in results:
-            sources.extend(items)
+        for connector_name, (items, outcome) in zip(connectors, results):
             outcomes.append(outcome)
+            if connector_name == "web_search" and items:
+                # Search results are discovery leads, not inspected evidence. Fetch at most
+                # two public pages through the SSRF-safe reader before synthesis.
+                inspected = []
+                for result in items[:2]:
+                    page = _fetch_url_text(str(result.get("url") or ""), max_chars=5000)
+                    if page:
+                        page["source"] = "web_page"
+                        page["discovered_by"] = "web_search"
+                        page["search_title"] = result.get("title", "")
+                        inspected.append(page)
+                if inspected:
+                    sources.extend(inspected)
+                else:
+                    sources.extend(items)
+                outcomes.append({
+                    "connector": "url_reader",
+                    "status": "ok" if inspected else "empty",
+                    "item_count": len(inspected),
+                    "discovered_pages": len(items),
+                    "latency_ms": 0.0,
+                    "error": None,
+                })
+            else:
+                sources.extend(items)
 
         now_iso = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()
         for item in sources:

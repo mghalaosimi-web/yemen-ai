@@ -12,7 +12,7 @@ class FakeProvider:
         self.calls = []
 
     def status(self):
-        return {"provider": self.name, "configured": True, "api_key_configured": True}
+        return {"provider": self.name, "configured": True, "api_key_configured": True, "base_url": "https://generativelanguage.googleapis.com/v1beta/openai" if self.name == "gemini" else "https://openrouter.ai/api/v1"}
 
     def generate(self, prompt, system=""):
         self.calls.append((prompt, system))
@@ -298,6 +298,48 @@ def test_public_chat_api_rejects_balanced_mode(monkeypatch):
     )
     assert response.status_code == 422
     assert calls == []
+
+
+def test_agent_exposes_gemini_to_research_director_without_changing_user_assessments():
+    from backend.services.research_director import ResearchDirector
+
+    class PlanningGemini(FakeProvider):
+        def generate(self, prompt, system=""):
+            self.calls.append((prompt, system))
+            return '{"use_external":true,"connectors":["web_search"],"query":"OWASP Input Validation official","max_sources":2}'
+
+    openrouter = FakeProvider("openrouter-free", "OpenRouter assessment")
+    gemini = PlanningGemini("gemini", "Gemini assessment")
+    agent = AgentProvider(openrouter, gemini)
+
+    plan = ResearchDirector().plan(agent, "Search official OWASP documentation for Input Validation")
+
+    assert agent.status()["cloud"]["provider"] == "gemini"
+    assert plan["status"] == "planned"
+    assert plan["use_external"] is True
+    assert plan["connectors"] == ["web_search"]
+    assert len(gemini.calls) == 1
+    assert len(openrouter.calls) == 0
+
+
+def test_agent_does_not_start_research_for_ordinary_conversation():
+    from backend.services.conversation_orchestrator import _needs_external_research, _should_run_external_research
+
+    assert _needs_external_research("السلام عليكم") is False
+    assert _needs_external_research("Explain what input validation means") is False
+    assert _needs_external_research("Search official OWASP docs and open the page") is True
+    assert _should_run_external_research("agent", "Search official OWASP docs") is True
+    assert _should_run_external_research("deep", "Search official OWASP docs") is True
+    assert _should_run_external_research("fast", "Search official OWASP docs") is False
+    assert _should_run_external_research("agent", "السلام عليكم") is False
+
+def test_external_evidence_provenance_distinguishes_opened_pages_from_search_snippets():
+    from backend.services.conversation_orchestrator import _external_evidence_kind
+
+    assert _external_evidence_kind({"content_inspected": True}) == "inspected_page_excerpt"
+    assert _external_evidence_kind({"content_inspected": False}) == "discovery_snippet"
+    assert _external_evidence_kind({}) == "discovery_snippet"
+
 
 def test_agent_does_not_recall_the_only_successful_provider_for_synthesis():
     openrouter = FakeProvider("openrouter-free", "OpenRouter answer")

@@ -85,6 +85,87 @@ class ExternalResearchSelectionTests(unittest.TestCase):
                 self.assertEqual(sources[0]["source"], connector)
                 self.assertEqual(outcomes[0]["status"], "ok")
 
+
+    def test_web_search_results_are_opened_before_being_returned_as_evidence(self):
+        agent = ExternalResearchAgent()
+        search_result = {
+            "source": "web_search_result",
+            "title": "OWASP Input Validation Cheat Sheet",
+            "url": "https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html",
+            "snippet": "Search excerpt",
+            "content_inspected": False,
+        }
+        inspected_page = {
+            "source": "web_url",
+            "title": "OWASP Input Validation Cheat Sheet",
+            "url": search_result["url"],
+            "snippet": "Validate all input at the earliest opportunity.",
+            "content_inspected": True,
+            "content_hash": "test-hash",
+        }
+        with patch("backend.services.external_research._search_web", return_value=[search_result]) as search, patch(
+            "backend.services.external_research._fetch_url_text", return_value=inspected_page
+        ) as reader:
+            context, sources, outcomes = agent.gather_with_report("Search OWASP", plan={
+                "use_external": True, "connectors": ["web_search"], "query": "OWASP Input Validation", "max_sources": 2
+            })
+        search.assert_called_once_with("OWASP Input Validation")
+        reader.assert_called_once_with(search_result["url"], max_chars=5000)
+        self.assertEqual(len(sources), 1)
+        self.assertTrue(sources[0]["content_inspected"])
+        self.assertIn("Validate all input", context)
+        self.assertEqual([item["connector"] for item in outcomes], ["web_search", "url_reader"])
+        self.assertEqual(outcomes[1]["status"], "ok")
+
+    def test_web_search_failure_returns_no_sources_and_does_not_open_pages(self):
+        agent = ExternalResearchAgent()
+        with patch("backend.services.external_research._search_web", return_value=[]) as search, patch(
+            "backend.services.external_research._fetch_url_text"
+        ) as reader:
+            context, sources, outcomes = agent.gather_with_report("Search OWASP", plan={
+                "use_external": True, "connectors": ["web_search"], "query": "OWASP Input Validation", "max_sources": 2
+            })
+        search.assert_called_once_with("OWASP Input Validation")
+        reader.assert_not_called()
+        self.assertEqual(context, "")
+        self.assertEqual(sources, [])
+        self.assertEqual(outcomes[0]["status"], "empty")
+        self.assertEqual(outcomes[0]["item_count"], 0)
+
+    def test_selected_search_and_domain_connector_both_execute(self):
+        agent = ExternalResearchAgent()
+        with patch("backend.services.external_research._search_web", return_value=[]) as web_search, patch(
+            "backend.services.external_research._search_openalex", return_value=[{
+                "source": "openalex", "title": "Validation research", "url": "https://example.org/paper",
+                "snippet": "Research abstract",
+            }]
+        ) as openalex:
+            _, sources, outcomes = agent.gather_with_report("Search technical sources", plan={
+                "use_external": True,
+                "connectors": ["web_search", "openalex"],
+                "query": "input validation",
+                "max_sources": 4,
+            })
+        web_search.assert_called_once_with("input validation")
+        openalex.assert_called_once_with("input validation")
+        self.assertEqual(len(sources), 1)
+        self.assertEqual({item["connector"] for item in outcomes}, {"web_search", "openalex"})
+        self.assertEqual(sources[0]["source"], "openalex")
+
+    def test_web_search_timeout_is_reported_without_fabricated_sources(self):
+        agent = ExternalResearchAgent()
+        with patch("backend.services.external_research._search_web", side_effect=TimeoutError), patch(
+            "backend.services.external_research._fetch_url_text"
+        ) as reader:
+            context, sources, outcomes = agent.gather_with_report("Search OWASP", plan={
+                "use_external": True, "connectors": ["web_search"], "query": "OWASP Input Validation", "max_sources": 2
+            })
+        reader.assert_not_called()
+        self.assertEqual(context, "")
+        self.assertEqual(sources, [])
+        self.assertEqual(outcomes[0]["status"], "error")
+        self.assertIn("TimeoutError", outcomes[0]["error"])
+
     def test_disabled_plan_does_not_call_any_connector(self):
         agent = ExternalResearchAgent()
         with patch("backend.services.external_research._search_wikipedia") as wikipedia:
