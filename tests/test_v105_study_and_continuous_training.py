@@ -1,3 +1,5 @@
+import os
+import pytest
 import tempfile
 import uuid
 from pathlib import Path
@@ -19,6 +21,8 @@ def _login(username: str) -> dict:
 
 
 def test_topic_switch_does_not_stick_to_previous_subject():
+    if os.getenv('YEMEN_AI_LIVE_EXTERNAL_TESTS') != '1':
+        pytest.skip('Chat topic-switch integration requires explicitly enabled external Gemini credentials.')
     h = _login("admin")
     sid = f"topic_switch_{uuid.uuid4().hex[:8]}"
 
