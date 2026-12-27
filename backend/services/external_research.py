@@ -710,7 +710,7 @@ def _search_github_repositories(query: str) -> list[dict[str, Any]]:
 class ExternalResearchAgent:
     """Bounded helper that executes the connector plan selected by Gemini."""
 
-    CONNECTORS = ("url_reader", "wikipedia", "openalex", "arxiv", "crossref", "semantic_scholar", "europe_pmc", "wikidata", "open_library", "stackoverflow", "world_bank")
+    CONNECTORS = ("url_reader", "wikipedia", "openalex", "arxiv", "crossref", "semantic_scholar", "europe_pmc", "wikidata", "open_library", "stackoverflow", "world_bank", "pubmed", "pubchem", "clinical_trials", "internet_archive", "library_of_congress", "hacker_news", "gdelt", "gbif", "inaturalist", "github_repositories")
 
     def __init__(self) -> None:
         self.last_outcomes: list[dict[str, Any]] = []
@@ -737,6 +737,16 @@ class ExternalResearchAgent:
             "open_library": "https://openlibrary.org/search.json?q=AI&limit=1",
             "stackoverflow": "https://api.stackexchange.com/2.3/search/advanced?site=stackoverflow&q=python&pagesize=1",
             "world_bank": "https://search.worldbank.org/api/v2/projects?format=json&rows=1&qterm=education",
+            "pubmed": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term=AI&retmax=1&retmode=json",
+            "pubchem": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/water/property/IUPACName/JSON",
+            "clinical_trials": "https://clinicaltrials.gov/api/v2/studies?pageSize=1&format=json",
+            "internet_archive": "https://archive.org/advancedsearch.php?q=computer&rows=1&output=json",
+            "library_of_congress": "https://www.loc.gov/search/?q=history&fo=json&c=1",
+            "hacker_news": "https://hn.algolia.com/api/v1/search?query=python&hitsPerPage=1",
+            "gdelt": "https://api.gdeltproject.org/api/v2/doc/doc?query=technology&mode=ArtList&format=json&maxrecords=1",
+            "gbif": "https://api.gbif.org/v1/species/suggest?q=Homo+sapiens&limit=1",
+            "inaturalist": "https://api.inaturalist.org/v1/observations?taxon_name=Homo+sapiens&per_page=1",
+            "github_repositories": "https://api.github.com/search/repositories?q=python&per_page=1",
         }
         for name in self.CONNECTORS:
             if not check_live or name == "url_reader":
@@ -812,6 +822,26 @@ class ExternalResearchAgent:
                 items = _search_stackexchange(query)
             elif name == "world_bank":
                 items = _search_world_bank(query)
+            elif name == "pubmed":
+                items = _search_pubmed(query)
+            elif name == "pubchem":
+                items = _search_pubchem(query)
+            elif name == "clinical_trials":
+                items = _search_clinical_trials(query)
+            elif name == "internet_archive":
+                items = _search_internet_archive(query)
+            elif name == "library_of_congress":
+                items = _search_library_of_congress(query)
+            elif name == "hacker_news":
+                items = _search_hacker_news(query)
+            elif name == "gdelt":
+                items = _search_gdelt(query)
+            elif name == "gbif":
+                items = _search_gbif(query)
+            elif name == "inaturalist":
+                items = _search_inaturalist(query)
+            elif name == "github_repositories":
+                items = _search_github_repositories(query)
             else:
                 return [], {
                     "connector": name,
