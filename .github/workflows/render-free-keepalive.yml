@@ -1,0 +1,37 @@
+name: Keep Render Free Service Awake
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-free-keepalive
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    name: Ping Render health endpoint
+    runs-on: ubuntu-slim
+    timeout-minutes: 1
+    steps:
+      - name: Check production health
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://yemen-ai-platform.onrender.com/api/health"
+          echo "Checking ${URL}"
+          curl \
+            --fail \
+            --silent \
+            --show-error \
+            --location \
+            --max-time 25 \
+            --retry 2 \
+            --retry-delay 2 \
+            "${URL}"
+          echo
+          echo "Render health endpoint responded successfully."
