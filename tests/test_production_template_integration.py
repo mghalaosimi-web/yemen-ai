@@ -68,3 +68,18 @@ def test_chat_contract_keeps_existing_backend_modes_and_payload_fields() -> None
     assert "retrieval_mode:str=Field(default='automatic'" in routes
     assert "@router.post('/chat')" in routes
     assert "@router.post('/chat/documents')" in routes
+
+
+
+def test_unavailable_lab_controls_remain_disabled_after_the_original_grid_renders() -> None:
+    adapter = ADAPTER.read_text(encoding="utf-8")
+    assert "const renderLabGridOriginal = renderLabGrid" in adapter
+    assert "renderLabGrid = function ()" in adapter
+    assert "button.setAttribute('aria-disabled', 'true')" in adapter
+
+
+def test_voice_fallback_never_invents_transcribed_words() -> None:
+    main_source = (APP / "main.py").read_text(encoding="utf-8")
+    assert "Speech recognition is not supported in this browser." in main_source
+    assert "Could not start speech recognition." in main_source
+    assert "if (!SR) { startSimDictation(); return; }" in main_source
