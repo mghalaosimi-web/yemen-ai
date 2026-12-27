@@ -52,7 +52,7 @@ class Chat(BaseModel):
     session_id:str=Field(default='default',max_length=128)
     document_id:str|None=Field(default=None,max_length=128)
     retrieval_mode:str=Field(default='automatic',max_length=40)
-    ai_mode:str=Field(default='balanced',pattern='^(fast|balanced|deep|agent)
+    ai_mode: str = Field(default="balanced", pattern="^(fast|balanced|deep|agent)$")
 class ChatFeedback(BaseModel):
     message:str=Field(min_length=1,max_length=MAX_MESSAGE_CHARS)
     answer:str=Field(min_length=1,max_length=20000)
