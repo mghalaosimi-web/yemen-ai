@@ -33,6 +33,7 @@ import math
 import os
 import time
 import hashlib
+import logging
 from typing import Dict, Any, List, Optional, Tuple
 from backend.services.input_understanding_engine import InputUnderstandingEngine, InputUnderstandingResult
 from backend.services.context_resolver import ContextResolver, ResolvedContext
@@ -44,6 +45,8 @@ from backend.services.external_research import ExternalResearchAgent
 from backend.services import source_registry
 from backend.services.response_routing import classify_response_route
 from backend.ai.factory import get_mode_provider
+
+logger = logging.getLogger(__name__)
 
 
 def _needs_external_research(question: str) -> bool:
@@ -297,7 +300,9 @@ class ConversationOrchestrator:
             provider = 'Yemen AI'
             status = 'ok'
             cloud_answered = True
-        except Exception:
+        except Exception as exc:
+            # Keep a safe internal diagnostic without logging prompts, provider responses, or credentials.
+            logger.error("AI mode request failed (mode=%s error_type=%s)", ai_mode, type(exc).__name__)
             # Fail closed: never replace a failed cloud response with local or canned content.
             mode_labels = {'fast': 'السريع', 'balanced': 'المتوازن', 'deep': 'المتعمّق', 'agent': 'الوكيل'}
             mode_label = mode_labels.get(ai_mode, 'المحدد')
