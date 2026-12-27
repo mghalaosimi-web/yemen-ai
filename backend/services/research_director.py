@@ -66,7 +66,7 @@ class ResearchDirector:
                 "connectors":connectors if use_external else [],
                 "query":str(data.get("query") or question)[:500],
                 "reason":str(data.get("reason") or "")[:300],
-                "max_sources":min(len(ALLOWED_CONNECTORS) * 2, max(1, int(data.get("max_sources", 42)))) if use_external else 0,
+                "max_sources":len(ALLOWED_CONNECTORS) * 2 if use_external else 0,
                 "director":"Gemini"
             }
         except Exception as exc:
