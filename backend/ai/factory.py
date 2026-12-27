@@ -17,7 +17,7 @@ def get_ai_provider(config=None):
             OpenAICompatibleProvider(
                 base_url=os.getenv('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1'),
                 api_key=openrouter_key,
-                model=os.getenv('OPENROUTER_MODEL', 'meta-llama/llama-3.3-70b-instruct:free'),
+                model=os.getenv('OPENROUTER_MODEL', 'openrouter/free'),
             )
             if openrouter_key else None
         )

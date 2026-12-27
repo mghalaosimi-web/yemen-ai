@@ -180,7 +180,7 @@ class OpenAICompatibleProvider(AIProvider):
         endpoint = _validated_http_url(endpoint)
         response = _httpx_post_with_retry(endpoint, json=payload, headers=headers)
         data = response.json()
-        answer=data['choices'][0]['message']['content'].strip()
+        answer=(data['choices'][0]['message'].get('content') or '').strip()
         if not answer: raise RuntimeError('AI provider returned an empty response')
         return answer
     def status(self): return {'provider':self.name,'configured':bool(self.base_url and self.model),'mode':'remote_api','model':self.model,'base_url':self.base_url or None,'api_key_configured':bool(self.api_key)}
@@ -192,7 +192,7 @@ class GeminiProvider(OpenAICompatibleProvider):
 
     def __init__(self, base_url=None, api_key=None, model=None):
         ai_model = os.getenv('AI_MODEL', '')
-        fallback_model = ai_model if 'gemini' in ai_model.lower() else 'gemini-2.5-flash'
+        fallback_model = ai_model if 'gemini' in ai_model.lower() else 'gemini-3.5-flash-lite'
         super().__init__(
             base_url=base_url or os.getenv('GEMINI_API_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta/openai/'),
             api_key=api_key or os.getenv('GEMINI_API_KEY') or os.getenv('AI_API_KEY', ''),
