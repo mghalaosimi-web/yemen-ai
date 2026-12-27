@@ -92,7 +92,7 @@ code{background:var(--surface-soft);padding:4px 8px;border-radius:6px;color:var(
 .confirm-actions{display:flex;gap:8px;margin-top:18px}.confirm-actions button{flex:1;border-radius:9px;padding:10px;border:1px solid var(--line)}.modal-cancel{background:var(--surface-soft);color:var(--text)}.modal-confirm{background:var(--danger);color:#fff;border-color:var(--danger)!important}
 .toast-host{position:fixed;left:20px;bottom:20px;z-index:110;display:grid;gap:8px}.toast{background:var(--nav);color:#f5f1e8;padding:11px 16px;border-radius:9px;font-size:12px;border-right:4px solid var(--brass)}.toast.error{border-right-color:var(--danger)}
 .mobile-menu{display:none}@media(max-width:1020px){.metric-grid,.training-metrics{grid-template-columns:repeat(2,1fr)}.landing-shell,.content-grid,.training-grid,.chat-layout{grid-template-columns:1fr}.inline-form{grid-template-columns:1fr}}
-@media(max-width:780px){.sidebar{transform:translateX(110%)}.menu-open .sidebar{transform:none}.main-area{margin-right:0;width:100%}.mobile-menu{display:block;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:8px;width:36px;height:36px}}
+@media(max-width:780px){.sidebar{display:none;transform:none;visibility:hidden}.menu-open .sidebar{display:flex;visibility:visible}.main-area{margin-right:0;width:100%}.mobile-menu{display:block;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:8px;width:36px;height:36px}}
 
 
 /* Training portal: accessible eyebrow contrast in both color schemes. */
@@ -104,3 +104,77 @@ body:not(.dark) .dev-identity .eyebrow,
 body:not(.dark) #graphOverview .eyebrow { color: #75551f; }
 body.dark .dev-identity .eyebrow,
 body.dark #graphOverview .eyebrow { color: #c7a05a; }
+
+
+/* WCAG reflow: prevent long setting values and runtime JSON from expanding the page. */
+.settings-list .setting-row > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.settings-list .setting-row > span {
+  text-align: start;
+}
+.content-grid > * {
+  min-width: 0;
+}
+#modelRuntime {
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+
+/* Keep the off-canvas mobile navigation from creating page-level horizontal scroll. */
+body.app-body {
+  overflow-x: clip;
+}
+
+
+/* Small-screen reflow for dense developer metrics and user-management forms. */
+.metric-card > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.metric-card > div {
+  overflow-wrap: anywhere;
+}
+.inline-form > * {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+}
+@media (max-width: 480px) {
+  .metric-grid,
+  .training-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
+/* Reflow boundary: keep the document viewport bounded while data tables
+   remain independently scrollable inside their labelled regions. */
+html {
+  max-width: 100%;
+  overflow-x: clip;
+}
+body.app-body {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+}
+.app-shell,
+.main-area,
+.page-content,
+.content-grid,
+.content-grid > *,
+.panel {
+  min-width: 0;
+  max-width: 100%;
+}
+.table-wrap {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
