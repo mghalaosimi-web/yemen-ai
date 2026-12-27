@@ -7,7 +7,9 @@ def test_home_and_assistant_are_public():
     home = client.get("/", follow_redirects=False)
     assistant = client.get("/assistant", follow_redirects=False)
     assert home.status_code == 200
-    assert "المساعد الذكي" in home.text
+    assert "Yemen AI" in home.text
+    assert 'id="composerInput"' in home.text
+    assert 'id="sendBtn"' in home.text
     assert assistant.status_code == 200
 
 def test_self_registration_creates_only_a_user_account():
