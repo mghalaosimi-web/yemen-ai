@@ -1,3 +1,5 @@
+let googleAuthAvailable = false;
+
 /* Yemen AI production template integration adapter.
  * This code runs inside the template's existing closure so the original UI
  * state/rendering remains authoritative while requests use the real API.
@@ -228,6 +230,10 @@
 
   // Never persist a fake signed-in identity. Restore the real HttpOnly-cookie session.
   refreshRealUser().then(loadServerConversations);
+  apiRequest('/api/auth/google/status').then(function (data) {
+    googleAuthAvailable = !!(data && data.enabled);
+  }).catch(function () { googleAuthAvailable = false; });
+
   // Expose truthful mode availability to the existing mode selector without
   // displaying provider names or changing the approved visual design.
   apiRequest('/api/ai/modes').then(function (data) {
