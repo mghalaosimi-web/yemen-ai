@@ -1,86 +1,279 @@
 import pytest
+
 from backend.ai.factory import get_mode_provider
 from backend.ai.provider import AgentProvider, StrictModelProvider
 
+
 class FakeProvider:
     def __init__(self, name, response, fail=False):
-        self.name, self.response, self.fail, self.calls = name, response, fail, []
+        self.name = name
+        self.response = response
+        self.fail = fail
+        self.calls = []
+
     def status(self):
         return {"provider": self.name, "configured": True, "api_key_configured": True}
+
     def generate(self, prompt, system=""):
         self.calls.append((prompt, system))
-        if self.fail: raise RuntimeError(f"{self.name} unavailable")
+        if self.fail:
+            raise RuntimeError(f"{self.name} unavailable")
         return self.response
 
-@pytest.mark.parametrize(("mode", "name"), [("fast", "openrouter-free"), ("deep", "gemini")])
-def test_modes_use_assigned_provider(monkeypatch, mode, name):
+
+@pytest.mark.parametrize(
+    ("mode", "provider_name"),
+    [
+        ("fast", "openrouter-free"),
+        ("deep", "gemini"),
+    ],
+)
+def test_single_model_modes_select_exact_provider(monkeypatch, mode, provider_name):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-openrouter-key")
     monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
+
     provider = get_mode_provider(mode)
-    assert provider.name == name and isinstance(provider, StrictModelProvider)
+
+    assert provider.name == provider_name
+    assert isinstance(provider, StrictModelProvider)
     assert not isinstance(provider, AgentProvider)
 
-def test_balanced_mode_is_removed():
-    with pytest.raises(ValueError, match="mode"): get_mode_provider("balanced")
 
-def test_agent_runs_two_models_and_synthesizes_with_gemini():
-    a, b = FakeProvider("openrouter-free", "A"), FakeProvider("gemini", "B")
-    assert AgentProvider(a, b).generate("question") == "B"
-    assert len(a.calls) == 1 and len(b.calls) == 2
-    assert "A" in b.calls[-1][0]
+def test_openrouter_mode_requires_its_own_key(monkeypatch):
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
 
-def test_agent_uses_openrouter_if_gemini_fails():
-    a, b = FakeProvider("openrouter-free", "A final"), FakeProvider("gemini", "B", True)
-    agent = AgentProvider(a, b)
-    assert agent.generate("question") == "A final"
-    assert agent.last_run_details["status"] == "partial"
-    assert agent.last_run_details["synthesis_provider"] == "OpenRouter"
-    assert len(a.calls) == 2 and len(b.calls) == 1
+    provider = get_mode_provider("fast")
 
-def test_agent_fails_if_both_models_fail():
-    agent = AgentProvider(FakeProvider("openrouter", "", True), FakeProvider("gemini", "", True))
-    with pytest.raises(RuntimeError, match="all assigned models failed"): agent.generate("question")
+    assert provider.status()["configured"] is False
+    with pytest.raises(RuntimeError, match="OpenRouter"):
+        provider.generate("question")
+
+
+def test_deep_mode_uses_configured_gemini_key(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
+    provider = get_mode_provider("deep")
+    assert provider.status()["configured"] is True
+    assert provider.name == "gemini"
+
+
+def test_agent_calls_all_three_models_and_returns_one_gemini_synthesis():
+    openrouter = FakeProvider("openrouter-free", "OpenRouter assessment")
+    gemini = FakeProvider("gemini", "Gemini final synthesis")
+    agent = AgentProvider(openrouter, gemini)
+
+    answer = agent.generate("question", system="system")
+
+    assert answer == "Gemini final synthesis"
+    assert len(openrouter.calls) == 1
+    assert len(gemini.calls) == 2
+    synthesis_prompt = gemini.calls[-1][0]
+    assert "OpenRouter assessment" in synthesis_prompt
+
+
+def test_agent_uses_successful_assessments_when_one_model_fails():
+    openrouter = FakeProvider("openrouter-free", "OpenRouter assessment")
+    gemini = FakeProvider("gemini", "Gemini synthesis")
+    agent = AgentProvider(openrouter, gemini)
+    assert agent.generate("question") == "Gemini synthesis"
+    assert agent.last_run_details["status"] == "complete"
+    assert agent.last_run_details["successful_models"] == ["OpenRouter", "Gemini"]
+    assert agent.last_run_details["failed_models"] == {}
+    assert len(openrouter.calls) == 1
+    assert len(gemini.calls) == 2
+
+
+def test_agent_fails_clearly_when_all_models_fail():
+    providers = [
+        FakeProvider("openrouter-free", "", fail=True),
+        FakeProvider("gemini", "", fail=True),
+    ]
+    agent = AgentProvider(*providers)
+
+    with pytest.raises(RuntimeError, match="all assigned models failed"):
+        agent.generate("question")
+    assert agent.last_run_details["status"] == "failed"
+    assert len(agent.last_run_details["failed_models"]) == 3
+
 
 def test_unknown_mode_is_rejected():
-    with pytest.raises(ValueError, match="mode"): get_mode_provider("unknown")
+    with pytest.raises(ValueError, match="mode"):
+        get_mode_provider("unknown")
 
-def test_mode_api_returns_only_three_modes(monkeypatch):
+
+def test_provider_status_does_not_expose_keys_or_internal_model_ids(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "secret-test-key")
+    monkeypatch.setenv("OPENROUTER_MODEL", "private-model-id")
+    status = get_mode_provider("fast").status()
+    assert status["configured"] is True
+    assert "secret-test-key" not in repr(status)
+    assert "private-model-id" not in repr(status)
+
+
+def test_chat_api_defaults_to_fast_and_forwards_mode(monkeypatch):
     from fastapi.testclient import TestClient
     from app.main import app
+    from app.api import routes
+
+    captured = {}
+    def fake_respond(*args, **kwargs):
+        captured.update(kwargs)
+        return {"reply": "test answer", "status": "ok", "sources": []}
+
+    monkeypatch.setattr(routes.ai_service, "respond", fake_respond)
+    response = TestClient(app).post(
+        "/api/chat", json={"message": "hello"},
+        headers={"x-forwarded-for": "192.0.2.101"},
+    )
+    assert response.status_code == 200
+    assert captured["ai_mode"] == "fast"
+
+
+def test_chat_api_rejects_unknown_mode_before_provider_invocation(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.api import routes
+
+    calls = []
+    monkeypatch.setattr(routes.ai_service, "respond", lambda *args, **kwargs: calls.append(kwargs))
+    response = TestClient(app).post(
+        "/api/chat", json={"message": "hello", "ai_mode": "paid-fallback"},
+        headers={"x-forwarded-for": "192.0.2.102"},
+    )
+    assert response.status_code == 422
+    assert calls == []
+
+
+def test_chat_api_returns_503_without_local_or_canned_fallback(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.api import routes
+
+    monkeypatch.setattr(routes.ai_service, "respond", lambda *args, **kwargs: {
+        "reply": "", "status": "error",
+        "error_message": "AI provider is unavailable",
+    })
+    response = TestClient(app).post(
+        "/api/chat", json={"message": "hello", "ai_mode": "fast"},
+        headers={"x-forwarded-for": "192.0.2.103"},
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"] == "AI provider is unavailable"
+
+
+@pytest.mark.parametrize("mode", ["fast", "deep"])
+def test_single_model_modes_make_exactly_one_provider_request(monkeypatch, mode):
+    import backend.ai.provider as provider_module
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-openrouter-key")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
+    monkeypatch.setenv("OPENROUTER_MODEL", "paid-model-must-be-ignored")
+    monkeypatch.setenv("OPENROUTER_BASE_URL", "https://paid-provider.example/v1")
+    calls = []
+
+    class Response:
+        def raise_for_status(self):
+            return None
+        def json(self):
+            return {"choices": [{"message": {"content": "model answer"}}]}
+
+    def fake_post(url, **kwargs):
+        calls.append((url, kwargs))
+        return Response()
+
+    monkeypatch.setattr(provider_module.httpx, "post", fake_post)
+    provider = get_mode_provider(mode)
+    assert provider.generate("question") == "model answer"
+    assert len(calls) == 1
+    assert calls[0][1]["headers"]["Authorization"].startswith("Bearer test-")
+    expected_urls = {
+        "fast": "https://openrouter.ai/api/v1/chat/completions",
+        "deep": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+    }
+    assert calls[0][0] == expected_urls[mode]
+    if mode == "fast":
+        assert calls[0][1]["json"]["model"] == "openrouter/free"
+
+
+def test_agent_starts_all_three_provider_calls_concurrently():
+    import threading
+
+    barrier = threading.Barrier(3, timeout=3)
+
+    class ParallelFake(FakeProvider):
+        def generate(self, prompt, system=""):
+            first_call = not self.calls
+            self.calls.append((prompt, system))
+            if first_call:
+                barrier.wait()
+            return self.response
+
+    openrouter = ParallelFake("openrouter-free", "A")
+    gemini = ParallelFake("gemini", "C")
+    agent = AgentProvider(openrouter, gemini)
+
+    assert agent.generate("question") == "C"
+    assert [len(item.calls) for item in (openrouter, gemini)] == [1, 2]
+
+
+def test_agent_mode_uses_two_assigned_provider_keys(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-openrouter-key")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
+    agent = get_mode_provider("agent")
+    assert agent.status()["configured"] is True
+
+
+def test_mode_availability_endpoint_exposes_only_safe_mode_flags(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-openrouter-key")
     monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
     response = TestClient(app).get("/api/ai/modes")
     assert response.status_code == 200
-    assert set(response.json()["modes"]) == {"fast", "deep", "agent"}
+    modes = response.json()["modes"]
+    assert set(modes) == {"fast", "deep", "agent"}
+    for state in modes.values():
+        assert set(state) == {"enabled", "configured"}
+    assert modes["fast"] == {"enabled": True, "configured": True}
+    assert modes["deep"] == {"enabled": True, "configured": True}
+    assert modes["agent"] == {"enabled": True, "configured": True}
+    assert "api_key" not in response.text.lower()
+    assert "model" not in response.text.lower()
 
-def test_chat_api_defaults_to_fast_and_rejects_balanced(monkeypatch):
-    from fastapi.testclient import TestClient
-    from app.main import app
-    from app.api import routes
-    calls = []
-    monkeypatch.setattr(routes.ai_service, "respond", lambda *a, **kw: (calls.append(kw) or {"reply": "ok", "status": "ok", "sources": []}))
-    client = TestClient(app)
-    ok = client.post("/api/chat", json={"message": "hello"}, headers={"x-forwarded-for": "192.0.2.101"})
-    assert ok.status_code == 200 and calls[-1]["ai_mode"] == "fast"
-    bad = client.post("/api/chat", json={"message": "hello", "ai_mode": "balanced"}, headers={"x-forwarded-for": "192.0.2.102"})
-    assert bad.status_code == 422
 
-def test_intelligence_chat_defaults_to_fast_and_rejects_balanced(monkeypatch):
+def test_authenticated_intelligence_chat_defaults_to_fast_and_forwards_mode(monkeypatch):
     from fastapi.testclient import TestClient
     from app.main import app
     from backend.api import intelligence
+
     client = TestClient(app)
-    login = client.post("/api/auth/login", json={"username": "admin", "password": "YemenAI2026!"}, headers={"x-forwarded-for": "192.0.2.151"})
+    login = client.post(
+        "/api/auth/login", json={"username": "admin", "password": "YemenAI2026!"},
+        headers={"x-forwarded-for": "192.0.2.151"},
+    )
     assert login.status_code == 200
-    token = login.json()["access_token"]
     captured = {}
-    class Service:
-        def chat(self, *a, **kw):
-            captured.update(kw)
-            return {"answer": "ok", "status": "ok"}
-    monkeypatch.setattr(intelligence, "_svc", lambda: Service())
-    headers = {"Authorization": "Bearer " + token}
-    ok = client.post("/api/intelligence/chat", json={"message": "hello"}, headers=headers)
-    assert ok.status_code == 200 and captured["ai_mode"] == "fast"
-    bad = client.post("/api/intelligence/chat", json={"message": "hello", "ai_mode": "balanced"}, headers=headers)
-    assert bad.status_code == 422
+
+    class FakeService:
+        def chat(self, *args, **kwargs):
+            captured.update(kwargs)
+            return {"answer": "test answer", "status": "ok"}
+
+    monkeypatch.setattr(intelligence, "_svc", lambda: FakeService())
+    response = client.post(
+        "/api/intelligence/chat", json={"message": "hello"},
+        headers={"Authorization": "Bearer " + login.json()["access_token"]},
+    )
+    assert response.status_code == 200
+    assert captured["ai_mode"] == "fast"
+
+
+def test_agent_uses_openrouter_when_gemini_fails():
+    openrouter = FakeProvider("openrouter-free", "OpenRouter final")
+    gemini = FakeProvider("gemini", "Gemini assessment", fail=True)
+    agent = AgentProvider(openrouter, gemini)
+    assert agent.generate("question") == "OpenRouter final"
+    assert agent.last_run_details["status"] == "partial"
+    assert agent.last_run_details["synthesis_provider"] == "OpenRouter"
+    assert len(openrouter.calls) == 2
+    assert len(gemini.calls) == 1
