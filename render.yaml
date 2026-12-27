@@ -19,6 +19,10 @@ services:
         value: llama-3.3-70b-versatile
       - key: YEMEN_AI_SECRET_KEY
         generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
       - key: AI_API_KEY
         sync: false
       - key: YEMEN_AI_BOOTSTRAP_ADMIN_USER

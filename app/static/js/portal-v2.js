@@ -1403,14 +1403,14 @@
       const L = { ar: 'أجب باللغة العربية.', en: 'Answer in English.', auto: 'استخدم لغة السؤال.' };
       const D = { brief: 'اجعل الإجابة مختصرة.', balanced: 'وازن بين الوضوح والتفصيل.', detailed: 'قدّم إجابة مفصلة ومنظمة.' };
       const S = { clear: 'استخدم أسلوباً واضحاً ومباشراً.', academic: 'استخدم أسلوباً أكاديمياً.', technical: 'استخدم أسلوباً تقنياً دقيقاً.' };
-      const prompt = `[تفضيلات المستخدم: ${L[lang] || L.auto} ${D[detail] || D.balanced} ${S[style] || S.clear}]\n\n${q}`;
+      const prefsText = `${L[lang] || L.auto} ${D[detail] || D.balanced} ${S[style] || S.clear}`.trim();
       activeConversationId = activeConversationId || localStorage.getItem('yemen_ai_session') || newId();
       localStorage.setItem('yemen_ai_session', activeConversationId);
       if (welcome) welcome.hidden = true; messages.hidden = false;
       messages.insertAdjacentHTML('beforeend', `<article class="message user"><div class="message-content">${esc(q)}</div></article><article class="message assistant" id="pending"><div class="message-content">${esc(t('جارٍ إعداد الرد...', 'Thinking...'))}</div></article>`);
       msgEl.value = ''; msgEl.style.height = 'auto'; msgEl.dispatchEvent(new Event('input', { bubbles: true }));
       try {
-        const d = await api('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: prompt, session_id: activeConversationId, document_id: activeDocumentId && mode === 'selected_document_only' ? activeDocumentId : null, retrieval_mode: mode }) });
+        const d = await api('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: q, preferences: prefsText, session_id: activeConversationId, document_id: activeDocumentId && mode === 'selected_document_only' ? activeDocumentId : null, retrieval_mode: mode }) });
         window.YemenAIVoice?.clearAfterSend();
         $('#pending')?.remove();
         const sources = d.sources?.length ? `<details class="message-sources"><summary class="message-sources-toggle">${esc(t('عرض المصادر', 'Show sources'))} (${d.sources.length})</summary><div class="message-sources-list">${d.sources.map((s, i) => {

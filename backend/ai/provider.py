@@ -191,10 +191,12 @@ class GeminiProvider(OpenAICompatibleProvider):
     name = 'gemini'
 
     def __init__(self, base_url=None, api_key=None, model=None):
+        ai_model = os.getenv('AI_MODEL', '')
+        fallback_model = ai_model if 'gemini' in ai_model.lower() else 'gemini-2.5-flash'
         super().__init__(
             base_url=base_url or os.getenv('GEMINI_API_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta/openai/'),
             api_key=api_key or os.getenv('GEMINI_API_KEY') or os.getenv('AI_API_KEY', ''),
-            model=model or os.getenv('GEMINI_MODEL') or os.getenv('AI_MODEL', ''),
+            model=model or os.getenv('GEMINI_MODEL') or fallback_model,
         )
 
     def generate_primary(self, prompt: str, system: str = '') -> str:
@@ -242,12 +244,10 @@ class HybridProvider(AIProvider):
                 self.fallback_history = self.fallback_history[-20:]
 
     def generate_primary(self, prompt, system=''):
-        """Call the configured cloud model without silently switching research directors."""
-        if 'generativelanguage.googleapis.com' not in str(getattr(self.cloud, 'base_url', '')).lower():
-            raise RuntimeError('Gemini primary endpoint is not configured; refusing to silently switch the research director')
+        """Call the configured cloud model (Gemini, Groq, or OpenAI-compatible)."""
         cloud_status = self.cloud.status()
         if not cloud_status.get('configured') or not cloud_status.get('api_key_configured'):
-            raise RuntimeError('Gemini primary model or API key is not configured')
+            raise RuntimeError('Cloud primary model or API key is not configured')
         if not self.quota_guard.allow_request() or not self.cloud_circuit.allow_request():
             self._record_fallback('cloud', 'local', 'quota_guard_open', 'Cloud provider in cooldown window')
             raise RuntimeError('Cloud provider is in QuotaGuard cooldown')
