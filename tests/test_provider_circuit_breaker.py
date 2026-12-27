@@ -128,6 +128,7 @@ def test_ollama_provider_uses_validated_httpx_endpoint(monkeypatch):
         calls.append((url, kwargs))
         return Response()
 
+    monkeypatch.setenv("YEMEN_AI_PROVIDER_TIMEOUT", "120")
     monkeypatch.setattr(provider_module.httpx, "post", fake_post)
     provider = provider_module.OllamaProvider(
         base_url="http://127.0.0.1:11434/",
@@ -156,6 +157,7 @@ def test_openai_compatible_provider_uses_validated_httpx_endpoint(monkeypatch):
         calls.append((url, kwargs))
         return Response()
 
+    monkeypatch.setenv("YEMEN_AI_PROVIDER_TIMEOUT", "120")
     monkeypatch.setattr(provider_module.httpx, "post", fake_post)
     provider = provider_module.OpenAICompatibleProvider(
         base_url="https://api.example.test/v1/",
