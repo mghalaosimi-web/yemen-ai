@@ -531,3 +531,28 @@ def test_mode_switch_preserves_composer_draft_and_persists_selection(browser_pag
     assert browser_page.locator("#message").input_value() == draft
     assert browser_page.locator("#aiMode").input_value() == "agent"
     assert browser_page.evaluate("localStorage.getItem('yai_chat_aiMode')") == "agent"
+
+def test_unavailable_ai_modes_are_disabled_and_saved_mode_falls_back(browser_page):
+    browser_page.evaluate("localStorage.setItem('yai_chat_aiMode', 'deep')")
+    browser_page.route(
+        "**/api/ai/modes",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({
+                "modes": {
+                    "fast": {"enabled": True, "configured": True},
+                    "deep": {"enabled": True, "configured": False},
+                    "agent": {"enabled": False, "configured": True},
+                }
+            }),
+        ),
+    )
+    browser_page.reload(wait_until="networkidle")
+
+    mode_select = browser_page.locator("#aiMode")
+    assert mode_select.locator('option[value="deep"]').is_disabled()
+    assert mode_select.locator('option[value="agent"]').is_disabled()
+    assert mode_select.input_value() == "fast"
+    assert browser_page.evaluate("localStorage.getItem('yai_chat_aiMode')") == "fast"
+    assert browser_page.locator("#sendMessage").is_enabled()
