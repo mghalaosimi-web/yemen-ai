@@ -287,12 +287,18 @@ def test_authenticated_portals_keyboard_rtl_ltr_and_reflow(live_server):
                     )
 
             # Verify the public sign-in language switch changes both language and direction.
-            page.goto(f"{live_server}/login", wait_until="domcontentloaded")
+            page.goto(f"{live_server}/login", wait_until="networkidle")
+            assert "open" in (page.locator("#authModal").get_attribute("class") or "")
+            assert page.locator("#closeAuthModalBtn").is_visible()
+            page.locator("#closeAuthModalBtn").click()
+            page.locator("#openSettingsBtn").click()
             initial = page.evaluate("({lang: document.documentElement.lang, dir: document.documentElement.dir})")
-            page.locator("#langToggle").click()
+            page.locator("#langDropBtn").click()
+            page.locator('[data-set-lang="en"]').click()
             english = page.evaluate("({lang: document.documentElement.lang, dir: document.documentElement.dir})")
             assert english == {"lang": "en", "dir": "ltr"}, f"English direction mismatch: {english}"
-            page.locator("#langToggle").click()
+            page.locator("#langDropBtn").click()
+            page.locator('[data-set-lang="ar"]').click()
             arabic = page.evaluate("({lang: document.documentElement.lang, dir: document.documentElement.dir})")
             assert arabic == {"lang": "ar", "dir": "rtl"}, f"Arabic direction mismatch: {arabic}"
         finally:
