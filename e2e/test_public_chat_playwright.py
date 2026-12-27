@@ -73,14 +73,21 @@ def browser_page(app_url):
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         page_errors: list[str] = []
         page.on("pageerror", lambda error: page_errors.append(str(error)))
-        page.route(
-            "**/api/auth/me",
-            lambda route: route.fulfill(
-                status=401,
-                content_type="application/json",
-                body=json.dumps({"detail": "Authentication required"}),
-            ),
-        )
+        def auth_me_handler(route):
+            if "yemen_ai_token=e2e-token" in route.request.headers.get("cookie", ""):
+                route.fulfill(
+                    status=200,
+                    content_type="application/json",
+                    body=json.dumps({"username": "e2e-user", "role": "user"}),
+                )
+            else:
+                route.fulfill(
+                    status=401,
+                    content_type="application/json",
+                    body=json.dumps({"detail": "Authentication required"}),
+                )
+
+        page.route("**/api/auth/me", auth_me_handler)
         page.route(
             "**/api/auth/google/status",
             lambda route: route.fulfill(
@@ -271,12 +278,7 @@ def test_real_document_file_object_is_uploaded_and_attached_to_chat(browser_page
 
     def upload_handler(route):
         uploads.append(
-            {
-                "filename": route.request.post_data_json.get("filename")
-                if route.request.post_data_json
-                else None,
-                "content_type": route.request.headers.get("content-type", ""),
-            }
+            {"content_type": route.request.headers.get("content-type", "")}
         )
         route.fulfill(
             status=200,
@@ -385,6 +387,9 @@ def test_authentication_form_uses_the_real_login_endpoint(browser_page):
         route.fulfill(
             status=200,
             content_type="application/json",
+            headers={
+                "Set-Cookie": "yemen_ai_token=e2e-token; Path=/; HttpOnly; SameSite=Lax"
+            },
             body=json.dumps(
                 {
                     "access_token": "test-token",
@@ -414,3 +419,27 @@ def test_google_auth_is_clearly_unavailable_when_server_is_not_configured(browse
         timeout=5000
     )
     assert page.url.endswith("/assistant")
+
+
+
+def test_voice_does_not_invent_transcription_without_browser_speech_support(browser_page):
+    page = browser_page
+    page.add_init_script(
+        """
+        Object.defineProperty(window, 'SpeechRecognition', {
+          configurable: true,
+          value: undefined
+        });
+        Object.defineProperty(window, 'webkitSpeechRecognition', {
+          configurable: true,
+          value: undefined
+        });
+        """
+    )
+    page.reload(wait_until="networkidle")
+    page.locator("#micBtn").click()
+    page.get_by_text("التعرف الصوتي غير مدعوم في هذا المتصفح.").wait_for(
+        timeout=5000
+    )
+    assert page.locator("#voiceBar").get_attribute("class").find("active") == -1
+    assert page.locator("#composerInput").input_value() == ""
