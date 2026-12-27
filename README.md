@@ -548,4 +548,36 @@ The full handover-ready plan covers automatic intent routing, bounded task plann
 
 **Read the complete engineering plan:** [docs/UNIFIED_LANGUAGE_VOICE_CAPABILITIES_PLAN.md](docs/UNIFIED_LANGUAGE_VOICE_CAPABILITIES_PLAN.md) · [Open on GitHub](https://github.com/mghalaosimi-web/yemen-ai/blob/docs/yemen-ai-unified-language-voice-capabilities-plan-2026-12-26/docs/UNIFIED_LANGUAGE_VOICE_CAPABILITIES_PLAN.md)
 
-**Mandatory rule:** the plan is a target, not proof that features work. Agents must inspect current source and tests, reuse existing components, implement on feature branches, and verify actual runtime behavior before claiming completion.
+**Mandatory rule:** the plan is a target, not proof that features work. Agents must inspect current source and tests, reuse existing components, implement on feature branches, and verify actual runtime behavior before claiming completion.## Engineering execution snapshot — 2026-12-26
+
+This is an evidence snapshot, not a final completion declaration.
+
+### Merged and deployed
+
+- Authenticated chat upload supports PDF, DOCX, PPTX, XLSX, CSV, TXT, Markdown and supported image formats, with size/signature/MIME/package checks and ownership metadata.
+- Arabic OCR is integrated for scanned PDFs and chat images; the container verifies Tesseract Arabic and English language packs.
+- CSV/XLSX uploads are automatically analyzed from the chat workspace. Analysis includes row/column information, missing values, median, standard deviation, quartiles, duplicate counts, IQR outliers, categorical summaries, grouped summaries, date trends and numeric correlations.
+- A live Tool Registry reports actual capability status, routes, permissions, dependencies and limits.
+- Markdown tables render safely and responsively in chat; Playwright verifies hostile HTML-looking cells and 320px overflow.
+- DOCX, XLSX and PPTX exports include Arabic RTL metadata; artifact tests reopen generated files and verify content.
+- Private personal facts are filtered by exact subject; global private profile/training endpoints are admin-only.
+- Feedback corrections are saved in the authenticated conversation session, not global knowledge/RAG.
+- Document validation and OCR/parsing are offloaded from the event loop and bounded to two concurrent ingestion jobs.
+- PDF Arabic font embedding and Pie Chart API support are integrated.
+
+### Latest production evidence
+
+At 2026-12-26T20:58:40Z, Render health returned status=ok, version=10.2.0, pipeline=canonical_v10_2 and build_id=build_v10_2_1798318699. The deployed main commit includes the data-analysis and capability registry integration.
+
+### Active work
+
+- PR #53 adds automatic in-chat chart generation from an active CSV/XLSX attachment, local Plotly rendering and a safe table fallback. Current head 8fc0715e contains fixes for CSV/XLSX automatic analysis, pending-analysis coordination and an exact Playwright chat-route mock; its fresh full CI run is pending. Earlier E2E runs exposed a chart flow/route-matching failure, so no chart integration is claimed yet.
+
+### Remaining work
+
+Full long-term per-user memory, chart restoration after reload, complete table/chart export formatting, broad security review, and sustained performance testing remain open. Yemen AI remains IN DEVELOPMENT until every mandatory acceptance criterion has direct evidence.
+
+
+### Additional security validation
+
+- PR #55 expands Ruff security lint to all application/backend/scripts Python code and adds a blocking pip-audit of runtime and E2E requirements. Its first broad scan surfaced 26 findings; the SQL-query, URL-fetch, XML parsing, secret-sentinel and smoke-test issues were reviewed and addressed. The latest scan is pending; dependency audit results are not yet available.
