@@ -323,11 +323,15 @@ def test_agent_exposes_gemini_to_research_director_without_changing_user_assessm
 
 
 def test_agent_does_not_start_research_for_ordinary_conversation():
-    from backend.services.conversation_orchestrator import _needs_external_research
+    from backend.services.conversation_orchestrator import _needs_external_research, _should_run_external_research
 
     assert _needs_external_research("السلام عليكم") is False
     assert _needs_external_research("Explain what input validation means") is False
     assert _needs_external_research("Search official OWASP docs and open the page") is True
+    assert _should_run_external_research("agent", "Search official OWASP docs") is True
+    assert _should_run_external_research("deep", "Search official OWASP docs") is True
+    assert _should_run_external_research("fast", "Search official OWASP docs") is False
+    assert _should_run_external_research("agent", "السلام عليكم") is False
 
 def test_agent_does_not_recall_the_only_successful_provider_for_synthesis():
     openrouter = FakeProvider("openrouter-free", "OpenRouter answer")
