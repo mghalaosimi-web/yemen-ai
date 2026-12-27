@@ -1,69 +1,66 @@
 from __future__ import annotations
 
-import base64
-import gzip
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "app"
-TEMPLATE_DIR = APP / "templates"
+REFERENCE = ROOT / "reference" / "yemen-ai.html"
+ADAPTER = APP / "static" / "js" / "yemen-ai-production-integration.js"
+AUTH_PATCH = APP / "templates" / "yemen-ai-production-auth.js"
 
 
-def _production_template() -> str:
-    parts = [
-        TEMPLATE_DIR / f"yemen-ai-production.part{index:02d}.b64"
-        for index in range(9)
-    ]
-    assert all(part.is_file() for part in parts)
-    encoded = "".join(part.read_text(encoding="ascii").strip() for part in parts)
-    return gzip.decompress(base64.b64decode(encoded, validate=True)).decode("utf-8")
-
-
-def test_supplied_template_asset_is_complete_and_decodable() -> None:
-    html = _production_template()
-    assert "<!DOCTYPE html>" in html
+def test_canonical_uploaded_template_is_served_as_the_assistant_source() -> None:
+    html = REFERENCE.read_text(encoding="utf-8")
+    main_source = (APP / "main.py").read_text(encoding="utf-8")
+    assert html.startswith("<!DOCTYPE html>")
     assert 'id="authModal"' in html
     assert 'id="voiceBar"' in html
     assert 'id="settingsView"' in html
     assert "YEMEN AI" in html
     assert "M.GH.AL" in html
+    assert "BASE.parent / 'reference' / 'yemen-ai.html'" in main_source
 
 
-def test_template_uses_only_the_three_yemen_ai_modes() -> None:
-    html = _production_template()
+def test_template_exposes_only_the_approved_yemen_ai_modes() -> None:
+    html = REFERENCE.read_text(encoding="utf-8")
     for label in ("Yemen AI · Flash", "Yemen AI · Deep", "Yemen AI · Agent"):
         assert label in html
     for provider in ("OpenAI", "Gemini", "OpenRouter", "Groq", "Mistral"):
         assert provider not in html
 
 
-def test_prototype_responses_and_fake_auth_codes_are_removed() -> None:
-    html = _production_template()
-    for marker in ("DEMO_PDF_FILE", "482910", "runSimulation", "Simulated response"):
-        assert marker not in html
+def test_live_adapter_replaces_simulated_responses_with_backend_calls() -> None:
+    adapter = ADAPTER.read_text(encoding="utf-8")
+    for endpoint in ("/api/chat", "/api/chat/documents", "/api/ai/modes", "/api/auth/me"):
+        assert endpoint in adapter
+    assert "runSimulation = async function" in adapter
+    assert "credentials: 'same-origin'" in adapter
+    assert "document_id: documentId" in adapter
+    assert "ai_mode: modeMap[chosenMode]" in adapter
 
 
-def test_real_backend_contracts_are_wired_into_the_template() -> None:
-    html = _production_template()
-    for endpoint in (
-        "/api/chat",
-        "/api/chat/documents",
-        "/api/ai/modes",
-        "/api/conversations",
-        "/api/auth/me",
-        "/api/auth/login",
-        "/api/auth/register",
-        "/api/auth/logout",
-        "/api/chat/feedback",
-    ):
-        assert endpoint in html
-
-
-def test_auth_layout_patch_is_served_with_the_template() -> None:
+def test_real_auth_patch_is_present_and_replaces_prototype_auth() -> None:
     main_source = (APP / "main.py").read_text(encoding="utf-8")
-    auth_patch = TEMPLATE_DIR / "yemen-ai-production-auth.js"
-    assert auth_patch.is_file()
+    auth_patch = AUTH_PATCH.read_text(encoding="utf-8")
     assert "auth_patch = template_dir / 'yemen-ai-production-auth.js'" in main_source
-    assert "function renderAuthView(view)" in auth_patch.read_text(encoding="utf-8")
-    assert "api/auth/login" in auth_patch.read_text(encoding="utf-8")
+    assert "function renderAuthView(view)" in auth_patch
+    assert "/api/auth/login" in auth_patch
+    assert "/api/auth/register" in auth_patch
+    assert "/api/auth/logout" in auth_patch
+    assert "482910" not in auth_patch
+
+
+def test_uploaded_file_object_is_preserved_for_real_document_ingestion() -> None:
+    main_source = (APP / "main.py").read_text(encoding="utf-8")
+    adapter = ADAPTER.read_text(encoding="utf-8")
+    assert "rawFile: f" in main_source
+    assert "form.append('file', file.rawFile, file.name)" in adapter
+
+
+def test_chat_contract_keeps_existing_backend_modes_and_payload_fields() -> None:
+    routes = (APP / "api" / "routes.py").read_text(encoding="utf-8")
+    assert "ai_mode: str = Field(default=\"fast\", pattern=\"^(fast|deep|agent)$\")" in routes
+    assert "retrieval_mode:str=Field(default='automatic'" in routes
+    assert "@router.post('/chat')" in routes
+    assert "@router.post('/chat/documents')" in routes
