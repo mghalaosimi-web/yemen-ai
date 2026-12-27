@@ -37,7 +37,7 @@ def _assistant_template_response():
             return HTMLResponse(content=html, headers={'Cache-Control': 'no-store'})
         except (OSError, ValueError, EOFError, UnicodeDecodeError):
             pass
-    return _assistant_template_response()
+    return FileResponse(STATIC / '03-ai-assistant.html')
 
 # ── Database & users ──────────────────────────────────────────────────────────
 initialize_database()
@@ -195,7 +195,7 @@ def home(request: Request):
                 return RedirectResponse(destination, status_code=303)
         except Exception:
             pass
-    return FileResponse(STATIC / '03-ai-assistant.html')
+    return _assistant_template_response()
 
 
 @app.get('/login')
