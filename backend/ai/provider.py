@@ -482,7 +482,7 @@ class AgentProvider(AIProvider):
             or not provider.status().get("api_key_configured", True)
         ]
         if unavailable:
-            raise RuntimeError("Agent mode unavailable: required model credentials are missing")
+            raise RuntimeError("Agent mode unavailable: one or more required models are not available under the free-only policy")
 
         # All three independent assessments start before any result is collected.
         with concurrent.futures.ThreadPoolExecutor(max_workers=3) as executor:
