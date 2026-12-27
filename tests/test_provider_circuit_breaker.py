@@ -98,3 +98,72 @@ def test_hybrid_provider_resets_circuit_after_success():
     assert provider.status()["cloud_circuit"]["state"] == "closed"
     assert cloud.calls == 1
     assert local.calls == 0
+
+
+def test_provider_endpoint_requires_http_scheme_and_rejects_embedded_credentials():
+    import pytest
+
+    from backend.ai.provider import _validated_http_url
+
+    assert _validated_http_url("http://127.0.0.1:11434") == "http://127.0.0.1:11434"
+    with pytest.raises(RuntimeError):
+        _validated_http_url("file:///etc/passwd")
+    with pytest.raises(RuntimeError):
+        _validated_http_url("https://user:secret@example.com")
+
+
+def test_ollama_provider_uses_validated_httpx_endpoint(monkeypatch):
+    import backend.ai.provider as provider_module
+
+    calls = []
+
+    class Response:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"response": "local answer"}
+
+    def fake_post(url, **kwargs):
+        calls.append((url, kwargs))
+        return Response()
+
+    monkeypatch.setattr(provider_module.httpx, "post", fake_post)
+    provider = provider_module.OllamaProvider(
+        base_url="http://127.0.0.1:11434/",
+        model="small-local-model",
+    )
+
+    assert provider.generate("question") == "local answer"
+    assert calls[0][0] == "http://127.0.0.1:11434/api/generate"
+    assert calls[0][1]["timeout"] == 120
+    assert calls[0][1]["json"]["stream"] is False
+
+
+def test_openai_compatible_provider_uses_validated_httpx_endpoint(monkeypatch):
+    import backend.ai.provider as provider_module
+
+    calls = []
+
+    class Response:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"choices": [{"message": {"content": "cloud answer"}}]}
+
+    def fake_post(url, **kwargs):
+        calls.append((url, kwargs))
+        return Response()
+
+    monkeypatch.setattr(provider_module.httpx, "post", fake_post)
+    provider = provider_module.OpenAICompatibleProvider(
+        base_url="https://api.example.test/v1/",
+        api_key="test-key",
+        model="test-model",
+    )
+
+    assert provider.generate("question") == "cloud answer"
+    assert calls[0][0] == "https://api.example.test/v1/chat/completions"
+    assert calls[0][1]["headers"]["Authorization"] == "Bearer test-key"
+    assert calls[0][1]["timeout"] == 120

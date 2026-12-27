@@ -1,12 +1,12 @@
 from __future__ import annotations
 from abc import ABC, abstractmethod
 from datetime import datetime, timezone
-import json
 import os
 import threading
 import time
-import urllib.error
-import urllib.request
+from urllib.parse import urlsplit
+
+import httpx
 
 from backend.ai.circuit_breaker import CircuitBreaker
 
@@ -27,20 +27,31 @@ def _provider_retries() -> int:
     return max(0, min(2, val))
 
 
-def _urlopen_with_retry(req: urllib.request.Request, timeout: float | None = None) -> bytes:
-    effective_timeout = timeout if timeout is not None else _provider_timeout()
+def _validated_http_url(value: str) -> str:
+    parsed = urlsplit(value)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        raise RuntimeError("AI provider endpoint must be an absolute HTTP(S) URL")
+    if parsed.username or parsed.password:
+        raise RuntimeError("Credentials must not be embedded in the AI provider URL")
+    return value.rstrip("/")
+
+
+def _httpx_post_with_retry(url: str, *, json: dict, headers: dict | None = None):
     retries = _provider_retries()
-    last_exc: Exception | None = None
+    last_exc = None
     for attempt in range(retries + 1):
         try:
-            with urllib.request.urlopen(req, timeout=effective_timeout) as r:
-                return r.read()
-        except urllib.error.HTTPError as exc:
-            # Never retry client errors or 429 rate limits so QuotaGuard/CircuitBreaker trip immediately.
-            if exc.code < 500 or attempt >= retries:
+            response = httpx.post(
+                url, json=json, headers=headers or {}, timeout=_provider_timeout()
+            )
+            response.raise_for_status()
+            return response
+        except httpx.HTTPStatusError as exc:
+            status = exc.response.status_code
+            if status < 500 or status == 429 or attempt >= retries:
                 raise
             last_exc = exc
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        except httpx.RequestError as exc:
             if attempt >= retries:
                 raise
             last_exc = exc
@@ -134,9 +145,12 @@ class OllamaProvider(AIProvider):
         self.base_url=(base_url or os.getenv('OLLAMA_BASE_URL','http://127.0.0.1:11434')).rstrip('/')
         self.model=model or os.getenv('OLLAMA_MODEL','llama3.2')
     def generate(self,prompt:str,system:str='')->str:
-        payload=json.dumps({'model':self.model,'prompt':prompt,'system':system,'stream':False}).encode('utf-8')
-        req=urllib.request.Request(self.base_url+'/api/generate',data=payload,headers={'Content-Type':'application/json'},method='POST')
-        data=json.loads(_urlopen_with_retry(req).decode('utf-8'))
+        base_url = _validated_http_url(self.base_url)
+        response = _httpx_post_with_retry(
+            base_url + '/api/generate',
+            json={'model':self.model,'prompt':prompt,'system':system,'stream':False},
+        )
+        data = response.json()
         answer=data.get('response','').strip()
         if not answer: raise RuntimeError('Ollama returned an empty response')
         return answer
@@ -150,8 +164,8 @@ class OpenAICompatibleProvider(AIProvider):
         self.model=model or os.getenv('AI_MODEL','')
     def generate(self,prompt:str,system:str='')->str:
         if not self.base_url or not self.model: raise RuntimeError('AI_API_BASE_URL and AI_MODEL are required')
-        payload=json.dumps({'model':self.model,'messages':[{'role':'system','content':system or 'You are Yemen AI.'},{'role':'user','content':prompt}],'temperature':0.4}).encode('utf-8')
-        headers={'Content-Type':'application/json'}
+        payload={'model':self.model,'messages':[{'role':'system','content':system or 'You are Yemen AI.'},{'role':'user','content':prompt}],'temperature':0.4}
+        headers={}
         if self.api_key: headers['Authorization']='Bearer '+self.api_key
         endpoint = (
             self.base_url
@@ -162,8 +176,9 @@ class OpenAICompatibleProvider(AIProvider):
                 else self.base_url + '/v1/chat/completions'
             )
         )
-        req=urllib.request.Request(endpoint,data=payload,headers=headers,method='POST')
-        data=json.loads(_urlopen_with_retry(req).decode('utf-8'))
+        endpoint = _validated_http_url(endpoint)
+        response = _httpx_post_with_retry(endpoint, json=payload, headers=headers)
+        data = response.json()
         answer=data['choices'][0]['message']['content'].strip()
         if not answer: raise RuntimeError('AI provider returned an empty response')
         return answer

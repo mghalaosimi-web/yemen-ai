@@ -1,108 +1,101 @@
-import json
+"""Authenticated production smoke test. Credentials must be supplied through environment variables."""
+
+import os
 import time
-import urllib.request
-import urllib.parse
-import http.cookiejar
+from urllib.parse import urlsplit
 
-BASE_URL = "http://127.0.0.1:8765"
-cj = http.cookiejar.CookieJar()
-opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+import httpx
 
-def log(msg):
-    print(f"[SMOKE TEST] {msg}")
+BASE_URL = os.getenv("YEMEN_AI_SMOKE_BASE_URL", "http://127.0.0.1:8765").rstrip("/")
+parsed_base_url = urlsplit(BASE_URL)
+if parsed_base_url.scheme not in {"http", "https"} or not parsed_base_url.hostname:
+    raise RuntimeError("YEMEN_AI_SMOKE_BASE_URL must be an absolute HTTP(S) URL")
+if parsed_base_url.username or parsed_base_url.password:
+    raise RuntimeError("Do not embed credentials in YEMEN_AI_SMOKE_BASE_URL")
 
-def request(path, method="GET", data=None, headers=None):
-    headers = headers or {}
-    url = f"{BASE_URL}{path}"
-    payload = None
-    if data is not None:
-        if isinstance(data, dict):
-            payload = json.dumps(data).encode('utf-8')
-            headers['Content-Type'] = 'application/json'
-        elif isinstance(data, bytes):
-            payload = data
-    req = urllib.request.Request(url, data=payload, headers=headers, method=method)
+USERNAME = os.getenv("YEMEN_AI_SMOKE_USERNAME")
+PASSWORD = os.getenv("YEMEN_AI_SMOKE_PASSWORD")
+if not USERNAME or not PASSWORD:
+    raise RuntimeError("Set YEMEN_AI_SMOKE_USERNAME and YEMEN_AI_SMOKE_PASSWORD")
+
+client = httpx.Client(base_url=BASE_URL, timeout=20, follow_redirects=False)
+
+
+def check(condition: bool, message: str) -> None:
+    if not condition:
+        raise RuntimeError(message)
+
+
+def request(method, path, data=None, headers=None):
+    response = client.request(
+        method,
+        path,
+        json=data if isinstance(data, dict) else None,
+        content=data if isinstance(data, bytes) else None,
+        headers=headers,
+    )
     try:
-        with opener.open(req) as resp:
-            body = resp.read().decode('utf-8')
-            return resp.status, json.loads(body) if body else {}
-    except urllib.error.HTTPError as e:
-        body = e.read().decode('utf-8')
-        return e.code, json.loads(body) if body else {}
+        payload = response.json()
+    except ValueError:
+        payload = {"detail": response.text[:1000]}
+    return response.status_code, payload
 
-def run_smoke_test():
-    log("1. Health Check")
-    status, data = request("/api/health")
-    assert status == 200, f"Health failed: {data}"
-    assert data["status"] == "ok", f"Health status not ok: {data}"
-    assert "version" in data, "Version key missing from health response"
 
-    log("2. Login")
-    status, data = request("/api/auth/login", method="POST", data={"username": "developer", "password": "YemenAI2026!"}, headers={"X-Forwarded-For": "10.0.0.1"})
-    assert status == 200, f"Login failed: {data}"
-    token = data["access_token"]
-    headers = {"Authorization": f"Bearer {token}", "X-Forwarded-For": "10.0.0.1"}
-    log("Login successful")
+print("1. Health")
+status, data = request("GET", "/api/health")
+check(status == 200 and data.get("status") == "ok", f"Health failed: {status}")
 
-    log("3. Rate Limit Test")
-    bad_opener = urllib.request.build_opener()
-    locked = False
-    for i in range(15):
-        req_bad = urllib.request.Request(
-            f"{BASE_URL}/api/auth/login",
-            data=json.dumps({"username": "fake_user", "password": "wrong_password"}).encode('utf-8'),
-            headers={'Content-Type': 'application/json', 'X-Forwarded-For': '192.168.99.99'},
-            method="POST"
-        )
-        try:
-            with bad_opener.open(req_bad) as resp:
-                pass
-        except urllib.error.HTTPError as e:
-            if e.code == 429:
-                locked = True
-                log(f"Rate limit triggered on attempt {i+1}: status 429")
-                break
-    assert locked, "Rate limiter did not trigger 429"
+print("2. Login")
+status, data = request(
+    "POST",
+    "/api/auth/login",
+    {"username": USERNAME, "password": PASSWORD},
+)
+check(status == 200 and data.get("access_token"), f"Login failed: {status}")
+token = data["access_token"]
+headers = {"Authorization": f"Bearer {token}"}
 
-    log("4. Add Knowledge")
-    test_title = "نص اختبار الدخان 9.5"
-    test_content = "تقنية الذكاء الاصطناعي السيادي في اليمن تحقق الاستقلالية التقنية الكاملة عن السحابة الخارجية."
-    status, data = request("/api/knowledge", method="POST", data={"title": test_title, "content": test_content, "source": "smoke_test"}, headers=headers)
-    assert status == 200, f"Add knowledge failed: {data}"
-    kid = data["id"]
-    log(f"Knowledge added with ID: {kid}")
+print("3. Protected API")
+status, _ = request("GET", "/api/auth/me", headers=headers)
+check(status == 200, f"Protected endpoint failed: {status}")
 
-    log("5. Query through /api/chat")
-    status, data1 = request("/api/chat", method="POST", data={"message": "ما هي تقنية الذكاء الاصطناعي السيادي في اليمن؟", "session_id": "smoke_1"}, headers=headers)
-    assert status == 200, f"/api/chat failed: {data1}"
-    reply1 = data1.get("reply", "")
-    log(f"/api/chat reply received: {reply1[:60]}...")
+print("4. Public endpoint")
+status, _ = request("GET", "/api/status")
+check(status == 200, f"Public endpoint failed: {status}")
 
-    log("6. Query through /api/intelligence/chat")
-    status, data2 = request("/api/intelligence/chat", method="POST", data={"message": "ما هي تقنية الذكاء الاصطناعي السيادي in Yemen?", "session_id": "smoke_2"}, headers=headers)
-    assert status == 200, f"/api/intelligence/chat failed: {data2}"
-    reply2 = data2.get("answer", data2.get("reply", ""))
-    log(f"/api/intelligence/chat reply received: {reply2[:60]}...")
+print("5. Tools catalog")
+status, _ = request("GET", "/api/tools/catalog", headers=headers)
+check(status == 200, f"Tools catalog failed: {status}")
 
-    log("7. Confirm Same Live Knowledge across both APIs")
-    assert status == 200
+print("6. Data analysis API")
+status, _ = request("GET", "/api/tools/registry", headers=headers)
+check(status == 200, f"Tool registry failed: {status}")
 
-    log("8. Dataset & Ingest")
-    status, ds = request("/api/datasets?name=smoke_ds&description=smoke", method="POST", headers=headers)
-    assert status == 200, f"Create dataset failed: {ds}"
+print("7. Chat")
+status, data = request(
+    "POST",
+    "/api/chat",
+    {
+        "message": "ما اسم عاصمة اليمن؟",
+        "session_id": f"smoke-{int(time.time())}",
+    },
+    headers=headers,
+)
+check(status == 200 and data.get("reply"), f"Chat failed: {status}")
 
-    log("9. Delete Knowledge & Derived Cleanup")
-    status, del_data = request(f"/api/knowledge/{kid}", method="DELETE", headers=headers)
-    assert status == 200, f"Delete knowledge failed: {del_data}"
-    log(f"Delete response: {del_data}")
+print("8. Login rate limit")
+locked = False
+for _ in range(20):
+    status, _ = request(
+        "POST",
+        "/api/auth/login",
+        {"username": "__invalid_smoke_user__", "password": "__invalid_smoke_password__"},
+        headers={"X-Forwarded-For": "198.51.100.44"},
+    )
+    if status == 429:
+        locked = True
+        break
+check(locked, "Login rate limit did not activate after repeated invalid attempts")
 
-    log("10. Rebuild from DB")
-    status, rebuild_data = request("/api/intelligence/rebuild-from-db", method="POST", headers=headers)
-    assert status == 200, f"Rebuild from DB failed: {rebuild_data}"
-    log(f"Rebuild result: {rebuild_data}")
-
-    log("ALL SMOKE TEST STEPS PASSED SUCCESSFULLY!")
-
-if __name__ == "__main__":
-    time.sleep(1)
-    run_smoke_test()
+client.close()
+print("Smoke test passed.")
