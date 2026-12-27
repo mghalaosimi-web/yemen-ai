@@ -117,6 +117,21 @@ class ExternalResearchSelectionTests(unittest.TestCase):
         self.assertEqual([item["connector"] for item in outcomes], ["web_search", "url_reader"])
         self.assertEqual(outcomes[1]["status"], "ok")
 
+    def test_web_search_failure_returns_no_sources_and_does_not_open_pages(self):
+        agent = ExternalResearchAgent()
+        with patch("backend.services.external_research._search_web", return_value=[]) as search, patch(
+            "backend.services.external_research._fetch_url_text"
+        ) as reader:
+            context, sources, outcomes = agent.gather_with_report("Search OWASP", plan={
+                "use_external": True, "connectors": ["web_search"], "query": "OWASP Input Validation", "max_sources": 2
+            })
+        search.assert_called_once_with("OWASP Input Validation")
+        reader.assert_not_called()
+        self.assertEqual(context, "")
+        self.assertEqual(sources, [])
+        self.assertEqual(outcomes[0]["status"], "empty")
+        self.assertEqual(outcomes[0]["item_count"], 0)
+
     def test_disabled_plan_does_not_call_any_connector(self):
         agent = ExternalResearchAgent()
         with patch("backend.services.external_research._search_wikipedia") as wikipedia:
