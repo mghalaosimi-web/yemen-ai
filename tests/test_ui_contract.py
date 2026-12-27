@@ -40,3 +40,13 @@ def test_composer_menu_does_not_duplicate_primary_composer_actions():
     assert 'for="voiceFileInput"' in menu
     assert 'aria-haspopup="menu"' in html
     assert "الوكيل — تنسيق بين النماذج وصياغة إجابة موحدة" in html
+
+def test_mode_availability_disables_unconfigured_options_and_falls_back():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    js = (root / "app/static/js/portal-v2.js").read_text(encoding="utf-8")
+    assert "option.disabled = unavailable" in js
+    assert "firstAvailableMode" in js
+    assert "localStorage.setItem('yai_chat_aiMode', firstAvailableMode)" in js
+    assert "No AI modes are currently available." in js
