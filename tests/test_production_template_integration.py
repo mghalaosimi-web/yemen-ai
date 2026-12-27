@@ -40,6 +40,8 @@ def test_live_adapter_replaces_simulated_responses_with_backend_calls() -> None:
     assert "ai_mode: modeMap[chosenMode]" in adapter
     assert "loadServerHistory" in adapter
     assert "loadServerConversations" in adapter
+    assert "/api/auth/google/status" in adapter
+    assert "option.disabled = true" in adapter
 
 
 def test_real_auth_patch_is_present_and_replaces_prototype_auth() -> None:
