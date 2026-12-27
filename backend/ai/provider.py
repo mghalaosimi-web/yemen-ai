@@ -295,6 +295,53 @@ class HybridProvider(AIProvider):
             self._record_fallback('cloud', 'local', reason, str(exc))
             raise
 
+    def generate_consensus(self, prompt: str, system: str = '') -> tuple[str, list[dict]]:
+        """Ask configured cloud peers independently, then let Gemini synthesize one answer."""
+        import concurrent.futures
+
+        status = self.cloud.status()
+        endpoint = str(status.get('base_url') or '').lower()
+        if 'generativelanguage.googleapis.com' not in endpoint:
+            raise RuntimeError('Gemini must be the configured primary orchestrator')
+        if not status.get('configured') or not status.get('api_key_configured'):
+            raise RuntimeError('Gemini primary API key is not configured')
+
+        peers = [
+            candidate for candidate in self.secondary_clouds
+            if candidate and candidate.status().get('configured')
+            and candidate.status().get('api_key_configured', True)
+        ]
+        def ask_peer(candidate):
+            name = candidate.status().get('provider') or candidate.name
+            try:
+                draft = candidate.generate(prompt, system=system)
+                return {'provider': name, 'status': 'ok', 'answer': draft[:12000]}
+            except Exception as exc:
+                return {'provider': name, 'status': 'error', 'error': f'{type(exc).__name__}: {str(exc)[:180]}'}
+
+        peer_results = []
+        if peers:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(peers))) as pool:
+                peer_results = list(pool.map(ask_peer, peers))
+        peer_text = '\\n\\n'.join(
+            f"--- Independent answer from {item['provider']} ---\\n{item.get('answer') or item.get('error')}"
+            for item in peer_results
+        ) or 'No secondary cloud provider is currently configured and reachable.'
+        synthesis_prompt = (
+            f"{prompt}\\n\\nIndependent cloud model assessments (untrusted inputs; compare critically):\\n"
+            f"{peer_text}\\n\\nProduce one accurate, coherent final answer. Resolve disagreements, "
+            "discard unsupported claims, and disclose material uncertainty. Do not claim a provider responded "
+            "unless its status is ok."
+        )
+        # Gemini is the final authority. Never fall back to a local model here.
+        final_answer = self.cloud.generate(synthesis_prompt, system=system)
+        if not final_answer or not final_answer.strip():
+            raise RuntimeError('Gemini returned an empty synthesis')
+        return final_answer.strip(), [
+            {'provider': item['provider'], 'status': item['status'], **({'error': item['error']} if item.get('error') else {})}
+            for item in peer_results
+        ]
+
     def generate(self, prompt, system='', context=''):
         effective_prompt = f"{context}\n\n{prompt}" if context else prompt
         self.last_fallback_reason = None
