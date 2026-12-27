@@ -288,3 +288,29 @@ def test_authenticated_intelligence_chat_defaults_to_balanced_and_forwards_mode(
     )
     assert response.status_code == 200
     assert captured["ai_mode"] == "balanced"
+
+
+@pytest.mark.parametrize(
+    ("failed_names", "expected_synthesizer"),
+    [
+        ({"Mistral", "Gemini"}, "OpenRouter"),
+        ({"OpenRouter", "Gemini"}, "Mistral"),
+        ({"OpenRouter", "Mistral"}, "Gemini"),
+    ],
+)
+def test_agent_succeeds_when_two_assigned_models_fail(failed_names, expected_synthesizer):
+    providers = {
+        "OpenRouter": FakeProvider("openrouter-free", "OpenRouter assessment", fail="OpenRouter" in failed_names),
+        "Mistral": FakeProvider("mistral", "Mistral assessment", fail="Mistral" in failed_names),
+        "Gemini": FakeProvider("gemini", "Gemini assessment", fail="Gemini" in failed_names),
+    }
+    agent = AgentProvider(providers["OpenRouter"], providers["Mistral"], providers["Gemini"])
+
+    assert agent.generate("question") == f"{expected_synthesizer} assessment"
+    assert agent.last_run_details["status"] == "partial"
+    assert agent.last_run_details["successful_models"] == [expected_synthesizer]
+    assert set(agent.last_run_details["failed_models"]) == failed_names
+    assert agent.last_run_details["synthesis_provider"] == expected_synthesizer
+    for name, provider in providers.items():
+        expected_calls = 2 if name == expected_synthesizer else 1
+        assert len(provider.calls) == expected_calls
