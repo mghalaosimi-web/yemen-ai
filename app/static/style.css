@@ -104,3 +104,22 @@ body:not(.dark) .dev-identity .eyebrow,
 body:not(.dark) #graphOverview .eyebrow { color: #75551f; }
 body.dark .dev-identity .eyebrow,
 body.dark #graphOverview .eyebrow { color: #c7a05a; }
+
+
+/* WCAG reflow: prevent long setting values and runtime JSON from expanding the page. */
+.settings-list .setting-row > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.settings-list .setting-row > span {
+  text-align: start;
+}
+.content-grid > * {
+  min-width: 0;
+}
+#modelRuntime {
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
