@@ -1,3 +1,4 @@
+import os
 import pytest
 from backend.services.intelligence_service import IntelligenceService
 from backend.services.arabic_normalizer import ArabicNormalizer
@@ -10,6 +11,8 @@ from backend.rag.embedding_provider import HashEmbeddingProvider, HybridEmbeddin
 
 @pytest.fixture
 def intel_service():
+    if os.getenv('YEMEN_AI_LIVE_EXTERNAL_TESTS') != '1':
+        pytest.skip('Legacy chat integration requires explicitly enabled external Gemini credentials.')
     return IntelligenceService()
 
 def test_arabic_normalizer():
