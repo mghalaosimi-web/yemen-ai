@@ -8,6 +8,7 @@ import uuid,csv,io,sqlite3,time,threading,re,zipfile,asyncio
 from app.core.config import UPLOAD_DIR,MAX_UPLOAD_MB,APP_VERSION,MAX_MESSAGE_CHARS,ALLOWED_UPLOAD_EXTENSIONS,TOKEN_TTL_MINUTES,COOKIE_SECURE
 from app.data.database import *
 from app.services.ai_service import ai_service
+from backend.ai.factory import get_mode_provider
 from app.services.auth_service import verify_password,create_token,decode_token,hash_password,revoke_token
 from app.services.seed_importer import import_seed_knowledge, seed_status
 from app.services.rate_limiter import limiter as _login_limiter
@@ -589,6 +590,18 @@ def get_optional_claims(authorization:str|None=Header(default=None),yemen_ai_tok
     if not token: return None
     try: return decode_token(token)
     except Exception: raise HTTPException(401,'جلسة الدخول غير صالحة. سجل الدخول مجدداً.')
+
+@router.get('/ai/modes')
+def ai_mode_availability():
+    modes = {}
+    for mode in ('fast', 'balanced', 'deep', 'agent'):
+        state = get_mode_provider(mode).status()
+        modes[mode] = {
+            'enabled': bool(state.get('enabled', True)),
+            'configured': bool(state.get('configured', False)),
+        }
+    return {'modes': modes}
+
 
 @router.post('/chat')
 def chat(payload:Chat,request:Request,response:Response,claims=Depends(get_optional_claims)):
