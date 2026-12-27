@@ -10,3 +10,16 @@ def test_demo_login():
     c=TestClient(app)
     r=c.post('/api/auth/login',json={'username':'admin','password':'YemenAI2026!'})
     assert r.status_code==200
+
+
+def test_assistant_exposes_four_persisted_ai_modes():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    html = (root / "app/static/03-ai-assistant.html").read_text(encoding="utf-8")
+    js = (root / "app/static/js/portal-v2.js").read_text(encoding="utf-8")
+    assert 'id="aiMode"' in html
+    for mode in ("fast", "balanced", "deep", "agent"):
+        assert f'value="{mode}"' in html
+    assert "aiMode: 'balanced'" in js
+    assert "ai_mode: aiMode" in js
