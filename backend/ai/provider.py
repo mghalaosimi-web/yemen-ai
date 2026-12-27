@@ -215,8 +215,10 @@ class HybridProvider(AIProvider):
         quota_guard: QuotaGuard | None = None,
         failure_threshold: int | None = None,
         cooldown_seconds: float | None = None,
+        secondary_cloud_provider=None,
     ):
         self.cloud = cloud_provider or OpenAICompatibleProvider()
+        self.secondary_cloud = secondary_cloud_provider
         self.local = local_provider or OllamaProvider()
         self.fallback = EchoProvider()
         thresh = failure_threshold if failure_threshold is not None else int(os.getenv('YEMEN_AI_CIRCUIT_THRESHOLD', '3'))
@@ -243,12 +245,30 @@ class HybridProvider(AIProvider):
             if len(self.fallback_history) > 20:
                 self.fallback_history = self.fallback_history[-20:]
 
+    def _try_secondary_cloud(self, prompt: str, system: str = '') -> str | None:
+        if not self.secondary_cloud:
+            return None
+        sec_status = self.secondary_cloud.status()
+        if not sec_status.get('configured') or not sec_status.get('api_key_configured', True):
+            return None
+        try:
+            return self.secondary_cloud.generate(prompt, system=system)
+        except Exception:
+            return None
+
     def generate_primary(self, prompt, system=''):
-        """Call the configured cloud model (Gemini, Groq, or OpenAI-compatible)."""
+        """Call the configured cloud model (Gemini, OpenRouter, Groq, or OpenAI-compatible)."""
         cloud_status = self.cloud.status()
         if not cloud_status.get('configured') or not cloud_status.get('api_key_configured'):
+            sec = self._try_secondary_cloud(prompt, system=system)
+            if sec is not None:
+                return sec
             raise RuntimeError('Cloud primary model or API key is not configured')
         if not self.quota_guard.allow_request() or not self.cloud_circuit.allow_request():
+            sec = self._try_secondary_cloud(prompt, system=system)
+            if sec is not None:
+                self._record_fallback('cloud', 'secondary_cloud', 'quota_guard_open', 'Cloud provider in cooldown window')
+                return sec
             self._record_fallback('cloud', 'local', 'quota_guard_open', 'Cloud provider in cooldown window')
             raise RuntimeError('Cloud provider is in QuotaGuard cooldown')
         try:
@@ -263,6 +283,10 @@ class HybridProvider(AIProvider):
             immediate = getattr(exc, 'code', None) == 429 or getattr(exc, 'status_code', None) == 429
             self.cloud_circuit.record_failure(exc, retry_after=retry_after, immediate=immediate)
             reason = self.quota_guard.record_failure(exc)
+            sec = self._try_secondary_cloud(prompt, system=system)
+            if sec is not None:
+                self._record_fallback('cloud', 'secondary_cloud', reason, str(exc))
+                return sec
             self._record_fallback('cloud', 'local', reason, str(exc))
             raise
 
@@ -282,9 +306,21 @@ class HybridProvider(AIProvider):
                     immediate = getattr(exc, 'code', None) == 429 or getattr(exc, 'status_code', None) == 429
                     self.cloud_circuit.record_failure(exc, retry_after=retry_after, immediate=immediate)
                     reason = self.quota_guard.record_failure(exc)
+                    sec = self._try_secondary_cloud(effective_prompt, system=system)
+                    if sec is not None:
+                        self._record_fallback('cloud', 'secondary_cloud', reason, str(exc))
+                        return sec
                     self._record_fallback('cloud', 'local', reason, str(exc))
             else:
+                sec = self._try_secondary_cloud(effective_prompt, system=system)
+                if sec is not None:
+                    self._record_fallback('cloud', 'secondary_cloud', 'quota_guard_open', 'Cloud provider in cooldown window')
+                    return sec
                 self._record_fallback('cloud', 'local', 'quota_guard_open', 'Cloud provider in cooldown window')
+        else:
+            sec = self._try_secondary_cloud(effective_prompt, system=system)
+            if sec is not None:
+                return sec
         try:
             return self.local.generate(effective_prompt, system=system)
         except Exception as exc:
