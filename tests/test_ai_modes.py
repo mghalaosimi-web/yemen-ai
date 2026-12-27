@@ -143,3 +143,49 @@ def test_chat_api_returns_503_without_local_or_canned_fallback(monkeypatch):
     )
     assert response.status_code == 503
     assert response.json()["detail"] == "AI provider is unavailable"
+
+
+@pytest.mark.parametrize("mode", ["fast", "balanced", "deep"])
+def test_single_model_modes_make_exactly_one_provider_request(monkeypatch, mode):
+    import backend.ai.provider as provider_module
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-openrouter-key")
+    monkeypatch.setenv("MISTRAL_API_KEY", "test-mistral-key")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
+    calls = []
+
+    class Response:
+        def raise_for_status(self):
+            return None
+        def json(self):
+            return {"choices": [{"message": {"content": "model answer"}}]}
+
+    def fake_post(url, **kwargs):
+        calls.append((url, kwargs))
+        return Response()
+
+    monkeypatch.setattr(provider_module.httpx, "post", fake_post)
+    provider = get_mode_provider(mode)
+    assert provider.generate("question") == "model answer"
+    assert len(calls) == 1
+    assert calls[0][1]["headers"]["Authorization"].startswith("Bearer test-")
+
+
+def test_agent_starts_all_three_provider_calls_concurrently():
+    import threading
+
+    barrier = threading.Barrier(3, timeout=3)
+
+    class ParallelFake(FakeProvider):
+        def generate(self, prompt, system=""):
+            self.calls.append((prompt, system))
+            barrier.wait()
+            return self.response
+
+    openrouter = ParallelFake("openrouter-free", "A")
+    mistral = ParallelFake("mistral", "B")
+    gemini = ParallelFake("gemini", "C")
+    agent = AgentProvider(openrouter, mistral, gemini)
+
+    assert agent.generate("question") == "C"
+    assert [len(item.calls) for item in (openrouter, mistral, gemini)] == [1, 1, 2]
