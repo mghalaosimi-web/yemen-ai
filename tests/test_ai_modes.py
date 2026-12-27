@@ -333,6 +333,14 @@ def test_agent_does_not_start_research_for_ordinary_conversation():
     assert _should_run_external_research("fast", "Search official OWASP docs") is False
     assert _should_run_external_research("agent", "السلام عليكم") is False
 
+def test_external_evidence_provenance_distinguishes_opened_pages_from_search_snippets():
+    from backend.services.conversation_orchestrator import _external_evidence_kind
+
+    assert _external_evidence_kind({"content_inspected": True}) == "inspected_page_excerpt"
+    assert _external_evidence_kind({"content_inspected": False}) == "discovery_snippet"
+    assert _external_evidence_kind({}) == "discovery_snippet"
+
+
 def test_agent_does_not_recall_the_only_successful_provider_for_synthesis():
     openrouter = FakeProvider("openrouter-free", "OpenRouter answer")
     gemini = FakeProvider("gemini", "", fail=True)
