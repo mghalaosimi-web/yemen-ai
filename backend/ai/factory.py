@@ -19,13 +19,18 @@ def _mode_model_providers():
         api_key=os.getenv("OPENROUTER_API_KEY", ""),
         model="openrouter/free",
     )
+    mistral_api_enabled = os.getenv("MISTRAL_API_ENABLED", "false").strip().lower() in {"1", "true", "yes"}
     mistral = StrictModelProvider(
         name="mistral",
         display_name="Mistral",
         base_url=os.getenv("MISTRAL_BASE_URL", "https://api.mistral.ai/v1"),
         api_key=os.getenv("MISTRAL_API_KEY", ""),
         model=os.getenv("MISTRAL_MODEL", "mistral-small-latest"),
-        enabled=True,
+        enabled=mistral_api_enabled,
+        unavailable_reason=(
+            "" if mistral_api_enabled
+            else "Mistral API access is disabled until a no-cost API entitlement is confirmed"
+        ),
     )
     gemini = StrictModelProvider(
         name="gemini",
