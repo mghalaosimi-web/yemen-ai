@@ -7,6 +7,7 @@ v10.2 Real-world Multi-turn Conversation Reality Test Harness.
 Executes 50 realistic conversation turn sequences against the actual system
 without mocking the intelligence orchestrator.
 """
+import os
 import pytest
 import uuid
 from backend.services.intelligence_service import IntelligenceService
@@ -15,6 +16,8 @@ from app.core.version import APP_VERSION, PIPELINE_VERSION
 
 @pytest.fixture
 def service():
+    if os.getenv('YEMEN_AI_LIVE_EXTERNAL_TESTS') != '1':
+        pytest.skip('Live conversation tests require explicitly enabled external Gemini credentials.')
     return IntelligenceService()
 
 
