@@ -231,10 +231,7 @@
             </section>
 
             <div class="composer-menu" id="composerMenu" hidden role="menu" aria-label="إجراءات المحادثة">
-              <label class="composer-menu-item" for="fileUpload" role="menuitem">إرفاق مستند</label>
               <label class="composer-menu-item" for="voiceFileInput" role="menuitem">اختيار ملف صوتي للتفريغ</label>
-              <button class="composer-menu-item" id="composerAnalysisAction" type="button" role="menuitem">أدوات التحليل وOCR</button>
-              <button class="composer-menu-item" id="composerSettingsAction" type="button" role="menuitem">إعدادات المحادثة</button>
               <div class="composer-menu-export">
                 <label for="exportFormat">تصدير المحادثة</label>
                 <select id="exportFormat" class="export-select" aria-label="صيغة التصدير">
@@ -267,7 +264,7 @@
               <textarea id="message" rows="1" maxlength="12000" placeholder="اكتب رسالتك أو تحدث إلى Yemen AI..." aria-label="رسالتك"></textarea>
               <div class="composer-action-row">
                 <div class="composer-action-group">
-                  <button class="composer-action-button composer-add-button" id="composerAddButton" type="button" aria-label="إضافة مرفق أو أداة" aria-expanded="false" aria-controls="composerMenu" title="إضافة">＋</button>
+                  <button class="composer-action-button composer-add-button" id="composerAddButton" type="button" aria-label="إجراءات إضافية" aria-haspopup="menu" aria-expanded="false" aria-controls="composerMenu" title="إجراءات إضافية">＋</button>
                   <label class="composer-action-button composer-attach-button" for="fileUpload" title="إرفاق مستند" aria-label="إرفاق مستند">
                     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.4 11.1-8.9 8.9a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>
                   </label>
@@ -282,7 +279,7 @@
                     <select id="aiMode" class="export-select composer-mode-select" aria-label="وضع الذكاء الاصطناعي">
                       <option value="fast">السريع — إجابات فورية</option>
                       <option value="deep">المتعمّق — تحليل وبحث أعمق</option>
-                      <option value="agent">الوكيل — تعاون النموذجين في إجابة واحدة</option>
+                      <option value="agent">الوكيل — تنسيق بين النماذج وصياغة إجابة موحدة</option>
                     </select>
                   </label>
                 </div>
