@@ -277,3 +277,24 @@ def test_agent_uses_openrouter_when_gemini_fails():
     assert agent.last_run_details["synthesis_provider"] == "OpenRouter"
     assert len(openrouter.calls) == 2
     assert len(gemini.calls) == 1
+
+
+def test_balanced_mode_is_rejected():
+    with pytest.raises(ValueError, match="mode"):
+        get_mode_provider("balanced")
+
+
+def test_public_chat_api_rejects_balanced_mode(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.api import routes
+
+    calls = []
+    monkeypatch.setattr(routes.ai_service, "respond", lambda *args, **kwargs: calls.append(kwargs))
+    response = TestClient(app).post(
+        "/api/chat",
+        json={"message": "hello", "ai_mode": "balanced"},
+        headers={"x-forwarded-for": "192.0.2.198"},
+    )
+    assert response.status_code == 422
+    assert calls == []
