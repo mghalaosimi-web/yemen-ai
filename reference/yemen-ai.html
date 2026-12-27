@@ -1555,23 +1555,6 @@
       <!-- FULL-PAGE SETTINGS VIEW -->
       <section id="settingsView" class="settings-view">
         <div class="settings-container">
-          <!-- 1. Official Brand & Logo -->
-          <div class="settings-card">
-            <div class="settings-card-title" data-i18n="secLogo">الهوية والشعار الرسمي</div>
-            <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
-              <div id="settingsLogoPreview" style="padding:10px;border-radius:14px;border:1px solid var(--border);background:var(--surface);display:flex;align-items:center;justify-content:center;"></div>
-              <div style="flex:1;min-width:180px;">
-                <div class="setting-label" data-i18n="logoTitle">شعار Yemen AI الرسمي (M.GH.AL)</div>
-                <div class="setting-desc" data-i18n="logoDesc">شعار متجه مدمج يتكيف تلقائياً مع الوضع النهاري والليلي، ويمكنك رفع صورة PNG مخصصة.</div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
-                  <button id="uploadLogoBtn" class="btn-primary" type="button" data-i18n="uploadLogo">رفع شعار PNG مخصص</button>
-                  <button id="resetLogoBtn" class="btn-secondary" type="button" data-i18n="resetLogo">استعادة الشعار الرسمي</button>
-                  <input id="logoFileInput" type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" style="display:none;" />
-                </div>
-              </div>
-            </div>
-          </div>
-
           <!-- 2. Appearance, Font, Language (Compact Dropdowns ONLY) -->
           <div class="settings-card">
             <div class="settings-card-title" data-i18n="secAppearance">المظهر والخط واللغة</div>
@@ -1866,10 +1849,6 @@
          2. OFFICIAL YEMEN AI VECTOR LOGO (FAITHFUL TO M.GH.AL BRAIN CIRCUIT)
          ===================================================================== */
       function renderYemenAILogo(size, variant) {
-        if (state.customLogo) {
-          const radius = variant === 'avatar' ? '50%' : '12px';
-          return '<img src="' + state.customLogo + '" alt="Yemen AI" style="width:' + size + 'px;height:' + size + 'px;object-fit:contain;border-radius:' + radius + ';display:block;" />';
-        }
         const isDark = state.theme === 'dark';
         const primary = isDark ? '#E8EEF8' : '#0F2958';
         const amber = isDark ? '#F59E0B' : '#E5850A';
@@ -1935,11 +1914,6 @@
           composerPlaceholder: 'اسأل Yemen AI...',
           pickFile: 'اختيار ملف من الجهاز',
           demoPdf: 'إرفاق PDF تجريبي',
-          secLogo: 'الهوية والشعار الرسمي',
-          logoTitle: 'شعار Yemen AI الرسمي (M.GH.AL)',
-          logoDesc: 'شعار متجه مدمج يتكيف تلقائياً مع الوضع النهاري والليلي، ويمكنك رفع صورة PNG مخصصة.',
-          uploadLogo: 'رفع شعار PNG مخصص',
-          resetLogo: 'استعادة الشعار الرسمي',
           secAppearance: 'المظهر والخط واللغة',
           themeLabel: 'المظهر',
           themeDesc: 'الوضع النهاري الهادئ أو الليلي الداكن',
@@ -2019,11 +1993,6 @@
           composerPlaceholder: 'Ask Yemen AI...',
           pickFile: 'Upload from device',
           demoPdf: 'Attach Demo PDF',
-          secLogo: 'Official Brand & Logo',
-          logoTitle: 'Official Yemen AI Logo (M.GH.AL)',
-          logoDesc: 'Embedded vector mark adapting to Light & Dark modes. You can also upload a custom PNG.',
-          uploadLogo: 'Upload Custom PNG',
-          resetLogo: 'Restore Official Vector',
           secAppearance: 'Appearance, Font & Language',
           themeLabel: 'Theme',
           themeDesc: 'Calm Light mode or Deep Dark mode',
@@ -2207,7 +2176,6 @@
         mode: 'flash',
         defaultMode: 'flash',
         view: 'chat', // 'chat' | 'settings'
-        customLogo: null,
         sysPrompt: '',
         autoSendVoice: true,
         enableTts: true,
@@ -2242,7 +2210,6 @@
           if (d.theme) state.theme = d.theme;
           if (d.fontSize) state.fontSize = d.fontSize;
           if (d.defaultMode) { state.defaultMode = d.defaultMode; state.mode = d.defaultMode; }
-          if (d.customLogo) state.customLogo = d.customLogo;
           if (typeof d.sysPrompt === 'string') state.sysPrompt = d.sysPrompt;
           if (typeof d.autoSendVoice === 'boolean') state.autoSendVoice = d.autoSendVoice;
           if (typeof d.enableTts === 'boolean') state.enableTts = d.enableTts;
@@ -2258,7 +2225,6 @@
           theme: state.theme,
           fontSize: state.fontSize,
           defaultMode: state.defaultMode,
-          customLogo: state.customLogo,
           sysPrompt: state.sysPrompt,
           autoSendVoice: state.autoSendVoice,
           enableTts: state.enableTts,
@@ -2283,7 +2249,6 @@
         sidebarLogoSlot: $('sidebarLogoSlot'),
         topbarLogoSlot: $('topbarLogoSlot'),
         welcomeLogoSlot: $('welcomeLogoSlot'),
-        settingsLogoPreview: $('settingsLogoPreview'),
         authModalLogo: $('authModalLogo'),
         toggleSidebarBtn: $('toggleSidebarBtn'),
         closeSidebarBtn: $('closeSidebarBtn'),
@@ -2331,9 +2296,6 @@
         voicePauseIcon: $('voicePauseIcon'),
         voiceConfirmBtn: $('voiceConfirmBtn'),
         // Settings controls
-        uploadLogoBtn: $('uploadLogoBtn'),
-        resetLogoBtn: $('resetLogoBtn'),
-        logoFileInput: $('logoFileInput'),
         themeDropBtn: $('themeDropBtn'),
         themeDropVal: $('themeDropVal'),
         themeDropMenu: $('themeDropMenu'),
@@ -2460,7 +2422,6 @@
         el.sidebarLogoSlot.innerHTML = renderYemenAILogo(28, 'avatar');
         el.topbarLogoSlot.innerHTML = renderYemenAILogo(24, 'avatar');
         el.welcomeLogoSlot.innerHTML = renderYemenAILogo(116, 'full');
-        el.settingsLogoPreview.innerHTML = renderYemenAILogo(84, 'full');
         el.authModalLogo.innerHTML = renderYemenAILogo(28, 'avatar');
       }
 
@@ -3576,24 +3537,6 @@
         });
 
         // Settings Actions
-        el.uploadLogoBtn.addEventListener('click', function () { el.logoFileInput.click(); });
-        el.logoFileInput.addEventListener('change', function (e) {
-          const f = e.target.files && e.target.files[0];
-          if (!f) return;
-          const r = new FileReader();
-          r.onload = function (ev) {
-            state.customLogo = ev.target.result;
-            saveState(); renderLogos(); renderMessages();
-            showToast(state.lang === 'ar' ? 'تم تحديث الشعار المخصص' : 'Custom logo applied');
-          };
-          r.readAsDataURL(f);
-          el.logoFileInput.value = '';
-        });
-        el.resetLogoBtn.addEventListener('click', function () {
-          state.customLogo = null;
-          saveState(); renderLogos(); renderMessages();
-          showToast(state.lang === 'ar' ? 'تمت استعادة الشعار الرسمي' : 'Official vector restored');
-        });
         el.saveSysPromptBtn.addEventListener('click', function () {
           state.sysPrompt = el.sysPromptInput.value;
           saveState();
@@ -3643,7 +3586,6 @@
           safeRemove(STORAGE_KEY);
           state.conversations = buildDemoChats();
           state.activeChatId = null;
-          state.customLogo = null;
           state.user = null;
           saveState(); applyThemeLangFont();
           showToast(state.lang === 'ar' ? 'تمت استعادة البيانات التجريبية' : 'Demo data restored');

@@ -101,3 +101,18 @@ def test_unavailable_auth_controls_are_disabled_instead_of_simulated() -> None:
     auth_patch = AUTH_PATCH.read_text(encoding="utf-8")
     assert "googleModeBtn.disabled=true" in auth_patch
     assert "fBtn.disabled=true" in auth_patch
+
+
+def test_custom_logo_upload_controls_are_removed_and_official_logo_is_fixed() -> None:
+    html = REFERENCE.read_text(encoding="utf-8")
+    for removed_control in (
+        'settingsLogoPreview',
+        'uploadLogoBtn',
+        'resetLogoBtn',
+        'logoFileInput',
+        'customLogo',
+        'secLogo',
+    ):
+        assert removed_control not in html
+    assert 'function renderYemenAILogo(size, variant)' in html
+    assert 'YEMEN AI' in html
