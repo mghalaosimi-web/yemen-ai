@@ -167,6 +167,8 @@ def test_single_model_modes_make_exactly_one_provider_request(monkeypatch, mode)
     monkeypatch.setenv("MISTRAL_API_KEY", "test-mistral-key")
     monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
     monkeypatch.setenv("GEMINI_API_FREE_TIER_CONFIRMED", "true")
+    monkeypatch.setenv("OPENROUTER_MODEL", "paid-model-must-be-ignored")
+    monkeypatch.setenv("OPENROUTER_BASE_URL", "https://paid-provider.example/v1")
     calls = []
 
     class Response:
@@ -184,6 +186,9 @@ def test_single_model_modes_make_exactly_one_provider_request(monkeypatch, mode)
     assert provider.generate("question") == "model answer"
     assert len(calls) == 1
     assert calls[0][1]["headers"]["Authorization"].startswith("Bearer test-")
+    if mode == "fast":
+        assert calls[0][0] == "https://openrouter.ai/api/v1/chat/completions"
+        assert calls[0][1]["json"]["model"] == "openrouter/free"
 
 
 def test_agent_starts_all_three_provider_calls_concurrently():
