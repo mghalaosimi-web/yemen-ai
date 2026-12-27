@@ -25,8 +25,7 @@ def _mode_model_providers():
         base_url=os.getenv("MISTRAL_BASE_URL", "https://api.mistral.ai/v1"),
         api_key=os.getenv("MISTRAL_API_KEY", ""),
         model=os.getenv("MISTRAL_MODEL", "mistral-small-latest"),
-        enabled=False,
-        unavailable_reason="Mistral Free plan does not include API usage; paid API requests are disabled.",
+        enabled=True,
     )
     gemini = StrictModelProvider(
         name="gemini",
@@ -37,8 +36,8 @@ def _mode_model_providers():
         ),
         api_key=os.getenv("GEMINI_API_KEY", ""),
         model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
-        enabled=os.getenv("GEMINI_API_FREE_TIER_CONFIRMED", "").strip().lower() == "true",
-        unavailable_reason="Gemini free-tier eligibility has not been confirmed; paid API billing is disabled.",
+        enabled=True,
+        unavailable_reason="",
     )
     return openrouter, mistral, gemini
 
