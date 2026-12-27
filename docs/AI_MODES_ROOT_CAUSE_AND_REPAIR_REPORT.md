@@ -68,7 +68,7 @@ Inspection of `app/static/js/portal-v2.js`, `app/api/routes.py`, `backend/servic
 
 1. `backend/services/conversation_orchestrator.py`
    - Uses ordinary conversational instructions for non-research turns.
-   - Uses citation/evidence constraints only when Deep research was requested and usable sources were returned.
+   - Uses research/citation constraints only when Deep research was requested, and discloses missing results only for those research requests.
    - Logs only mode and exception type on provider failures; no prompt, response, or credential values.
 2. `backend/ai/provider.py`
    - Runs all configured assigned models concurrently.
@@ -85,7 +85,7 @@ No provider allocation, paid provider, paid fallback, API secret, or production 
 ## 6. Repairs implemented
 
 - Removed unconditional empty-source disclaimers from ordinary conversation.
-- Preserved citation constraints for Deep research only when sources were actually returned.
+- Preserved research/citation constraints for Deep research requests and added a concise no-results limitation for those requests only.
 - Prevented ordinary turns from being instructed to discuss search/retrieval internals.
 - Kept strict no-fallback behavior for single-provider modes.
 - Implemented Agent partial-result handling without adding a provider outside the approved three.
