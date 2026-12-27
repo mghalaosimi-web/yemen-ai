@@ -1,9 +1,12 @@
 import json
+import os
 import pytest
 from app.services.ai_service import get_intelligence
 
 
 def test_bilingual_evaluation_dataset():
+    if os.getenv('YEMEN_AI_LIVE_EXTERNAL_TESTS') != '1':
+        pytest.skip('Live bilingual evaluation requires explicitly enabled external Gemini credentials.')
     intel = get_intelligence()
 
     with open("tests/data/v101_bilingual_evaluation.json", "r", encoding="utf-8") as f:
