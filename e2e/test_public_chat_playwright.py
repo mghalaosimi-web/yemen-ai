@@ -517,3 +517,17 @@ def test_requested_chart_from_active_csv_is_rendered_inside_chat(browser_page):
     plot = browser_page.locator(".message-chart-plot")
     plot.wait_for(timeout=15000)
     assert plot.get_attribute("data-plot-rendered") == "true"
+
+def test_mode_switch_preserves_composer_draft_and_persists_selection(browser_page):
+    draft = "مسودة يجب أن تبقى عند تغيير وضع الذكاء الاصطناعي"
+    browser_page.locator("#message").fill(draft)
+
+    browser_page.locator("#aiMode").select_option("deep")
+    assert browser_page.locator("#message").input_value() == draft
+    assert browser_page.locator("#aiMode").input_value() == "deep"
+    assert browser_page.evaluate("localStorage.getItem('yai_chat_aiMode')") == "deep"
+
+    browser_page.locator("#aiMode").select_option("agent")
+    assert browser_page.locator("#message").input_value() == draft
+    assert browser_page.locator("#aiMode").input_value() == "agent"
+    assert browser_page.evaluate("localStorage.getItem('yai_chat_aiMode')") == "agent"
