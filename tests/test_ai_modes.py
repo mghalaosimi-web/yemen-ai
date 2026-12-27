@@ -236,3 +236,30 @@ def test_mode_availability_endpoint_exposes_only_safe_mode_flags(monkeypatch):
     assert modes["agent"] == {"enabled": False, "configured": False}
     assert "api_key" not in response.text.lower()
     assert "model" not in response.text.lower()
+
+
+def test_authenticated_intelligence_chat_defaults_to_balanced_and_forwards_mode(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from backend.api import intelligence
+
+    client = TestClient(app)
+    login = client.post(
+        "/api/auth/login", json={"username": "admin", "password": "YemenAI2026!"},
+        headers={"x-forwarded-for": "192.0.2.151"},
+    )
+    assert login.status_code == 200
+    captured = {}
+
+    class FakeService:
+        def chat(self, *args, **kwargs):
+            captured.update(kwargs)
+            return {"answer": "test answer", "status": "ok"}
+
+    monkeypatch.setattr(intelligence, "_svc", lambda: FakeService())
+    response = client.post(
+        "/api/intelligence/chat", json={"message": "hello"},
+        headers={"Authorization": "Bearer " + login.json()["access_token"]},
+    )
+    assert response.status_code == 200
+    assert captured["ai_mode"] == "balanced"
