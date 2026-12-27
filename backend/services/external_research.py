@@ -473,6 +473,240 @@ def _search_world_bank(query: str) -> list[dict[str, Any]]:
     return results
 
 
+def _search_pubmed(query: str) -> list[dict[str, Any]]:
+    """Search PubMed through NCBI E-utilities; returns bibliographic summaries."""
+    try:
+        with httpx.Client(timeout=5.0, headers=_HEADERS) as client:
+            search = client.get("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi",
+                                params={"db": "pubmed", "term": _query_text(query), "retmax": 2, "retmode": "json"})
+            if search.status_code != 200:
+                return []
+            ids = search.json().get("esearchresult", {}).get("idlist", [])[:2]
+            if not ids:
+                return []
+            summary = client.get("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi",
+                                 params={"db": "pubmed", "id": ",".join(ids), "retmode": "json"})
+            if summary.status_code != 200:
+                return []
+            data = summary.json().get("result", {})
+            results = []
+            for uid in ids:
+                item = data.get(uid, {})
+                title = str(item.get("title") or "").strip()
+                if title:
+                    results.append({"source": "pubmed", "title": title,
+                                    "url": f"https://pubmed.ncbi.nlm.nih.gov/{uid}/",
+                                    "snippet": str(item.get("fulljournalname") or item.get("source") or "PubMed bibliographic record"),
+                                    "author": ", ".join(a.get("name", "") for a in item.get("authors", [])[:3]),
+                                    "published_at": str(item.get("pubdate") or ""),
+                                    "metadata": {"pmid": uid, "doi": item.get("elocationid", "")}})
+            return results
+    except Exception:
+        return []
+
+
+def _search_pubchem(query: str) -> list[dict[str, Any]]:
+    """Search public PubChem compound records (chemical identifiers, not safety advice)."""
+    try:
+        name = urllib.parse.quote(_query_text(query, 80), safe="")
+        with httpx.Client(timeout=5.0, headers=_HEADERS) as client:
+            resp = client.get(f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/{name}/property/IUPACName,MolecularFormula/JSON")
+            if resp.status_code != 200:
+                return []
+            props = resp.json().get("PropertyTable", {}).get("Properties", [])[:2]
+            return [{"source": "pubchem", "title": str(x.get("IUPACName") or f"PubChem CID {x.get('CID')}"),
+                     "url": f"https://pubchem.ncbi.nlm.nih.gov/compound/{x.get('CID')}",
+                     "snippet": f"Molecular formula: {x.get('MolecularFormula', 'not provided')}",
+                     "metadata": {"cid": x.get("CID"), "molecular_formula": x.get("MolecularFormula")}}
+                    for x in props if x.get("CID")]
+    except Exception:
+        return []
+
+
+def _search_clinical_trials(query: str) -> list[dict[str, Any]]:
+    """Search ClinicalTrials.gov public study registry."""
+    try:
+        with httpx.Client(timeout=5.0, headers=_HEADERS) as client:
+            resp = client.get("https://clinicaltrials.gov/api/v2/studies",
+                              params={"query.term": _query_text(query), "pageSize": 2,
+                                      "format": "json", "countTotal": "false"})
+            if resp.status_code != 200:
+                return []
+            results = []
+            for study in resp.json().get("studies", [])[:2]:
+                protocol = study.get("protocolSection", {})
+                ident = protocol.get("identificationModule", {})
+                desc = protocol.get("descriptionModule", {})
+                nct = ident.get("nctId", "")
+                title = ident.get("briefTitle", "")
+                if title and nct:
+                    results.append({"source": "clinical_trials", "title": title,
+                                    "url": f"https://clinicaltrials.gov/study/{nct}",
+                                    "snippet": str(desc.get("briefSummary") or "")[:1000],
+                                    "publisher": "U.S. National Library of Medicine",
+                                    "metadata": {"nct_id": nct,
+                                                 "overall_status": protocol.get("statusModule", {}).get("overallStatus")}})
+            return results
+    except Exception:
+        return []
+
+
+def _search_internet_archive(query: str) -> list[dict[str, Any]]:
+    """Search Internet Archive catalog metadata; does not imply unrestricted reuse."""
+    try:
+        with httpx.Client(timeout=5.0, headers=_HEADERS) as client:
+            resp = client.get("https://archive.org/advancedsearch.php",
+                              params={"q": _query_text(query), "fl[]": ["identifier", "title", "year", "creator"],
+                                      "rows": 2, "page": 1, "output": "json"})
+            if resp.status_code != 200:
+                return []
+            docs = resp.json().get("response", {}).get("docs", [])
+            return [{"source": "internet_archive", "title": str(x.get("title") or x.get("identifier")),
+                     "url": f"https://archive.org/details/{x.get('identifier')}",
+                     "snippet": "Archive catalog metadata; item access and reuse depend on the item's rights and availability.",
+                     "author": str(x.get("creator") or ""), "published_at": str(x.get("year") or ""),
+                     "metadata": {"identifier": x.get("identifier")}}
+                    for x in docs if x.get("identifier")]
+    except Exception:
+        return []
+
+
+def _search_library_of_congress(query: str) -> list[dict[str, Any]]:
+    """Search Library of Congress public catalog and digital collection records."""
+    try:
+        with httpx.Client(timeout=5.0, headers=_HEADERS) as client:
+            resp = client.get("https://www.loc.gov/search/",
+                              params={"q": _query_text(query), "fo": "json", "c": 2})
+            if resp.status_code != 200:
+                return []
+            results = []
+            for item in resp.json().get("results", [])[:2]:
+                title = str(item.get("title") or "").strip()
+                url = str(item.get("url") or item.get("id") or "")
+                if title and url:
+                    results.append({"source": "library_of_congress", "title": title[:300],
+                                    "url": url, "snippet": str(item.get("description") or item.get("date") or "")[:900],
+                                    "publisher": "Library of Congress"})
+            return results
+    except Exception:
+        return []
+
+
+def _search_hacker_news(query: str) -> list[dict[str, Any]]:
+    """Search public Hacker News discussions through Algolia's HN search API."""
+    try:
+        with httpx.Client(timeout=5.0, headers=_HEADERS) as client:
+            resp = client.get("https://hn.algolia.com/api/v1/search",
+                              params={"query": _query_text(query), "hitsPerPage": 2})
+            if resp.status_code != 200:
+                return []
+            results = []
+            for item in resp.json().get("hits", [])[:2]:
+                title = str(item.get("title") or item.get("story_title") or "").strip()
+                url = str(item.get("url") or (f"https://news.ycombinator.com/item?id={item.get('objectID')}" if item.get("objectID") else ""))
+                if title and url:
+                    results.append({"source": "hacker_news", "title": title[:300], "url": url,
+                                    "snippet": str(item.get("story_text") or item.get("comment_text") or "")[:900],
+                                    "metadata": {"points": item.get("points"), "created_at": item.get("created_at")}})
+            return results
+    except Exception:
+        return []
+
+
+def _search_gdelt(query: str) -> list[dict[str, Any]]:
+    """Search GDELT global news/event-monitoring index; news is not treated as primary science."""
+    try:
+        with httpx.Client(timeout=6.0, headers=_HEADERS) as client:
+            resp = client.get("https://api.gdeltproject.org/api/v2/doc/doc",
+                              params={"query": _query_text(query, 180), "mode": "ArtList",
+                                      "format": "json", "maxrecords": 2, "sort": "HybridRel"})
+            if resp.status_code != 200:
+                return []
+            results = []
+            for item in resp.json().get("articles", [])[:2]:
+                title = str(item.get("title") or "").strip()
+                url = str(item.get("url") or "")
+                if title and url:
+                    results.append({"source": "gdelt", "title": title[:300], "url": url,
+                                    "snippet": str(item.get("seendate") or "") + " | " + str(item.get("domain") or ""),
+                                    "publisher": str(item.get("domain") or ""),
+                                    "published_at": str(item.get("seendate") or "")})
+            return results
+    except Exception:
+        return []
+
+
+def _search_gbif(query: str) -> list[dict[str, Any]]:
+    """Search GBIF's taxonomic backbone for species names."""
+    try:
+        with httpx.Client(timeout=5.0, headers=_HEADERS) as client:
+            resp = client.get("https://api.gbif.org/v1/species/suggest",
+                              params={"q": _query_text(query, 100), "limit": 2})
+            if resp.status_code != 200:
+                return []
+            results = []
+            for item in resp.json()[:2]:
+                key = item.get("key")
+                title = str(item.get("scientificName") or item.get("canonicalName") or "").strip()
+                if key and title:
+                    results.append({"source": "gbif", "title": title,
+                                    "url": f"https://www.gbif.org/species/{key}",
+                                    "snippet": str(item.get("rank") or "") + " | " + str(item.get("status") or ""),
+                                    "metadata": {"taxon_key": key, "kingdom": item.get("kingdom")}})
+            return results
+    except Exception:
+        return []
+
+
+def _search_inaturalist(query: str) -> list[dict[str, Any]]:
+    """Search public iNaturalist observations relevant to a taxon name."""
+    try:
+        with httpx.Client(timeout=5.0, headers=_HEADERS) as client:
+            resp = client.get("https://api.inaturalist.org/v1/observations",
+                              params={"taxon_name": _query_text(query, 100), "per_page": 2,
+                                      "order": "desc", "order_by": "observed_on"})
+            if resp.status_code != 200:
+                return []
+            results = []
+            for item in resp.json().get("results", [])[:2]:
+                taxon = item.get("taxon") or {}
+                title = str(taxon.get("name") or "Observation").strip()
+                obs_id = item.get("id")
+                if obs_id:
+                    results.append({"source": "inaturalist", "title": f"{title} — public observation",
+                                    "url": f"https://www.inaturalist.org/observations/{obs_id}",
+                                    "snippet": str(item.get("observed_on") or "") + " | " + str(item.get("place_guess") or ""),
+                                    "metadata": {"observation_id": obs_id, "quality_grade": item.get("quality_grade")}})
+            return results
+    except Exception:
+        return []
+
+
+def _search_github_repositories(query: str) -> list[dict[str, Any]]:
+    """Search public GitHub repositories; results are project metadata, not verified code evidence."""
+    try:
+        with httpx.Client(timeout=5.0, headers=_HEADERS) as client:
+            resp = client.get("https://api.github.com/search/repositories",
+                              params={"q": _query_text(query, 120), "sort": "stars",
+                                      "order": "desc", "per_page": 2},
+                              headers={**_HEADERS, "Accept": "application/vnd.github+json"})
+            if resp.status_code != 200:
+                return []
+            results = []
+            for item in resp.json().get("items", [])[:2]:
+                title = str(item.get("full_name") or "").strip()
+                url = str(item.get("html_url") or "")
+                if title and url:
+                    results.append({"source": "github_repositories", "title": title,
+                                    "url": url, "snippet": str(item.get("description") or "")[:900],
+                                    "metadata": {"stars": item.get("stargazers_count"),
+                                                 "language": item.get("language"),
+                                                 "updated_at": item.get("updated_at")}})
+            return results
+    except Exception:
+        return []
+
+
 class ExternalResearchAgent:
     """Bounded helper that executes the connector plan selected by Gemini."""
 
