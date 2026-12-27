@@ -275,10 +275,10 @@ def test_authenticated_portals_keyboard_rtl_ltr_and_reflow(live_server):
                                 position: s.position, whiteSpace: s.whiteSpace,
                                 text: (el.innerText || '').slice(0, 80)};
                         })
-                        .filter(x => x.right > innerWidth + 8 || x.scrollExcess > 100)
+                        .filter(x => x.right > innerWidth + 1 || x.scrollExcess > 100)
                         .sort((a, b) => Math.max(b.right - innerWidth, b.scrollExcess) -
                                         Math.max(a.right - innerWidth, a.scrollExcess))
-                        .slice(0, 15)""")
+                        .slice(0, 15).concat([{tag: 'DOCUMENT', right: document.documentElement.scrollWidth, width: innerWidth, bodyWidth: document.body.scrollWidth}])""")
                     assert overflow <= 2, (
                         f"{path} overflows by {overflow}px at {width}px with text-spacing overrides; "
                         f"offending elements: {offenders}"
