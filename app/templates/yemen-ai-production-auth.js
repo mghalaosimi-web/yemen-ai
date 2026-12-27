@@ -80,13 +80,22 @@ function renderAuthView(view) {
           '</div>';
 
         const googleModeBtn=$('googleModeBtn');
+        if(googleModeBtn && !googleAuthAvailable){
+          googleModeBtn.disabled=true;
+          googleModeBtn.setAttribute('aria-disabled','true');
+          googleModeBtn.title=isAr?'تسجيل Google غير مهيأ على الخادم.':'Google sign-in is not configured on the server.';
+        }
         if(googleModeBtn) googleModeBtn.addEventListener('click',function(){
           if(googleAuthAvailable) location.href='/api/auth/google/login?next=%2Fassistant';
-          else showToast(isAr?'تسجيل Google غير مهيأ في الخادم حالياً.':'Google sign-in is not configured on the server.');
         });
         $('switchAuthModeBtn').addEventListener('click', function () { renderAuthView(isReg ? 'signin' : 'register'); });
         const fBtn = $('forgotPassBtn');
-        if (fBtn) fBtn.addEventListener('click', function () { renderAuthView('forgot'); });
+        if (fBtn) {
+          fBtn.disabled=true;
+          fBtn.setAttribute('aria-disabled','true');
+          fBtn.title=isAr?'استعادة كلمة المرور غير متاحة حالياً.':'Password recovery is not available yet.';
+          fBtn.addEventListener('click', function () { renderAuthView('forgot'); });
+        }
         $('guestContinueBtn').addEventListener('click', function () { el.authModal.classList.remove('open'); });
         $('authSubmitBtn').addEventListener('click', async function () {
           const username = ((isReg ? $('authName') : $('authEmail'))?.value || '').trim();
