@@ -34,6 +34,16 @@ def _assistant_template_response():
         return FileResponse(STATIC / '03-ai-assistant.html')
     try:
         html = reference.read_text(encoding='utf-8')
+        # The source template has a demo transcription fallback. Never fabricate
+        # spoken words when browser speech recognition is unavailable.
+        html = html.replace(
+            "if (!SR) { startSimDictation(); return; }",
+            "if (!SR) { showToast(state.lang === 'ar' ? 'التعرف الصوتي غير مدعوم في هذا المتصفح.' : 'Speech recognition is not supported in this browser.', 'error'); closeVoiceBar(false); return; }"
+        )
+        html = html.replace(
+            "catch (e) {\n          startSimDictation();\n        }",
+            "catch (e) {\n          showToast(state.lang === 'ar' ? 'تعذر بدء التعرف الصوتي.' : 'Could not start speech recognition.', 'error');\n          closeVoiceBar(false);\n        }"
+        )
         template_dir = BASE / 'templates'
         auth_patch = template_dir / 'yemen-ai-production-auth.js'
         if auth_patch.is_file():
