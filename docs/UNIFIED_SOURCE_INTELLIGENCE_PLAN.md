@@ -62,7 +62,7 @@ The following findings are based on source files inspected on `main`. They are a
 | Conversation orchestration | `backend/services/conversation_orchestrator.py` | A multi-stage orchestrator exists for input understanding, retrieval planning, evidence consistency, response generation, grounding, quality review, and diagnostics. |
 | Multi-source local retrieval | `backend/services/knowledge_router.py` | Routes retrieval across local vector knowledge, graph, personal knowledge, project memory, terminology, bilingual concepts, and conversation memory. |
 | Hybrid retrieval | `backend/rag/service.py` | Arabic normalization/query expansion, candidate retrieval, lexical scoring, and reranking are present in source. |
-| External research | `backend/services/external_research.py` | Connectors exist for explicit URL reading, Wikipedia, OpenAlex, arXiv, and Crossref. Their quality, coverage, and live availability are not certified by their presence in source. |
+| External research | `backend/services/external_research.py` | Connectors exist for explicit URL reading, Wikipedia, OpenAlex, arXiv, Crossref, Semantic Scholar, Europe PMC, Wikidata, Open Library, Stack Exchange/Stack Overflow, and World Bank project search. Their quality, coverage, and live availability are not certified by their presence in source. |
 | Evidence and answer controls | Intelligence service and orchestration dependencies | Grounding, mismatch detection, confidence profiling, conflict analysis, and evidence tracing are referenced by the pipeline. Their actual accuracy requires labelled evaluation. |
 | Document-scoped chat | `app/api/routes.py`, document workspace/research services | User document upload, strict document scope, document search, summaries, key points, study plans, quizzes, and comparison routes exist in source. |
 | Source display | `app/static/app.js` — `renderSourcesHtml()` | Current source display is a basic link/chip renderer; it is not yet a full claim-to-evidence inspection experience. |
@@ -756,3 +756,49 @@ The Source Intelligence & Evidence System is complete only when:
 ## Status reconciliation — 2026-12-26
 
 For the current cross-plan implementation state, verified code evidence, CI boundaries, and remaining release gates, see [IMPLEMENTATION_STATUS_2026-12-26.md](IMPLEMENTATION_STATUS_2026-12-26.md). This status addendum supersedes older baseline/status statements in this document where they conflict; it does not mark the plan complete or certify production readiness.
+
+
+---
+
+## Connector expansion record — 2026-12-27
+
+The external research adapter branch now defines **21 connector identifiers** in ExternalResearchAgent.CONNECTORS. This is a code-level inventory, not a claim that all providers passed live availability checks or that all returned records have been indexed.
+
+### Registered connector inventory
+
+| # | Connector | Coverage |
+|---:|---|---|
+| 1 | URL Reader | User-supplied public URLs, with SSRF protections |
+| 2 | Wikipedia | General reference, Arabic/English |
+| 3 | OpenAlex | Scholarly works and research metadata |
+| 4 | arXiv | Preprints in science, mathematics and computing |
+| 5 | Crossref | DOI and publication metadata |
+| 6 | Semantic Scholar | Scholarly papers, abstracts and citation metadata |
+| 7 | Europe PMC | Biomedical and life-science literature |
+| 8 | Wikidata | Structured multilingual entity knowledge |
+| 9 | Open Library | Book catalog metadata, not unrestricted full text |
+| 10 | Stack Overflow | Developer questions and answers |
+| 11 | World Bank Projects | Development project metadata |
+| 12 | PubMed | Biomedical publication records through NCBI E-utilities |
+| 13 | PubChem | Chemical compound identifiers and properties |
+| 14 | ClinicalTrials.gov | Public clinical-study registry |
+| 15 | Internet Archive | Catalog metadata; item rights remain item-specific |
+| 16 | Library of Congress | Public library and cultural collection records |
+| 17 | Hacker News | Public technology-community discussions |
+| 18 | GDELT | Global news monitoring and article metadata |
+| 19 | GBIF | Biodiversity taxonomy records |
+| 20 | iNaturalist | Public biodiversity observations |
+| 21 | GitHub Repositories | Public repository discovery and project metadata |
+
+### Integration and boundaries
+
+- Every listed adapter is registered in the runtime allowlist and dispatch path.
+- The research planner receives domain-selection guidance for the new connectors.
+- Live health probes are defined separately from static registration.
+- Unit tests mock each adapter and verify that a selected connector reaches its corresponding search function.
+- The per-request evidence cap remains bounded; connector count is not the same as result count.
+- Public discussion and news sources are secondary/contextual evidence, not substitutes for official or peer-reviewed sources.
+- Catalog metadata does not imply permission to download, reproduce, or train on the underlying item.
+- No paid API or required API key was introduced in this expansion.
+
+**Verification status:** source registration and unit-level dispatch coverage are added on the feature branch. Live provider reachability, API terms/rate limits under production traffic, retrieval relevance, citation grounding, and production deployment remain to be measured. A provider is not labelled operational until those checks pass.
