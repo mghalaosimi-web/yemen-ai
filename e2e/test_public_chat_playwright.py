@@ -444,3 +444,43 @@ def test_voice_does_not_invent_transcription_without_browser_speech_support(brow
     )
     assert page.locator("#voiceBar").get_attribute("class").find("active") == -1
     assert page.locator("#composerInput").input_value() == ""
+
+
+
+def test_sidebar_delete_uses_server_api_and_local_only_actions_are_disabled(browser_page):
+    page = browser_page
+    calls = install_chat_mock(page, reply="محادثة للاختبار")
+    page.locator("#composerInput").fill("محادثة يجب حذفها من الخادم")
+    page.locator("#sendBtn").click()
+    page.get_by_text("محادثة للاختبار").wait_for(timeout=15000)
+    delete_calls: list[str] = []
+
+    def delete_handler(route):
+        if route.request.method == "DELETE":
+            delete_calls.append(route.request.url)
+            route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps({"message": "Conversation cleared", "deleted": 2}),
+            )
+        else:
+            route.fallback()
+
+    page.route("**/api/conversations/*", delete_handler)
+    pin_buttons = page.locator("[data-pin-chat]")
+    rename_buttons = page.locator("[data-rename-chat]")
+    delete_buttons = page.locator("[data-del-chat]")
+    pin_buttons.first.wait_for(timeout=10000)
+    assert pin_buttons.count() > 0
+    assert rename_buttons.count() > 0
+    assert all(pin_buttons.nth(i).is_disabled() for i in range(pin_buttons.count()))
+    assert all(rename_buttons.nth(i).is_disabled() for i in range(rename_buttons.count()))
+    assert page.locator("#voicePauseBtn").is_disabled()
+
+    session_id = delete_buttons.first.get_attribute("data-del-chat")
+    delete_buttons.first.click()
+    page.get_by_text("تم حذف المحادثة من الخادم").wait_for(timeout=10000)
+    assert len(delete_calls) == 1
+    assert delete_calls[0].endswith("/api/conversations/" + session_id)
+    assert len(calls) == 1
+    assert page.locator('[data-del-chat="' + session_id + '"]').count() == 0
