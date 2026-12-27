@@ -83,3 +83,14 @@ def test_voice_fallback_never_invents_transcribed_words() -> None:
     assert "Speech recognition is not supported in this browser." in main_source
     assert "Could not start speech recognition." in main_source
     assert "if (!SR) { startSimDictation(); return; }" in main_source
+
+
+
+def test_sidebar_actions_use_server_contracts_or_are_disabled() -> None:
+    adapter = ADAPTER.read_text(encoding="utf-8")
+    routes = (APP / "api" / "routes.py").read_text(encoding="utf-8")
+    assert "method: 'DELETE'" in adapter
+    assert "renderSidebar = function ()" in adapter
+    assert "[data-pin-chat], [data-rename-chat]" in adapter
+    assert "el.voicePauseBtn.disabled = true" in adapter
+    assert "@router.delete('/conversations/{session_id}')" in routes
