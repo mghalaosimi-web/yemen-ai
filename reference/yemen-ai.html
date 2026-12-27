@@ -581,34 +581,106 @@
     }
 
     .msg-content {
-      word-break: break-word;
+      min-width: 0;
       color: var(--text);
+      font-size: var(--font-base);
+      line-height: 1.9;
+      overflow-wrap: anywhere;
+      text-align: start;
+    }
+
+    .msg-content > :first-child { margin-top: 0; }
+    .msg-content > :last-child { margin-bottom: 0; }
+
+    .msg-content h1, .msg-content h2, .msg-content h3 {
+      color: var(--text);
+      font-weight: 800;
+      line-height: 1.5;
+      text-align: start;
+      margin: 22px 0 10px;
+      letter-spacing: -0.01em;
+    }
+
+    .msg-content h1 {
+      font-size: 1.32em;
+      padding-bottom: 9px;
+      border-bottom: 1px solid var(--border);
     }
 
     .msg-content h2 {
-      font-size: 1.15em;
-      font-weight: 700;
-      margin: 14px 0 8px;
+      font-size: 1.19em;
+      padding-inline-start: 11px;
+      border-inline-start: 3px solid var(--amber);
     }
 
-    .msg-content h3 {
-      font-size: 1.03em;
-      font-weight: 700;
-      margin: 12px 0 6px;
-    }
+    .msg-content h3 { font-size: 1.06em; margin-top: 17px; }
 
     .msg-content p {
-      margin: 0 0 10px;
+      margin: 0 0 15px;
+      line-height: 1.9;
     }
 
+    .msg-content strong { font-weight: 800; color: var(--text); }
+    .msg-content em { color: var(--muted); }
+
     .msg-content ul, .msg-content ol {
-      padding-inline-start: 22px;
-      margin: 0 0 10px;
+      padding-inline-start: 1.5em;
+      margin: 5px 0 17px;
     }
 
     .msg-content li {
-      margin-bottom: 5px;
+      padding-inline-start: 3px;
+      margin: 0 0 8px;
+      line-height: 1.85;
     }
+
+    .msg-content li::marker { color: var(--amber); font-weight: 700; }
+    .msg-content blockquote {
+      margin: 14px 0;
+      padding: 10px 14px;
+      border-inline-start: 3px solid var(--amber);
+      border-radius: 9px;
+      background: var(--surface);
+      color: var(--muted);
+    }
+    .msg-content blockquote > :last-child { margin-bottom: 0; }
+    .msg-content hr {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 20px 0;
+    }
+    .msg-content a {
+      color: var(--royal);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      overflow-wrap: anywhere;
+    }
+    .msg-content .md-table-wrap {
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      margin: 14px 0 18px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .msg-content .md-table {
+      width: 100%;
+      min-width: 360px;
+      border-collapse: collapse;
+      font-size: .92em;
+      line-height: 1.65;
+    }
+    .msg-content .md-table th {
+      background: var(--surface);
+      font-weight: 800;
+      text-align: start;
+    }
+    .msg-content .md-table th, .msg-content .md-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    .msg-content .md-table tr:last-child td { border-bottom: 0; }
 
     .msg-content code.inline-code {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -2389,66 +2461,127 @@
          ===================================================================== */
       function renderInlineMd(str) {
         let s = escHtml(str);
-        s = s.replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
+        const inlineCode = [];
+        s = s.replace(/`([^`]+)`/g, function (_, code) {
+          const token = "%%INLINE_CODE_" + inlineCode.length + "%%";
+          inlineCode.push('<code class="inline-code">' + code + '</code>');
+          return token;
+        });
+        s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/g, function (_, label, url) {
+          return '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + label + '</a>';
+        });
         s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        s = s.replace(/__([^_]+)__/g, '<strong>$1</strong>');
         s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+        s = s.replace(/_([^_]+)_/g, '<em>$1</em>');
+        inlineCode.forEach(function (code, i) {
+          s = s.replace("%%INLINE_CODE_" + i + "%%", code);
+        });
         return s;
       }
 
       function renderMarkdown(md) {
         if (!md) return '';
-        const parts = md.split(/(```[\s\S]*?```)/g);
+        const parts = String(md).replace(/\r\n?/g, '\n').split(/(```[\s\S]*?```)/g);
         let html = '';
+
         parts.forEach(function (part) {
           if (part.startsWith('```') && part.endsWith('```')) {
             const lines = part.slice(3, -3).split('\n');
-            const lang = escHtml((lines[0] || 'code').trim() || 'code');
-            const code = lines.slice(1).join('\n').trimEnd();
+            const first = (lines[0] || '').trim();
+            const hasLanguage = /^[a-zA-Z0-9_+#.-]{1,24}$/.test(first);
+            const lang = hasLanguage ? first : 'code';
+            const code = (hasLanguage ? lines.slice(1) : lines).join('\n').trimEnd();
             const encoded = encodeURIComponent(code);
-            html +=
-              '<div class="code-block">' +
-                '<div class="code-block-head"><span>' + lang + '</span>' +
-                '<button class="copy-code-btn" type="button" data-copy-code="' + encoded + '">' + t('copy') + '</button></div>' +
-                '<pre><code>' + escHtml(code) + '</code></pre>' +
-              '</div>';
+            html += '<div class="code-block"><div class="code-block-head"><span>' +
+              escHtml(lang) + '</span><button class="copy-code-btn" type="button" data-copy-code="' +
+              encoded + '">' + t('copy') + '</button></div><pre><code>' +
+              escHtml(code) + '</code></pre></div>';
             return;
           }
 
-          const blocks = part.split(/\n\n+/).filter(function (b) { return b.trim(); });
-          blocks.forEach(function (blk) {
-            const tr = blk.trim();
-            // Table
-            if (tr.includes('|') && tr.split('\n').length >= 2) {
-              const rows = tr.split('\n').map(function (r) { return r.trim(); });
-              if (rows[1] && /^\|?[\s:-]+\|/.test(rows[1])) {
-                const parseRow = function (r) {
-                  return r.replace(/^\||\|$/g, '').split('|').map(function (c) { return c.trim(); });
-                };
-                const headers = parseRow(rows[0]);
-                const body = rows.slice(2).map(parseRow);
-                html += '<div class="md-table-wrap"><table class="md-table"><thead><tr>' +
-                  headers.map(function (h) { return '<th>' + renderInlineMd(h) + '</th>'; }).join('') +
-                  '</tr></thead><tbody>' +
-                  body.map(function (r) {
-                    return '<tr>' + r.map(function (c) { return '<td>' + renderInlineMd(c) + '</td>'; }).join('') + '</tr>';
-                  }).join('') +
-                  '</tbody></table></div>';
-                return;
+          const lines = part.split('\n');
+          let i = 0;
+          let paragraph = [];
+
+          function flushParagraph() {
+            if (!paragraph.length) return;
+            html += '<p>' + paragraph.map(renderInlineMd).join('<br>') + '</p>';
+            paragraph = [];
+          }
+
+          while (i < lines.length) {
+            const raw = lines[i];
+            const line = raw.trim();
+            if (!line) { flushParagraph(); i++; continue; }
+
+            const heading = line.match(/^(#{1,3})\s+(.+)$/);
+            if (heading) {
+              flushParagraph();
+              const level = heading[1].length;
+              html += '<h' + level + '>' + renderInlineMd(heading[2]) + '</h' + level + '>';
+              i++; continue;
+            }
+
+            if (/^(?:[-*_]\s*){3,}$/.test(line)) {
+              flushParagraph(); html += '<hr>'; i++; continue;
+            }
+
+            if (/^>\s?/.test(line)) {
+              flushParagraph();
+              const quote = [];
+              while (i < lines.length && /^\s*>/.test(lines[i])) {
+                quote.push(lines[i].replace(/^\s*>\s?/, ''));
+                i++;
               }
+              html += '<blockquote><p>' + quote.map(renderInlineMd).join('<br>') + '</p></blockquote>';
+              continue;
             }
-            if (tr.startsWith('### ')) { html += '<h3>' + renderInlineMd(tr.slice(4)) + '</h3>'; return; }
-            if (tr.startsWith('## ')) { html += '<h2>' + renderInlineMd(tr.slice(3)) + '</h2>'; return; }
-            const lines = tr.split('\n');
-            if (lines.every(function (l) { return /^[-*]\s+/.test(l.trim()); })) {
-              html += '<ul>' + lines.map(function (l) { return '<li>' + renderInlineMd(l.trim().replace(/^[-*]\s+/, '')) + '</li>'; }).join('') + '</ul>';
-              return;
+
+            if (line.includes('|') && i + 1 < lines.length && /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(lines[i + 1])) {
+              flushParagraph();
+              const parseRow = function (row) {
+                return row.trim().replace(/^\||\|$/g, '').split('|').map(function (cell) { return cell.trim(); });
+              };
+              const headers = parseRow(line);
+              i += 2;
+              const rows = [];
+              while (i < lines.length && lines[i].includes('|') && lines[i].trim()) {
+                rows.push(parseRow(lines[i])); i++;
+              }
+              html += '<div class="md-table-wrap"><table class="md-table"><thead><tr>' +
+                headers.map(function (cell) { return '<th>' + renderInlineMd(cell) + '</th>'; }).join('') +
+                '</tr></thead><tbody>' + rows.map(function (row) {
+                  return '<tr>' + headers.map(function (_, index) {
+                    return '<td>' + renderInlineMd(row[index] || '') + '</td>';
+                  }).join('') + '</tr>';
+                }).join('') + '</tbody></table></div>';
+              continue;
             }
-            if (lines.every(function (l) { return /^\d+\.\s+/.test(l.trim()); })) {
-              html += '<ol>' + lines.map(function (l) { return '<li>' + renderInlineMd(l.trim().replace(/^\d+\.\s+/, '')) + '</li>'; }).join('') + '</ol>';
-              return;
+
+            const unordered = line.match(/^[-*+]\s+(.+)$/);
+            const ordered = line.match(/^\d+[.)]\s+(.+)$/);
+            if (unordered || ordered) {
+              flushParagraph();
+              const isOrdered = !!ordered;
+              const tag = isOrdered ? 'ol' : 'ul';
+              const items = [];
+              while (i < lines.length) {
+                const current = lines[i].trim();
+                const match = isOrdered ? current.match(/^\d+[.)]\s+(.+)$/) : current.match(/^[-*+]\s+(.+)$/);
+                if (!match) break;
+                items.push(match[1]); i++;
+              }
+              html += '<' + tag + '>' + items.map(function (item) {
+                return '<li>' + renderInlineMd(item) + '</li>';
+              }).join('') + '</' + tag + '>';
+              continue;
             }
-            html += '<p>' + renderInlineMd(tr).replace(/\n/g, '<br/>') + '</p>';
-          });
+
+            paragraph.push(line);
+            i++;
+          }
+          flushParagraph();
         });
         return html;
       }
