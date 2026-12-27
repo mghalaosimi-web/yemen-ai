@@ -8,7 +8,7 @@ import logging
 import re
 from typing import Any
 
-ALLOWED_CONNECTORS = {"url_reader", "wikipedia", "openalex", "arxiv", "crossref", "semantic_scholar", "europe_pmc", "wikidata", "open_library", "stackoverflow", "world_bank", "pubmed", "pubchem", "clinical_trials", "internet_archive", "library_of_congress", "hacker_news", "gdelt", "gbif", "inaturalist", "github_repositories"}
+ALLOWED_CONNECTORS = {"url_reader", "web_search", "wikipedia", "openalex", "arxiv", "crossref", "semantic_scholar", "europe_pmc", "wikidata", "open_library", "stackoverflow", "world_bank", "pubmed", "pubchem", "clinical_trials", "internet_archive", "library_of_congress", "hacker_news", "gdelt", "gbif", "inaturalist", "github_repositories"}
 logger = logging.getLogger(__name__)
 
 class ResearchDirector:
@@ -33,9 +33,9 @@ class ResearchDirector:
         prompt = "\n".join([
             "Return ONLY one JSON object. You are the research director for Yemen AI.",
             "Decide if this question needs external research beyond internal knowledge.",
-            "Choose only useful connectors from: url_reader, wikipedia, openalex, arxiv, crossref, semantic_scholar, europe_pmc, wikidata, open_library, stackoverflow, world_bank, pubmed, pubchem, clinical_trials, internet_archive, library_of_congress, hacker_news, gdelt, gbif, inaturalist, github_repositories.",
+            "Choose only useful connectors from: url_reader, web_search, wikipedia, openalex, arxiv, crossref, semantic_scholar, europe_pmc, wikidata, open_library, stackoverflow, world_bank, pubmed, pubchem, clinical_trials, internet_archive, library_of_congress, hacker_news, gdelt, gbif, inaturalist, github_repositories.",
             "Match domain-specific sources carefully: PubMed/ClinicalTrials for biomedical literature and trial registry; PubChem for chemical identifiers; GBIF/iNaturalist for biodiversity; GitHub for public repository discovery; GDELT/Hacker News for public news and community discussion; Internet Archive/Library of Congress for cataloged cultural and historical records.",
-            "Use url_reader only for URLs explicitly supplied in the question.",
+            "Use url_reader only for URLs explicitly supplied in the question. Use web_search for public web discovery; selected result pages will be fetched and inspected with bounded SSRF-safe reads.",
             "Use openalex/arxiv/crossref/semantic_scholar for scholarly discovery; europe_pmc for biomedical literature; wikidata/wikipedia for general reference; open_library for bibliographic discovery; stackoverflow for programming questions; world_bank for development/economic projects.",
             "Select only 1 to 5 connectors that directly fit the question. Do not activate unrelated connectors or the full connector set.",
             "Set use_external=false and connectors=[] when external sources are not necessary. Current/fresh facts and requests for citations may need external research; ordinary explanations usually do not.",
