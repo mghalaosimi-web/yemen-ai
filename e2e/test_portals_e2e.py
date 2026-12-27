@@ -270,11 +270,15 @@ def test_authenticated_portals_keyboard_rtl_ltr_and_reflow(live_server):
                             const s = getComputedStyle(el);
                             return {tag: el.tagName, id: el.id, className: String(el.className),
                                 right: Math.round(r.right), width: Math.round(r.width),
-                                position: s.position, text: (el.innerText || '').slice(0, 80)};
+                                scrollWidth: el.scrollWidth, clientWidth: el.clientWidth,
+                                scrollExcess: el.scrollWidth - el.clientWidth,
+                                position: s.position, whiteSpace: s.whiteSpace,
+                                text: (el.innerText || '').slice(0, 80)};
                         })
-                        .filter(x => x.right > innerWidth + 8)
-                        .sort((a, b) => b.right - a.right)
-                        .slice(0, 8)""")
+                        .filter(x => x.right > innerWidth + 8 || x.scrollExcess > 100)
+                        .sort((a, b) => Math.max(b.right - innerWidth, b.scrollExcess) -
+                                        Math.max(a.right - innerWidth, a.scrollExcess))
+                        .slice(0, 15)""")
                     assert overflow <= 2, (
                         f"{path} overflows by {overflow}px at {width}px with text-spacing overrides; "
                         f"offending elements: {offenders}"
