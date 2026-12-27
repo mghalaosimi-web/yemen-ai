@@ -295,6 +295,16 @@ class HybridProvider(AIProvider):
             self._record_fallback('cloud', 'local', reason, str(exc))
             raise
 
+    def generate_gemini(self, prompt: str, system: str = '') -> str:
+        """Call Gemini directly without any provider fallback."""
+        status = self.cloud.status()
+        endpoint = str(status.get('base_url') or '').lower()
+        if 'generativelanguage.googleapis.com' not in endpoint:
+            raise RuntimeError('Gemini is not configured as the primary orchestrator')
+        if not status.get('configured') or not status.get('api_key_configured'):
+            raise RuntimeError('Gemini primary API key is not configured')
+        return self.cloud.generate(prompt, system=system)
+
     def generate_consensus(self, prompt: str, system: str = '') -> tuple[str, list[dict]]:
         """Ask configured cloud peers independently, then let Gemini synthesize one answer."""
         import concurrent.futures
