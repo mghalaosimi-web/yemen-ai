@@ -455,7 +455,23 @@ class AgentProvider(AIProvider):
     def status(self) -> dict:
         states = {"openrouter": self.openrouter.status(), "gemini": self.gemini.status()}
         available = {key: bool(value.get("configured")) and bool(value.get("api_key_configured", True)) for key, value in states.items()}
-        return {"provider": self.name, "configured": any(available.values()), "enabled": True, "mode": "two_model_agent", "models": available}
+        # Expose Gemini's verified configuration to the bounded research director.
+        # This does not make the director's request a user-facing Agent assessment.
+        return {
+            "provider": self.name,
+            "configured": any(available.values()),
+            "enabled": True,
+            "mode": "two_model_agent",
+            "models": available,
+            "cloud": self.gemini.status(),
+        }
+
+    def generate_gemini(self, prompt: str, system: str = "") -> str:
+        """Use the assigned Gemini model for bounded research planning, without fallback."""
+        state = self.gemini.status() or {}
+        if not state.get("configured") or not state.get("api_key_configured", True):
+            raise RuntimeError("Agent research director requires configured Gemini")
+        return self.gemini.generate(prompt, system=system)
 
     def generate(self, prompt: str, system: str = "") -> str:
         import concurrent.futures
