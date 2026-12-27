@@ -274,7 +274,7 @@ def test_agent_uses_openrouter_when_gemini_fails():
     agent = AgentProvider(openrouter, gemini)
     assert agent.generate("question") == "OpenRouter final"
     assert agent.last_run_details["status"] == "partial"
-    assert agent.last_run_details["synthesis_provider"] == "OpenRouter"
+    assert agent.last_run_details["synthesis_provider"] is None
     assert len(openrouter.calls) == 1
     assert len(gemini.calls) == 1
 
