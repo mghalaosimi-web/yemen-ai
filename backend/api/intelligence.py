@@ -35,7 +35,7 @@ def _svc():
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
     session_id: str = Field(default='default', min_length=1, max_length=128)
-    ai_mode: str = Field(default="balanced", pattern="^(fast|balanced|deep|agent)$")
+    ai_mode: str = Field(default="fast", pattern="^(fast|deep|agent)$")
 
 class IngestRequest(BaseModel):
     filename: str = Field(min_length=1, max_length=512)

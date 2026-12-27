@@ -305,7 +305,7 @@ class ConversationOrchestrator:
             # Keep a safe internal diagnostic without logging prompts, provider responses, or credentials.
             logger.error("AI mode request failed (mode=%s error_type=%s)", ai_mode, type(exc).__name__)
             # Fail closed: never replace a failed cloud response with local or canned content.
-            mode_labels = {'fast': 'السريع', 'balanced': 'المتوازن', 'deep': 'المتعمّق', 'agent': 'الوكيل'}
+            mode_labels = {'fast': 'السريع', 'deep': 'المتعمّق', 'agent': 'الوكيل'}
             mode_label = mode_labels.get(ai_mode, 'المحدد')
             return {
                 'answer': '',
