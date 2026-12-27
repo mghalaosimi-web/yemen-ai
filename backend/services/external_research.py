@@ -566,6 +566,18 @@ class ExternalResearchAgent:
                 items = _search_arxiv(query)
             elif name == "crossref":
                 items = _search_crossref(query)
+            elif name == "semantic_scholar":
+                items = _search_semantic_scholar(query)
+            elif name == "europe_pmc":
+                items = _search_europe_pmc(query)
+            elif name == "wikidata":
+                items = _search_wikidata(query)
+            elif name == "open_library":
+                items = _search_open_library(query)
+            elif name == "stackoverflow":
+                items = _search_stackexchange(query)
+            elif name == "world_bank":
+                items = _search_world_bank(query)
             else:
                 return [], {
                     "connector": name,
