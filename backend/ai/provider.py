@@ -455,15 +455,17 @@ class AgentProvider(AIProvider):
     def status(self) -> dict:
         states = {"openrouter": self.openrouter.status(), "gemini": self.gemini.status()}
         available = {key: bool(value.get("configured")) and bool(value.get("api_key_configured", True)) for key, value in states.items()}
-        # Expose Gemini's verified configuration to the bounded research director.
-        # This does not make the director's request a user-facing Agent assessment.
+        # StrictModelProvider intentionally omits endpoint details from its public status.
+        # The internal research director needs the configured Gemini endpoint to verify ownership.
+        cloud_status = self.gemini.status() or {}
+        cloud_status["base_url"] = str(getattr(self.gemini, "base_url", "") or "")
         return {
             "provider": self.name,
             "configured": any(available.values()),
             "enabled": True,
             "mode": "two_model_agent",
             "models": available,
-            "cloud": self.gemini.status(),
+            "cloud": cloud_status,
         }
 
     def generate_gemini(self, prompt: str, system: str = "") -> str:
