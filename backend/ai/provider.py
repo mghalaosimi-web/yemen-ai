@@ -463,6 +463,7 @@ class AgentProvider(AIProvider):
         return {
             "provider": self.name,
             "configured": all(bool(item.get("configured")) for item in states.values()),
+            "enabled": all(bool(item.get("enabled", True)) for item in states.values()),
             "mode": "three_model_agent",
             "models": {key: bool(value.get("configured")) for key, value in states.items()},
         }
