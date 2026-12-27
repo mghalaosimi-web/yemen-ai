@@ -295,7 +295,10 @@ class ConversationOrchestrator:
             retrieval_mode=retrieval_mode,
         ))
         connector_outcomes: List[Dict[str, Any]] = []
-        if route['mode'] in {'document_local', 'local_simple', 'local_knowledge', 'local_degraded'}:
+        local_abstained = 'abstain' in (local_meta or {}).get('pipeline', []) or local_confidence <= 0.15
+        if route['mode'] in {'document_local', 'local_knowledge', 'local_degraded'} or (
+            route['mode'] == 'local_simple' and (not local_abstained or not provider_available)
+        ):
             answer, meta = local_answer, local_meta
             meta = dict(meta or {})
             meta['routing'] = route['mode']
