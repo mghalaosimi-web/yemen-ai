@@ -21,6 +21,19 @@ class ExternalResearchSelectionTests(unittest.TestCase):
         self.assertEqual(len(sources), 1)
         self.assertEqual(sources[0]["connector_selected_by"], "Gemini")
 
+    def test_new_free_connectors_are_registered_and_selectable(self):
+        agent = ExternalResearchAgent()
+        expected = {"semantic_scholar", "europe_pmc", "wikidata", "open_library", "stackoverflow", "world_bank"}
+        self.assertTrue(expected.issubset(set(agent.capabilities()["connectors"])))
+        with patch("backend.services.external_research._search_world_bank", return_value=[{
+            "source": "world_bank", "title": "Education project", "url": "https://projects.worldbank.org/example", "snippet": "Project metadata"
+        }]) as world_bank:
+            _, sources = agent.gather("education policy", plan={
+                "use_external": True, "connectors": ["world_bank"], "query": "education policy", "max_sources": 12
+            })
+        world_bank.assert_called_once_with("education policy")
+        self.assertEqual(sources[0]["source"], "world_bank")
+
     def test_disabled_plan_does_not_call_any_connector(self):
         agent = ExternalResearchAgent()
         with patch("backend.services.external_research._search_wikipedia") as wikipedia:
