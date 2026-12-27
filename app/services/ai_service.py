@@ -5,7 +5,7 @@ class AIService:
     def intelligence(self):
         return get_intelligence()
 
-    def respond(self, message, session_id='default', document_id=None, document_owner=None, user_role='user', retrieval_mode='automatic'):
+    def respond(self, message, session_id='default', document_id=None, document_owner=None, user_role='user', retrieval_mode='automatic', ai_mode='balanced'):
         result = self.intelligence.chat(
             message,
             session_id=session_id,
@@ -14,6 +14,7 @@ class AIService:
             user_id=document_owner or 'owner',
             user_role=user_role,
             retrieval_mode=retrieval_mode,
+            ai_mode=ai_mode,
         )
         return {
             'reply': result.get('answer', 'لم يتم توليد إجابة'),
