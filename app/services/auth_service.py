@@ -75,14 +75,15 @@ def _prune_revoked(now_ts: int) -> None:
         _REVOKED_TOKENS.pop(jti, None)
 
 
-def create_token(username: str, role: str) -> str:
+def create_token(username: str, role: str, ttl_minutes: int | None = None) -> str:
     now = datetime.now(timezone.utc)
+    ttl = max(1, int(ttl_minutes)) if ttl_minutes is not None else TOKEN_TTL_MINUTES
     payload = {
         'sub': username,
         'role': role,
         'jti': uuid.uuid4().hex,
         'iat': int(now.timestamp()),
-        'exp': int((now + timedelta(minutes=TOKEN_TTL_MINUTES)).timestamp()),
+        'exp': int((now + timedelta(minutes=ttl)).timestamp()),
     }
     body = _b64(json.dumps(payload, separators=(',', ':')).encode())
     sig = _b64(hmac.new(SECRET_KEY.encode(), body.encode(), hashlib.sha256).digest())

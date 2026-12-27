@@ -1904,3 +1904,8 @@ html[dir="ltr"] .slide-drawer {
 .message-chart-plot{width:100%;min-height:320px;max-width:100%;direction:ltr}
 .message-chart-fallback{max-width:100%;overflow-x:auto}
 .message-chart-fallback .msg-table{min-width:260px}
+
+.auth-divider{display:flex;align-items:center;gap:.75rem;margin:1rem 0;color:var(--text-secondary,#64748b);font-size:.85rem}
+.auth-divider::before,.auth-divider::after{content:"";flex:1;height:1px;background:var(--border,#e2e8f0)}
+.btn-google-auth{display:flex;align-items:center;justify-content:center;gap:.65rem;width:100%;padding:.72rem 1rem;border-radius:10px;border:1px solid var(--border,#cbd5e1);background:var(--surface,#fff);color:var(--text,#0f172a);font-weight:600;font-size:.95rem;text-decoration:none;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+.btn-google-auth:hover{background:var(--surface-hover,#f8fafc);border-color:var(--accent,#1e3a8a)}

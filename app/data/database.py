@@ -14,6 +14,7 @@ def initialize_database():
       CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS api_keys(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,key_hash TEXT NOT NULL,active INTEGER DEFAULT 1,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT,username TEXT UNIQUE NOT NULL,password_hash TEXT NOT NULL,role TEXT NOT NULL DEFAULT 'user',created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+      CREATE TABLE IF NOT EXISTS google_accounts(google_sub TEXT PRIMARY KEY,user_id INTEGER NOT NULL,email TEXT NOT NULL,name TEXT DEFAULT '',created_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS revoked_tokens(jti TEXT PRIMARY KEY,exp INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS study_courses(id INTEGER PRIMARY KEY AUTOINCREMENT,subject TEXT NOT NULL,title TEXT NOT NULL,content TEXT NOT NULL,uploader TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS ingestion_jobs(id INTEGER PRIMARY KEY AUTOINCREMENT,dataset_id INTEGER,filename TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'queued',chunks INTEGER DEFAULT 0,error TEXT DEFAULT '',created_at TEXT DEFAULT CURRENT_TIMESTAMP,completed_at TEXT DEFAULT '');
@@ -199,6 +200,28 @@ def delete_user(user_id):
 def get_user_by_id(user_id):
     with connect() as c:
         r=c.execute('SELECT id,username,role,created_at FROM users WHERE id=?',(user_id,)).fetchone(); return dict(r) if r else None
+
+def get_or_create_google_user(google_sub, email, name='', password_hash_fn=None):
+    with connect() as c:
+        link = c.execute('SELECT user_id FROM google_accounts WHERE google_sub=?', (google_sub,)).fetchone()
+        if link:
+            u = c.execute('SELECT id,username,role,created_at FROM users WHERE id=?', (link['user_id'],)).fetchone()
+            if u:
+                return dict(u)
+        existing = c.execute('SELECT id,username,role,created_at FROM users WHERE username=?', (email,)).fetchone()
+        if existing:
+            user_id = existing['id']
+        else:
+            pw_hash = password_hash_fn() if callable(password_hash_fn) else ''
+            cur = c.execute('INSERT INTO users(username,password_hash,role) VALUES (?,?,?)', (email, pw_hash, 'user'))
+            user_id = cur.lastrowid
+        c.execute(
+            'INSERT INTO google_accounts(google_sub,user_id,email,name) VALUES (?,?,?,?) '
+            'ON CONFLICT(google_sub) DO UPDATE SET user_id=excluded.user_id, email=excluded.email, name=excluded.name',
+            (google_sub, user_id, email, name or ''),
+        )
+        u = c.execute('SELECT id,username,role,created_at FROM users WHERE id=?', (user_id,)).fetchone()
+        return dict(u)
 
 def set_setting(key,value):
     with connect() as c:

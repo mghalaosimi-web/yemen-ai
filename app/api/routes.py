@@ -112,17 +112,9 @@ def login(payload:Login,response:Response,request:Request):
     add_activity(u['role'],'login',u['username']); token=create_token(u['username'],u['role'])
     response.set_cookie('yemen_ai_token',token,httponly=True,samesite='lax',secure=COOKIE_SECURE,max_age=TOKEN_TTL_MINUTES*60)
     return {'access_token':token,'token_type':'bearer','user':{'username':u['username'],'role':u['role']}}
-@router.post('/auth/register')
-def register(payload:Register,response:Response,request:Request):
-    ip=_request_ip(request)
-    _check_registration_limit(ip)
-    try:
-        user_id=create_user(payload.username,hash_password(payload.password),'user')
-    except sqlite3.IntegrityError:
-        raise HTTPException(409,'اسم المستخدم مستخدم بالفعل')
-    guest_id=request.cookies.get('yemen_ai_guest','')
-    if len(guest_id)==32 and all(ch in '0123456789abcdef' for ch in guest_id):
-        old_prefix=f"guest_{guest_id}:"
+def _migrate_guest_sessions(guest_id: str, username: str) -> None:
+    if len(guest_id) == 32 and all(ch in '0123456789abcdef' for ch in guest_id):
+        old_prefix = f"guest_{guest_id}:"
         with connect() as c:
             session_table_queries = (
                 (
@@ -142,15 +134,143 @@ def register(payload:Register,response:Response,request:Request):
                 rows = c.execute(select_sql, (old_prefix + '%',)).fetchall()
                 for row in rows:
                     suffix = row['session_id'][len(old_prefix):]
-                    c.execute(
-                        update_sql,
-                        (f"{payload.username}:{suffix}", row['session_id']),
-                    )
+                    c.execute(update_sql, (f"{username}:{suffix}", row['session_id']))
+
+@router.post('/auth/register')
+def register(payload:Register,response:Response,request:Request):
+    ip=_request_ip(request)
+    _check_registration_limit(ip)
+    try:
+        user_id=create_user(payload.username,hash_password(payload.password),'user')
+    except sqlite3.IntegrityError:
+        raise HTTPException(409,'اسم المستخدم مستخدم بالفعل')
+    _migrate_guest_sessions(request.cookies.get('yemen_ai_guest',''), payload.username)
     add_activity('user','self_registration',payload.username)
     token=create_token(payload.username,'user')
     response.set_cookie('yemen_ai_token',token,httponly=True,samesite='lax',secure=COOKIE_SECURE,max_age=TOKEN_TTL_MINUTES*60)
     response.delete_cookie('yemen_ai_guest')
     return {'access_token':token,'token_type':'bearer','user':{'id':user_id,'username':payload.username,'role':'user'}}
+
+def _safe_next_path(next_url: str | None) -> str:
+    if not next_url or not isinstance(next_url, str):
+        return '/assistant'
+    cleaned = next_url.strip()
+    if not cleaned.startswith('/') or cleaned.startswith('//'):
+        return '/assistant'
+    return cleaned
+
+def _google_redirect_uri(request: Request) -> str:
+    import os
+    configured = os.getenv('GOOGLE_REDIRECT_URI', '').strip()
+    if configured:
+        return configured
+    proto = request.headers.get('x-forwarded-proto', '').split(',')[0].strip() or request.url.scheme
+    host = request.headers.get('x-forwarded-host', '').split(',')[0].strip() or request.headers.get('host') or request.url.netloc
+    return f"{proto}://{host}/api/auth/google/callback"
+
+@router.get('/auth/google/status')
+def google_auth_status():
+    import os
+    enabled = bool(os.getenv('GOOGLE_CLIENT_ID', '').strip() and os.getenv('GOOGLE_CLIENT_SECRET', '').strip())
+    return {'enabled': enabled}
+
+@router.get('/auth/google/login')
+def google_auth_login(request: Request, next: str = '/assistant'):
+    import os, secrets, json
+    from urllib.parse import urlencode
+    from fastapi.responses import RedirectResponse
+    client_id = os.getenv('GOOGLE_CLIENT_ID', '').strip()
+    client_secret = os.getenv('GOOGLE_CLIENT_SECRET', '').strip()
+    safe_next = _safe_next_path(next)
+    if not client_id or not client_secret:
+        return RedirectResponse('/login?' + urlencode({'google_error': 'not_configured', 'next': safe_next}), status_code=303)
+    state = secrets.token_urlsafe(24)
+    redirect_uri = _google_redirect_uri(request)
+    auth_url = 'https://accounts.google.com/o/oauth2/v2/auth?' + urlencode({
+        'client_id': client_id,
+        'redirect_uri': redirect_uri,
+        'response_type': 'code',
+        'scope': 'openid email profile',
+        'state': state,
+        'prompt': 'select_account',
+    })
+    resp = RedirectResponse(auth_url, status_code=302)
+    resp.set_cookie(
+        'yemen_ai_oauth_state',
+        json.dumps({'state': state, 'next': safe_next}),
+        httponly=True,
+        samesite='lax',
+        secure=COOKIE_SECURE,
+        max_age=600,
+    )
+    return resp
+
+@router.get('/auth/google/callback')
+def google_auth_callback(request: Request, code: str = '', state: str = '', error: str = ''):
+    import os, json, secrets, httpx
+    from urllib.parse import urlencode
+    from fastapi.responses import RedirectResponse
+    if error or not code or not state:
+        return RedirectResponse('/login?' + urlencode({'google_error': error or 'cancelled'}), status_code=303)
+    raw_cookie = request.cookies.get('yemen_ai_oauth_state', '')
+    try:
+        cookie_data = json.loads(raw_cookie) if raw_cookie else {}
+    except Exception:
+        cookie_data = {}
+    if not cookie_data or not secrets.compare_digest(str(cookie_data.get('state', '')), str(state)):
+        return RedirectResponse('/login?' + urlencode({'google_error': 'invalid_state'}), status_code=303)
+    safe_next = _safe_next_path(cookie_data.get('next'))
+    client_id = os.getenv('GOOGLE_CLIENT_ID', '').strip()
+    client_secret = os.getenv('GOOGLE_CLIENT_SECRET', '').strip()
+    if not client_id or not client_secret:
+        return RedirectResponse('/login?' + urlencode({'google_error': 'not_configured'}), status_code=303)
+    redirect_uri = _google_redirect_uri(request)
+    try:
+        tok_resp = httpx.post(
+            'https://oauth2.googleapis.com/token',
+            data={
+                'code': code,
+                'client_id': client_id,
+                'client_secret': client_secret,
+                'redirect_uri': redirect_uri,
+                'grant_type': 'authorization_code',
+            },
+            timeout=12.0,
+        )
+        tok_resp.raise_for_status()
+        access_token = tok_resp.json().get('access_token', '')
+        info_resp = httpx.get(
+            'https://openidconnect.googleapis.com/v1/userinfo',
+            headers={'Authorization': f'Bearer {access_token}'},
+            timeout=10.0,
+        )
+        info_resp.raise_for_status()
+        profile = info_resp.json()
+    except Exception:
+        return RedirectResponse('/login?' + urlencode({'google_error': 'exchange_failed'}), status_code=303)
+
+    google_sub = str(profile.get('sub') or '').strip()
+    email = str(profile.get('email') or '').strip().lower()
+    name = str(profile.get('name') or '').strip()
+    if not google_sub or not email or not profile.get('email_verified', False):
+        return RedirectResponse('/login?' + urlencode({'google_error': 'unverified_email'}), status_code=303)
+
+    user = get_or_create_google_user(
+        google_sub=google_sub,
+        email=email,
+        name=name,
+        password_hash_fn=lambda: hash_password(secrets.token_urlsafe(32)),
+    )
+    _migrate_guest_sessions(request.cookies.get('yemen_ai_guest', ''), user['username'])
+    add_activity(user['role'], 'google_login', user['username'])
+    ttl_7d = 60 * 24 * 7
+    token = create_token(user['username'], user['role'], ttl_minutes=ttl_7d)
+    resp = RedirectResponse(safe_next, status_code=303)
+    resp.set_cookie('yemen_ai_token', token, httponly=True, samesite='lax', secure=COOKIE_SECURE, max_age=ttl_7d * 60)
+    resp.delete_cookie('yemen_ai_oauth_state')
+    resp.delete_cookie('yemen_ai_guest')
+    return resp
+
 @router.post('/auth/logout')
 def logout(response:Response,authorization:str|None=Header(default=None),yemen_ai_token:str|None=Cookie(default=None)):
     if authorization and authorization.startswith('Bearer '):

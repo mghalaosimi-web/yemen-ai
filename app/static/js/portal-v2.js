@@ -745,6 +745,20 @@
       } catch (err) { text('loginStatus', err.message); toast(err.message, 'error'); }
       finally { if (btn) btn.disabled = false; }
     });
+    const authParams = new URLSearchParams(location.search);
+    const nextTarget = authParams.get('next');
+    const googleBtn = $('#googleLoginBtn');
+    if (googleBtn && nextTarget && nextTarget.startsWith('/') && !nextTarget.startsWith('//')) {
+      googleBtn.href = `/api/auth/google/login?next=${encodeURIComponent(nextTarget)}`;
+    }
+    const gErr = authParams.get('google_error');
+    if (gErr) {
+      const msg = gErr === 'not_configured'
+        ? t('تسجيل الدخول عبر Google غير مفعّل بعد في الخادم (أضف GOOGLE_CLIENT_ID وGOOGLE_CLIENT_SECRET).', 'Google sign-in is not configured on the server yet.')
+        : t('تعذر إكمال تسجيل الدخول عبر Google. حاول مجدداً.', 'Unable to complete Google sign-in. Please try again.');
+      text('loginStatus', msg);
+      toast(msg, 'error');
+    }
   }
 
   // ---------------------------------------------------------------------------
