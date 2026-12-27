@@ -49,6 +49,17 @@ from backend.ai.factory import get_mode_provider
 logger = logging.getLogger(__name__)
 
 
+def _should_abstain_for_external_evidence(
+    *, research_was_requested: bool, should_abstain: bool,
+    requires_retrieval: bool, has_grounding_hits: bool, document_active: bool,
+) -> bool:
+    """Abstain for missing evidence only when the user explicitly requested external research."""
+    return bool(
+        research_was_requested and should_abstain and requires_retrieval
+        and not has_grounding_hits and not document_active
+    )
+
+
 def _needs_external_research(question: str) -> bool:
     """Only route Deep-mode questions to external sources when freshness or citations matter."""
     text = str(question or "").lower()
@@ -418,7 +429,13 @@ class ConversationOrchestrator:
             meta['mismatch_repaired'] = mismatch_repaired
             meta['evidence_state'] = evidence_state
 
-            if research_was_requested and service.control.should_abstain(calibrated_conf, grounding_hits, conflicts) and not document_id and understanding.requires_retrieval and not grounding_hits:
+            if _should_abstain_for_external_evidence(
+                research_was_requested=research_was_requested,
+                should_abstain=service.control.should_abstain(calibrated_conf, grounding_hits, conflicts),
+                requires_retrieval=understanding.requires_retrieval,
+                has_grounding_hits=bool(grounding_hits),
+                document_active=bool(document_id),
+            ):
                 final_answer = 'لم تُرجع المصادر الخارجية أدلة كافية للإجابة بثقة على هذا السؤال. لم أستخدم المعرفة المحلية بديلاً عن المصادر الخارجية.'
                 meta['abstained'] = True
         else:
