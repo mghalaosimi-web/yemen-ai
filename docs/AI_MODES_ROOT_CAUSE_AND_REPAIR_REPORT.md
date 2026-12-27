@@ -143,3 +143,66 @@ Unit-test execution and live three-provider execution remain pending; no runtime
 ## 12. Final recommendation
 
 The two confirmed orchestration defects have been repaired in an isolated branch and submitted as draft PR #65. Keep the change isolated until CI passes. Then run real provider requests and the required chat scenarios before merging or deploying. Do not declare production health until live checks succeed.
+
+
+---
+
+## 13. Verification update — 2026-12-27
+
+This section supersedes earlier pending statements where newer evidence is available.
+
+### 13.1 Current branch and pull request
+
+- Branch: `fix/ai-modes-root-cause-2026-12-27` (same branch; no new branch created).
+- PR: #65, still open and Draft; not merged.
+- Latest code commit verified by CI: `9bc2fdb0152ddb1fd9d6569a25f83182748d5b60`.
+- Changed files: `.env.example`, `backend/ai/factory.py`, `backend/ai/provider.py`, `backend/services/conversation_orchestrator.py`, this report, and `tests/test_ai_modes.py`.
+
+### 13.2 Additional repairs
+
+The earlier report identified a direct contradiction: `.env.example` stated that Mistral Free has no API access and that Balanced was intentionally disabled, while the factory always instantiated Mistral with `enabled=True`.
+
+The factory now requires an explicit `MISTRAL_API_ENABLED=true` (or `1` / `yes`) before enabling the Mistral provider. The example environment sets `MISTRAL_API_ENABLED=false`. A present key alone no longer activates Balanced. This prevents an unverified Mistral API entitlement from being treated as permission to send potentially billable requests.
+
+Official Mistral documentation states that Free mode has no API usage and API requests fail with HTTP 402 (code 2314) unless pay-as-you-go with prepaid credits or a plan including API usage is enabled:
+- https://docs.mistral.ai/admin/billing-usage/usage-limits/
+- https://docs.mistral.ai/resources/error-glossary/
+
+No Mistral request was sent. The actual Mistral organization plan and key validity remain unknown; no secret value was read.
+
+### 13.3 Agent failure-matrix coverage
+
+Added parameterized unit coverage for all three two-provider-failure combinations:
+- Mistral + Gemini fail; OpenRouter assesses and synthesizes.
+- OpenRouter + Gemini fail; Mistral assesses and synthesizes.
+- OpenRouter + Mistral fail; Gemini assesses and synthesizes.
+
+Existing unit coverage also includes all-three success, one-provider failure, all-three failure, and parallel submission. These are mocked/unit tests, not live provider requests.
+
+### 13.4 CI evidence
+
+- Earlier run #479 on commit `0254d5af0a02027635f368b5845a144d6c043bb7`: completed successfully. It reported 332 passed, 43 skipped, 21 subtests passed, one warning; the RAG benchmark passed; Playwright suites passed (19 and 16); Docker image build passed.
+- Run #483 on code commit `9bc2fdb0152ddb1fd9d6569a25f83182748d5b60`: at the time of this report update, compile, Ruff, security lint, dependency audit, full pytest, RAG benchmark, and both Playwright E2E steps had completed successfully. Docker image build was still in progress; therefore this run did not yet have a final conclusion at the time of writing. Do not treat it as a completed successful run.
+
+### 13.5 Runtime and scenario verification still outstanding
+
+Render read-only inspection of service `yemen-ai-platform` established:
+- The service is configured to deploy from `main`, not this PR branch.
+- The variable names `OPENROUTER_API_KEY`, `MISTRAL_API_KEY`, and `GEMINI_API_KEY` exist.
+- `MISTRAL_API_ENABLED` is not currently present in that service's variable-name list.
+- Render's environment-variable listing does not expose secret values. It cannot establish whether any key is non-empty, valid, unexpired, entitled, or within quota.
+- No deployment or environment-variable change was made.
+
+Not executed:
+- Live Flash → OpenRouter API call.
+- Live Balanced → Mistral API call (intentionally not attempted because free-mode API access is not included and no no-cost entitlement was established).
+- Live Deep → Gemini API call.
+- Live Agent calls with real providers under the four success/failure combinations.
+- Greeting, ordinary conversation, conceptual knowledge question, and externally researched current question against all four modes through the deployed API.
+- External research connector execution through a deployed Deep-mode request.
+
+The mocked provider-routing tests verify the assigned endpoints and request shape; they do not prove external API authentication or availability. No test is marked successful where a live call was not made.
+
+### 13.6 Merge and deployment decision
+
+**PR #65 is not approved for merge yet.** CI unit and E2E evidence is positive, but live provider authentication/reachability and the requested 16 real conversation scenarios remain unverified. Balanced is intentionally unavailable by default until an explicit no-cost Mistral API entitlement is confirmed. Keep the PR open and in Draft. Do not merge or deploy to production based only on mocked tests or environment-variable names.
