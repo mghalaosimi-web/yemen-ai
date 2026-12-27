@@ -581,3 +581,14 @@ Full long-term per-user memory, chart restoration after reload, complete table/c
 ### Additional security validation
 
 - PR #55 expands Ruff security lint to all application/backend/scripts Python code and adds a blocking pip-audit of runtime and E2E requirements. Its first broad scan surfaced 26 findings; the SQL-query, URL-fetch, XML parsing, secret-sentinel and smoke-test issues were reviewed and addressed. The latest scan is pending; dependency audit results are not yet available.
+
+
+---
+
+## Agent continuation handoff — 2026-12-27
+
+A verified-history and evidence-labelled continuation guide for the recent cloud-provider, local-abstention escalation, Google OAuth, and Render work is maintained here:
+
+**[docs/AGENT_ENGINEERING_HANDOFF_2026-12-27.md](docs/AGENT_ENGINEERING_HANDOFF_2026-12-27.md)**
+
+The handoff separates GitHub-confirmed commits from prior-session test/deployment reports and outstanding live checks. It is not a production-readiness declaration.
