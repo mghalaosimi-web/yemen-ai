@@ -74,6 +74,11 @@ def _needs_external_research(question: str) -> bool:
     return any(marker in text for marker in markers)
 
 
+def _should_run_external_research(ai_mode: str, question: str) -> bool:
+    """Keep external discovery selective and available only in Deep and Agent modes."""
+    return str(ai_mode or "").strip().lower() in {"deep", "agent"} and _needs_external_research(question)
+
+
 def _estimate_tokens(text: str) -> int:
     if not text:
         return 0
@@ -245,7 +250,7 @@ class ConversationOrchestrator:
         external_sources: List[Dict[str, Any]] = []
         cloud_answered = False
         connector_outcomes: List[Dict[str, Any]] = []
-        needs_research = ai_mode in {'deep', 'agent'} and _needs_external_research(original_message)
+        needs_research = _should_run_external_research(ai_mode, original_message)
         research_plan = (
             service.research_director.plan(provider_client, original_message, document_id=None)
             if needs_research else
