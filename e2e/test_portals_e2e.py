@@ -264,8 +264,20 @@ def test_authenticated_portals_keyboard_rtl_ltr_and_reflow(live_server):
                     overflow = page.evaluate(
                         "document.documentElement.scrollWidth - document.documentElement.clientWidth"
                     )
+                    offenders = page.evaluate("""() => [...document.querySelectorAll('body *')]
+                        .map(el => {
+                            const r = el.getBoundingClientRect();
+                            const s = getComputedStyle(el);
+                            return {tag: el.tagName, id: el.id, className: String(el.className),
+                                right: Math.round(r.right), width: Math.round(r.width),
+                                position: s.position, text: (el.innerText || '').slice(0, 80)};
+                        })
+                        .filter(x => x.right > innerWidth + 8)
+                        .sort((a, b) => b.right - a.right)
+                        .slice(0, 8)""")
                     assert overflow <= 2, (
-                        f"{path} overflows by {overflow}px at {width}px with text-spacing overrides"
+                        f"{path} overflows by {overflow}px at {width}px with text-spacing overrides; "
+                        f"offending elements: {offenders}"
                     )
 
             # Verify the public sign-in language switch changes both language and direction.
