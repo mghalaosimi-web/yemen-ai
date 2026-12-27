@@ -94,3 +94,10 @@ def test_sidebar_actions_use_server_contracts_or_are_disabled() -> None:
     assert "[data-pin-chat], [data-rename-chat]" in adapter
     assert "el.voicePauseBtn.disabled = true" in adapter
     assert "@router.delete('/conversations/{session_id}')" in routes
+
+
+
+def test_unavailable_auth_controls_are_disabled_instead_of_simulated() -> None:
+    auth_patch = AUTH_PATCH.read_text(encoding="utf-8")
+    assert "googleModeBtn.disabled=true" in auth_patch
+    assert "fBtn.disabled=true" in auth_patch
