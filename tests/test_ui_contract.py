@@ -12,14 +12,18 @@ def test_demo_login():
     assert r.status_code==200
 
 
-def test_assistant_exposes_four_persisted_ai_modes():
+def test_assistant_exposes_three_supported_ai_modes():
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1]
     html = (root / "app/static/03-ai-assistant.html").read_text(encoding="utf-8")
     js = (root / "app/static/js/portal-v2.js").read_text(encoding="utf-8")
     assert 'id="aiMode"' in html
-    for mode in ("fast", "balanced", "deep", "agent"):
+    for mode in ("fast", "deep", "agent"):
         assert f'value="{mode}"' in html
-    assert "aiMode: 'balanced'" in js
+    assert "aiMode: 'fast'" in js
+    assert "allowedModes = ['fast', 'deep', 'agent']" in js
+    mode_select = html.split('<select id="aiMode"', 1)[1].split("</select>", 1)[0]
+    assert 'value="balanced"' not in mode_select
+    assert 'value="balanced"' in html.split('<select id="responseDetail"', 1)[1].split("</select>", 1)[0]
     assert "ai_mode: aiMode" in js

@@ -1124,9 +1124,16 @@
     if (usage.day !== day) usage = { day, count: 0 };
     updatePublicQuota(usage.count || 0, user ? 30 : 8);
 
-    for (const [name, fallback] of Object.entries({ language: 'auto', detail: 'balanced', style: 'clear', retrievalMode: 'automatic', aiMode: 'balanced' })) {
+    for (const [name, fallback] of Object.entries({ language: 'auto', detail: 'balanced', style: 'clear', retrievalMode: 'automatic', aiMode: 'fast' })) {
       const el = name === 'retrievalMode' || name === 'aiMode' ? $(`#${name}`) : $(`#response${name[0].toUpperCase()}${name.slice(1)}`);
-      if (el) { el.value = localStorage.getItem(`yai_chat_${name}`) || fallback; el.addEventListener('change', () => localStorage.setItem(`yai_chat_${name}`, el.value)); }
+      if (el) {
+        const saved = localStorage.getItem(`yai_chat_${name}`);
+        const allowedModes = ['fast', 'deep', 'agent'];
+        const value = name === 'aiMode' ? (allowedModes.includes(saved) ? saved : fallback) : (saved || fallback);
+        el.value = value;
+        if (name === 'aiMode' && saved !== value) localStorage.setItem(`yai_chat_${name}`, value);
+        el.addEventListener('change', () => localStorage.setItem(`yai_chat_${name}`, el.value));
+      }
     }
     api('/api/ai/modes').then((modeState) => {
       const modeSelect = $('#aiMode');
@@ -1425,7 +1432,7 @@
         if (voiceButton) voiceButton.disabled = false;
         return;
       }
-      const lang = $('#responseLanguage')?.value || 'auto', detail = $('#responseDetail')?.value || 'balanced', style = $('#responseStyle')?.value || 'clear', mode = $('#retrievalMode')?.value || 'automatic', aiMode = $('#aiMode')?.value || 'balanced';
+      const lang = $('#responseLanguage')?.value || 'auto', detail = $('#responseDetail')?.value || 'balanced', style = $('#responseStyle')?.value || 'clear', mode = $('#retrievalMode')?.value || 'automatic', aiMode = $('#aiMode')?.value || 'fast';
       const L = { ar: 'أجب باللغة العربية.', en: 'Answer in English.', auto: 'استخدم لغة السؤال.' };
       const D = { brief: 'اجعل الإجابة مختصرة.', balanced: 'وازن بين الوضوح والتفصيل.', detailed: 'قدّم إجابة مفصلة ومنظمة.' };
       const S = { clear: 'استخدم أسلوباً واضحاً ومباشراً.', academic: 'استخدم أسلوباً أكاديمياً.', technical: 'استخدم أسلوباً تقنياً دقيقاً.' };

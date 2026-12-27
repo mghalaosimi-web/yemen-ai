@@ -52,7 +52,7 @@ class Chat(BaseModel):
     session_id:str=Field(default='default',max_length=128)
     document_id:str|None=Field(default=None,max_length=128)
     retrieval_mode:str=Field(default='automatic',max_length=40)
-    ai_mode: str = Field(default="balanced", pattern="^(fast|balanced|deep|agent)$")
+    ai_mode: str = Field(default="fast", pattern="^(fast|deep|agent)$")
     preferences:str|None=Field(default=None,max_length=500)
 class ChatFeedback(BaseModel):
     message:str=Field(min_length=1,max_length=MAX_MESSAGE_CHARS)
@@ -595,7 +595,7 @@ def get_optional_claims(authorization:str|None=Header(default=None),yemen_ai_tok
 @router.get('/ai/modes')
 def ai_mode_availability():
     modes = {}
-    for mode in ('fast', 'balanced', 'deep', 'agent'):
+    for mode in ('fast', 'deep', 'agent'):
         state = get_mode_provider(mode).status()
         modes[mode] = {
             'enabled': bool(state.get('enabled', True)),
