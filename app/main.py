@@ -1,8 +1,10 @@
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
+import base64
+import gzip
 import os
 from urllib.parse import urlencode
 import uuid
@@ -22,6 +24,48 @@ from app.core.config import APP_VERSION, ENVIRONMENT, CORS_ORIGINS
 
 BASE = Path(__file__).resolve().parent
 STATIC = BASE / 'static'
+
+
+def _assistant_template_response():
+    # The owner-approved HTML is the canonical assistant UI. Keep the original
+    # markup/styles/assets intact; apply only the runtime/API integration adapter.
+    reference = BASE.parent / 'reference' / 'yemen-ai.html'
+    if not reference.is_file():
+        return FileResponse(STATIC / '03-ai-assistant.html')
+    try:
+        html = reference.read_text(encoding='utf-8')
+        # The source template has a demo transcription fallback. Never fabricate
+        # spoken words when browser speech recognition is unavailable.
+        html = html.replace(
+            "if (!SR) { startSimDictation(); return; }",
+            "if (!SR) { showToast(state.lang === 'ar' ? 'التعرف الصوتي غير مدعوم في هذا المتصفح.' : 'Speech recognition is not supported in this browser.', 'error'); closeVoiceBar(false); return; }"
+        )
+        html = html.replace(
+            "catch (e) {\n          startSimDictation();\n        }",
+            "catch (e) {\n          showToast(state.lang === 'ar' ? 'تعذر بدء التعرف الصوتي.' : 'Could not start speech recognition.', 'error');\n          closeVoiceBar(false);\n        }"
+        )
+        template_dir = BASE / 'templates'
+        auth_patch = template_dir / 'yemen-ai-production-auth.js'
+        if auth_patch.is_file():
+            auth_js = auth_patch.read_text(encoding='utf-8').strip()
+            auth_start = html.find('function renderAuthView(view) {')
+            auth_end = html.find('/* =====================================================================' + chr(10) + '         11. EVENT LISTENERS', auth_start)
+            if auth_start >= 0 and auth_end > auth_start:
+                html = html[:auth_start] + auth_js + chr(10) + '      ' + html[auth_end:]
+        # Preserve the actual File object for authenticated document ingestion.
+        html = html.replace(
+            "state.attachedFile = { name: f.name, ext: getExt(f.name), size: f.size };",
+            "state.attachedFile = { name: f.name, ext: getExt(f.name), size: f.size, rawFile: f };"
+        )
+        adapter = STATIC / 'js' / 'yemen-ai-production-integration.js'
+        if adapter.is_file():
+            integration = adapter.read_text(encoding='utf-8').strip()
+            marker = '      function init() {'
+            if marker in html:
+                html = html.replace(marker, integration + chr(10) + marker, 1)
+        return HTMLResponse(content=html, headers={'Cache-Control': 'no-store'})
+    except (OSError, UnicodeDecodeError):
+        return FileResponse(STATIC / '03-ai-assistant.html')
 
 # ── Database & users ──────────────────────────────────────────────────────────
 initialize_database()
@@ -179,12 +223,12 @@ def home(request: Request):
                 return RedirectResponse(destination, status_code=303)
         except Exception:
             pass
-    return FileResponse(STATIC / '03-ai-assistant.html')
+    return _assistant_template_response()
 
 
 @app.get('/login')
 def login_page():
-    return FileResponse(STATIC / '01-public-auth.html')
+    return _assistant_template_response()
 
 
 @app.get('/training')
@@ -213,7 +257,7 @@ def student_portal():
 
 @app.get('/assistant')
 def assistant_portal():
-    return FileResponse(STATIC / '03-ai-assistant.html')
+    return _assistant_template_response()
 
 @app.get('/knowledge')
 def knowledge_portal():

@@ -1,0 +1,103 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT / "app"
+REFERENCE = ROOT / "reference" / "yemen-ai.html"
+ADAPTER = APP / "static" / "js" / "yemen-ai-production-integration.js"
+AUTH_PATCH = APP / "templates" / "yemen-ai-production-auth.js"
+
+
+def test_canonical_uploaded_template_is_served_as_the_assistant_source() -> None:
+    html = REFERENCE.read_text(encoding="utf-8")
+    main_source = (APP / "main.py").read_text(encoding="utf-8")
+    assert html.startswith("<!DOCTYPE html>")
+    assert 'id="authModal"' in html
+    assert 'id="voiceBar"' in html
+    assert 'id="settingsView"' in html
+    assert "YEMEN AI" in html
+    assert "M.GH.AL" in html
+    assert "BASE.parent / 'reference' / 'yemen-ai.html'" in main_source
+
+
+def test_template_exposes_only_the_approved_yemen_ai_modes() -> None:
+    html = REFERENCE.read_text(encoding="utf-8")
+    for label in ("Yemen AI · Flash", "Yemen AI · Deep", "Yemen AI · Agent"):
+        assert label in html
+    for provider in ("OpenAI", "Gemini", "OpenRouter", "Groq", "Mistral"):
+        assert provider not in html
+
+
+def test_live_adapter_replaces_simulated_responses_with_backend_calls() -> None:
+    adapter = ADAPTER.read_text(encoding="utf-8")
+    for endpoint in ("/api/chat", "/api/chat/documents", "/api/ai/modes", "/api/auth/me", "/api/conversations", "/api/chat/feedback"):
+        assert endpoint in adapter
+    assert "runSimulation = async function" in adapter
+    assert "credentials: 'same-origin'" in adapter
+    assert "document_id: documentId" in adapter
+    assert "ai_mode: modeMap[chosenMode]" in adapter
+    assert "loadServerHistory" in adapter
+    assert "loadServerConversations" in adapter
+    assert "/api/auth/google/status" in adapter
+    assert "option.disabled = true" in adapter
+
+
+def test_real_auth_patch_is_present_and_replaces_prototype_auth() -> None:
+    main_source = (APP / "main.py").read_text(encoding="utf-8")
+    auth_patch = AUTH_PATCH.read_text(encoding="utf-8")
+    assert "auth_patch = template_dir / 'yemen-ai-production-auth.js'" in main_source
+    assert "function renderAuthView(view)" in auth_patch
+    assert "/api/auth/login" in auth_patch
+    assert "/api/auth/register" in auth_patch
+    assert "/api/auth/logout" in auth_patch
+    assert "482910" not in auth_patch
+
+
+def test_uploaded_file_object_is_preserved_for_real_document_ingestion() -> None:
+    main_source = (APP / "main.py").read_text(encoding="utf-8")
+    adapter = ADAPTER.read_text(encoding="utf-8")
+    assert "rawFile: f" in main_source
+    assert "form.append('file', file.rawFile, file.name)" in adapter
+
+
+def test_chat_contract_keeps_existing_backend_modes_and_payload_fields() -> None:
+    routes = (APP / "api" / "routes.py").read_text(encoding="utf-8")
+    assert "ai_mode: str = Field(default=\"fast\", pattern=\"^(fast|deep|agent)$\")" in routes
+    assert "retrieval_mode:str=Field(default='automatic'" in routes
+    assert "@router.post('/chat')" in routes
+    assert "@router.post('/chat/documents')" in routes
+
+
+
+def test_unavailable_lab_controls_remain_disabled_after_the_original_grid_renders() -> None:
+    adapter = ADAPTER.read_text(encoding="utf-8")
+    assert "const renderLabGridOriginal = renderLabGrid" in adapter
+    assert "renderLabGrid = function ()" in adapter
+    assert "button.setAttribute('aria-disabled', 'true')" in adapter
+
+
+def test_voice_fallback_never_invents_transcribed_words() -> None:
+    main_source = (APP / "main.py").read_text(encoding="utf-8")
+    assert "Speech recognition is not supported in this browser." in main_source
+    assert "Could not start speech recognition." in main_source
+    assert "if (!SR) { startSimDictation(); return; }" in main_source
+
+
+
+def test_sidebar_actions_use_server_contracts_or_are_disabled() -> None:
+    adapter = ADAPTER.read_text(encoding="utf-8")
+    routes = (APP / "api" / "routes.py").read_text(encoding="utf-8")
+    assert "method: 'DELETE'" in adapter
+    assert "renderSidebar = function ()" in adapter
+    assert "[data-pin-chat], [data-rename-chat]" in adapter
+    assert "el.voicePauseBtn.disabled = true" in adapter
+    assert "@router.delete('/conversations/{session_id}')" in routes
+
+
+
+def test_unavailable_auth_controls_are_disabled_instead_of_simulated() -> None:
+    auth_patch = AUTH_PATCH.read_text(encoding="utf-8")
+    assert "googleModeBtn.disabled=true" in auth_patch
+    assert "fBtn.disabled=true" in auth_patch

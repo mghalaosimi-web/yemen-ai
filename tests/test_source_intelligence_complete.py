@@ -197,8 +197,9 @@ class SourceIntelligenceCompleteTests(unittest.TestCase):
 
         ui_resp = client.get("/assistant")
         self.assertEqual(ui_resp.status_code, 200)
-        self.assertIn('id="retrievalMode"', ui_resp.text)
-        self.assertIn('id="sourceDrawer"', ui_resp.text)
+        self.assertIn('id="composerAgentBtn"', ui_resp.text)
+        self.assertIn('activity-card', ui_resp.text)
+        self.assertIn('source-pill', ui_resp.text)
 
 
 if __name__ == "__main__":
