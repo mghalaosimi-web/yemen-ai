@@ -600,6 +600,23 @@
     .msg-content .md-flow-edges { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 12px; }
     .msg-content .md-flow-edge-label { padding: 4px 9px; border-radius: 20px; background: var(--bg); border: 1px solid var(--border); color: var(--muted); font-size: .78em; }
     .msg-content, .msg-content p, .msg-content li { unicode-bidi: plaintext; }
+    .msg-content { direction: auto; unicode-bidi: plaintext; text-align: start; }
+    .msg-content p, .msg-content li { direction: auto; unicode-bidi: plaintext; text-align: right; }
+    .msg-content code.inline-code, .msg-content .inline-code-bdi, .msg-content .msg-ltr-term {
+      direction: ltr; unicode-bidi: isolate; text-align: left;
+    }
+    .msg-content ul, .msg-content ol, .msg-content li { text-align: right; }
+    .code-block, .code-block-head { direction: ltr; text-align: left; }
+    .code-block pre {
+      direction: ltr; unicode-bidi: isolate; text-align: left;
+      max-width: 100%; overflow-x: auto; white-space: pre;
+      scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+    }
+    .code-block pre::-webkit-scrollbar { height: 6px; }
+    .code-block pre::-webkit-scrollbar-track { background: transparent; }
+    .code-block pre::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+    .code-block pre::-webkit-scrollbar-thumb:hover { background: var(--amber); }
+
     @media (max-width: 600px) { .msg-content .md-diagram { padding: 9px; margin: 14px 0 18px; } }
     .msg-content > :first-child { margin-top: 0; }
     .msg-content > :last-child { margin-bottom: 0; }
@@ -2611,12 +2628,13 @@
         let s = escHtml(String(str == null ? '' : str));
         const tokens = [];
         const hold = function (value) {
-          const key = '%%MD_TOKEN_' + tokens.length + '%%';
+          const key = '\uE000' + tokens.length + '\uE001';
           tokens.push(value);
           return key;
         };
+        // Protect inline code and links before Markdown formatting.
         s = s.replace(/\x60([^\x60]+)\x60/g, function (_, code) {
-          return hold('<code class="inline-code" dir="ltr">' + code + '</code>');
+          return hold('<bdi class="inline-code-bdi" dir="ltr"><code class="inline-code" dir="ltr">' + code + '</code></bdi>');
         });
         s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/g, function (_, label, url) {
           return hold('<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + label + '</a>');
@@ -2624,15 +2642,25 @@
         s = s.replace(/(^|\s)(https?:\/\/[^\s<]+)/g, function (_, prefix, url) {
           const clean = url.replace(/[.,،؛!?؟)\]]+$/, '');
           const tail = url.slice(clean.length);
-          return prefix + hold('<a href="' + clean + '" target="_blank" rel="noopener noreferrer">' + clean + '</a>') + tail;
+          return prefix + hold('<a dir="ltr" href="' + clean + '" target="_blank" rel="noopener noreferrer">' + clean + '</a>') + tail;
         });
         s = s.replace(/\*\*([\s\S]+?)\*\*/g, '<strong>$1</strong>');
         s = s.replace(/__([\s\S]+?)__/g, '<strong>$1</strong>');
         s = s.replace(/(^|[^\*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
         s = s.replace(/(^|[^_])_([^_\n]+)_/g, '$1<em>$2</em>');
         s = s.replace(/^((?:[\u0600-\u06FFA-Za-z0-9][^:\n]{1,52}):)(?=\s|$)/, '<strong>$1</strong>');
-        tokens.forEach(function (value, index) {
-          s = s.replace('%%MD_TOKEN_' + index + '%%', value);
+
+        // Isolate Latin terms in text nodes only. Private-use token sentinels contain no Latin text.
+        s = s.replace(/(^|>)([^<>]+)(?=<|$)/g, function (_, prefix, text) {
+          if (/^\uE000\d+\uE001$/.test(text)) return prefix + text;
+          return prefix + text.replace(/\b[A-Za-z][A-Za-z0-9._+\/#-]*\b/g, function (term) {
+            return '<bdi class="msg-ltr-term" dir="ltr">' + term + '</bdi>';
+          });
+        });
+
+        // Restore every protected token by exact index as the final transformation.
+        s = s.replace(/\uE000(\d+)\uE001/g, function (match, index) {
+          return tokens[Number(index)] === undefined ? match : tokens[Number(index)];
         });
         return s;
       }

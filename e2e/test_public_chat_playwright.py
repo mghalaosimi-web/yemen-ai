@@ -778,3 +778,47 @@ def test_real_registration_validation_duplicate_and_case_insensitive_login(isola
         assert "e2e_frontend_user" in page.locator("#authModalBody").inner_text()
         assert not page_errors, "\n".join(page_errors)
         browser.close()
+
+def test_markdown_inline_tokens_and_rtl_code_presentation(browser_page):
+    page = browser_page
+    template = TEMPLATE_PATH.read_text(encoding="utf-8")
+    match = __import__("re").search(
+        r"function renderInlineMd\(str\) \{[\s\S]*?\n      \}",
+        template,
+    )
+    assert match, "canonical inline Markdown renderer must exist"
+    result = page.evaluate(
+        """(source) => {
+          const escHtml = (value) => String(value).replace(/[&<>"]/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'
+          }[ch]));
+          const renderInlineMd = new Function('escHtml', 'return (' + source + ')')(escHtml);
+          const html = renderInlineMd('البريد \x60@\x60 والنطاق \x60.com\x60 و (domain) مع **نص مهم**');
+          const host = document.createElement('div');
+          host.className = 'msg-content';
+          host.innerHTML = '<ul><li>عنصر عربي متعدد الأسطر</li></ul>' +
+            '<div class="code-block"><pre><code>const email = "a@example.com";</code></pre></div>';
+          document.body.appendChild(host);
+          const li = host.querySelector('li');
+          const pre = host.querySelector('pre');
+          const styles = {
+            listTextAlign: getComputedStyle(li).textAlign,
+            codeDirection: getComputedStyle(pre).direction,
+            codeTextAlign: getComputedStyle(pre).textAlign,
+            codeOverflowX: getComputedStyle(pre).overflowX
+          };
+          host.remove();
+          return { html, styles };
+        }""",
+        match.group(0),
+    )
+    assert "MDTOKEN" not in result["html"]
+    assert "%%" not in result["html"]
+    assert '<bdi class="inline-code-bdi" dir="ltr"><code class="inline-code" dir="ltr">@</code></bdi>' in result["html"]
+    assert '<bdi class="inline-code-bdi" dir="ltr"><code class="inline-code" dir="ltr">.com</code></bdi>' in result["html"]
+    assert 'class="msg-ltr-term" dir="ltr">domain</bdi>' in result["html"]
+    assert result["styles"]["listTextAlign"] == "right"
+    assert result["styles"]["codeDirection"] == "ltr"
+    assert result["styles"]["codeTextAlign"] == "left"
+    assert result["styles"]["codeOverflowX"] == "auto"
+
