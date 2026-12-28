@@ -52,6 +52,8 @@ jobs:
         run: pytest -q e2e/test_portals_e2e.py --tb=short
       - name: Build Docker image
         run: docker build --pull -t yemen-ai-ci .
+      - name: Record Docker image size and layers
+        run: docker image inspect --format='size_bytes={{.Size}} layers={{len .RootFS.Layers}}' yemen-ai-ci | tee docker-image-metrics.txt
       - name: Upload test evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -60,4 +62,5 @@ jobs:
           path: |
             pytest-results.xml
             rag-benchmark.txt
+            docker-image-metrics.txt
           if-no-files-found: warn
