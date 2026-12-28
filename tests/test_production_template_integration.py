@@ -123,7 +123,13 @@ def test_rich_markdown_renderer_handles_arabic_labels_lists_tables_tasks_and_cod
     html = REFERENCE.read_text(encoding="utf-8")
     assert "function renderInlineMd(str)" in html
     assert "function renderMarkdown(md)" in html
-    assert "const parts = source.split(" in html
+    assert "const sourceLines = source.split('\\n')" in html
+    assert "for (let lineIndex = 0; lineIndex < sourceLines.length; lineIndex++)" in html
+    assert "const opening = sourceLines[lineIndex].match(" in html
+    assert "const closingPattern = new RegExp(" in html
+    assert "An unmatched opener is prose" in html
+    assert "escHtml(code)" in html
+    assert '<pre dir="ltr" style="text-align:left; direction:ltr;"><code>' in html
     assert "never rewrite source code" in html
     assert "const task = item.text.match(/^\\[([ xX])\\]\\s+(.+)$/)" in html
     assert "role=\"region\" tabindex=\"0\"" in html
