@@ -602,7 +602,7 @@
     .msg-content, .msg-content p, .msg-content li { unicode-bidi: plaintext; }
     .msg-content { direction: auto; unicode-bidi: plaintext; text-align: start; }
     .msg-content p, .msg-content li { direction: auto; unicode-bidi: plaintext; text-align: right; }
-    .msg-content code.inline-code, .msg-content .inline-code-bdi {
+    .msg-content code.inline-code, .msg-content .inline-code-bdi, .msg-content .msg-ltr-term {
       direction: ltr; unicode-bidi: isolate; text-align: left;
     }
     .msg-content ul, .msg-content ol, .msg-content li { text-align: right; }
@@ -2649,6 +2649,11 @@
         s = s.replace(/(^|[^\*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
         s = s.replace(/(^|[^_])_([^_\n]+)_/g, '$1<em>$2</em>');
         s = s.replace(/^((?:[\u0600-\u06FFA-Za-z0-9][^:\n]{1,52}):)(?=\s|$)/, '<strong>$1</strong>');
+        // Isolate Latin terms in text nodes only; protected code/link tokens remain untouched.
+        s = s.replace(/(^|>)([^<>]+)(?=<|$)/g, function (_, prefix, text) {
+          if (/^%%MDTOKEN\d+%%$/.test(text)) return prefix + text;
+          return prefix + text.replace(/\b[A-Za-z][A-Za-z0-9._+\/#-]*\b/g, '<bdi class="msg-ltr-term" dir="ltr">        s = s.replace(/^((?:[\u0600-\u06FFA-Za-z0-9][^:\n]{1,52}):)(?=\s|$)/, '<strong>$1</strong>');</bdi>');
+        });
 
         // Restore every token by its exact index as the final transformation.
         s = s.replace(/%%MDTOKEN(\d+)%%/g, function (match, index) {
