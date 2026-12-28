@@ -58,6 +58,24 @@ def browser_page(app_url):
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True)
         page = browser.new_page(viewport={"width": 1280, "height": 900})
+        # E2E chat tests use mocked chat responses, so advertise deterministic
+        # mock capabilities instead of inheriting the CI runner's unconfigured
+        # provider environment. Dedicated tests override this route to verify
+        # unavailable-mode behavior.
+        page.route(
+            "**/api/ai/modes",
+            lambda route: route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps({
+                    "modes": {
+                        "fast": {"enabled": True, "configured": True},
+                        "deep": {"enabled": True, "configured": True},
+                        "agent": {"enabled": True, "configured": True},
+                    }
+                }),
+            ),
+        )
         page.goto(app_url + "/assistant", wait_until="networkidle", timeout=45000)
         page.locator("#chatForm").wait_for(state="visible", timeout=15000)
         yield page
@@ -556,3 +574,25 @@ def test_unavailable_ai_modes_are_disabled_and_saved_mode_falls_back(browser_pag
     assert mode_select.input_value() == "fast"
     assert browser_page.evaluate("localStorage.getItem('yai_chat_aiMode')") == "fast"
     assert browser_page.locator("#sendMessage").is_enabled()
+    assert browser_page.locator("#sendMessage").is_enabled()
+
+def test_all_ai_modes_unavailable_disables_sending_with_clear_state(browser_page):
+    browser_page.route(
+        "**/api/ai/modes",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({
+                "modes": {
+                    "fast": {"enabled": False, "configured": False},
+                    "deep": {"enabled": False, "configured": False},
+                    "agent": {"enabled": False, "configured": False},
+                }
+            }),
+        ),
+    )
+    browser_page.reload(wait_until="networkidle")
+
+    assert browser_page.locator("#aiMode").is_disabled()
+    assert browser_page.locator("#sendMessage").is_disabled()
+    assert browser_page.get_by_text("لا توجد أوضاع ذكاء اصطناعي متاحة حالياً.").is_visible()
