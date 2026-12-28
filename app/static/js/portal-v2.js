@@ -699,15 +699,57 @@
   function initAuth() {
     const loginForm = $('#loginForm');
     if (!loginForm) return;
+
+    const registerForm = $('#registerForm');
     const uIn = $('#username'), pIn = $('#password'), uErr = $('#usernameError'), pErr = $('#passwordError');
     const pwToggle = $('#passwordToggle'), forgotBtn = $('#forgotPwBtn'), forgotDlg = $('#forgotPwDialog');
+    const authTitle = $('#authTitle'), authDescription = $('#authDescription');
+    const modeButtons = $$('[data-auth-mode]');
     const validate = (el, errEl, msg) => {
       if (!el) return true;
       const ok = el.value.trim().length > 0;
       el.setAttribute('aria-invalid', String(!ok));
-      if (errEl) errEl.textContent = ok ? '' : msg;
+      if (errEl) { errEl.textContent = ok ? '' : msg; errEl.hidden = ok; }
       return ok;
     };
+    const nextPath = () => {
+      const requested = new URLSearchParams(location.search).get('next');
+      return requested && requested.startsWith('/') && !requested.startsWith('//') && requested !== '/login'
+        ? requested
+        : null;
+    };
+    const roleDestination = (role) => ({
+      admin: '/administration',
+      developer: '/operations',
+      trainer: '/knowledge',
+      user: '/assistant'
+    }[role] || '/assistant');
+    const finishAuthentication = (user) => {
+      const target = nextPath() || roleDestination(user?.role);
+      location.replace(target);
+    };
+    const setMode = (mode) => {
+      const registering = mode === 'register' && !!registerForm;
+      loginForm.hidden = registering;
+      if (registerForm) registerForm.hidden = !registering;
+      modeButtons.forEach((button) => {
+        const active = button.dataset.authMode === (registering ? 'register' : 'login');
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', String(active));
+      });
+      if (authTitle) authTitle.textContent = registering
+        ? t('إنشاء حساب جديد', 'Create a new account')
+        : t('تسجيل الدخول إلى حسابك', 'Sign in to your account');
+      if (authDescription) authDescription.textContent = registering
+        ? t('أنشئ حساباً مجانياً للوصول إلى مساحة العمل وحفظ محادثاتك.', 'Create a free account to access your workspace and save your conversations.')
+        : t('أدخل بيانات حسابك للمتابعة إلى مساحة العمل الخاصة بك.', 'Enter your account details to continue to your workspace.');
+      const status = $('#loginStatus');
+      if (status) status.textContent = '';
+      const registerStatus = $('#registerStatus');
+      if (registerStatus) registerStatus.textContent = '';
+    };
+    modeButtons.forEach((button) => button.addEventListener('click', () => setMode(button.dataset.authMode)));
+
     uIn?.addEventListener('blur', () => validate(uIn, uErr, t('يرجى إدخال اسم المستخدم.', 'Please enter your username.')));
     uIn?.addEventListener('input', () => { if (uIn.getAttribute('aria-invalid') === 'true') validate(uIn, uErr, t('يرجى إدخال اسم المستخدم.', 'Please enter your username.')); });
     pIn?.addEventListener('blur', () => validate(pIn, pErr, t('يرجى إدخال كلمة المرور.', 'Please enter your password.')));
@@ -718,7 +760,6 @@
       pIn.type = showing ? 'password' : 'text';
       pwToggle.setAttribute('aria-pressed', String(!showing));
       pwToggle.setAttribute('aria-label', showing ? t('إظهار كلمة المرور', 'Show password') : t('إخفاء كلمة المرور', 'Hide password'));
-      if (!pwToggle.querySelector('svg') && pwToggle.textContent.trim().length > 1) pwToggle.textContent = showing ? t('إظهار', 'Show') : t('إخفاء', 'Hide');
     });
     forgotBtn?.addEventListener('click', () => {
       if (forgotDlg && typeof forgotDlg.showModal === 'function') forgotDlg.showModal();
@@ -727,38 +768,106 @@
     forgotDlg?.addEventListener('click', (e) => {
       if (e.target === forgotDlg || e.target.closest('[data-close-dialog], button[type="submit"], #forgotPwClose')) closeDrawer(forgotDlg);
     });
+
     loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const uOk = validate(uIn, uErr, t('يرجى إدخال اسم المستخدم.', 'Please enter your username.'));
       const pOk = validate(pIn, pErr, t('يرجى إدخال كلمة المرور.', 'Please enter your password.'));
       if (!uOk || !pOk) { (uOk ? pIn : uIn)?.focus(); return; }
       const btn = loginForm.querySelector('button[type=submit]');
+      if (btn?.disabled) return;
       if (btn) btn.disabled = true;
-      text('loginStatus', t('جارٍ التحقق...', 'Verifying...'));
+      text('loginStatus', t('جارٍ التحقق من بيانات الدخول...', 'Verifying your credentials...'));
       try {
-        const d = await api('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: uIn.value.trim(), password: pIn.value }) });
-        if (d.access_token) localStorage.setItem('yemen_ai_token', d.access_token);
-        const roleHome = { admin: '/administration', developer: '/operations', trainer: '/knowledge', user: '/assistant' };
-        const req = new URLSearchParams(location.search).get('next');
-        const allowedNext = req && req.startsWith('/') && !req.startsWith('//') ? req : null;
-        location.replace(allowedNext || roleHome[d.user?.role] || '/student');
-      } catch (err) { text('loginStatus', err.message); toast(err.message, 'error'); }
-      finally { if (btn) btn.disabled = false; }
+        const data = await api('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: uIn.value.trim(), password: pIn.value })
+        });
+        if (data.access_token) localStorage.setItem('yemen_ai_token', data.access_token);
+        finishAuthentication(data.user || {});
+      } catch (err) {
+        text('loginStatus', err.message || t('تعذر تسجيل الدخول. تحقق من البيانات وحاول مجدداً.', 'Unable to sign in. Check your details and try again.'));
+        toast(err.message, 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     });
+
+    registerForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const usernameInput = $('#registerUsername'), passwordInput = $('#registerPassword');
+      const confirmInput = $('#registerPasswordConfirm');
+      const usernameError = $('#registerUsernameError'), passwordError = $('#registerPasswordError');
+      const confirmError = $('#registerConfirmError');
+      const username = (usernameInput?.value || '').trim();
+      const password = passwordInput?.value || '';
+      const confirmation = confirmInput?.value || '';
+      const status = $('#registerStatus');
+      const button = registerForm.querySelector('button[type=submit]');
+      const clearError = (node) => { if (node) { node.textContent = ''; node.hidden = true; } };
+      [usernameError, passwordError, confirmError].forEach(clearError);
+      if (!/^[A-Za-z0-9_.-]{3,64}$/.test(username)) {
+        if (usernameError) { usernameError.textContent = t('اسم المستخدم يجب أن يكون من 3 إلى 64 حرفاً إنجليزياً أو رقماً أو _ أو . أو - فقط.', 'Username must be 3–64 characters and use only English letters, numbers, _, . or -.'); usernameError.hidden = false; }
+        usernameInput?.focus(); return;
+      }
+      if (password.length < 8 || password.length > 256) {
+        if (passwordError) { passwordError.textContent = t('كلمة المرور يجب أن تتكون من 8 أحرف على الأقل.', 'Password must contain at least 8 characters.'); passwordError.hidden = false; }
+        passwordInput?.focus(); return;
+      }
+      if (password !== confirmation) {
+        if (confirmError) { confirmError.textContent = t('كلمتا المرور غير متطابقتين.', 'Passwords do not match.'); confirmError.hidden = false; }
+        confirmInput?.focus(); return;
+      }
+      if (button?.disabled) return;
+      if (button) button.disabled = true;
+      if (status) status.textContent = t('جارٍ إنشاء الحساب...', 'Creating your account...');
+      try {
+        const data = await api('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: username.toLowerCase(), password })
+        });
+        if (data.access_token) localStorage.setItem('yemen_ai_token', data.access_token);
+        toast(t('تم إنشاء الحساب بنجاح.', 'Your account has been created.'), 'success');
+        finishAuthentication(data.user || { role: 'user' });
+      } catch (err) {
+        if (status) status.textContent = err.message || t('تعذر إنشاء الحساب. تحقق من البيانات وحاول مجدداً.', 'Unable to create the account. Check your details and try again.');
+        toast(err.message, 'error');
+      } finally {
+        if (button) button.disabled = false;
+      }
+    });
+
     const authParams = new URLSearchParams(location.search);
-    const nextTarget = authParams.get('next');
+    const nextTarget = nextPath() || '/assistant';
     const googleBtn = $('#googleLoginBtn');
-    if (googleBtn && nextTarget && nextTarget.startsWith('/') && !nextTarget.startsWith('//')) {
-      googleBtn.href = `/api/auth/google/login?next=${encodeURIComponent(nextTarget)}`;
+    if (googleBtn) {
+      googleBtn.href = '/api/auth/google/login?next=' + encodeURIComponent(nextTarget);
+      googleBtn.addEventListener('click', (event) => {
+        if (googleBtn.getAttribute('aria-disabled') === 'true') event.preventDefault();
+      });
+      api('/api/auth/google/status').then((data) => {
+        if (!data.enabled) {
+          googleBtn.setAttribute('aria-disabled', 'true');
+          googleBtn.classList.add('is-disabled');
+          googleBtn.title = t('تسجيل الدخول عبر Google غير مهيأ حالياً.', 'Google sign-in is not configured yet.');
+        }
+      }).catch(() => {
+        googleBtn.setAttribute('aria-disabled', 'true');
+        googleBtn.classList.add('is-disabled');
+        googleBtn.title = t('تعذر التحقق من إعداد Google حالياً.', 'Could not verify Google sign-in availability.');
+      });
     }
     const gErr = authParams.get('google_error');
     if (gErr) {
       const msg = gErr === 'not_configured'
-        ? t('تسجيل الدخول عبر Google غير مفعّل بعد في الخادم (أضف GOOGLE_CLIENT_ID وGOOGLE_CLIENT_SECRET).', 'Google sign-in is not configured on the server yet.')
+        ? t('تسجيل الدخول عبر Google غير مفعّل حالياً.', 'Google sign-in is not configured on the server.')
         : t('تعذر إكمال تسجيل الدخول عبر Google. حاول مجدداً.', 'Unable to complete Google sign-in. Please try again.');
       text('loginStatus', msg);
       toast(msg, 'error');
     }
+    setMode(authParams.get('mode') === 'register' ? 'register' : 'login');
   }
 
   // ---------------------------------------------------------------------------
