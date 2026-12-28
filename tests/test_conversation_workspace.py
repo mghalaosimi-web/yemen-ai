@@ -50,7 +50,7 @@ def test_guest_conversations_transfer_to_new_account():
 
 def test_chat_workspace_exposes_conversation_controls():
     client = TestClient(app)
-    page = client.get("/")
+    page = client.get("/assistant")
     assert page.status_code == 200
     for marker in ('id="toggleSidebarBtn"', 'id="newChatBtn"', 'id="sidebarList"', 'id="chatSearchInput"', 'id="settingsView"', 'id="composerInput"', 'id="sendBtn"'):
         assert marker in page.text
