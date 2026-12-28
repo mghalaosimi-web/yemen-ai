@@ -248,24 +248,38 @@ def pwa_service_worker():
     )
 
 
-@app.get('/')
-def home(request: Request):
+def _auth_entry_response(request: Request):
+    """Show the public sign-in portal to guests and route authenticated users by role."""
     token = request.cookies.get('yemen_ai_token')
     if token:
         try:
             claims = decode_token(token)
-            role_home = {'admin': '/administration', 'developer': '/operations', 'trainer': '/knowledge', 'user': '/assistant'}
+            role_home = {
+                'admin': '/administration',
+                'developer': '/operations',
+                'trainer': '/knowledge',
+                'user': '/assistant',
+            }
             destination = role_home.get(claims.get('role'))
             if destination:
                 return RedirectResponse(destination, status_code=303)
         except Exception:
+            # Invalid or expired cookies must never bypass the sign-in screen.
             pass
-    return _assistant_template_response()
+    return FileResponse(
+        STATIC / '01-public-auth.html',
+        headers={'Cache-Control': 'no-store'},
+    )
+
+
+@app.get('/')
+def home(request: Request):
+    return _auth_entry_response(request)
 
 
 @app.get('/login')
-def login_page():
-    return _assistant_template_response()
+def login_page(request: Request):
+    return _auth_entry_response(request)
 
 
 @app.get('/training')
