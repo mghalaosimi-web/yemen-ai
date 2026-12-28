@@ -32,6 +32,10 @@ def _check_public_chat_limit(key:str,daily_limit:int):
     now=time.monotonic()
     day=datetime.now(timezone.utc).date().isoformat()
     with _public_usage_lock:
+        # Daily quotas expire at the UTC day boundary; discard stale guest/IP keys.
+        for stale_key, stale_state in list(_public_usage.items()):
+            if stale_state.get('day') != day:
+                _public_usage.pop(stale_key, None)
         state=_public_usage.setdefault(key,{'day':day,'count':0,'recent':[]})
         if state['day']!=day: state.update({'day':day,'count':0,'recent':[]})
         state['recent']=[stamp for stamp in state['recent'] if now-stamp<60]
