@@ -764,6 +764,7 @@ def test_real_registration_validation_duplicate_and_case_insensitive_login(isola
         page.locator("#authPass").fill("secure-pass-123")
         page.locator("#authPassConfirm").fill("secure-pass-123")
         page.locator("#authSubmitBtn").click()
+        page.wait_for_function("() => document.querySelector('#authError')?.textContent.includes('مستخدم بالفعل')", timeout=15000)
         assert "مستخدم بالفعل" in page.locator("#authError").inner_text()
 
         page.locator("#switchAuthModeBtn").click()
