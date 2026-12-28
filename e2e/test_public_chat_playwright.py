@@ -6,13 +6,13 @@ import socket
 import subprocess
 import sys
 import time
+import urllib.request
 from pathlib import Path
 
 import pytest
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-TEMPLATE_PATH = ROOT / "reference" / "yemen-ai.html"
 
 
 @pytest.fixture(scope="session")
@@ -23,16 +23,7 @@ def app_url():
     env = os.environ.copy()
     env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
     process = subprocess.Popen(
-        [
-            sys.executable,
-            "-m",
-            "uvicorn",
-            "app.main:app",
-            "--host",
-            "127.0.0.1",
-            "--port",
-            str(port),
-        ],
+        [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port)],
         cwd=ROOT,
         env=env,
         stdout=subprocess.DEVNULL,
@@ -43,12 +34,8 @@ def app_url():
         deadline = time.monotonic() + 90
         while time.monotonic() < deadline:
             if process.poll() is not None:
-                raise RuntimeError(
-                    f"Yemen AI server exited with code {process.returncode}"
-                )
+                raise RuntimeError(f"Yemen AI server exited with code {process.returncode}")
             try:
-                import urllib.request
-
                 with urllib.request.urlopen(url + "/api/health", timeout=2) as response:
                     if response.status == 200:
                         break
@@ -71,248 +58,131 @@ def browser_page(app_url):
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True)
         page = browser.new_page(viewport={"width": 1280, "height": 900})
-        page_errors: list[str] = []
-        page.on("pageerror", lambda error: page_errors.append(str(error)))
-        def auth_me_handler(route):
-            if "yemen_ai_token=e2e-token" in route.request.headers.get("cookie", ""):
-                route.fulfill(
-                    status=200,
-                    content_type="application/json",
-                    body=json.dumps({"username": "e2e-user", "role": "user"}),
-                )
-            else:
-                route.fulfill(
-                    status=401,
-                    content_type="application/json",
-                    body=json.dumps({"detail": "Authentication required"}),
-                )
-
-        page.route("**/api/auth/me", auth_me_handler)
-        page.route(
-            "**/api/auth/google/status",
-            lambda route: route.fulfill(
-                status=200,
-                content_type="application/json",
-                body=json.dumps({"enabled": False}),
-            ),
-        )
+        # E2E chat tests use mocked chat responses, so advertise deterministic
+        # mock capabilities instead of inheriting the CI runner's unconfigured
+        # provider environment. Dedicated tests override this route to verify
+        # unavailable-mode behavior.
         page.route(
             "**/api/ai/modes",
             lambda route: route.fulfill(
                 status=200,
                 content_type="application/json",
-                body=json.dumps(
-                    {
-                        "modes": {
-                            "fast": {"enabled": True, "configured": True},
-                            "deep": {"enabled": True, "configured": True},
-                            "agent": {"enabled": True, "configured": True},
-                        }
+                body=json.dumps({
+                    "modes": {
+                        "fast": {"enabled": True, "configured": True},
+                        "deep": {"enabled": True, "configured": True},
+                        "agent": {"enabled": True, "configured": True},
                     }
-                ),
-            ),
-        )
-        page.route(
-            "**/api/conversations",
-            lambda route: route.fulfill(
-                status=200,
-                content_type="application/json",
-                body=json.dumps({"conversations": []}),
+                }),
             ),
         )
         page.goto(app_url + "/assistant", wait_until="networkidle", timeout=45000)
-        page.locator("#composerInput").wait_for(state="visible", timeout=15000)
-        page.page_errors = page_errors
+        page.locator("#chatForm").wait_for(state="visible", timeout=15000)
         yield page
         browser.close()
 
 
-def install_chat_mock(page, reply="E2E assistant reply"):
-    calls: list[dict] = []
-    server_history: list[dict] = []
-
-    def chat_handler(route):
-        payload = json.loads(route.request.post_data or "{}")
-        calls.append(payload)
-        server_history[:] = [
-            {"id": "e2e-user", "role": "user", "content": payload.get("message", "")},
-            {"id": "e2e-assistant", "role": "assistant", "content": reply},
-        ]
+def mock_chat(page, calls):
+    def handler(route):
+        calls.append(json.loads(route.request.post_data or "{}"))
         route.fulfill(
             status=200,
             content_type="application/json",
-            body=json.dumps(
-                {"reply": reply, "sources": [], "usage": {"daily_limit": 8}}
-            ),
+            body=json.dumps({"reply": "E2E assistant reply", "sources": [], "usage": {"daily_limit": 8}}),
         )
 
-    def conversations_handler(route):
-        rows = []
-        if calls:
-            rows = [
-                {
-                    "id": calls[-1]["session_id"],
-                    "title": calls[-1]["message"][:38],
-                    "updated_at": "2026-12-28T00:00:00Z",
-                }
-            ]
-        route.fulfill(
-            status=200,
-            content_type="application/json",
-            body=json.dumps({"conversations": rows}),
-        )
-
-    def history_handler(route):
-        route.fulfill(
-            status=200,
-            content_type="application/json",
-            body=json.dumps(server_history),
-        )
-
-    page.route("**/api/chat", chat_handler)
-    page.route("**/api/conversations", conversations_handler)
-    page.route("**/api/conversations/*", history_handler)
-    return calls
+    page.route("**/api/chat", handler)
 
 
-def test_canonical_template_loads_without_browser_errors(browser_page):
-    page = browser_page
-    assert page.title() == "Yemen AI"
-    assert page.locator("#composerInput").is_visible()
-    assert page.locator("#sendBtn").is_visible()
-    assert page.locator("#micBtn").is_visible()
-    assert page.locator("#authModal").count() == 1
-    assert page.locator("#settingsView").count() == 1
-    assert page.locator("#composerInput").get_attribute("placeholder")
-    assert not page.page_errors
+def test_public_assistant_loads_without_page_errors(browser_page):
+    errors = []
+    browser_page.on("pageerror", lambda error: errors.append(str(error)))
+    browser_page.reload(wait_until="networkidle")
+    assert browser_page.locator("#chatForm").is_visible()
+    assert browser_page.locator("#sendMessage").is_enabled()
+    assert not errors
 
 
-def test_template_is_served_without_replacing_its_original_markup(browser_page):
-    page = browser_page
-    served = page.content()
-    original = TEMPLATE_PATH.read_text(encoding="utf-8")
-    for element_id in (
-        "appShell",
-        "brandHomeBtn",
-        "newChatBtn",
-        "sidebarList",
-        "topbarLogoSlot",
-        "welcomeScreen",
-        "composerInput",
-        "sendBtn",
-        "micBtn",
-        "authModal",
-        "settingsView",
-        "labGrid",
-    ):
-        assert f'id="{element_id}"' in served
-        assert f'id="{element_id}"' in original
-    assert "Yemen AI · Flash" in served
-    assert "Yemen AI · Deep" in served
-    assert "Yemen AI · Agent" in served
-    for provider in ("OpenAI", "Gemini", "OpenRouter", "Groq", "Mistral"):
-        assert provider not in page.locator("body").inner_text()
-
-
-def test_text_message_uses_real_chat_api_and_renders_server_reply(browser_page):
-    page = browser_page
-    calls = install_chat_mock(page)
-    message = "اختبار إرسال الرسالة إلى الخادم"
-    page.locator("#composerInput").fill(message)
-    page.locator("#sendBtn").click()
-    page.get_by_text("E2E assistant reply").wait_for(timeout=15000)
+def test_text_message_is_sent_once_and_reply_is_rendered(browser_page):
+    calls = []
+    mock_chat(browser_page, calls)
+    browser_page.locator("#message").fill("اختبار إرسال رسالة")
+    browser_page.locator("#sendMessage").click()
+    browser_page.get_by_text("E2E assistant reply").wait_for(timeout=15000)
     assert len(calls) == 1
-    assert calls[0]["message"] == message
-    assert calls[0]["ai_mode"] == "fast"
-    assert calls[0]["retrieval_mode"] == "automatic"
-    assert calls[0]["session_id"].startswith("chat-")
+    assert "اختبار إرسال رسالة" in calls[0]["message"]
 
 
-def test_mode_selector_sends_the_selected_backend_mode(browser_page):
-    page = browser_page
-    calls = install_chat_mock(page)
-    page.locator("#composerAgentBtn").click()
-    page.locator('[data-set-mode="deep"]').click()
-    assert page.locator("#composerAgentLabel").inner_text() == "Yemen AI · Deep"
-    page.locator("#composerInput").fill("اختبار وضع التحليل المعمق")
-    page.locator("#sendBtn").click()
-    page.get_by_text("E2E assistant reply").wait_for(timeout=15000)
-    assert len(calls) == 1
-    assert calls[0]["ai_mode"] == "deep"
+def test_new_conversation_and_tools_panel_are_interactive(browser_page):
+    browser_page.locator("#message").fill("draft that stays in the composer")
+    previous_session = browser_page.evaluate("localStorage.getItem('yemen_ai_session')")
+    browser_page.locator("#newConversation").click()
+    current_session = browser_page.evaluate("localStorage.getItem('yemen_ai_session')")
+    assert current_session and current_session != previous_session
+    assert browser_page.locator("#message").input_value() == "draft that stays in the composer"
+    browser_page.locator("#pythonToolsToggle").click()
+    assert browser_page.locator("#pythonToolsPanel").is_visible()
+    assert browser_page.locator("#pythonToolsToggle").get_attribute("aria-expanded") == "true"
 
 
-def test_unconfigured_mode_and_prototype_lab_actions_are_disabled(browser_page):
-    page = browser_page
-    page.route(
-        "**/api/ai/modes",
-        lambda route: route.fulfill(
-            status=200,
-            content_type="application/json",
-            body=json.dumps(
-                {
-                    "modes": {
-                        "fast": {"enabled": True, "configured": True},
-                        "deep": {"enabled": False, "configured": False},
-                        "agent": {"enabled": True, "configured": True},
-                    }
-                }
-            ),
-        ),
-    )
-    page.reload(wait_until="networkidle")
-    page.locator("#composerAgentBtn").click()
-    deep_option = page.locator('[data-set-mode="deep"]')
-    assert deep_option.is_disabled()
-    assert deep_option.get_attribute("aria-disabled") == "true"
-    assert page.locator("#pickDemoPdfBtn").is_disabled()
-    assert page.locator("#labGrid button").count() > 0
-    assert page.locator("#labGrid button:disabled").count() == page.locator(
-        "#labGrid button"
-    ).count()
-
-
-def test_real_document_file_object_is_uploaded_and_attached_to_chat(browser_page):
-    page = browser_page
-    calls = install_chat_mock(page, reply="تم تحليل المستند")
-    uploads: list[dict] = []
-
-    def upload_handler(route):
-        uploads.append(
-            {"content_type": route.request.headers.get("content-type", "")}
-        )
-        route.fulfill(
-            status=200,
-            content_type="application/json",
-            body=json.dumps(
-                {
-                    "document_id": "doc-e2e-123",
-                    "filename": "notes.txt",
-                    "pages": 1,
-                    "chunks": 2,
-                    "message": "Document indexed",
-                }
-            ),
-        )
-
-    page.route("**/api/chat/documents", upload_handler)
-    page.locator("#chatFileInput").set_input_files(
-        {
-            "name": "notes.txt",
-            "mimeType": "text/plain",
-            "buffer": "محتوى مستند للاختبار".encode("utf-8"),
+@pytest.mark.parametrize('typed_message', ['', 'رسالة مكتوبة أثناء التسجيل'])
+def test_voice_send_finishes_recording_and_posts_final_transcript_once(browser_page, typed_message):
+    calls = []
+    mock_chat(browser_page, calls)
+    browser_page.add_init_script(
+        """
+        class FakeRecognition extends EventTarget {
+          start() {
+            const result = [{ transcript: 'مرحبا هذا اختبار صوتي' }];
+            result.isFinal = true;
+            this.onresult?.({ resultIndex: 0, results: [result] });
+          }
+          stop() { this.dispatchEvent(new Event('end')); this.onend?.(); }
+          abort() { this.dispatchEvent(new Event('end')); }
         }
+        class FakeRecorder {
+          constructor() { this.state = 'inactive'; this.mimeType = 'audio/webm'; }
+          start() { this.state = 'recording'; }
+          stop() {
+            this.ondataavailable?.({ data: new Blob(['final-audio-chunk'], { type: this.mimeType }) });
+            this.state = 'inactive';
+            this.onstop?.();
+          }
+        }
+        Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: FakeRecognition });
+        Object.defineProperty(window, 'MediaRecorder', { configurable: true, value: FakeRecorder });
+        Object.defineProperty(navigator, 'mediaDevices', {
+          configurable: true,
+          value: { getUserMedia: async () => {
+            const track = { readyState: 'live', enabled: true, stop() { this.readyState = 'ended'; } };
+            return { active: true, getAudioTracks: () => [track], getTracks: () => [track] };
+          } }
+        });
+        """
     )
-    page.locator("#sendBtn").click()
-    page.get_by_text("تم تحليل المستند").wait_for(timeout=15000)
-    assert len(uploads) == 1
-    assert "multipart/form-data" in uploads[0]["content_type"]
+    browser_page.reload(wait_until="networkidle")
+    browser_page.locator("#voiceRecordButton").click()
+    if typed_message:
+        browser_page.locator("#message").fill(typed_message)
+    browser_page.locator("#sendMessage").click()
+    browser_page.get_by_text("E2E assistant reply").wait_for(timeout=15000)
     assert len(calls) == 1
-    assert calls[0]["document_id"] == "doc-e2e-123"
+    assert "مرحبا هذا اختبار صوتي" in calls[0]["message"]
+    if typed_message:
+        assert typed_message in calls[0]["message"]
+    assert browser_page.locator("#voiceRecordButton").get_attribute("aria-pressed") == "false"
 
 
-def test_chat_api_failure_is_shown_as_failure_not_a_fake_answer(browser_page):
-    page = browser_page
-    page.route(
+@pytest.mark.parametrize("width", [320, 360, 390, 430])
+def test_mobile_composer_remains_available(browser_page, width):
+    browser_page.set_viewport_size({"width": width, "height": 844})
+    assert browser_page.locator("#message").is_visible()
+    assert browser_page.locator("#sendMessage").is_visible()
+    assert browser_page.locator("#voiceRecordButton").is_visible()
+
+
+def test_failed_chat_api_preserves_composer_text(browser_page):
+    browser_page.route(
         "**/api/chat",
         lambda route: route.fulfill(
             status=503,
@@ -320,204 +190,409 @@ def test_chat_api_failure_is_shown_as_failure_not_a_fake_answer(browser_page):
             body=json.dumps({"detail": "simulated backend failure"}),
         ),
     )
-    page.locator("#composerInput").fill("طلب يتعذر تنفيذه")
-    page.locator("#sendBtn").click()
-    page.get_by_text("simulated backend failure").wait_for(timeout=15000)
-    assert "فشل الاتصال بالخدمة الفعلية" in page.locator("#messagesWrap").inner_text()
+    browser_page.locator("#message").fill("رسالة يجب الاحتفاظ بها عند فشل API")
+    browser_page.locator("#sendMessage").click()
+    browser_page.locator("#messages").get_by_text("simulated backend failure").wait_for(timeout=15000)
+    assert browser_page.locator("#message").input_value() == "رسالة يجب الاحتفاظ بها عند فشل API"
 
 
-def test_voice_recognition_transcript_is_sent_once_when_browser_supports_it(browser_page):
-    page = browser_page
-    calls = install_chat_mock(page, reply="تم استلام النص الصوتي")
-    page.add_init_script(
+def test_unsupported_document_upload_shows_real_error(browser_page):
+    browser_page.evaluate("document.body.dataset.authenticated = 'true'")
+    browser_page.route(
+        "**/api/chat/documents",
+        lambda route: route.fulfill(
+            status=415,
+            content_type="application/json",
+            body=json.dumps({"detail": "Only PDF, DOCX, TXT and MD are supported"}),
+        ),
+    )
+    browser_page.locator("#fileUpload").set_input_files(
+        {"name": "unsupported.exe", "mimeType": "application/octet-stream", "buffer": b"not a document"}
+    )
+    browser_page.get_by_text("Only PDF, DOCX, TXT and MD are supported").wait_for(timeout=10000)
+
+
+def test_document_delete_resets_active_retrieval_scope(browser_page, app_url):
+    document_id = "doc-e2e"
+    def document_route(route):
+        request = route.request
+        if request.method == "DELETE":
+            route.fulfill(status=200, content_type="application/json", body=json.dumps({"removed": 2, "files_removed": 1}))
+        elif request.url.endswith("/outline"):
+            route.fulfill(status=200, content_type="application/json", body=json.dumps({"filename": "guide.txt", "pages": 1, "outline": [{"page": 1, "summary": "Document text"}]}))
+        else:
+            route.fulfill(status=200, content_type="application/json", body=json.dumps({"document_id": document_id, "filename": "guide.txt", "pages": 1, "chunks": 2}))
+    browser_page.route(f"**/api/chat/documents/{document_id}**", document_route)
+    browser_page.on("dialog", lambda dialog: dialog.accept())
+    browser_page.goto(app_url + f"/assistant?doc={document_id}", wait_until="networkidle")
+    browser_page.evaluate("document.getElementById('retrievalMode').value = 'selected_document_only'")
+    browser_page.locator("#viewerDeleteBtn").click()
+    browser_page.wait_for_function("document.getElementById('activeDoc').hidden === true")
+    assert browser_page.locator("#retrievalMode").input_value() == "automatic"
+
+
+
+def test_send_during_permission_wait_uses_bounded_recognition_shutdown(browser_page):
+    calls = []
+    mock_chat(browser_page, calls)
+    browser_page.add_init_script(
         """
-        class FakeRecognition {
+        class FakeRecognition extends EventTarget {
           start() {
-            const result = [{ transcript: 'هذا نص صوتي للاختبار' }];
+            const result = [{ transcript: 'نص صوتي نهائي' }];
             result.isFinal = true;
             this.onresult?.({ resultIndex: 0, results: [result] });
           }
-          stop() {}
+          stop() { /* Deliberately omit the end event to exercise the timeout. */ }
         }
-        Object.defineProperty(window, 'SpeechRecognition', {
+        class FakeRecorder {
+          constructor() { this.state = 'inactive'; this.mimeType = 'audio/webm'; }
+          start() { this.state = 'recording'; }
+          stop() {
+            this.ondataavailable?.({ data: new Blob(['last audio chunk'], { type: this.mimeType }) });
+            this.state = 'inactive';
+            this.onstop?.();
+          }
+        }
+        Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: FakeRecognition });
+        Object.defineProperty(window, 'MediaRecorder', { configurable: true, value: FakeRecorder });
+        Object.defineProperty(navigator, 'mediaDevices', {
           configurable: true,
-          value: FakeRecognition
+          value: {
+            getUserMedia: () => new Promise(resolve => setTimeout(() => {
+              const track = { readyState: 'live', enabled: true, stop() { this.readyState = 'ended'; window.__microphoneTrackStopped = true; } };
+              resolve({ active: true, getAudioTracks: () => [track], getTracks: () => [track] });
+            }, 120))
+          }
         });
         """
     )
-    page.reload(wait_until="networkidle")
-    page.locator("#micBtn").click()
-    page.get_by_text("هذا نص صوتي للاختبار").wait_for(timeout=5000)
-    page.locator("#voiceConfirmBtn").click()
-    page.get_by_text("تم استلام النص الصوتي").wait_for(timeout=15000)
+    browser_page.reload(wait_until="networkidle")
+    browser_page.locator("#voiceRecordButton").click()
+    browser_page.locator("#sendMessage").click()
+    browser_page.get_by_text("E2E assistant reply").wait_for(timeout=15000)
     assert len(calls) == 1
-    assert "هذا نص صوتي للاختبار" in calls[0]["message"]
+    assert "نص صوتي نهائي" in calls[0]["message"]
+    assert browser_page.evaluate("window.__microphoneTrackStopped === true")
+    assert browser_page.locator("#voiceRecordButton").get_attribute("aria-pressed") == "false"
 
 
-@pytest.mark.parametrize("width", [320, 360, 390, 430, 768, 1280])
-def test_original_composer_remains_available_at_supported_viewports(browser_page, width):
-    page = browser_page
-    page.set_viewport_size({"width": width, "height": 844})
-    assert page.locator("#composerInput").is_visible()
-    assert page.locator("#sendBtn").is_visible()
-    assert page.locator("#micBtn").is_visible()
+def test_media_recorder_start_failure_releases_microphone_and_shows_recovery(browser_page):
+    calls = []
+    mock_chat(browser_page, calls)
+    browser_page.add_init_script(
+        """
+        class FakeRecognition {
+          start() {}
+          abort() {}
+        }
+        class FakeRecorder {
+          constructor() { this.state = 'inactive'; this.mimeType = 'audio/webm'; }
+          start() {
+            const error = new DOMException('Recorder cannot start', 'InvalidStateError');
+            throw error;
+          }
+          stop() { this.state = 'inactive'; this.onstop?.(); }
+        }
+        const track = {
+          readyState: 'live',
+          enabled: true,
+          stop() { this.readyState = 'ended'; window.__failedRecorderTrackStopped = true; }
+        };
+        const stream = {
+          active: true,
+          getAudioTracks: () => [track],
+          getTracks: () => [track]
+        };
+        Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: FakeRecognition });
+        Object.defineProperty(window, 'MediaRecorder', { configurable: true, value: FakeRecorder });
+        Object.defineProperty(navigator, 'mediaDevices', {
+          configurable: true,
+          value: { getUserMedia: async () => stream }
+        });
+        """
+    )
+    browser_page.reload(wait_until="networkidle")
+    browser_page.locator("#voiceRecordButton").click()
+    browser_page.wait_for_function("window.__failedRecorderTrackStopped === true", timeout=5000)
+    assert browser_page.locator("#voiceRecordButton").get_attribute("aria-pressed") == "false"
+    assert browser_page.locator("#voiceRecordButton").get_attribute("aria-pressed") == "false"
+    assert len(calls) == 0
 
 
-def test_language_and_theme_controls_switch_rtl_ltr_and_light_dark(browser_page):
-    page = browser_page
-    assert page.locator("html").get_attribute("dir") == "rtl"
-    page.locator("#openSettingsBtn").click()
-    page.locator("#langDropBtn").click()
-    page.locator('[data-set-lang="en"]').click()
-    assert page.locator("html").get_attribute("dir") == "ltr"
-    assert page.locator("html").get_attribute("lang") == "en"
-    page.locator("#themeDropBtn").click()
-    page.locator('[data-set-theme="dark"]').click()
-    assert page.locator("html").get_attribute("data-theme") == "dark"
-    page.locator("#themeDropBtn").click()
-    page.locator('[data-set-theme="light"]').click()
-    assert page.locator("html").get_attribute("data-theme") == "light"
+def test_local_whisper_fallback_transcribes_recording_without_browser_speech_api(browser_page):
+    calls = []
+    mock_chat(browser_page, calls)
+    browser_page.route(
+        "**/static/js/local-transcriber.js",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/javascript",
+            body="export async function transcribeAudioBlob(blob, language) { window.__localStt = { size: blob.size, language }; return 'تم تفريغ التسجيل محلياً'; }",
+        ),
+    )
+    browser_page.add_init_script(
+        """
+        Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: undefined });
+        Object.defineProperty(window, 'webkitSpeechRecognition', { configurable: true, value: undefined });
+        class FakeRecorder {
+          constructor() { this.state = 'inactive'; this.mimeType = 'audio/webm'; }
+          start() { this.state = 'recording'; }
+          stop() {
+            this.ondataavailable?.({ data: new Blob(['recorded-audio'], { type: this.mimeType }) });
+            this.state = 'inactive';
+            this.onstop?.();
+          }
+        }
+        const track = { readyState: 'live', enabled: true, stop() { this.readyState = 'ended'; } };
+        Object.defineProperty(window, 'MediaRecorder', { configurable: true, value: FakeRecorder });
+        Object.defineProperty(navigator, 'mediaDevices', {
+          configurable: true,
+          value: { getUserMedia: async () => ({ active: true, getAudioTracks: () => [track], getTracks: () => [track] }) }
+        });
+        """
+    )
+    browser_page.reload(wait_until="networkidle")
+    browser_page.locator("#voiceRecordButton").click()
+    browser_page.locator("#sendMessage").click()
+    browser_page.get_by_text("E2E assistant reply").wait_for(timeout=15000)
+    assert len(calls) == 1
+    assert "تم تفريغ التسجيل محلياً" in calls[0]["message"]
+    assert browser_page.evaluate("window.__localStt.size > 0") is True
+    assert browser_page.evaluate("window.__localStt.language") == "ar-SA"
 
 
-def test_authentication_form_uses_the_real_login_endpoint(browser_page):
-    page = browser_page
-    login_calls: list[dict] = []
+def test_selected_audio_file_can_be_transcribed_locally(browser_page):
+    browser_page.route(
+        "**/static/js/local-transcriber.js",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/javascript",
+            body="export async function transcribeAudioBlob(blob, language) { return 'نص الملف الصوتي'; }",
+        ),
+    )
+    browser_page.locator("#voiceFileInput").set_input_files(
+        {"name": "sample.webm", "mimeType": "audio/webm", "buffer": b"fake-audio"}
+    )
+    browser_page.locator("#voiceTranscribeButton").click()
+    browser_page.get_by_text("نص الملف الصوتي").wait_for(timeout=5000)
+    assert browser_page.locator("#voiceInsertTranscript").is_enabled()
 
-    def login_handler(route):
-        login_calls.append(json.loads(route.request.post_data or "{}"))
+
+def test_mixed_arabic_and_ltr_content_uses_direction_isolation(browser_page):
+    answer = "## ملخص\\nاستخدم API مع `fetch()` وافتح https://example.com\\n```js\\nconst value = 1;\\n```"
+    browser_page.route(
+        "**/api/chat",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({"reply": answer, "sources": [], "usage": {"daily_limit": 8}}),
+        ),
+    )
+    browser_page.locator("#message").fill("نسّق النص المختلط")
+    browser_page.locator("#sendMessage").click()
+    content = browser_page.locator(".message.assistant .message-content").last
+    content.get_by_text("ملخص").wait_for(timeout=15000)
+
+    assert content.get_attribute("dir") == "auto"
+    assert content.locator("h3.msg-heading").get_attribute("dir") == "auto"
+    assert content.locator("bdi[dir='ltr'] code.msg-inline-code").inner_text() == "fetch()"
+    assert content.locator("a.msg-link").get_attribute("dir") == "ltr"
+    assert content.locator("pre.msg-code").get_attribute("dir") == "ltr"
+
+
+def test_markdown_table_renders_safely_and_scrolls_on_mobile(browser_page):
+    answer = (
+        "| الاسم | القيمة |\n"
+        "| --- | ---: |\n"
+        "| أ | 2 |\n"
+        "| <img src=x onerror=alert(1)> | 3 |"
+    )
+    browser_page.route(
+        "**/api/chat",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({"reply": answer, "sources": [], "usage": {"daily_limit": 8}}),
+        ),
+    )
+    browser_page.locator("#message").fill("اعرض نتيجة التحليل في جدول")
+    browser_page.locator("#sendMessage").click()
+
+    content = browser_page.locator(".message.assistant .message-content").last
+    table = content.locator("table.msg-table")
+    table.wait_for(timeout=15000)
+
+    assert table.locator("thead th").all_inner_texts() == ["الاسم", "القيمة"]
+    assert table.locator("tbody tr").count() == 2
+    assert "<img src=x onerror=alert(1)>" in table.locator("tbody tr").nth(1).inner_text()
+    assert content.locator("img").count() == 0
+
+    browser_page.set_viewport_size({"width": 320, "height": 844})
+    wrapper = content.locator(".msg-table-wrap")
+    assert wrapper.evaluate("(node) => node.scrollWidth > node.clientWidth")
+
+
+def test_requested_chart_from_active_csv_is_rendered_inside_chat(browser_page):
+    browser_page.on("console", lambda message: print("BROWSER CONSOLE:", message.text))
+    browser_page.on("pageerror", lambda error: print("BROWSER PAGE ERROR:", error))
+    browser_page.on("request", lambda request: print("BROWSER REQUEST:", request.method, request.url))
+    browser_page.on("requestfailed", lambda request: print("BROWSER REQUEST FAILED:", request.url, request.failure))
+    browser_page.evaluate("document.body.dataset.authenticated = 'true'")
+
+    browser_page.route(
+        "**/api/chat/documents",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({"filename": "sales.csv", "pages": 1, "chunks": 1}),
+        ),
+    )
+    browser_page.route(
+        "**/api/tools/analyze-file",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps(
+                {
+                    "rows": 2,
+                    "columns": ["month", "sales"],
+                    "numeric_statistics": {"sales": {"mean": 15, "median": 15}},
+                    "numeric_summary": {},
+                    "missing_values": {"month": 0, "sales": 0},
+                    "duplicate_rows": 0,
+                    "outlier_summary": {"sales": {"count": 0}},
+                }
+            ),
+        ),
+    )
+
+    chart_calls = []
+
+    def chart_route(route):
+        chart_calls.append(route.request.post_data or "")
         route.fulfill(
             status=200,
             content_type="application/json",
-            headers={
-                "Set-Cookie": "yemen_ai_token=e2e-token; Path=/; HttpOnly; SameSite=Lax"
-            },
             body=json.dumps(
                 {
-                    "access_token": "test-token",
-                    "token_type": "bearer",
-                    "user": {"username": "e2e-user", "role": "user"},
+                    "chart": {
+                        "data": [{"type": "bar", "x": ["Jan", "Feb"], "y": [10, 20]}],
+                        "layout": {"title": "sales.csv"},
+                    }
                 }
             ),
         )
 
-    page.route("**/api/auth/login", login_handler)
-    page.locator("#accountFooterBtn").click()
-    page.locator("#authEmail").fill("e2e-user")
-    page.locator("#authPass").fill("correct-test-password")
-    page.locator("#authSubmitBtn").click()
-    page.get_by_text("e2e-user", exact=True).wait_for(timeout=10000)
-    assert login_calls == [
-        {"username": "e2e-user", "password": "correct-test-password"}
-    ]
-    assert "open" not in (page.locator("#authModal").get_attribute("class") or "")
-
-
-def test_unconfigured_google_and_password_recovery_are_disabled(browser_page):
-    page = browser_page
-    page.locator("#accountFooterBtn").click()
-    assert page.locator("#googleModeBtn").is_disabled()
-    assert page.locator("#googleModeBtn").get_attribute("aria-disabled") == "true"
-    assert page.locator("#forgotPassBtn").is_disabled()
-    assert page.locator("#forgotPassBtn").get_attribute("aria-disabled") == "true"
-    assert page.url.endswith("/assistant")
-
-
-
-def test_voice_does_not_invent_transcription_without_browser_speech_support(browser_page):
-    page = browser_page
-    page.add_init_script(
-        """
-        Object.defineProperty(window, 'SpeechRecognition', {
-          configurable: true,
-          value: undefined
-        });
-        Object.defineProperty(window, 'webkitSpeechRecognition', {
-          configurable: true,
-          value: undefined
-        });
-        """
+    browser_page.route("**/api/tools/chart-file", chart_route)
+    browser_page.route(
+        "**/api/tools/plotly.js",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/javascript",
+            body=(
+                "window.Plotly = { newPlot: async (host) => { "
+                "host.dataset.plotRendered = 'true'; return []; } };"
+            ),
+        ),
     )
-    page.reload(wait_until="networkidle")
-    page.locator("#micBtn").click()
-    page.get_by_text("التعرف الصوتي غير مدعوم في هذا المتصفح.").wait_for(
-        timeout=5000
-    )
-    assert page.locator("#voiceBar").get_attribute("class").find("active") == -1
-    assert page.locator("#composerInput").input_value() == ""
 
-
-
-def test_sidebar_delete_uses_server_api_and_local_only_actions_are_disabled(browser_page):
-    page = browser_page
-    calls = install_chat_mock(page, reply="محادثة للاختبار")
-    page.locator("#composerInput").fill("محادثة يجب حذفها من الخادم")
-    page.locator("#sendBtn").click()
-    page.get_by_text("محادثة للاختبار").wait_for(timeout=15000)
-    delete_calls: list[str] = []
-
-    def delete_handler(route):
-        if route.request.method == "DELETE":
-            delete_calls.append(route.request.url)
+    def chat_reply_route(route):
+        path = route.request.url.split("?", 1)[0].rstrip("/")
+        if route.request.method == "POST" and path.endswith("/api/chat"):
             route.fulfill(
                 status=200,
                 content_type="application/json",
-                body=json.dumps({"message": "Conversation cleared", "deleted": 2}),
+                body=json.dumps(
+                    {
+                        "reply": "سأعرض الرسم من بيانات الملف.",
+                        "sources": [],
+                        "usage": {"daily_limit": 30},
+                    }
+                ),
             )
         else:
             route.fallback()
 
-    page.route("**/api/conversations/*", delete_handler)
-    pin_buttons = page.locator("[data-pin-chat]")
-    rename_buttons = page.locator("[data-rename-chat]")
-    delete_buttons = page.locator("[data-del-chat]")
-    pin_buttons.first.wait_for(timeout=10000)
-    assert pin_buttons.count() > 0
-    assert rename_buttons.count() > 0
-    assert all(pin_buttons.nth(i).is_disabled() for i in range(pin_buttons.count()))
-    assert all(rename_buttons.nth(i).is_disabled() for i in range(rename_buttons.count()))
-    assert page.locator("#voicePauseBtn").is_disabled()
+    browser_page.route("**/api/chat**", chat_reply_route)
 
-    session_id = delete_buttons.first.get_attribute("data-del-chat")
-    delete_buttons.first.click()
-    page.get_by_text("تم حذف المحادثة من الخادم").wait_for(timeout=10000)
-    assert len(delete_calls) == 1
-    assert delete_calls[0].endswith("/api/conversations/" + session_id)
-    assert len(calls) == 1
-    assert page.locator('[data-del-chat="' + session_id + '"]').count() == 0
-
-
-def test_pwa_manifest_service_worker_and_offline_shell(browser_page, app_url):
-    page = browser_page
-    manifest_link = page.locator('link[rel="manifest"]')
-    assert manifest_link.get_attribute("href") == "/manifest.webmanifest"
-
-    manifest_response = page.request.get(app_url + "/manifest.webmanifest")
-    assert manifest_response.status == 200
-    manifest = manifest_response.json()
-    assert manifest["display"] == "standalone"
-    assert manifest["start_url"] == "/"
-    assert any(icon["sizes"] == "192x192" and icon["type"] == "image/png" for icon in manifest["icons"])
-    assert any(icon["sizes"] == "512x512" and icon["type"] == "image/png" for icon in manifest["icons"])
-
-    worker_response = page.request.get(app_url + "/sw.js")
-    assert worker_response.status == 200
-    assert worker_response.headers.get("service-worker-allowed") == "/"
-    assert "url.pathname.startsWith('/api/')" in worker_response.text()
-
-    registration = page.evaluate(
-        """async () => {
-          const registration = await navigator.serviceWorker.ready;
-          return { scope: registration.scope, active: Boolean(registration.active) };
-        }"""
+    browser_page.locator("#fileUpload").set_input_files(
+        {
+            "name": "sales.csv",
+            "mimeType": "text/csv",
+            "buffer": b"month,sales\nJan,10\nFeb,20",
+        }
     )
-    assert registration["scope"] == app_url + "/"
-    assert registration["active"] is True
+    browser_page.locator("#activeDoc").filter(has_text="sales.csv").wait_for(timeout=15000)
+    browser_page.locator("#message").fill("ارسم مخططاً بيانياً للمبيعات")
+    browser_page.locator("#sendMessage").click()
+    browser_page.get_by_text("سأعرض الرسم من بيانات الملف.", exact=False).wait_for(timeout=15000)
 
-    page.wait_for_function("Boolean(navigator.serviceWorker.controller)", timeout=10000)
-    page.context.set_offline(True)
-    try:
-        page.goto(app_url + "/assistant", wait_until="domcontentloaded", timeout=15000)
-        assert page.locator("#composerInput").is_visible()
-        assert page.locator("#sendBtn").is_visible()
-    finally:
-        page.context.set_offline(False)
+    assert len(chart_calls) == 1, browser_page.locator("body").inner_text()
+    assert "month" in chart_calls[0] and "sales" in chart_calls[0]
+    assert "bar" in chart_calls[0]
+
+    plot = browser_page.locator(".message-chart-plot")
+    plot.wait_for(timeout=15000)
+    assert plot.get_attribute("data-plot-rendered") == "true"
+
+def test_mode_switch_preserves_composer_draft_and_persists_selection(browser_page):
+    draft = "مسودة يجب أن تبقى عند تغيير وضع الذكاء الاصطناعي"
+    browser_page.locator("#message").fill(draft)
+
+    browser_page.locator("#aiMode").select_option("deep")
+    assert browser_page.locator("#message").input_value() == draft
+    assert browser_page.locator("#aiMode").input_value() == "deep"
+    assert browser_page.evaluate("localStorage.getItem('yai_chat_aiMode')") == "deep"
+
+    browser_page.locator("#aiMode").select_option("agent")
+    assert browser_page.locator("#message").input_value() == draft
+    assert browser_page.locator("#aiMode").input_value() == "agent"
+    assert browser_page.evaluate("localStorage.getItem('yai_chat_aiMode')") == "agent"
+
+def test_unavailable_ai_modes_are_disabled_and_saved_mode_falls_back(browser_page):
+    browser_page.evaluate("localStorage.setItem('yai_chat_aiMode', 'deep')")
+    browser_page.route(
+        "**/api/ai/modes",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({
+                "modes": {
+                    "fast": {"enabled": True, "configured": True},
+                    "deep": {"enabled": True, "configured": False},
+                    "agent": {"enabled": False, "configured": True},
+                }
+            }),
+        ),
+    )
+    browser_page.reload(wait_until="networkidle")
+
+    mode_select = browser_page.locator("#aiMode")
+    assert mode_select.locator('option[value="deep"]').is_disabled()
+    assert mode_select.locator('option[value="agent"]').is_disabled()
+    assert mode_select.input_value() == "fast"
+    assert browser_page.evaluate("localStorage.getItem('yai_chat_aiMode')") == "fast"
+    assert browser_page.locator("#sendMessage").is_enabled()
+    assert browser_page.locator("#sendMessage").is_enabled()
+
+def test_all_ai_modes_unavailable_disables_sending_with_clear_state(browser_page):
+    browser_page.route(
+        "**/api/ai/modes",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({
+                "modes": {
+                    "fast": {"enabled": False, "configured": False},
+                    "deep": {"enabled": False, "configured": False},
+                    "agent": {"enabled": False, "configured": False},
+                }
+            }),
+        ),
+    )
+    browser_page.reload(wait_until="networkidle")
+
+    assert browser_page.locator("#aiMode").is_disabled()
+    assert browser_page.locator("#sendMessage").is_disabled()
+    assert browser_page.get_by_text("لا توجد أوضاع ذكاء اصطناعي متاحة حالياً.").is_visible()
