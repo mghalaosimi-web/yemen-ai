@@ -144,3 +144,20 @@ def test_legacy_case_variant_username_ambiguity_fails_closed(monkeypatch, tmp_pa
 
     assert database.get_user("LEGACY_USER") is None
     assert database.create_user_safe("Legacy_User", "hash-three", "user") is None
+
+
+def test_public_chat_quota_prunes_previous_day_keys():
+    from datetime import datetime, timezone
+
+    routes._public_usage.clear()
+    routes._public_usage["stale-guest-ip"] = {
+        "day": "2000-01-01",
+        "count": 8,
+        "recent": [],
+    }
+
+    routes._check_public_chat_limit("current-guest-ip", daily_limit=8)
+    current_day = datetime.now(timezone.utc).date().isoformat()
+    assert "stale-guest-ip" not in routes._public_usage
+    assert routes._public_usage["current-guest-ip"]["day"] == current_day
+    routes._public_usage.clear()
