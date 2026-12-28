@@ -128,6 +128,22 @@ class QuotaGuard:
             }
 
 
+def _extract_openai_compatible_answer(data: object) -> str:
+    """Validate the provider response envelope before reading generated content."""
+    if not isinstance(data, dict):
+        raise RuntimeError("AI provider returned an invalid response object")
+    choices = data.get("choices")
+    if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+        raise RuntimeError("AI provider response is missing a valid choices[0] entry")
+    message = choices[0].get("message")
+    if not isinstance(message, dict):
+        raise RuntimeError("AI provider response is missing a valid message object")
+    answer = message.get("content")
+    if not isinstance(answer, str) or not answer.strip():
+        raise RuntimeError("AI provider returned empty or non-text content")
+    return answer.strip()
+
+
 class AIProvider(ABC):
     name = 'unknown'
     @abstractmethod
@@ -181,9 +197,7 @@ class OpenAICompatibleProvider(AIProvider):
         endpoint = _validated_http_url(endpoint)
         response = _httpx_post_with_retry(endpoint, json=payload, headers=headers, retries=self.request_retries)
         data = response.json()
-        answer=(data['choices'][0]['message'].get('content') or '').strip()
-        if not answer: raise RuntimeError('AI provider returned an empty response')
-        return answer
+        return _extract_openai_compatible_answer(data)
     def status(self): return {'provider':self.name,'configured':bool(self.base_url and self.model),'mode':'remote_api','model':self.model,'base_url':self.base_url or None,'api_key_configured':bool(self.api_key)}
 
 
