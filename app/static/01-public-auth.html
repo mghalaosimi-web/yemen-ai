@@ -85,13 +85,18 @@
         </div>
       </div>
 
-      <h2 data-i18n data-i18n-ar="تسجيل الدخول إلى حسابك المؤسسي" data-i18n-en="Sign in to your institutional account">تسجيل الدخول إلى حسابك المؤسسي</h2>
-      <p class="muted" data-i18n data-i18n-ar="استخدم بيانات الدخول المعتمدة من مؤسستك الأكاديمية." data-i18n-en="Use the credentials issued by your academic institution.">استخدم بيانات الدخول المعتمدة من مؤسستك الأكاديمية.</p>
+      <h2 id="authTitle" data-i18n data-i18n-ar="تسجيل الدخول إلى حسابك" data-i18n-en="Sign in to your account">تسجيل الدخول إلى حسابك</h2>
+      <p id="authDescription" class="muted" data-i18n data-i18n-ar="أدخل بيانات حسابك للمتابعة إلى مساحة العمل الخاصة بك." data-i18n-en="Enter your account details to continue to your workspace.">أدخل بيانات حسابك للمتابعة إلى مساحة العمل الخاصة بك.</p>
+
+      <div class="auth-mode-switch" role="group" aria-label="اختيار نوع الدخول">
+        <button type="button" class="active" data-auth-mode="login" aria-pressed="true" data-i18n data-i18n-ar="تسجيل الدخول" data-i18n-en="Sign in">تسجيل الدخول</button>
+        <button type="button" data-auth-mode="register" aria-pressed="false" data-i18n data-i18n-ar="إنشاء حساب" data-i18n-en="Create account">إنشاء حساب</button>
+      </div>
 
       <form id="loginForm" novalidate>
         <div class="field">
-          <label for="username"><span data-i18n data-i18n-ar="اسم المستخدم أو البريد الأكاديمي" data-i18n-en="Username or academic email">اسم المستخدم أو البريد الأكاديمي</span> <span class="req-mark" aria-hidden="true">*</span></label>
-          <input id="username" name="username" type="text" autocomplete="username" placeholder="name@institution.edu.ye" required aria-describedby="usernameError">
+          <label for="username"><span data-i18n data-i18n-ar="اسم المستخدم" data-i18n-en="Username">اسم المستخدم</span> <span class="req-mark" aria-hidden="true">*</span></label>
+          <input id="username" name="username" type="text" autocomplete="username" placeholder="username" required aria-describedby="usernameError">
           <p id="usernameError" class="field-error" role="alert" hidden></p>
         </div>
 
@@ -119,6 +124,27 @@
 
         <button class="btn-primary auth-submit" type="submit" data-i18n data-i18n-ar="تسجيل الدخول" data-i18n-en="Sign in">تسجيل الدخول</button>
         <p id="loginStatus" class="field-error" role="alert"></p>
+      </form>
+
+      <form id="registerForm" novalidate hidden>
+        <div class="field">
+          <label for="registerUsername"><span data-i18n data-i18n-ar="اسم المستخدم" data-i18n-en="Username">اسم المستخدم</span> <span class="req-mark" aria-hidden="true">*</span></label>
+          <input id="registerUsername" name="username" type="text" autocomplete="username" minlength="3" maxlength="64" pattern="[A-Za-z0-9_.-]+" placeholder="username" required aria-describedby="registerUsernameError">
+          <p id="registerUsernameError" class="field-error" role="alert" hidden></p>
+        </div>
+        <div class="field">
+          <label for="registerPassword"><span data-i18n data-i18n-ar="كلمة المرور" data-i18n-en="Password">كلمة المرور</span> <span class="req-mark" aria-hidden="true">*</span></label>
+          <input id="registerPassword" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="256" required aria-describedby="registerPasswordError">
+          <p id="registerPasswordError" class="field-error" role="alert" hidden></p>
+        </div>
+        <div class="field">
+          <label for="registerPasswordConfirm"><span data-i18n data-i18n-ar="تأكيد كلمة المرور" data-i18n-en="Confirm password">تأكيد كلمة المرور</span> <span class="req-mark" aria-hidden="true">*</span></label>
+          <input id="registerPasswordConfirm" name="passwordConfirm" type="password" autocomplete="new-password" minlength="8" maxlength="256" required aria-describedby="registerConfirmError">
+          <p id="registerConfirmError" class="field-error" role="alert" hidden></p>
+        </div>
+        <p id="registerStatus" class="field-error" role="alert" aria-live="polite"></p>
+        <button class="btn-primary auth-submit" type="submit" data-i18n data-i18n-ar="إنشاء حساب مجاني" data-i18n-en="Create free account">إنشاء حساب مجاني</button>
+        <p class="auth-register-note" data-i18n data-i18n-ar="سيُنشأ الحساب بصلاحية مستخدم، ويمكن لمسؤول المنصة تعديل الصلاحيات عند الحاجة." data-i18n-en="New accounts start with the user role. Platform administrators manage role changes.">سيُنشأ الحساب بصلاحية مستخدم، ويمكن لمسؤول المنصة تعديل الصلاحيات عند الحاجة.</p>
       </form>
 
       <div class="auth-divider"><span data-i18n data-i18n-ar="أو" data-i18n-en="or">أو</span></div>
