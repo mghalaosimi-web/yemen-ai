@@ -25,8 +25,9 @@ _registration_usage={}
 # Keep CPU-heavy document parsing/OCR bounded on the single Render Free instance.
 _document_ingest_semaphore = asyncio.Semaphore(2)
 def _request_ip(request:Request)->str:
-    forwarded=request.headers.get('X-Forwarded-For','').split(',')[0].strip()
-    return forwarded or (request.client.host if request.client else 'unknown')
+    # Do not trust client-supplied X-Forwarded-For. ASGI servers configured with
+    # an explicit trusted-proxy allowlist may already normalize request.client.
+    return request.client.host if request.client else 'unknown'
 def _check_public_chat_limit(key:str,daily_limit:int):
     now=time.monotonic()
     day=datetime.now(timezone.utc).date().isoformat()
@@ -97,7 +98,7 @@ def admin_runtime(claims=Depends(require('admin', 'developer'))):
     return get_runtime_identity()
 @router.post('/auth/login')
 def login(payload:Login,response:Response,request:Request):
-    ip=request.headers.get('X-Forwarded-For','').split(',')[0].strip() or request.client.host or 'unknown'
+    ip=_request_ip(request)
     # Rate-limit check BEFORE any credential verification to prevent username enumeration via timing.
     status=_login_limiter.check(ip)
     if not status['allowed']:
