@@ -3577,10 +3577,10 @@
           const error=$('authError'),button=$('authSubmitBtn');
           if(isForgot){error.textContent=isAr?'استعادة كلمة المرور غير مدعومة في API الحالي.':'Password recovery is not supported in the current API.';return;}
           if(button.disabled)return;
-          if(!username || !password){error.textContent=isAr?'أدخل اسم المستخدم وكلمة المرور.':'Enter username and password.';return;}
-          if(isReg && !/^[A-Za-z0-9_.-]{3,64}$/.test(username)){error.textContent=isAr?'اسم المستخدم يجب أن يكون من 3 إلى 64 حرفاً، ويحتوي على أحرف إنجليزية أو أرقام أو _ أو . أو - فقط.':'Username must be 3–64 characters and use only English letters, numbers, _, . or -.';return;}
-          if(isReg && password.length<8){error.textContent=isAr?'يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.':'Password must contain at least 8 characters.';return;}
-          if(isReg && password!==$('authPassConfirm').value){error.textContent=isAr?'كلمتا المرور غير متطابقتين.':'Passwords do not match.';return;}
+          if(!username || !password){error.textContent=isAr?'أدخل اسم المستخدم وكلمة المرور.':'Enter username and password.';(isReg ? $('authName') : $('authEmail'))?.focus();return;}
+          if(isReg && !/^[A-Za-z0-9_.-]{3,64}$/.test(username)){error.textContent=isAr?'اسم المستخدم يجب أن يكون من 3 إلى 64 حرفاً، ويحتوي على أحرف إنجليزية أو أرقام أو _ أو . أو - فقط.':'Username must be 3–64 characters and use only English letters, numbers, _, . or -.';$('authName')?.focus();return;}
+          if(isReg && password.length<8){error.textContent=isAr?'يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.':'Password must contain at least 8 characters.';$('authPass')?.focus();return;}
+          if(isReg && password!==$('authPassConfirm').value){error.textContent=isAr?'كلمتا المرور غير متطابقتين.':'Passwords do not match.';$('authPassConfirm')?.focus();return;}
           button.disabled=true;error.textContent=isReg ? (isAr?'جارٍ إنشاء الحساب...':'Creating account...') : (isAr?'جارٍ تسجيل الدخول...':'Signing in...');
           try{
             const response=await fetch(isReg?'/api/auth/register':'/api/auth/login',{
