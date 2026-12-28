@@ -69,8 +69,8 @@ def _assistant_template_response():
             '  <meta name="apple-mobile-web-app-capable" content="yes" />\n'
             '  <meta name="apple-mobile-web-app-title" content="Yemen AI" />\n'
             '  <link rel="manifest" href="/manifest.webmanifest" />\n'
-            '  <link rel="icon" type="image/svg+xml" href="/static/pwa/icons/yemen-ai-192.svg" />\n'
-            '  <link rel="apple-touch-icon" href="/static/pwa/icons/yemen-ai-192.svg" />'
+            '  <link rel="icon" type="image/png" sizes="192x192" href="/static/pwa/icons/yemen-ai-192.png" />\n'
+            '  <link rel="apple-touch-icon" href="/static/pwa/icons/yemen-ai-192.png" />'
         )
         pwa_registration = (
             '<script>if ("serviceWorker" in navigator && window.isSecureContext) {'
