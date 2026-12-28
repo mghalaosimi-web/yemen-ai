@@ -2719,7 +2719,7 @@
           const fence = opening[1];
           const fenceChar = fence.charAt(0);
           const fenceLength = fence.length;
-          const closingPattern = new RegExp('^ {0,3}' + fenceChar + '{' + fenceLength + ',}[ \t]*$');
+          const closingPattern = new RegExp('^ {0,3}' + fenceChar + '{' + fenceLength + ',}[ \\t]*$');
           let closingIndex = lineIndex + 1;
           while (closingIndex < sourceLines.length && !closingPattern.test(sourceLines[closingIndex])) {
             closingIndex++;
@@ -3361,8 +3361,8 @@
           const isCode = /كود|دالة|code|function|javascript/.test(lower);
           stream(isCode
             ? (isAr
-                ? 'إليك دالة نظيفة ومباشرة:\n\n```javascript\nfunction isValidEmail(email) {\n  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim());\n}\nconsole.log(isValidEmail("hello@yemen-ai.example")); // true\n```\n\n- تتحقق الدالة من صيغة البريد بعد إزالة المسافات الزائدة.'
-                : 'Here is a clean, direct function:\n\n```javascript\nfunction isValidEmail(email) {\n  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim());\n}\nconsole.log(isValidEmail("hello@yemen-ai.example")); // true\n```')
+                ? 'إليك دالة نظيفة ومباشرة:\n\n```javascript\nfunction isValidEmail(email) {\n  return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(email).trim());\n}\nconsole.log(isValidEmail("hello@yemen-ai.example")); // true\n```\n\n- تتحقق الدالة من صيغة البريد بعد إزالة المسافات الزائدة.'
+                : 'Here is a clean, direct function:\n\n```javascript\nfunction isValidEmail(email) {\n  return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(email).trim());\n}\nconsole.log(isValidEmail("hello@yemen-ai.example")); // true\n```')
             : (isAr
                 ? 'إجابة سريعة ومباشرة عبر **Yemen AI · Flash**:\n\n- تم تلخيص المطلوب بوضوح دون إطالة.\n- يمكنك التبديل إلى **Deep** للتحليل المعمق أو **Agent** للبحث وتحليل الملفات.'
                 : 'Fast, direct response via **Yemen AI · Flash**:\n\n- Focused directly on your question.\n- Switch to **Deep** for analysis or **Agent** for search & file tasks.'));
