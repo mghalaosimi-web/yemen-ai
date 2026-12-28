@@ -120,3 +120,24 @@ The new CI result was not yet available in the latest check. Therefore PR #68 re
 - PR #77 run `52216898049`: job `test` completed with conclusion `success`.
 
 These CI results do not replace visual browser review, full WCAG 2.2 AA assessment, Core Web Vitals measurement, or real-device PWA verification.
+
+
+## 7. Final follow-up — canonical assistant mode availability
+
+The active assistant route was rechecked against the current main implementation. It serves `reference/yemen-ai.html` through `app/static/js/yemen-ai-production-integration.js`; the older `03-ai-assistant.html` and `portal-v2.js` are legacy/fallback surfaces. The current main Playwright suite already mocks `/api/ai/modes` and covers the canonical PWA integration.
+
+The feature branch was synchronized with main and its E2E suite restored from the current main baseline before adding two canonical assistant tests. The production integration adapter now:
+- falls back to the first server-reported available mode when a saved mode becomes unavailable;
+- persists the fallback if the saved default is no longer available;
+- re-renders and reapplies disabled states after fallback;
+- reports clearly when all modes are unavailable, leaving all mode choices disabled.
+
+Relevant commits:
+- Branch synchronization: `c325cd168614ef31d146a1255f5155011f3a30b0`.
+- Canonical mode fallback: `a6f3af42402361f1691743834ad5748239c96769`.
+- Current-main E2E restoration and new tests: `3447f398bbd0c7a30c93cce923e98498abeab2ef`.
+- UX audit update: `f1ccfb3e69a1ba096d7858f3899d9eb0691dd8ec`.
+
+The latest CI run for the final branch head is `52238528583`, currently in progress at dependency installation; no success is claimed yet. The feature branch compares as 14 commits ahead and 0 behind main, with six changed paths and no backend/provider/API/database/production files in the compare diff. The PR remains open and unmerged.
+
+The release decision remains **NOT READY FOR FINAL CLOSURE** until CI passes and the remaining visual, WCAG 2.2 AA, Core Web Vitals, and real-device PWA checks are evidenced.
