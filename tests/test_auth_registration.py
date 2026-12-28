@@ -95,3 +95,37 @@ def test_login_rate_limit_ignores_untrusted_forwarded_for(monkeypatch, tmp_path)
     assert ("203.0.113.77", "") not in limiter._buckets
     limiter.clear()
 
+
+\n\ndef test_registration_rate_limit_prunes_expired_ip_buckets(monkeypatch, tmp_path):
+    _prepare_test_database(monkeypatch, tmp_path)
+    now = [1000.0]
+    monkeypatch.setattr(routes.time, "monotonic", lambda: now[0])
+
+    routes._check_registration_limit("198.51.100.10")
+    routes._check_registration_limit("198.51.100.11")
+    assert set(routes._registration_usage) == {"198.51.100.10", "198.51.100.11"}
+
+    now[0] += 3601
+    routes._check_registration_limit("198.51.100.12")
+    assert set(routes._registration_usage) == {"198.51.100.12"}
+
+
+def test_role_change_invalidates_existing_jwt_immediately(monkeypatch, tmp_path):
+    _prepare_test_database(monkeypatch, tmp_path)
+    from app.services.auth_service import create_token
+    from fastapi import HTTPException
+
+    database.create_user("role_revocation_user", "unused-test-hash", "developer")
+    token = create_token("role_revocation_user", "developer")
+
+    client = TestClient(app)
+    assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+
+    with database.connect() as conn:
+        conn.execute(
+            "UPDATE users SET role=? WHERE username=?",
+            ("user", "role_revocation_user"),
+        )
+
+    response = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 401
