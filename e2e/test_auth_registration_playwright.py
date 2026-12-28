@@ -105,18 +105,18 @@ def test_real_registration_validation_duplicate_and_case_insensitive_login(isola
 
         page.route("**/api/auth/register", delayed_real_registration)
         page.locator("#authPassConfirm").fill("secure-pass-123")
-        page.evaluate(
-            "() => { const button = document.querySelector('#authSubmitBtn'); button.click(); button.click(); }"
-        )
-        page.wait_for_load_state("networkidle", timeout=45000)
+        with page.expect_navigation(wait_until="networkidle", timeout=45000):
+            page.evaluate(
+                "() => { const button = document.querySelector('#authSubmitBtn'); button.click(); button.click(); }"
+            )
         assert len(register_requests) == 1, "The UI must submit one registration request only"
         assert '"username":"e2e_frontend_user"' in (register_requests[0]["body"] or "").replace(" ", "")
 
         page.locator("#accountFooterBtn").click()
         page.locator("#logoutBtn").wait_for(state="visible")
         assert "e2e_frontend_user" in page.locator("#authModalBody").inner_text()
-        page.locator("#logoutBtn").click()
-        page.wait_for_load_state("networkidle", timeout=45000)
+        with page.expect_navigation(wait_until="networkidle", timeout=45000):
+            page.locator("#logoutBtn").click()
 
         page.locator("#accountFooterBtn").click()
         page.locator("#switchAuthModeBtn").click()
@@ -129,8 +129,8 @@ def test_real_registration_validation_duplicate_and_case_insensitive_login(isola
         page.locator("#switchAuthModeBtn").click()
         page.locator("#authEmail").fill("E2E_FRONTEND_USER")
         page.locator("#authPass").fill("secure-pass-123")
-        page.locator("#authSubmitBtn").click()
-        page.wait_for_load_state("networkidle", timeout=45000)
+        with page.expect_navigation(wait_until="networkidle", timeout=45000):
+            page.locator("#authSubmitBtn").click()
         page.locator("#accountFooterBtn").click()
         page.locator("#logoutBtn").wait_for(state="visible")
         assert "e2e_frontend_user" in page.locator("#authModalBody").inner_text()
