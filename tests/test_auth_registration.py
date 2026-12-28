@@ -130,6 +130,9 @@ def test_role_change_invalidates_existing_jwt_immediately(monkeypatch, tmp_path)
 
     response = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 401
+    # Optional-auth routes must not continue accepting downgraded/deleted accounts.
+    conversations = client.get("/api/conversations", headers={"Authorization": f"Bearer {token}"})
+    assert conversations.status_code == 401
 
 
 
