@@ -64,12 +64,12 @@ def _assistant_template_response():
             if marker in html:
                 html = html.replace(marker, integration + chr(10) + marker, 1)
         pwa_head = (
-            '  <meta name="theme-color" content="#0F2958" />\\n'
-            '  <meta name="mobile-web-app-capable" content="yes" />\\n'
-            '  <meta name="apple-mobile-web-app-capable" content="yes" />\\n'
-            '  <meta name="apple-mobile-web-app-title" content="Yemen AI" />\\n'
-            '  <link rel="manifest" href="/manifest.webmanifest" />\\n'
-            '  <link rel="icon" type="image/svg+xml" href="/static/pwa/icons/yemen-ai-192.svg" />\\n'
+            '  <meta name="theme-color" content="#0F2958" />\n'
+            '  <meta name="mobile-web-app-capable" content="yes" />\n'
+            '  <meta name="apple-mobile-web-app-capable" content="yes" />\n'
+            '  <meta name="apple-mobile-web-app-title" content="Yemen AI" />\n'
+            '  <link rel="manifest" href="/manifest.webmanifest" />\n'
+            '  <link rel="icon" type="image/svg+xml" href="/static/pwa/icons/yemen-ai-192.svg" />\n'
             '  <link rel="apple-touch-icon" href="/static/pwa/icons/yemen-ai-192.svg" />'
         )
         pwa_registration = (
@@ -79,9 +79,9 @@ def _assistant_template_response():
             '});}</script>'
         )
         if "</head>" in html and 'rel="manifest"' not in html:
-            html = html.replace("</head>", pwa_head + "\\n</head>", 1)
+            html = html.replace("</head>", pwa_head + "\n</head>", 1)
         if "</body>" in html and 'serviceWorker.register("/sw.js"' not in html:
-            html = html.replace("</body>", pwa_registration + "\\n</body>", 1)
+            html = html.replace("</body>", pwa_registration + "\n</body>", 1)
         return HTMLResponse(content=html, headers={'Cache-Control': 'no-store'})
     except (OSError, UnicodeDecodeError):
         return FileResponse(STATIC / '03-ai-assistant.html')
