@@ -113,7 +113,6 @@ def test_login_rate_limit_ignores_untrusted_forwarded_for(monkeypatch, tmp_path)
 def test_role_change_invalidates_existing_jwt_immediately(monkeypatch, tmp_path):
     _prepare_test_database(monkeypatch, tmp_path)
     from app.services.auth_service import create_token
-    from fastapi import HTTPException
 
     database.create_user("role_revocation_user", "unused-test-hash", "developer")
     token = create_token("role_revocation_user", "developer")
@@ -129,3 +128,15 @@ def test_role_change_invalidates_existing_jwt_immediately(monkeypatch, tmp_path)
 
     response = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 401
+
+\n\ndef test_legacy_case_variant_username_ambiguity_fails_closed(monkeypatch, tmp_path):
+    _prepare_test_database(monkeypatch, tmp_path)
+    database.create_user("Legacy_User", "hash-one", "user")
+    with database.connect() as conn:
+        conn.execute(
+            "INSERT INTO users(username,password_hash,role) VALUES (?,?,?)",
+            ("legacy_user", "hash-two", "user"),
+        )
+
+    assert database.get_user("LEGACY_USER") is None
+    assert database.create_user_safe("Legacy_User", "hash-three", "user") is None
