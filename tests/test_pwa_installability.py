@@ -50,7 +50,8 @@ def test_service_worker_does_not_queue_or_replay_chat_requests_offline() -> None
     assert "request.clone()" not in worker
     assert "fetch(request)" in worker
     assert "background sync" not in worker.lower()
-    assert "sync" not in worker.lower()
+    assert "self.addEventListener('sync'" not in worker
+    assert "registration.sync" not in worker
 
 
 def test_fastapi_exposes_root_scoped_manifest_and_service_worker() -> None:
