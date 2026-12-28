@@ -44,8 +44,9 @@ Sources: [PR #79](https://github.com/mghalaosimi-web/yemen-ai/pull/79) and
    findings remain blocking except the pre-existing, narrowly scoped, time-limited
    Pillow advisory exception. Regression tests cover the exception boundary,
    expiry, malformed reports and profile inclusion.
-4. **Action references use mutable major tags** (`@v4`, `@v5`) rather than verified
-   full commit SHAs. This is a supply-chain hardening opportunity; no SHA was guessed.
+4. **GitHub Actions are now pinned to verified release commit SHAs.** The workflow
+   pins checkout v4.2.2, setup-python v5.6.0 and upload-artifact v4.6.2. Each SHA
+   was resolved from the corresponding upstream Git tag reference rather than guessed.
 5. **CI is not enforced by branch protection.** The GitHub branch metadata reported
    `main.protected=false`; therefore a green workflow is not evidence that GitHub
    blocks merges when checks fail. Enabling repository rules was outside this
