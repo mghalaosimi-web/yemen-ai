@@ -91,7 +91,9 @@ def find_imagemath_usage(root: Path) -> list[str]:
     return matches
 
 
-def audit_profile(\n    root: Path, label: str, requirements: tuple[str, ...], today: date\n) -> tuple[int, str]:
+def audit_profile(
+    root: Path, label: str, requirements: tuple[str, ...], today: date
+) -> tuple[int, str]:
     command = [
         sys.executable, "-m", "pip_audit",
         *[argument for path in requirements for argument in ("-r", str(root / path))],
