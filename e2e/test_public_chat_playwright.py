@@ -579,6 +579,6 @@ def test_all_assistant_modes_unavailable_are_truthfully_disabled(browser_page):
 
     for mode in ("flash", "deep", "agent"):
         assert page.locator(f'[data-set-mode="{mode}"]').is_disabled()
-    assert page.get_by_text(
+    page.get_by_text(
         "لا توجد أوضاع ذكاء اصطناعي مهيأة حالياً. حاول لاحقاً."
-    ).is_visible()
+    ).wait_for(state="visible", timeout=5000)
