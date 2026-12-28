@@ -77,3 +77,30 @@ def test_lockout_triggers_on_threshold(fresh_limiter):
         assert not locked, f"should not lock on attempt {i + 1}"
     newly_locked = fresh_limiter.record_failure('9.9.9.9')
     assert newly_locked, "should lock on the MAX_ATTEMPTS-th failure"
+
+def test_expired_identity_buckets_are_pruned(fresh_limiter, monkeypatch):
+    import app.services.rate_limiter as rate_limiter_module
+
+    now = [1000.0]
+    monkeypatch.setattr(rate_limiter_module.time, 'monotonic', lambda: now[0])
+    fresh_limiter.record_failure('198.51.100.1')
+    fresh_limiter.record_failure('198.51.100.2')
+    assert len(fresh_limiter._buckets) == 2
+
+    now[0] += rate_limiter_module.WINDOW_SECONDS + 1
+    fresh_limiter.check('198.51.100.3')
+    assert set(fresh_limiter._buckets) == {('198.51.100.3', '')}
+
+
+def test_active_lockout_bucket_is_not_pruned(fresh_limiter, monkeypatch):
+    import app.services.rate_limiter as rate_limiter_module
+
+    now = [2000.0]
+    monkeypatch.setattr(rate_limiter_module.time, 'monotonic', lambda: now[0])
+    for _ in range(rate_limiter_module.MAX_ATTEMPTS):
+        fresh_limiter.record_failure('203.0.113.8')
+
+    now[0] += rate_limiter_module.WINDOW_SECONDS + 1
+    assert not fresh_limiter.check('203.0.113.8')['allowed']
+    assert ('203.0.113.8', '') in fresh_limiter._buckets
+

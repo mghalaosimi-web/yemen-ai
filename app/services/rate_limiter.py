@@ -79,6 +79,16 @@ class LoginRateLimiter:
     def _bucket(self, ip: str, username: str = '') -> _AttemptBucket:
         return self._buckets[(ip, username)]
 
+    def _prune_buckets(self, now: float) -> None:
+        """Discard expired identities so arbitrary client addresses cannot grow memory forever."""
+        expired = []
+        for key, bucket in self._buckets.items():
+            bucket._prune(now)
+            if not bucket.timestamps and not bucket.is_locked(now):
+                expired.append(key)
+        for key in expired:
+            self._buckets.pop(key, None)
+
     def check(self, ip: str, username: str = '') -> dict:
         """
         Check whether this IP (and optionally username) is allowed to attempt
@@ -92,6 +102,7 @@ class LoginRateLimiter:
         """
         now = time.monotonic()
         with self._lock:
+            self._prune_buckets(now)
             ip_bucket = self._bucket(ip, '')
             user_bucket = self._bucket(ip, username) if username else ip_bucket
             ip_locked = ip_bucket.is_locked(now)
@@ -118,6 +129,7 @@ class LoginRateLimiter:
         now = time.monotonic()
         newly_locked = False
         with self._lock:
+            self._prune_buckets(now)
             if self._bucket(ip, '').record_failure(now):
                 newly_locked = True
             if username:
@@ -128,6 +140,7 @@ class LoginRateLimiter:
         """Reset counters on successful login."""
         now = time.monotonic()
         with self._lock:
+            self._prune_buckets(now)
             self._bucket(ip, '').reset(now)
             if username:
                 self._bucket(ip, username).reset(now)

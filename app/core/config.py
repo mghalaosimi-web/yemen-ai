@@ -1,7 +1,8 @@
 from pathlib import Path
 import os
 ROOT_DIR=Path(__file__).resolve().parents[2]
-DATA_DIR=ROOT_DIR/'data'; UPLOAD_DIR=DATA_DIR/'uploads'; EXPORT_DIR=DATA_DIR/'exports'
+DATA_DIR=Path(os.getenv('YEMEN_AI_DATA_DIR', str(ROOT_DIR/'data'))).resolve()
+UPLOAD_DIR=DATA_DIR/'uploads'; EXPORT_DIR=DATA_DIR/'exports'
 DB_PATH=DATA_DIR/'yemen_ai.db'
 from app.core.version import APP_VERSION
 ENVIRONMENT=os.getenv('YEMEN_AI_ENV','development').lower()

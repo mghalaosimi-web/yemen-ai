@@ -25,12 +25,17 @@ _registration_usage={}
 # Keep CPU-heavy document parsing/OCR bounded on the single Render Free instance.
 _document_ingest_semaphore = asyncio.Semaphore(2)
 def _request_ip(request:Request)->str:
-    forwarded=request.headers.get('X-Forwarded-For','').split(',')[0].strip()
-    return forwarded or (request.client.host if request.client else 'unknown')
+    # Do not trust client-supplied X-Forwarded-For. ASGI servers configured with
+    # an explicit trusted-proxy allowlist may already normalize request.client.
+    return request.client.host if request.client else 'unknown'
 def _check_public_chat_limit(key:str,daily_limit:int):
     now=time.monotonic()
     day=datetime.now(timezone.utc).date().isoformat()
     with _public_usage_lock:
+        # Daily quotas expire at the UTC day boundary; discard stale guest/IP keys.
+        for stale_key, stale_state in list(_public_usage.items()):
+            if stale_state.get('day') != day:
+                _public_usage.pop(stale_key, None)
         state=_public_usage.setdefault(key,{'day':day,'count':0,'recent':[]})
         if state['day']!=day: state.update({'day':day,'count':0,'recent':[]})
         state['recent']=[stamp for stamp in state['recent'] if now-stamp<60]
@@ -38,10 +43,23 @@ def _check_public_chat_limit(key:str,daily_limit:int):
         if state['count']>=daily_limit: raise HTTPException(429,f'انتهت حصتك المجانية لهذا اليوم ({daily_limit} رسالة). عد غداً.')
         state['recent'].append(now)
         state['count']+=1
+def _prune_registration_usage(now:float):
+    """Remove expired per-IP registration buckets to bound process memory."""
+    expired=[]
+    for client_ip, timestamps in _registration_usage.items():
+        active=[stamp for stamp in timestamps if now-stamp<3600]
+        if active:
+            _registration_usage[client_ip]=active
+        else:
+            expired.append(client_ip)
+    for client_ip in expired:
+        _registration_usage.pop(client_ip, None)
+
 def _check_registration_limit(ip:str):
     now=time.monotonic()
     with _public_usage_lock:
-        attempts=[stamp for stamp in _registration_usage.get(ip,[]) if now-stamp<3600]
+        _prune_registration_usage(now)
+        attempts=_registration_usage.get(ip,[])
         if len(attempts)>=5: raise HTTPException(429,'محاولات إنشاء الحساب كثيرة. حاول بعد ساعة.')
         attempts.append(now)
         _registration_usage[ip]=attempts
@@ -65,6 +83,21 @@ class UserCreate(BaseModel): username:str=Field(min_length=3,max_length=64,patte
 class RoleUpdate(BaseModel): role:str
 class SettingUpdate(BaseModel): value:object
 VALID_ROLES={'admin','developer','trainer','user'}
+def _validate_live_claims(claims:dict):
+    username = claims.get('sub')
+    role = claims.get('role')
+    if not isinstance(username, str) or not username or not isinstance(role, str):
+        raise HTTPException(401, 'Invalid or expired token')
+    # Roles and account existence are authoritative in SQLite, not in long-lived JWT claims.
+    # This immediately invalidates access after role changes or account deletion.
+    try:
+        current_user = get_user(username)
+    except Exception as exc:
+        raise HTTPException(503, 'Authentication verification temporarily unavailable') from exc
+    if not current_user or current_user.get('role') != role:
+        raise HTTPException(401, 'Invalid or expired token')
+    return claims
+
 def get_claims(authorization:str|None=Header(default=None),yemen_ai_token:str|None=Cookie(default=None)):
     token=None
     if authorization:
@@ -72,7 +105,7 @@ def get_claims(authorization:str|None=Header(default=None),yemen_ai_token:str|No
         token=authorization[7:]
     else: token=yemen_ai_token
     if not token: raise HTTPException(401,'Authentication required')
-    return decode_token(token)
+    return _validate_live_claims(decode_token(token))
 def require(*roles):
     def checker(claims=Depends(get_claims)):
         if claims.get('role') not in roles: raise HTTPException(403,'Insufficient permission')
@@ -97,7 +130,7 @@ def admin_runtime(claims=Depends(require('admin', 'developer'))):
     return get_runtime_identity()
 @router.post('/auth/login')
 def login(payload:Login,response:Response,request:Request):
-    ip=request.headers.get('X-Forwarded-For','').split(',')[0].strip() or request.client.host or 'unknown'
+    ip=_request_ip(request)
     # Rate-limit check BEFORE any credential verification to prevent username enumeration via timing.
     status=_login_limiter.check(ip)
     if not status['allowed']:
@@ -589,8 +622,11 @@ def get_optional_claims(authorization:str|None=Header(default=None),yemen_ai_tok
     token=authorization[7:] if authorization and authorization.startswith('Bearer ') else yemen_ai_token
     if authorization and not authorization.startswith('Bearer '): raise HTTPException(401,'Invalid authorization header')
     if not token: return None
-    try: return decode_token(token)
-    except Exception: raise HTTPException(401,'جلسة الدخول غير صالحة. سجل الدخول مجدداً.')
+    try:
+        claims = decode_token(token)
+    except Exception:
+        raise HTTPException(401,'جلسة الدخول غير صالحة. سجل الدخول مجدداً.')
+    return _validate_live_claims(claims)
 
 @router.get('/ai/modes')
 def ai_mode_availability():

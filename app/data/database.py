@@ -126,10 +126,17 @@ def stats():
 
 def get_user(username):
     # Usernames are case-insensitive for sign-in, matching registration semantics.
+    # Fail closed if pre-existing legacy rows contain case-variant duplicates:
+    # selecting an arbitrary row could authenticate the wrong account.
     normalized = str(username or '').strip()
     with connect() as c:
-        r=c.execute('SELECT * FROM users WHERE username=? COLLATE NOCASE',(normalized,)).fetchone()
-        return dict(r) if r else None
+        rows=c.execute(
+            'SELECT * FROM users WHERE username=? COLLATE NOCASE ORDER BY id LIMIT 2',
+            (normalized,),
+        ).fetchall()
+        if len(rows) != 1:
+            return None
+        return dict(rows[0])
 def create_user(username,password_hash,role='user'):
     with connect() as c:return c.execute('INSERT INTO users(username,password_hash,role) VALUES (?,?,?)',(username,password_hash,role)).lastrowid
 def list_users():
