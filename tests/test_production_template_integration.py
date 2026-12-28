@@ -116,3 +116,46 @@ def test_custom_logo_upload_controls_are_removed_and_official_logo_is_fixed() ->
         assert removed_control not in html
     assert 'function renderYemenAILogo(size, variant)' in html
     assert 'YEMEN AI' in html
+
+
+def test_rich_markdown_renderer_handles_arabic_labels_lists_tables_tasks_and_code() -> None:
+    html = REFERENCE.read_text(encoding="utf-8")
+    assert "function renderInlineMd(str)" in html
+    assert "function renderMarkdown(md)" in html
+    assert "const normalized = source" in html
+    assert "const task = item.text.match(/^\\[([ xX])\\]\\s+(.+)$/)" in html
+    assert "role=\"region\" tabindex=\"0\"" in html
+    assert "data-copy-code=\"" in html
+    assert ".msg-content .task-checkbox" in html
+    assert "unicode-bidi: plaintext" in html
+
+
+def test_markdown_renderer_keeps_custom_logo_controls_removed() -> None:
+    html = REFERENCE.read_text(encoding="utf-8")
+    for control in ("settingsLogoPreview", "uploadLogoBtn", "resetLogoBtn", "logoFileInput", "customLogo"):
+        assert control not in html
+
+
+def test_navigation_history_and_back_forward_restore_view_and_chat() -> None:
+    html = REFERENCE.read_text(encoding="utf-8")
+    assert "function currentNavigationState()" in html
+    assert "function renderNavigationState(payload)" in html
+    assert "window.addEventListener('popstate'" in html
+    assert "history.pushState(payload" in html
+    assert "navigateView('settings')" in html
+
+
+def test_transient_ui_and_mobile_layout_have_safe_cleanup() -> None:
+    html = REFERENCE.read_text(encoding="utf-8")
+    assert "if (e.key !== 'Escape') return" in html
+    assert "if (e.target === modal) modal.classList.remove('open')" in html
+    assert "window.addEventListener('resize'" in html
+    assert "window.addEventListener('pagehide'" in html
+    assert "closeTransientUI()" in html
+
+
+def test_navigation_hardening_preserves_fixed_branding() -> None:
+    html = REFERENCE.read_text(encoding="utf-8")
+    for control in ("settingsLogoPreview", "uploadLogoBtn", "resetLogoBtn", "logoFileInput", "customLogo"):
+        assert control not in html
+    assert "function renderYemenAILogo(size, variant)" in html
