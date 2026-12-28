@@ -1,0 +1,80 @@
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.data import database
+from app.api import routes
+
+
+def _prepare_test_database(monkeypatch, tmp_path):
+    db_path = tmp_path / "registration-tests.sqlite3"
+    monkeypatch.setattr(database, "DB_PATH", db_path)
+    database.initialize_database()
+    routes._registration_usage.clear()
+    return db_path
+
+
+def test_registration_normalizes_username_and_rejects_case_variant_duplicate(monkeypatch, tmp_path):
+    _prepare_test_database(monkeypatch, tmp_path)
+    client = TestClient(app)
+
+    created = client.post(
+        "/api/auth/register",
+        json={"username": "Mohammed_Test", "password": "secure-pass-123"},
+    )
+    assert created.status_code == 200
+    assert created.json()["user"]["username"] == "mohammed_test"
+    assert created.cookies.get("yemen_ai_token")
+
+    duplicate = client.post(
+        "/api/auth/register",
+        json={"username": "MOHAMMED_TEST", "password": "another-pass-123"},
+    )
+    assert duplicate.status_code == 409
+    assert "مستخدم بالفعل" in duplicate.json()["detail"]
+
+    with database.connect() as conn:
+        rows = conn.execute(
+            "SELECT username FROM users WHERE username=? COLLATE NOCASE",
+            ("mohammed_test",),
+        ).fetchall()
+    assert len(rows) == 1
+
+
+def test_login_username_lookup_is_case_insensitive(monkeypatch, tmp_path):
+    _prepare_test_database(monkeypatch, tmp_path)
+    client = TestClient(app)
+    created = client.post(
+        "/api/auth/register",
+        json={"username": "Case_Login", "password": "secure-pass-123"},
+    )
+    assert created.status_code == 200
+    client.post("/api/auth/logout")
+
+    signed_in = client.post(
+        "/api/auth/login",
+        json={"username": "CASE_LOGIN", "password": "secure-pass-123"},
+    )
+    assert signed_in.status_code == 200
+    assert signed_in.json()["user"]["username"] == "case_login"
+
+
+def test_safe_user_creation_serializes_case_variant_duplicates(monkeypatch, tmp_path):
+    _prepare_test_database(monkeypatch, tmp_path)
+
+    def create_variant(username: str):
+        return database.create_user_safe(username, "test-hash", "user")
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(create_variant, ["Concurrent_User", "CONCURRENT_USER"]))
+
+    assert sum(result is not None for result in results) == 1
+    with database.connect() as conn:
+        count = conn.execute(
+            "SELECT COUNT(*) AS n FROM users WHERE username=? COLLATE NOCASE",
+            ("concurrent_user",),
+        ).fetchone()["n"]
+    assert count == 1
