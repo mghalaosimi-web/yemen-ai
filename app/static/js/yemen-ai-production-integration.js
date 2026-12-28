@@ -323,7 +323,7 @@ let googleAuthAvailable = false;
 
     let available = applyAvailability();
     if (!available.length) {
-      toast(state.lang === 'ar'
+      showToast(state.lang === 'ar'
         ? 'لا توجد أوضاع ذكاء اصطناعي مهيأة حالياً. حاول لاحقاً.'
         : 'No AI modes are configured right now. Please try again later.', 'error');
       return;
