@@ -130,7 +130,7 @@ def test_rich_markdown_renderer_handles_arabic_labels_lists_tables_tasks_and_cod
     assert "An unmatched opener is prose" in html
     assert "escHtml(code)" in html
     assert '<pre dir="ltr" style="text-align:left; direction:ltr;"><code>' in html
-    assert "never rewrite source code" in html
+    assert "const code = part.content" in html
     assert "const task = item.text.match(/^\\[([ xX])\\]\\s+(.+)$/)" in html
     assert "role=\"region\" tabindex=\"0\"" in html
     assert "data-copy-code=\"" in html
