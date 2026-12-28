@@ -3548,9 +3548,13 @@
           rec.interimResults = true;
           rec.onresult = function (ev) {
             if (state.isPaused) return;
-            let txt = '';
-            for (let i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript;
-            state.voiceTranscript = txt.trim();
+            const segments = [];
+            for (let i = 0; i < ev.results.length; i++) {
+              const result = ev.results[i];
+              const segment = result && result[0] ? result[0].transcript : '';
+              if (segment) segments.push(segment);
+            }
+            state.voiceTranscript = mergeVoiceTranscriptSegments(segments);
             el.voiceTranscript.textContent = state.voiceTranscript;
           };
           rec.onerror = function () {
