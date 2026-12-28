@@ -915,8 +915,10 @@ def test_markdown_multiple_fenced_blocks_keep_prose_and_code_separate(browser_pa
 
 
 
-def test_pending_chat_response_is_announced_and_composer_exposes_busy_state(browser_page):
+def test_pending_chat_response_is_announced_and_composer_exposes_busy_state(browser_page, app_url):
     page = browser_page
+    page.goto(app_url + "/static/03-ai-assistant.html", wait_until="networkidle")
+    page.locator("#message").wait_for(state="visible", timeout=10000)
     install_chat_mock(page, reply="تم اكتمال الرد")
     page.evaluate(
         """() => {
