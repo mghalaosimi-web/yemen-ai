@@ -1,8 +1,7 @@
-"""Run pip-audit with one narrowly scoped, time-limited Pillow advisory exception.
+"""Audit every maintained dependency profile with pip-audit.
 
-GHSA-rr9w-vmjp-9cg9 currently has no patched Pillow release. Yemen AI does not
-import or call PIL.ImageMath, which is the only vulnerable operation described
-by the advisory. All other dependency findings remain blocking.
+The Pillow advisory exception is deliberately narrow and time-limited. All other
+vulnerability findings in every profile remain blocking.
 """
 
 from __future__ import annotations
@@ -16,6 +15,15 @@ from pathlib import Path
 PILLOW_ADVISORY_IDS = {"GHSA-rr9w-vmjp-9cg9", "CVE-2026-137940"}
 PILLOW_VERSION = "13.0.0"
 EXCEPTION_EXPIRES = date(2027, 1, 10)
+
+# Audit profiles independently: combining optional stacks can create artificial
+# resolver conflicts because these profiles are intentionally installed separately.
+AUDIT_PROFILES = (
+    ("runtime + E2E", ("requirements.txt", "requirements-e2e.txt")),
+    ("automation tools", ("requirements-tools-automation.txt",)),
+    ("geospatial tools", ("requirements-tools-geospatial.txt",)),
+    ("media tools", ("requirements-tools-media.txt",)),
+)
 
 
 def evaluate_audit(status: int, output: str, today: date) -> tuple[int, str]:
@@ -49,11 +57,7 @@ def evaluate_audit(status: int, output: str, today: date) -> tuple[int, str]:
         and finding[2] in PILLOW_ADVISORY_IDS
         and not finding[3]
     ]
-    if (
-        len(findings) == 1
-        and len(allowed) == 1
-        and today < EXCEPTION_EXPIRES
-    ):
+    if len(findings) == 1 and len(allowed) == 1 and today < EXCEPTION_EXPIRES:
         return (
             0,
             "TEMPORARY SECURITY EXCEPTION: Pillow 13.0.0 "
@@ -71,7 +75,6 @@ def evaluate_audit(status: int, output: str, today: date) -> tuple[int, str]:
     return 1, details or "pip-audit failed without listing vulnerabilities."
 
 
-
 def find_imagemath_usage(root: Path) -> list[str]:
     """Keep the Pillow exception valid only while runtime code avoids ImageMath."""
     matches = []
@@ -87,6 +90,23 @@ def find_imagemath_usage(root: Path) -> list[str]:
                 matches.append(str(source.relative_to(root)))
     return matches
 
+
+def audit_profile(root: Path, label: str, requirements: tuple[str, ...], today: date) -> tuple[int, str]:
+    command = [
+        sys.executable, "-m", "pip_audit",
+        *[argument for path in requirements for argument in ("-r", str(root / path))],
+        "--format=json", "--desc=off",
+    ]
+    result = subprocess.run(
+        command, capture_output=True, text=True, check=False
+    )  # noqa: S603 - fixed executable/arguments, no shell or user input
+    status, message = evaluate_audit(result.returncode, result.stdout, today)
+    details = f"[{label}] {message}"
+    if result.stderr.strip() and status != 0:
+        details += f"\\n{result.stderr.strip()}"
+    return status, details
+
+
 def main() -> int:
     repository_root = Path(__file__).resolve().parents[1]
     imagemath_references = find_imagemath_usage(repository_root)
@@ -98,27 +118,18 @@ def main() -> int:
         )
         return 1
 
-    command = [
-        sys.executable,
-        "-m",
-        "pip_audit",
-        "-r",
-        "requirements.txt",
-        "-r",
-        "requirements-e2e.txt",
-        "--format=json",
-        "--desc=off",
-    ]
-    result = subprocess.run(command, capture_output=True, text=True, check=False)  # noqa: S603 - fixed argv, no shell, no user-controlled command input
-    status, message = evaluate_audit(
-        result.returncode,
-        result.stdout,
-        datetime.now(timezone.utc).date(),
-    )
-    print(message)
-    if result.stderr.strip() and status != 0:
-        print(result.stderr.strip(), file=sys.stderr)
-    return status
+    today = datetime.now(timezone.utc).date()
+    failures = []
+    for label, requirements in AUDIT_PROFILES:
+        status, message = audit_profile(repository_root, label, requirements, today)
+        print(message)
+        if status != 0:
+            failures.append(label)
+
+    if failures:
+        print("Dependency audit failed for: " + ", ".join(failures), file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
