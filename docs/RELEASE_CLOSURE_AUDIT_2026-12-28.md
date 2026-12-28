@@ -93,3 +93,30 @@ Because auto-deploy is enabled on main, merging a PR would deploy automatically.
 8. Obtain explicit production-deployment authorization before merging to main.
 
 **Final disposition:** CI is green for #71, #76 and #77, but #68 is red. The unified UI/UX plan remains partially implemented and is not eligible for final closure.
+
+
+## 6. Follow-up after the initial audit — 2026-12-28 09:16 Asia/Aden
+
+### PR #68 Playwright diagnosis and test-only correction
+
+The failed run `52167878102` was re-inspected at job-log level. The 11 failures were caused by the composer being disabled because the real `GET /api/ai/modes` endpoint reported all provider modes as unavailable/unconfigured in the CI environment. The E2E suite mocked `POST /api/chat` but did not mock the mode-capability endpoint, so tests that were meant to exercise a mocked chat UI inherited the CI runner's missing provider configuration.
+
+A frontend-test-only correction was committed to PR #68:
+
+- `e2e/test_public_chat_playwright.py` now provides deterministic available-mode capability data for ordinary mocked chat tests.
+- The dedicated unavailable-mode test continues to supply a partial capability response and verifies fallback to the first genuinely available mode.
+- A new all-modes-unavailable test verifies that the selector and send button remain disabled and that the user receives an explicit message. This preserves the intended fail-closed behavior when the server truthfully reports no configured mode.
+- No backend, provider, API contract, database, or production files were changed.
+
+Commits:
+- Test fixture correction: `19a5549121a0863db6248f9c455ca8297f2ac3d7`
+- Audit documentation update on PR #68 branch: `15569558e9601cc4267873755c02acbd6725fe9f`
+
+The new CI result was not yet available in the latest check. Therefore PR #68 remains **not verified after correction**, and the release gate remains open.
+
+### Reconfirmed successful CI runs
+
+- PR #76 run `52205928814`: job `test` completed with conclusion `success`.
+- PR #77 run `52216898049`: job `test` completed with conclusion `success`.
+
+These CI results do not replace visual browser review, full WCAG 2.2 AA assessment, Core Web Vitals measurement, or real-device PWA verification.
