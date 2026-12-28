@@ -306,6 +306,9 @@ def test_authenticated_portals_keyboard_rtl_ltr_and_reflow(live_server):
                     )
 
             # Verify the first-entry sign-in portal switches language and direction directly.
+            # This part must run anonymously; authenticated /login requests route by role.
+            context.clear_cookies()
+            page.evaluate("localStorage.clear()")
             page.set_viewport_size({"width": 1280, "height": 900})
             page.goto(f"{live_server}/login", wait_until="networkidle")
             assert page.locator("#loginForm").is_visible()
