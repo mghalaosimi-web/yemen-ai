@@ -89,3 +89,22 @@ The failed Playwright run was traced to a test-environment mismatch, not to a re
 - Updated `e2e/test_public_chat_playwright.py` on this branch to mock all three modes as available for ordinary chat interaction tests, while retaining explicit tests for partially unavailable modes and adding a test that verifies sending is disabled with a clear message when every mode is genuinely unavailable.
 
 This is a test-fixture correction only. It does not change the backend, provider configuration, API contract, or production behavior. The updated commit is `19a5549121a0863db6248f9c455ca8297f2ac3d7`. The rerun result must be checked before declaring the failure resolved.
+
+
+## 9. Canonical assistant follow-up — 2026-12-28
+
+After synchronizing the feature branch with the current `main`, the active route was rechecked. The canonical assistant is served from `reference/yemen-ai.html` with `app/static/js/yemen-ai-production-integration.js`; the older `03-ai-assistant.html` / `portal-v2.js` pair is retained as a fallback/legacy surface. The current main-branch Playwright suite already contains deterministic `/api/ai/modes` mocks and PWA/production-template tests. The earlier failure run was against the older E2E fixture and older page baseline.
+
+To avoid regressing current main coverage, the E2E file was restored from current main before adding two canonical-template tests:
+
+- `test_unavailable_saved_assistant_mode_falls_back_to_available_mode`: when a persisted Flash mode becomes unavailable and Deep is available, the adapter switches the visible selection to Yemen AI · Deep, persists the fallback, and leaves unavailable menu items disabled.
+- `test_all_assistant_modes_unavailable_are_truthfully_disabled`: all three mode options remain disabled and the user receives an explicit unavailable-state message.
+
+The canonical adapter now re-applies availability after rendering the fallback menu, updates the persisted default only when it is unavailable, and reports the all-unavailable state. No provider/API/backend/database/production contract was changed.
+
+Commits:
+- Canonical mode fallback implementation: `a6f3af42402361f1691743834ad5748239c96769`
+- Current-main E2E suite restored with canonical availability tests: `3447f398bbd0c7a30c93cce923e98498abeab2ef`
+- Branch synchronization commit: `c325cd168614ef31d146a1255f5155011f3a30b0`
+
+CI for the synchronized branch was triggered; the latest available run must finish before this follow-up is considered validated. The earlier failed run remains historical evidence and is not relabelled as a pass.
