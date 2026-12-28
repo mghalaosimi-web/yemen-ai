@@ -52,7 +52,11 @@ def test_service_worker_never_caches_api_auth_or_non_get_requests() -> None:
     assert "request.mode === 'navigate'" in worker
     assert "credentials: 'omit'" in worker
     assert "cache: 'no-store'" in worker
-    assert "await cache.put(APP_SHELL_PATH, response)" in worker
+    assert "const ENTRY_SHELL_PATH = '/';" in worker
+    assert "const ASSISTANT_SHELL_PATH = '/assistant';" in worker
+    assert "await cache.put(ENTRY_SHELL_PATH, response)" in worker
+    assert "await cache.put(url.pathname, response.clone())" in worker
+    assert "await cache.match(url.pathname)" in worker
     assert "Cache-Control': 'no-store'" in worker
 
 

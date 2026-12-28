@@ -175,6 +175,85 @@ def install_chat_mock(page, reply="E2E assistant reply"):
     return calls
 
 
+def test_first_visit_opens_auth_portal_and_guest_assistant_remains_available(browser_page):
+    page = browser_page
+    page.goto(page.url.rsplit("/", 1)[0] + "/", wait_until="networkidle")
+    page.locator("#loginForm").wait_for(state="visible")
+    assert page.locator("#authTitle").inner_text() == "تسجيل الدخول إلى حسابك"
+    assert page.locator("#registerForm").is_hidden()
+
+    page.locator('[data-auth-mode="register"]').click()
+    page.locator("#registerForm").wait_for(state="visible")
+    assert page.locator("#loginForm").is_hidden()
+
+    page.locator(".auth-public-link").click()
+    page.locator("#composerInput").wait_for(state="visible")
+    assert page.url.endswith("/assistant")
+
+
+def test_entry_portal_registration_submits_to_real_auth_contract(browser_page):
+    page = browser_page
+    base_url = page.url.rsplit("/", 1)[0]
+    calls = []
+
+    def register_handler(route):
+        payload = json.loads(route.request.post_data or "{}")
+        calls.append(payload)
+        route.fulfill(
+            status=200,
+            headers={"Set-Cookie": "yemen_ai_token=entry-register-token; Path=/; HttpOnly; SameSite=Lax"},
+            content_type="application/json",
+            body=json.dumps({
+                "access_token": "entry-register-token",
+                "token_type": "bearer",
+                "user": {"username": payload["username"], "role": "user"},
+            }),
+        )
+
+    page.route("**/api/auth/register", register_handler)
+    page.goto(base_url + "/?mode=register", wait_until="networkidle")
+    page.locator("#registerUsername").fill("entry_portal_user")
+    page.locator("#registerPassword").fill("secure-entry-password")
+    page.locator("#registerPasswordConfirm").fill("secure-entry-password")
+    page.locator("#registerForm button[type=submit]").click()
+    page.wait_for_url("**/assistant")
+    assert calls == [{
+        "username": "entry_portal_user",
+        "password": "secure-entry-password",
+    }]
+
+
+def test_entry_portal_signin_submits_and_redirects(browser_page):
+    page = browser_page
+    base_url = page.url.rsplit("/", 1)[0]
+    calls = []
+
+    def login_handler(route):
+        payload = json.loads(route.request.post_data or "{}")
+        calls.append(payload)
+        route.fulfill(
+            status=200,
+            headers={"Set-Cookie": "yemen_ai_token=entry-login-token; Path=/; HttpOnly; SameSite=Lax"},
+            content_type="application/json",
+            body=json.dumps({
+                "access_token": "entry-login-token",
+                "token_type": "bearer",
+                "user": {"username": "entry_portal_user", "role": "user"},
+            }),
+        )
+
+    page.route("**/api/auth/login", login_handler)
+    page.goto(base_url + "/login?next=%2Fassistant", wait_until="networkidle")
+    page.locator("#username").fill("entry_portal_user")
+    page.locator("#password").fill("secure-entry-password")
+    page.locator("#loginForm button[type=submit]").click()
+    page.wait_for_url("**/assistant")
+    assert calls == [{
+        "username": "entry_portal_user",
+        "password": "secure-entry-password",
+    }]
+
+
 def test_canonical_template_loads_without_browser_errors(browser_page):
     page = browser_page
     assert page.title() == "Yemen AI"
@@ -503,6 +582,9 @@ def test_pwa_manifest_service_worker_and_offline_shell(browser_page, app_url):
     assert worker_response.status == 200
     assert worker_response.headers.get("service-worker-allowed") == "/"
     assert "url.pathname.startsWith('/api/')" in worker_response.text()
+    assert "const ENTRY_SHELL_PATH = '/';" in worker_response.text()
+    assert "const ASSISTANT_SHELL_PATH = '/assistant';" in worker_response.text()
+    assert "await cache.put(url.pathname, response.clone())" in worker_response.text()
 
     registration = page.evaluate(
         """async () => {
@@ -514,8 +596,12 @@ def test_pwa_manifest_service_worker_and_offline_shell(browser_page, app_url):
     assert registration["active"] is True
 
     page.wait_for_function("Boolean(navigator.serviceWorker.controller)", timeout=10000)
+    # Visit the assistant once under the active worker so its distinct shell is cached.
+    page.goto(app_url + "/assistant", wait_until="networkidle")
     page.context.set_offline(True)
     try:
+        page.goto(app_url + "/", wait_until="domcontentloaded", timeout=15000)
+        assert page.locator("#loginForm").is_visible()
         page.goto(app_url + "/assistant", wait_until="domcontentloaded", timeout=15000)
         assert page.locator("#composerInput").is_visible()
         assert page.locator("#sendBtn").is_visible()
