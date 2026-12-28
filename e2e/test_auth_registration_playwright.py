@@ -71,7 +71,9 @@ def test_real_registration_validation_duplicate_and_case_insensitive_login(isola
         page = browser.new_page(viewport={"width": 390, "height": 844})
         page_errors: list[str] = []
         register_requests: list[dict] = []
+        observed_register_requests: list[str] = []
         page.on("pageerror", lambda error: page_errors.append(str(error)))
+        page.on("request", lambda request: observed_register_requests.append(request.url) if request.url.endswith("/api/auth/register") else None)
         page.goto(isolated_auth_url + "/assistant", wait_until="networkidle", timeout=45000)
 
         page.locator("#accountFooterBtn").click()
@@ -86,15 +88,17 @@ def test_real_registration_validation_duplicate_and_case_insensitive_login(isola
         page.locator("#authSubmitBtn").click()
         assert "3" in page.locator("#authError").inner_text()
         assert page.locator("#authName").evaluate("(el) => el === document.activeElement")
+        assert not observed_register_requests, "Invalid usernames must be rejected before the API request"
 
         page.locator("#authName").fill("E2E_Frontend_User")
         page.locator("#authPassConfirm").fill("different-pass")
         page.locator("#authSubmitBtn").click()
         mismatch = page.locator("#authError").inner_text()
         assert "متطابقتين" in mismatch or "match" in mismatch.lower()
+        assert not observed_register_requests, "Mismatched passwords must not reach the API"
 
         def delayed_real_registration(route):
-            register_requests.append({"url": route.request.url, "method": route.request.method})
+            register_requests.append({"url": route.request.url, "method": route.request.method, "body": route.request.post_data})
             time.sleep(0.35)
             response = route.fetch()
             route.fulfill(response=response)
@@ -106,6 +110,7 @@ def test_real_registration_validation_duplicate_and_case_insensitive_login(isola
         )
         page.wait_for_load_state("networkidle", timeout=45000)
         assert len(register_requests) == 1, "The UI must submit one registration request only"
+        assert '"username":"e2e_frontend_user"' in (register_requests[0]["body"] or "").replace(" ", "")
 
         page.locator("#accountFooterBtn").click()
         page.locator("#logoutBtn").wait_for(state="visible")
