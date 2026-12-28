@@ -519,6 +519,9 @@ def test_pwa_manifest_service_worker_and_offline_shell(browser_page, app_url):
     assert worker_response.status == 200
     assert worker_response.headers.get("service-worker-allowed") == "/"
     assert "url.pathname.startsWith('/api/')" in worker_response.text()
+    assert "const ENTRY_SHELL_PATH = '/';" in worker_response.text()
+    assert "const ASSISTANT_SHELL_PATH = '/assistant';" in worker_response.text()
+    assert "await cache.put(url.pathname, response.clone())" in worker_response.text()
 
     registration = page.evaluate(
         """async () => {
@@ -532,6 +535,8 @@ def test_pwa_manifest_service_worker_and_offline_shell(browser_page, app_url):
     page.wait_for_function("Boolean(navigator.serviceWorker.controller)", timeout=10000)
     page.context.set_offline(True)
     try:
+        page.goto(app_url + "/", wait_until="domcontentloaded", timeout=15000)
+        assert page.locator("#loginForm").is_visible()
         page.goto(app_url + "/assistant", wait_until="domcontentloaded", timeout=15000)
         assert page.locator("#composerInput").is_visible()
         assert page.locator("#sendBtn").is_visible()
