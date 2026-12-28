@@ -737,12 +737,20 @@
         button.classList.toggle('active', active);
         button.setAttribute('aria-pressed', String(active));
       });
-      if (authTitle) authTitle.textContent = registering
-        ? t('إنشاء حساب جديد', 'Create a new account')
-        : t('تسجيل الدخول إلى حسابك', 'Sign in to your account');
-      if (authDescription) authDescription.textContent = registering
-        ? t('أنشئ حساباً مجانياً للوصول إلى مساحة العمل وحفظ محادثاتك.', 'Create a free account to access your workspace and save your conversations.')
-        : t('أدخل بيانات حسابك للمتابعة إلى مساحة العمل الخاصة بك.', 'Enter your account details to continue to your workspace.');
+      if (authTitle) {
+        authTitle.dataset.i18nAr = registering ? 'إنشاء حساب جديد' : 'تسجيل الدخول إلى حسابك';
+        authTitle.dataset.i18nEn = registering ? 'Create a new account' : 'Sign in to your account';
+        authTitle.textContent = t(authTitle.dataset.i18nAr, authTitle.dataset.i18nEn);
+      }
+      if (authDescription) {
+        authDescription.dataset.i18nAr = registering
+          ? 'أنشئ حساباً مجانياً للوصول إلى مساحة العمل وحفظ محادثاتك.'
+          : 'أدخل بيانات حسابك للمتابعة إلى مساحة العمل الخاصة بك.';
+        authDescription.dataset.i18nEn = registering
+          ? 'Create a free account to access your workspace and save your conversations.'
+          : 'Enter your account details to continue to your workspace.';
+        authDescription.textContent = t(authDescription.dataset.i18nAr, authDescription.dataset.i18nEn);
+      }
       const status = $('#loginStatus');
       if (status) status.textContent = '';
       const registerStatus = $('#registerStatus');
@@ -848,7 +856,11 @@
         if (googleBtn.getAttribute('aria-disabled') === 'true') event.preventDefault();
       });
       api('/api/auth/google/status').then((data) => {
-        if (!data.enabled) {
+        if (data.enabled) {
+          googleBtn.setAttribute('aria-disabled', 'false');
+          googleBtn.classList.remove('is-disabled');
+          googleBtn.removeAttribute('title');
+        } else {
           googleBtn.setAttribute('aria-disabled', 'true');
           googleBtn.classList.add('is-disabled');
           googleBtn.title = t('تسجيل الدخول عبر Google غير مهيأ حالياً.', 'Google sign-in is not configured yet.');
