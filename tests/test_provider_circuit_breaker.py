@@ -44,7 +44,7 @@ class _Local:
         return "local answer"
 
 
-def test_circuit_opens_after_threshold_and_recovers_after_cooldown():
+def test_circuit_opens_after_threshold_and_recovers_with_single_half_open_probe():
     clock = _Clock()
     breaker = CircuitBreaker(failure_threshold=2, reset_timeout=10, clock=clock)
     breaker.record_failure(RuntimeError("first"))
@@ -55,7 +55,27 @@ def test_circuit_opens_after_threshold_and_recovers_after_cooldown():
 
     clock.value += 11
     assert breaker.allow_request()
+    assert breaker.status()["state"] == "half_open"
+    assert not breaker.allow_request(), "only one caller may probe after cooldown"
+
+    breaker.record_success()
+    assert breaker.allow_request()
     assert breaker.status()["state"] == "closed"
+
+
+def test_failed_half_open_probe_reopens_circuit_for_cooldown():
+    clock = _Clock()
+    breaker = CircuitBreaker(failure_threshold=3, reset_timeout=10, clock=clock)
+    breaker.record_failure(RuntimeError("quota"), immediate=True)
+    clock.value += 11
+
+    assert breaker.allow_request()
+    assert breaker.status()["state"] == "half_open"
+    breaker.record_failure(RuntimeError("still unavailable"))
+
+    assert breaker.status()["state"] == "open"
+    assert breaker.status()["retry_after_seconds"] == 10
+    assert not breaker.allow_request()
 
 
 def test_http_429_opens_immediately_and_honors_retry_after():
