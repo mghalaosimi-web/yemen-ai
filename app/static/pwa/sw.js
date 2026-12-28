@@ -52,7 +52,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith((async () => {
       try {
         const response = await fetch(request);
-        if (url.pathname === '/' && response.ok && response.redirected === false && response.headers.get('content-type')?.includes('text/html')) {
+        if ((url.pathname === '/' || url.pathname === '/assistant') && response.ok && response.redirected === false && response.headers.get('content-type')?.includes('text/html')) {
           const cache = await caches.open(APP_SHELL_CACHE);
           await cache.put(APP_SHELL_PATH, response.clone());
         }
