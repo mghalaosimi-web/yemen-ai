@@ -892,8 +892,8 @@ def test_markdown_multiple_fenced_blocks_keep_prose_and_code_separate(browser_pa
     assert result["blocks"] == 2
     assert result["headings"] == ["مثال الاستخدام", "ملاحظات مهمة"]
     assert result["codeTexts"][0] == (
-        'function isValidEmail(email) {\\n'
-        '  return typeof email === "string" && email.includes("@") && email.endsWith(".com");\\n'
+        'function isValidEmail(email) {\n'
+        '  return typeof email === "string" && email.includes("@") && email.endsWith(".com");\n'
         '}'
     )
     assert result["codeTexts"][1] == '{ "ok": true, "count": 2 }'
