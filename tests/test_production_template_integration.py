@@ -134,3 +134,28 @@ def test_markdown_renderer_keeps_custom_logo_controls_removed() -> None:
     html = REFERENCE.read_text(encoding="utf-8")
     for control in ("settingsLogoPreview", "uploadLogoBtn", "resetLogoBtn", "logoFileInput", "customLogo"):
         assert control not in html
+
+
+def test_navigation_history_and_back_forward_restore_view_and_chat() -> None:
+    html = REFERENCE.read_text(encoding="utf-8")
+    assert "function currentNavigationState()" in html
+    assert "function renderNavigationState(payload)" in html
+    assert "window.addEventListener('popstate'" in html
+    assert "history.pushState(payload" in html
+    assert "navigateView('settings')" in html
+
+
+def test_transient_ui_and_mobile_layout_have_safe_cleanup() -> None:
+    html = REFERENCE.read_text(encoding="utf-8")
+    assert "if (e.key !== 'Escape') return" in html
+    assert "if (e.target === modal) modal.classList.remove('open')" in html
+    assert "window.addEventListener('resize'" in html
+    assert "window.addEventListener('pagehide'" in html
+    assert "closeTransientUI()" in html
+
+
+def test_navigation_hardening_preserves_fixed_branding() -> None:
+    html = REFERENCE.read_text(encoding="utf-8")
+    for control in ("settingsLogoPreview", "uploadLogoBtn", "resetLogoBtn", "logoFileInput", "customLogo"):
+        assert control not in html
+    assert "function renderYemenAILogo(size, variant)" in html
