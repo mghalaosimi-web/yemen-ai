@@ -1451,7 +1451,6 @@
       if (!msgEl || !messages || sendButton?.dataset.sending === 'true') return;
       if (sendButton) { sendButton.dataset.sending = 'true'; sendButton.disabled = true; }
       if (voiceButton) voiceButton.disabled = true;
-      $('#chatForm')?.setAttribute('aria-busy', 'true');
       try {
         if (window.YemenAIVoice?.isRecording()) {
           if ($('#voiceStatus')) { $('#voiceStatus').textContent = t('جارٍ إنهاء التسجيل وتفريغ الكلام...', 'Finishing recording and transcribing...'); $('#voiceStatus').hidden = false; }
@@ -1470,6 +1469,7 @@
         if (voiceButton) voiceButton.disabled = false;
         return;
       }
+      $('#chatForm')?.setAttribute('aria-busy', 'true');
       const lang = $('#responseLanguage')?.value || 'auto', detail = $('#responseDetail')?.value || 'balanced', style = $('#responseStyle')?.value || 'clear', mode = $('#retrievalMode')?.value || 'automatic', aiMode = $('#aiMode')?.value || 'fast';
       const L = { ar: 'أجب باللغة العربية.', en: 'Answer in English.', auto: 'استخدم لغة السؤال.' };
       const D = { brief: 'اجعل الإجابة مختصرة.', balanced: 'وازن بين الوضوح والتفصيل.', detailed: 'قدّم إجابة مفصلة ومنظمة.' };
