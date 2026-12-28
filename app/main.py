@@ -63,6 +63,25 @@ def _assistant_template_response():
             marker = '      function init() {'
             if marker in html:
                 html = html.replace(marker, integration + chr(10) + marker, 1)
+        pwa_head = (
+            '  <meta name="theme-color" content="#0F2958" />\n'
+            '  <meta name="mobile-web-app-capable" content="yes" />\n'
+            '  <meta name="apple-mobile-web-app-capable" content="yes" />\n'
+            '  <meta name="apple-mobile-web-app-title" content="Yemen AI" />\n'
+            '  <link rel="manifest" href="/manifest.webmanifest" />\n'
+            '  <link rel="icon" type="image/png" sizes="192x192" href="/static/pwa/icons/yemen-ai-192.png" />\n'
+            '  <link rel="apple-touch-icon" href="/static/pwa/icons/yemen-ai-192.png" />'
+        )
+        pwa_registration = (
+            '<script>if ("serviceWorker" in navigator && window.isSecureContext) {'
+            'window.addEventListener("load", function () {'
+            'navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(function () {});'
+            '});}</script>'
+        )
+        if "</head>" in html and 'rel="manifest"' not in html:
+            html = html.replace("</head>", pwa_head + "\n</head>", 1)
+        if "</body>" in html and 'serviceWorker.register("/sw.js"' not in html:
+            html = html.replace("</body>", pwa_registration + "\n</body>", 1)
         return HTMLResponse(content=html, headers={'Cache-Control': 'no-store'})
     except (OSError, UnicodeDecodeError):
         return FileResponse(STATIC / '03-ai-assistant.html')
@@ -209,6 +228,24 @@ async def security_headers(request: Request, call_next):
 @app.get('/favicon.ico')
 def favicon():
     return FileResponse(STATIC / 'favicon.svg', media_type='image/svg+xml')
+
+
+@app.get('/manifest.webmanifest')
+def pwa_manifest():
+    return FileResponse(
+        STATIC / 'pwa' / 'manifest.webmanifest',
+        media_type='application/manifest+json',
+        headers={'Cache-Control': 'public, max-age=3600'},
+    )
+
+
+@app.get('/sw.js')
+def pwa_service_worker():
+    return FileResponse(
+        STATIC / 'pwa' / 'sw.js',
+        media_type='application/javascript',
+        headers={'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/'},
+    )
 
 
 @app.get('/')
