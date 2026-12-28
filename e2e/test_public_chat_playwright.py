@@ -814,8 +814,8 @@ def test_markdown_inline_tokens_and_rtl_code_presentation(browser_page):
     )
     assert "MDTOKEN" not in result["html"]
     assert "%%" not in result["html"]
-    assert '<code class="inline-code" dir="ltr">@</code>' in result["html"]
-    assert '<code class="inline-code" dir="ltr">.com</code>' in result["html"]
+    assert '<bdi class="inline-code-bdi" dir="ltr"><code class="inline-code" dir="ltr">@</code></bdi>' in result["html"]
+    assert '<bdi class="inline-code-bdi" dir="ltr"><code class="inline-code" dir="ltr">.com</code></bdi>' in result["html"]
     assert 'class="msg-ltr-term" dir="ltr">domain</bdi>' in result["html"]
     assert result["styles"]["listTextAlign"] == "right"
     assert result["styles"]["codeDirection"] == "ltr"
