@@ -1927,3 +1927,71 @@ html[dir="ltr"] .slide-drawer {
     font-size: 10px;
   }
 }
+
+/* Yemen AI chat Markdown rendering: preserve bidi isolation without changing the visual theme. */
+.msg-markdown {
+  direction: auto;
+  unicode-bidi: plaintext;
+  text-align: start;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.msg-markdown .msg-text-line {
+  display: block;
+  direction: auto;
+  unicode-bidi: plaintext;
+  text-align: start;
+  margin: 0 0 0.45em;
+}
+.msg-markdown ul,
+.msg-markdown ol,
+.msg-markdown li,
+.msg-markdown .msg-markdown-list {
+  direction: rtl;
+  text-align: right;
+}
+.msg-markdown .msg-markdown-list {
+  display: block;
+  margin: 0.45em 0;
+  padding-inline-start: 1.5rem;
+}
+.msg-markdown .msg-markdown-list li {
+  display: list-item;
+  text-align: right;
+  unicode-bidi: plaintext;
+  padding-inline: 0;
+  margin: 0.25em 0;
+}
+.msg-inline-bdi,
+.msg-inline-code {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: left;
+}
+.msg-code-wrap {
+  max-width: 100%;
+  direction: ltr;
+}
+.msg-code-bar {
+  direction: ltr;
+}
+.msg-code {
+  display: block;
+  box-sizing: border-box;
+  max-width: 100%;
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: left;
+  overflow-x: auto;
+  white-space: pre;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.msg-code::-webkit-scrollbar { height: 6px; }
+.msg-code::-webkit-scrollbar-track { background: transparent; }
+.msg-code::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+.msg-code::-webkit-scrollbar-thumb:hover { background: var(--accent-primary); }
+
