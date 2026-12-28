@@ -191,6 +191,69 @@ def test_first_visit_opens_auth_portal_and_guest_assistant_remains_available(bro
     assert page.url.endswith("/assistant")
 
 
+def test_entry_portal_registration_submits_to_real_auth_contract(browser_page):
+    page = browser_page
+    base_url = page.url.rsplit("/", 1)[0]
+    calls = []
+
+    def register_handler(route):
+        payload = json.loads(route.request.post_data or "{}")
+        calls.append(payload)
+        route.fulfill(
+            status=200,
+            headers={"Set-Cookie": "yemen_ai_token=entry-register-token; Path=/; HttpOnly; SameSite=Lax"},
+            content_type="application/json",
+            body=json.dumps({
+                "access_token": "entry-register-token",
+                "token_type": "bearer",
+                "user": {"username": payload["username"], "role": "user"},
+            }),
+        )
+
+    page.route("**/api/auth/register", register_handler)
+    page.goto(base_url + "/?mode=register", wait_until="networkidle")
+    page.locator("#registerUsername").fill("entry_portal_user")
+    page.locator("#registerPassword").fill("secure-entry-password")
+    page.locator("#registerPasswordConfirm").fill("secure-entry-password")
+    page.locator("#registerForm button[type=submit]").click()
+    page.wait_for_url("**/assistant")
+    assert calls == [{
+        "username": "entry_portal_user",
+        "password": "secure-entry-password",
+    }]
+
+
+def test_entry_portal_signin_submits_and_redirects(browser_page):
+    page = browser_page
+    base_url = page.url.rsplit("/", 1)[0]
+    calls = []
+
+    def login_handler(route):
+        payload = json.loads(route.request.post_data or "{}")
+        calls.append(payload)
+        route.fulfill(
+            status=200,
+            headers={"Set-Cookie": "yemen_ai_token=entry-login-token; Path=/; HttpOnly; SameSite=Lax"},
+            content_type="application/json",
+            body=json.dumps({
+                "access_token": "entry-login-token",
+                "token_type": "bearer",
+                "user": {"username": "entry_portal_user", "role": "user"},
+            }),
+        )
+
+    page.route("**/api/auth/login", login_handler)
+    page.goto(base_url + "/login?next=%2Fassistant", wait_until="networkidle")
+    page.locator("#username").fill("entry_portal_user")
+    page.locator("#password").fill("secure-entry-password")
+    page.locator("#loginForm button[type=submit]").click()
+    page.wait_for_url("**/assistant")
+    assert calls == [{
+        "username": "entry_portal_user",
+        "password": "secure-entry-password",
+    }]
+
+
 def test_canonical_template_loads_without_browser_errors(browser_page):
     page = browser_page
     assert page.title() == "Yemen AI"
