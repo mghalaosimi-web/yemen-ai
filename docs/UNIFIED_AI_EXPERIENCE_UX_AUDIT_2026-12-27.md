@@ -77,3 +77,15 @@
 | Visual screenshots | NOT TESTED | Live URL unavailable to browser reader |
 | Accessibility audit | NOT TESTED | Requires browser-based validation |
 | Production deployment | NOT STARTED | Explicitly out of scope |
+
+
+## 8. CI failure follow-up — 2026-12-28
+
+The failed Playwright run was traced to a test-environment mismatch, not to a reason to enable unavailable providers:
+
+- The assistant correctly consumes the existing `GET /api/ai/modes` capability response.
+- In CI, provider configuration is intentionally absent, so the real capability endpoint reports all modes as unconfigured/unavailable.
+- The E2E suite mocks `POST /api/chat` responses but previously did not mock `GET /api/ai/modes`. As a result, tests intended to exercise the composer against a mocked chat service were blocked by the real unconfigured provider state; 11 tests failed when attempting to use the disabled composer.
+- Updated `e2e/test_public_chat_playwright.py` on this branch to mock all three modes as available for ordinary chat interaction tests, while retaining explicit tests for partially unavailable modes and adding a test that verifies sending is disabled with a clear message when every mode is genuinely unavailable.
+
+This is a test-fixture correction only. It does not change the backend, provider configuration, API contract, or production behavior. The updated commit is `19a5549121a0863db6248f9c455ca8297f2ac3d7`. The rerun result must be checked before declaring the failure resolved.
