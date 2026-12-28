@@ -142,16 +142,16 @@ def _migrate_guest_sessions(guest_id: str, username: str) -> None:
 def register(payload:Register,response:Response,request:Request):
     ip=_request_ip(request)
     _check_registration_limit(ip)
-    try:
-        user_id=create_user(payload.username,hash_password(payload.password),'user')
-    except sqlite3.IntegrityError:
-        raise HTTPException(409,'اسم المستخدم مستخدم بالفعل')
-    _migrate_guest_sessions(request.cookies.get('yemen_ai_guest',''), payload.username)
-    add_activity('user','self_registration',payload.username)
-    token=create_token(payload.username,'user')
+    username=payload.username.strip().lower()
+    user_id=create_user_safe(username,hash_password(payload.password),'user')
+    if user_id is None:
+        raise HTTPException(409,'اسم المستخدم مستخدم بالفعل. جرّب اسماً آخر أو سجّل الدخول.')
+    _migrate_guest_sessions(request.cookies.get('yemen_ai_guest',''), username)
+    add_activity('user','self_registration',username)
+    token=create_token(username,'user')
     response.set_cookie('yemen_ai_token',token,httponly=True,samesite='lax',secure=COOKIE_SECURE,max_age=TOKEN_TTL_MINUTES*60)
     response.delete_cookie('yemen_ai_guest')
-    return {'access_token':token,'token_type':'bearer','user':{'id':user_id,'username':payload.username,'role':'user'}}
+    return {'access_token':token,'token_type':'bearer','user':{'id':user_id,'username':username,'role':'user'}}
 
 def _safe_next_path(next_url: str | None) -> str:
     if not next_url or not isinstance(next_url, str):

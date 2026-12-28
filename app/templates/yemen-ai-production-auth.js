@@ -63,9 +63,10 @@ function renderAuthView(view) {
         el.authModalBody.innerHTML =
           '<div style="display:flex;flex-direction:column;gap:10px;">' +
             (!isForgot ? '<button id="googleModeBtn" class="google-btn" type="button">' + GOOGLE_G_SVG + '<span>' + (isAr ? 'المتابعة بحساب Google' : 'Continue with Google') + '</span></button>' : '') +
-            (isReg ? '<div class="field-group"><label class="field-label">' + (isAr ? 'اسم المستخدم' : 'Username') + '</label><input id="authName" class="field-input" type="text" autocomplete="username" minlength="3" maxlength="64" placeholder="username" /></div>' : '') +
-            (!isForgot ? '<div class="field-group"><label class="field-label">' + (isAr ? 'اسم المستخدم' : 'Username') + '</label><input id="authEmail" class="field-input" type="text" autocomplete="username" placeholder="username" /></div>' : '<div class="field-group"><label class="field-label">' + (isAr ? 'البريد الإلكتروني' : 'Email') + '</label><input id="authEmail" class="field-input" type="email" autocomplete="email" /></div>') +
-            (!isForgot ? '<div class="field-group"><label class="field-label">' + (isAr ? 'كلمة المرور' : 'Password') + '</label><input id="authPass" class="field-input" type="password" autocomplete="' + (isReg ? 'new-password' : 'current-password') + '" minlength="' + (isReg ? '8' : '1') + '" /></div>' : '') +
+            (isReg ? '<div class="field-group"><label class="field-label">' + (isAr ? 'اسم المستخدم' : 'Username') + '</label><input id="authName" class="field-input" type="text" autocomplete="username" minlength="3" maxlength="64" pattern="[A-Za-z0-9_.-]+" title="' + (isAr ? 'استخدم 3 إلى 64 حرفاً إنجليزياً أو رقماً أو _ أو . أو -' : 'Use 3–64 English letters, numbers, _, . or -') + '" required placeholder="username" /></div>' : '') +
+            (!isForgot ? '<div class="field-group"><label class="field-label">' + (isAr ? 'اسم المستخدم' : 'Username') + '</label><input id="authEmail" class="field-input" type="text" autocomplete="username" ' + (isReg ? 'hidden' : 'required') + ' placeholder="username" /></div>' : '<div class="field-group"><label class="field-label">' + (isAr ? 'البريد الإلكتروني' : 'Email') + '</label><input id="authEmail" class="field-input" type="email" autocomplete="email" /></div>') +
+            (!isForgot ? '<div class="field-group"><label class="field-label">' + (isAr ? 'كلمة المرور' : 'Password') + '</label><input id="authPass" class="field-input" type="password" autocomplete="' + (isReg ? 'new-password' : 'current-password') + '" minlength="' + (isReg ? '8' : '1') + '" maxlength="256" required /></div>' : '') +
+            (isReg ? '<div class="field-group"><label class="field-label">' + (isAr ? 'تأكيد كلمة المرور' : 'Confirm password') + '</label><input id="authPassConfirm" class="field-input" type="password" autocomplete="new-password" minlength="8" maxlength="256" required /></div>' : '') +
             '<p id="authError" style="font-size:12px;color:var(--danger);margin:0;" role="alert"></p>' +
             '<button id="authSubmitBtn" class="btn-primary" type="button" ' + (isForgot ? 'disabled title="غير متاح حالياً"' : '') + '>' +
               (isReg ? (isAr ? 'إنشاء حساب' : 'Create Account') : isForgot ? (isAr ? 'الاستعادة غير متاحة حالياً' : 'Recovery unavailable') : (isAr ? 'تسجيل الدخول' : 'Sign In')) +
@@ -101,17 +102,24 @@ function renderAuthView(view) {
           const username = ((isReg ? $('authName') : $('authEmail'))?.value || '').trim();
           const password = $('authPass')?.value || '';
           const error=$('authError'),button=$('authSubmitBtn');
-          if(isForgot){error.textContent=isAr?'استعادة كلمة المرور غير مدعومة في API الحالي.':'Password recovery is not available in the current API.';return;}
+          if(isForgot){error.textContent=isAr?'استعادة كلمة المرور غير مدعومة في API الحالي.':'Password recovery is not supported in the current API.';return;}
+          if(button.disabled)return;
           if(!username || !password){error.textContent=isAr?'أدخل اسم المستخدم وكلمة المرور.':'Enter username and password.';return;}
+          if(isReg && !/^[A-Za-z0-9_.-]{3,64}$/.test(username)){error.textContent=isAr?'اسم المستخدم يجب أن يكون من 3 إلى 64 حرفاً، ويحتوي على أحرف إنجليزية أو أرقام أو _ أو . أو - فقط.':'Username must be 3–64 characters and use only English letters, numbers, _, . or -.';return;}
           if(isReg && password.length<8){error.textContent=isAr?'يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.':'Password must contain at least 8 characters.';return;}
-          button.disabled=true;error.textContent=isAr?'جارٍ الاتصال بالخادم...':'Connecting to server...';
+          if(isReg && password!==$('authPassConfirm').value){error.textContent=isAr?'كلمتا المرور غير متطابقتين.':'Passwords do not match.';return;}
+          button.disabled=true;error.textContent=isAr?'جارٍ إنشاء الحساب...':'Creating account...';
           try{
             const response=await fetch(isReg?'/api/auth/register':'/api/auth/login',{
               method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
               body:JSON.stringify({username,password})
             });
             const data=await response.json().catch(()=>({}));
-            if(!response.ok)throw new Error(data.detail||'تعذر إتمام تسجيل الدخول');
+            if(!response.ok){
+              const detail=data.detail;
+              const message=typeof detail==='string'?detail:(Array.isArray(detail)?detail.map(item=>item.msg||'').filter(Boolean).join(' · '):'');
+              throw new Error(message || (isAr?'تعذر إتمام العملية. تحقق من البيانات وحاول مجدداً.':'Could not complete the request. Check your details and try again.'));
+            }
             state.user={name:data.user?.username||username,username:data.user?.username||username,role:data.user?.role||'user'};
             renderUserFooter();el.authModal.classList.remove('open');
             const next=new URLSearchParams(location.search).get('next');

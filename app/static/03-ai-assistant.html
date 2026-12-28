@@ -367,8 +367,9 @@
       <button type="button" data-auth-mode="login">تسجيل الدخول</button>
     </div>
     <form id="registerForm">
-      <label class="field"><span>اسم المستخدم</span><input id="registerUsername" minlength="3" maxlength="64" pattern="[A-Za-z0-9_.-]+" autocomplete="username" required placeholder="اسم مستخدم باللغة الإنجليزية"></label>
+      <label class="field"><span>اسم المستخدم (3–64 حرفاً إنجليزياً أو رقماً أو _ . -)</span><input id="registerUsername" minlength="3" maxlength="64" pattern="[A-Za-z0-9_.-]+" autocomplete="username" required placeholder="مثال: mohammed_2026"></label>
       <label class="field"><span>كلمة المرور (8 أحرف على الأقل)</span><input id="registerPassword" type="password" minlength="8" maxlength="256" autocomplete="new-password" required></label>
+      <label class="field"><span>تأكيد كلمة المرور</span><input id="registerPasswordConfirm" type="password" minlength="8" maxlength="256" autocomplete="new-password" required></label>
       <button class="btn-primary auth-submit" type="submit">إنشاء حساب مجاني</button>
       <p id="registerStatus" class="field-error" role="alert"></p>
     </form>
