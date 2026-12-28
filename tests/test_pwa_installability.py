@@ -50,6 +50,9 @@ def test_service_worker_never_caches_api_auth_or_non_get_requests() -> None:
     assert "url.pathname.startsWith('/static/')" in worker
     assert "STATIC_EXTENSIONS.test(url.pathname)" in worker
     assert "request.mode === 'navigate'" in worker
+    assert "credentials: 'omit'" in worker
+    assert "cache: 'no-store'" in worker
+    assert "await cache.put(APP_SHELL_PATH, response)" in worker
     assert "Cache-Control': 'no-store'" in worker
 
 
