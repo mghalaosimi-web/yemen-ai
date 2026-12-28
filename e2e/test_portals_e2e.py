@@ -305,20 +305,17 @@ def test_authenticated_portals_keyboard_rtl_ltr_and_reflow(live_server):
                         f"offending elements: {offenders}"
                     )
 
-            # Verify the public sign-in language switch changes both language and direction.
+            # Verify the first-entry sign-in portal switches language and direction directly.
             page.set_viewport_size({"width": 1280, "height": 900})
             page.goto(f"{live_server}/login", wait_until="networkidle")
-            assert "open" in (page.locator("#authModal").get_attribute("class") or "")
-            assert page.locator("#closeAuthModalBtn").is_visible()
-            page.locator("#closeAuthModalBtn").click()
-            page.locator("#openSettingsBtn").click()
+            assert page.locator("#loginForm").is_visible()
+            assert page.locator("#registerForm").is_hidden()
             initial = page.evaluate("({lang: document.documentElement.lang, dir: document.documentElement.dir})")
-            page.locator("#langDropBtn").click()
-            page.locator('[data-set-lang="en"]').click()
+            assert initial == {"lang": "ar", "dir": "rtl"}, f"Arabic entry direction mismatch: {initial}"
+            page.locator("#langToggle").click()
             english = page.evaluate("({lang: document.documentElement.lang, dir: document.documentElement.dir})")
             assert english == {"lang": "en", "dir": "ltr"}, f"English direction mismatch: {english}"
-            page.locator("#langDropBtn").click()
-            page.locator('[data-set-lang="ar"]').click()
+            page.locator("#langToggle").click()
             arabic = page.evaluate("({lang: document.documentElement.lang, dir: document.documentElement.dir})")
             assert arabic == {"lang": "ar", "dir": "rtl"}, f"Arabic direction mismatch: {arabic}"
         finally:
