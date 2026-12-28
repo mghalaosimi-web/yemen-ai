@@ -65,6 +65,25 @@ def live_server(tmp_path_factory):
         "AI_PROVIDER": "echo",
         "YEMEN_AI_AUTO_TRAIN": "false",
     })
+    # Seed synthetic identities in the same disposable SQLite database used by
+    # the server. Live JWT validation now requires every token subject to exist.
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "from app.data import database; "
+                "database.initialize_database(); "
+                "[database.create_user(f'e2e_{role}', 'test-only-unusable-password-hash', role) "
+                "for role in ('admin', 'developer', 'trainer', 'user') "
+                "if database.get_user(f'e2e_{role}') is None]"
+            ),
+        ],
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
     proc = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port)],
         env=env,
