@@ -2632,7 +2632,7 @@
           tokens.push(value);
           return key;
         };
-        // Protect inline code before Markdown emphasis/link transforms.
+        // Protect inline code and links before Markdown formatting.
         s = s.replace(/\x60([^\x60]+)\x60/g, function (_, code) {
           return hold('<bdi class="inline-code-bdi" dir="ltr"><code class="inline-code" dir="ltr">' + code + '</code></bdi>');
         });
@@ -2649,14 +2649,17 @@
         s = s.replace(/(^|[^\*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
         s = s.replace(/(^|[^_])_([^_\n]+)_/g, '$1<em>$2</em>');
         s = s.replace(/^((?:[\u0600-\u06FFA-Za-z0-9][^:\n]{1,52}):)(?=\s|$)/, '<strong>$1</strong>');
-        // Isolate Latin terms in text nodes only; protected code/link tokens remain untouched.
+
+        // Isolate Latin terms in text nodes only. Private-use token sentinels contain no Latin text.
         s = s.replace(/(^|>)([^<>]+)(?=<|$)/g, function (_, prefix, text) {
-          if (/^%%MDTOKEN\d+%%$/.test(text)) return prefix + text;
-          return prefix + text.replace(/\b[A-Za-z][A-Za-z0-9._+\/#-]*\b/g, '<bdi class="msg-ltr-term" dir="ltr">        s = s.replace(/^((?:[\u0600-\u06FFA-Za-z0-9][^:\n]{1,52}):)(?=\s|$)/, '<strong>$1</strong>');</bdi>');
+          if (/^\uE000\d+\uE001$/.test(text)) return prefix + text;
+          return prefix + text.replace(/\b[A-Za-z][A-Za-z0-9._+\/#-]*\b/g, function (term) {
+            return '<bdi class="msg-ltr-term" dir="ltr">' + term + '</bdi>';
+          });
         });
 
-        // Restore every token by its exact index as the final transformation.
-        s = s.replace(/%%MDTOKEN(\d+)%%/g, function (match, index) {
+        // Restore every protected token by exact index as the final transformation.
+        s = s.replace(/\uE000(\d+)\uE001/g, function (match, index) {
           return tokens[Number(index)] === undefined ? match : tokens[Number(index)];
         });
         return s;
