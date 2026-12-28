@@ -175,6 +175,22 @@ def install_chat_mock(page, reply="E2E assistant reply"):
     return calls
 
 
+def test_first_visit_opens_auth_portal_and_guest_assistant_remains_available(browser_page):
+    page = browser_page
+    page.goto(page.url.rsplit("/", 1)[0] + "/", wait_until="networkidle")
+    page.locator("#loginForm").wait_for(state="visible")
+    assert page.locator("#authTitle").inner_text() == "تسجيل الدخول إلى حسابك"
+    assert page.locator("#registerForm").is_hidden()
+
+    page.locator('[data-auth-mode="register"]').click()
+    page.locator("#registerForm").wait_for(state="visible")
+    assert page.locator("#loginForm").is_hidden()
+
+    page.locator(".auth-public-link").click()
+    page.locator("#composerInput").wait_for(state="visible")
+    assert page.url.endswith("/assistant")
+
+
 def test_canonical_template_loads_without_browser_errors(browser_page):
     page = browser_page
     assert page.title() == "Yemen AI"
