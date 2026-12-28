@@ -302,13 +302,42 @@ let googleAuthAvailable = false;
   apiRequest('/api/ai/modes').then(function (data) {
     const modes = data && data.modes ? data.modes : {};
     const map = { flash: 'fast', deep: 'deep', agent: 'agent' };
-    Object.keys(map).forEach(function (key) {
-      const option = document.querySelector('[data-set-mode="' + key + '"]');
-      if (option && modes[map[key]] && (modes[map[key]].enabled === false || modes[map[key]].configured === false)) {
-        option.disabled = true;
-        option.setAttribute('aria-disabled', 'true');
-        option.title = state.lang === 'ar' ? 'هذا الوضع غير مفعّل حالياً على الخادم' : 'This mode is not enabled on the server';
-      }
-    });
+    const keys = Object.keys(map);
+    const applyAvailability = function () {
+      const available = [];
+      keys.forEach(function (key) {
+        const option = document.querySelector('[data-set-mode="' + key + '"]');
+        const status = modes[map[key]];
+        const unavailable = !!status && (status.enabled === false || status.configured === false);
+        if (option) {
+          option.disabled = unavailable;
+          option.setAttribute('aria-disabled', String(unavailable));
+          option.title = unavailable
+            ? (state.lang === 'ar' ? 'هذا الوضع غير مفعّل حالياً على الخادم' : 'This mode is not enabled on the server')
+            : '';
+        }
+        if (!unavailable) available.push(key);
+      });
+      return available;
+    };
+
+    let available = applyAvailability();
+    if (!available.length) {
+      showToast(state.lang === 'ar'
+        ? 'لا توجد أوضاع ذكاء اصطناعي مهيأة حالياً. حاول لاحقاً.'
+        : 'No AI modes are configured right now. Please try again later.', 'error');
+      return;
+    }
+
+    // A persisted default may become unavailable after a deployment or
+    // configuration change. Fall back to a real available mode and persist it.
+    if (!available.includes(state.mode)) {
+      state.mode = available[0];
+      if (!available.includes(state.defaultMode)) state.defaultMode = available[0];
+      saveState();
+      renderAgentLabels();
+      renderSettingsDropdowns();
+      applyAvailability();
+    }
   }).catch(function () {});
 })();

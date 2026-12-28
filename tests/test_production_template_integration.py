@@ -41,7 +41,8 @@ def test_live_adapter_replaces_simulated_responses_with_backend_calls() -> None:
     assert "loadServerHistory" in adapter
     assert "loadServerConversations" in adapter
     assert "/api/auth/google/status" in adapter
-    assert "option.disabled = true" in adapter
+    assert "option.disabled = unavailable" in adapter
+    assert "option.setAttribute('aria-disabled', String(unavailable))" in adapter
 
 
 def test_real_auth_patch_is_present_and_replaces_prototype_auth() -> None:

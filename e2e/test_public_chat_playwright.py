@@ -521,3 +521,64 @@ def test_pwa_manifest_service_worker_and_offline_shell(browser_page, app_url):
         assert page.locator("#sendBtn").is_visible()
     finally:
         page.context.set_offline(False)
+
+
+def test_unavailable_saved_assistant_mode_falls_back_to_available_mode(browser_page):
+    page = browser_page
+    page.evaluate(
+        "localStorage.setItem('yemen_ai_prod_v1', JSON.stringify({defaultMode: 'flash'}))"
+    )
+    page.route(
+        "**/api/ai/modes",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps(
+                {
+                    "modes": {
+                        "fast": {"enabled": False, "configured": False},
+                        "deep": {"enabled": True, "configured": True},
+                        "agent": {"enabled": False, "configured": True},
+                    }
+                }
+            ),
+        ),
+    )
+    page.reload(wait_until="networkidle")
+
+    assert page.locator("#composerAgentLabel").inner_text() == "Yemen AI · Deep"
+    saved = page.evaluate("JSON.parse(localStorage.getItem('yemen_ai_prod_v1'))")
+    assert saved["defaultMode"] == "deep"
+
+    page.locator("#composerAgentBtn").click()
+    assert page.locator('[data-set-mode="flash"]').is_disabled()
+    assert page.locator('[data-set-mode="deep"]').is_enabled()
+    assert page.locator('[data-set-mode="agent"]').is_disabled()
+
+
+def test_all_assistant_modes_unavailable_are_truthfully_disabled(browser_page):
+    page = browser_page
+    page.route(
+        "**/api/ai/modes",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps(
+                {
+                    "modes": {
+                        "fast": {"enabled": False, "configured": False},
+                        "deep": {"enabled": False, "configured": False},
+                        "agent": {"enabled": False, "configured": False},
+                    }
+                }
+            ),
+        ),
+    )
+    page.reload(wait_until="networkidle")
+    page.locator("#composerAgentBtn").click()
+
+    for mode in ("flash", "deep", "agent"):
+        assert page.locator(f'[data-set-mode="{mode}"]').is_disabled()
+    page.get_by_text(
+        "لا توجد أوضاع ذكاء اصطناعي مهيأة حالياً. حاول لاحقاً."
+    ).wait_for(state="visible", timeout=5000)
