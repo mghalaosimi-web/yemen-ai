@@ -1,3 +1,4 @@
+# ruff: noqa: S101 -- pytest assertions are the test contract
 """Focused regression tests for the dependency audit gate."""
 
 from datetime import date
