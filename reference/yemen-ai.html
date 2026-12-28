@@ -589,6 +589,18 @@
       text-align: start;
     }
 
+    .msg-content { text-wrap: pretty; overflow-wrap: anywhere; }
+    .msg-content .md-diagram { margin: 18px 0 22px; padding: 13px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); max-width: 100%; }
+    .msg-content .md-diagram figcaption { font-size: .88em; font-weight: 800; color: var(--muted); margin-bottom: 10px; }
+    .msg-content .md-flow-nodes { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+    .msg-content .md-flow-node { width: min(100%, 440px); display: flex; align-items: center; gap: 10px; padding: 11px 14px; border: 1px solid var(--royal); border-radius: 11px; background: var(--bg); font-weight: 700; text-align: start; }
+    .msg-content .md-flow-node > span { display: inline-flex; width: 24px; height: 24px; flex: 0 0 24px; align-items: center; justify-content: center; border-radius: 50%; background: var(--surface); color: var(--royal); font-size: .78em; }
+    .msg-content .md-flow-node.decision { border-color: var(--amber); background: color-mix(in srgb, var(--amber) 9%, var(--bg)); border-radius: 18px; }
+    .msg-content .md-flow-arrow { color: var(--amber); font-size: 22px; line-height: 1.2; font-weight: 800; }
+    .msg-content .md-flow-edges { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 12px; }
+    .msg-content .md-flow-edge-label { padding: 4px 9px; border-radius: 20px; background: var(--bg); border: 1px solid var(--border); color: var(--muted); font-size: .78em; }
+    .msg-content, .msg-content p, .msg-content li { unicode-bidi: plaintext; }
+    @media (max-width: 600px) { .msg-content .md-diagram { padding: 9px; margin: 14px 0 18px; } }
     .msg-content > :first-child { margin-top: 0; }
     .msg-content > :last-child { margin-bottom: 0; }
 
@@ -2625,6 +2637,31 @@
         return s;
       }
 
+      function renderMermaidFlowchart(source) {
+        const lines = String(source || '').split('\n').map(function (line) { return line.trim(); }).filter(Boolean);
+        const nodes = [], edges = [], seen = {};
+        function addNode(id, label, shape) {
+          if (!id) return;
+          if (!seen[id]) { seen[id] = { id: id, label: label || id, shape: shape || 'rect' }; nodes.push(seen[id]); }
+          else if (label && label !== id) { seen[id].label = label; if (shape) seen[id].shape = shape; }
+        }
+        lines.forEach(function (line) {
+          if (/^(flowchart|graph)\s+(TD|TB|LR|RL|BT)\b/i.test(line) || line.indexOf('%%') === 0) return;
+          const edge = /([A-Za-z0-9_-]+)(?:\[([^\]]+)\]|\{([^}]+)\})?\s*-->(?:\|([^|]+)\|)?\s*([A-Za-z0-9_-]+)(?:\[([^\]]+)\]|\{([^}]+)\})?/g;
+          let m;
+          while ((m = edge.exec(line))) {
+            addNode(m[1], m[2] || m[3] || m[1], m[3] ? 'diamond' : 'rect');
+            addNode(m[5], m[6] || m[7] || m[5], m[7] ? 'diamond' : 'rect');
+            edges.push({ from: m[1], to: m[5], label: m[4] || '' });
+          }
+        });
+        if (!nodes.length || !edges.length) return '';
+        const nodeHtml = nodes.map(function (node, index) {
+          return '<div class="md-flow-node ' + (node.shape === 'diamond' ? 'decision' : '') + '"><span>' + (index + 1) + '</span>' + escHtml(node.label) + '</div>';
+        }).join('<div class="md-flow-arrow" aria-hidden="true">↓</div>');
+        const edgeHtml = edges.map(function (edge) { return '<span class="md-flow-edge-label">' + escHtml(edge.from + ' → ' + edge.to + (edge.label ? ' · ' + edge.label : '')) + '</span>'; }).join('');
+        return '<figure class="md-diagram" role="group"><figcaption>' + (state.lang === 'ar' ? 'مخطط توضيحي' : 'Flowchart') + '</figcaption><div class="md-flow-nodes">' + nodeHtml + '</div><div class="md-flow-edges">' + edgeHtml + '</div></figure>';
+      }
       function renderMarkdown(md) {
         if (!md) return '';
         const source = String(md).replace(/\r\n?/g, '\n');
@@ -2642,6 +2679,10 @@
             const hasLanguage = /^[a-zA-Z0-9_+#.-]{1,24}$/.test(first);
             const lang = hasLanguage ? first : 'code';
             const code = (hasLanguage ? lines.slice(1) : lines).join('\n').replace(/^\n|\n$/g, '');
+            if (String(lang).toLowerCase() === 'mermaid') {
+              const diagram = renderMermaidFlowchart(code);
+              if (diagram) { html += diagram; return; }
+            }
             const encoded = encodeURIComponent(code);
             html += '<div class="code-block"><div class="code-block-head"><span>' +
               escHtml(lang) + '</span><button class="copy-code-btn" type="button" data-copy-code="' +
