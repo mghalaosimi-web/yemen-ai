@@ -33,17 +33,17 @@ Sources: [PR #79](https://github.com/mghalaosimi-web/yemen-ai/pull/79) and
    lock. Pinning an image digest and introducing a tested lock/snapshot requires
    verifying the target platform and rebuilding the full native dependency stack;
    this audit did not guess those values.
-2. **Image size was not measured.** CI records only a successful `docker build`;
-   the run metadata does not provide the resulting image byte count or layer report.
-   Any size statement without a local image inspection or exported build report
-   would be an estimate, so none is claimed here.
-3. **Dependency audit coverage is narrower than the repository's optional profiles.**
-   `scripts/pip_audit_gate.py` audits `requirements.txt` and
-   `requirements-e2e.txt`, but does not audit
-   `requirements-tools-automation.txt`, `requirements-tools-geospatial.txt`, or
-   `requirements-tools-media.txt`. Those profiles remain a documented gap; they
-   should be audited independently so optional stacks do not create conflicting
-   resolver constraints.
+2. **Image size was not measured in the initial run.** This PR adds a CI step that
+   records the built image's Docker-reported virtual size in bytes and layer count
+   in `docker-image-metrics.txt` within the test-evidence artifact. These are
+   runner measurements, not registry-compressed download sizes.
+3. **Optional dependency audit coverage was missing and is now addressed in this PR.**
+   `scripts/pip_audit_gate.py` audits runtime + E2E requirements and each optional
+   automation, geospatial and media profile independently. Independent resolution
+   avoids artificial conflicts between intentionally separate profiles. All
+   findings remain blocking except the pre-existing, narrowly scoped, time-limited
+   Pillow advisory exception. Regression tests cover the exception boundary,
+   expiry, malformed reports and profile inclusion.
 4. **Action references use mutable major tags** (`@v4`, `@v5`) rather than verified
    full commit SHAs. This is a supply-chain hardening opportunity; no SHA was guessed.
 5. **CI is not enforced by branch protection.** The GitHub branch metadata reported
@@ -60,10 +60,11 @@ Sources: [PR #79](https://github.com/mghalaosimi-web/yemen-ai/pull/79) and
 
 ## Validation status for this branch
 
-The post-PR-79 baseline above is measured from GitHub Actions. The changes in this
-audit require the new pull-request CI run for execution evidence. No local Docker
-daemon or local repository checkout was used in this audit, so no image size,
-layer count, local pytest count, or local build duration is claimed.
+The post-PR-79 baseline and initial hardening run are measured from GitHub Actions.
+The optional-profile audit gate, its regression tests and Docker image metrics need
+the latest pull-request CI run for execution evidence. No local Docker daemon or
+local repository checkout was used; no local image size or local build duration is
+claimed.
 
 No production environment, secrets, DNS, paid resources, or application/backend/
 frontend source files were changed. No deployment or merge was performed.
