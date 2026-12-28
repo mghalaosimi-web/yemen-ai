@@ -11,8 +11,8 @@ const ASSISTANT_SHELL_PATH = '/assistant';
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
-    // Precache only the anonymous assistant shell. Omitting credentials prevents
-    // role-specific redirects or authenticated responses from entering Cache API.
+    // Precache the public entry portal. Omitting credentials prevents role-specific
+    // redirects or authenticated responses from entering Cache API.
     const response = await fetch('/', { credentials: 'omit', cache: 'no-store' });
     if (response.ok && response.redirected === false && response.headers.get('content-type')?.includes('text/html')) {
       const cache = await caches.open(APP_SHELL_CACHE);
