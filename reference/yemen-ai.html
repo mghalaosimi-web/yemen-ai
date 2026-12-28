@@ -2628,7 +2628,7 @@
         let s = escHtml(String(str == null ? '' : str));
         const tokens = [];
         const hold = function (value) {
-          const key = '%%MDTOKEN' + tokens.length + '%%';
+          const key = '\uE000' + tokens.length + '\uE001';
           tokens.push(value);
           return key;
         };
