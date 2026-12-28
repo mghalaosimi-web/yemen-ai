@@ -31,7 +31,7 @@ PR: https://github.com/mghalaosimi-web/yemen-ai/pull/79
 
 ## Playwright coverage added
 
-New file: `e2e/test_auth_registration_playwright.py`
+Integrated into `e2e/test_public_chat_playwright.py` so the existing public-assistant CI command executes it.
 
 The new test uses the real registration and login endpoints against an isolated temporary SQLite database and checks:
 
@@ -50,11 +50,11 @@ Existing portal E2E coverage in `e2e/test_portals_e2e.py` includes role isolatio
 
 ## Validation status and limitations
 
-- GitHub comparison confirms this branch is **7 commits ahead and 0 commits behind** `main`.
+- GitHub comparison confirms this branch is **8 commits ahead and 0 commits behind at the initial report commit** `main`.
 - The branch diff is limited to:
   - `app/templates/yemen-ai-production-auth.js`
   - `reference/yemen-ai.html`
-  - `e2e/test_auth_registration_playwright.py`
+  - `e2e/test_public_chat_playwright.py`
 - Local Playwright execution was **not completed in this run**. The execution environment could not resolve `github.com` for a repository clone, and no working repository checkout was available to run the project test commands. The new test is committed for the repository's pull-request CI to execute; it must not be described as locally passing.
 - No manual screen-reader session, real-device test, or full visual audit at every viewport was performed in this run. Existing automated axe and responsive E2E tests provide regression coverage but do not replace manual accessibility verification.
 - No backend, API, database source, CI, Docker, workflow, secret, hosting, or production-data files were modified.
