@@ -3431,6 +3431,68 @@
         }
       }
 
+      function normalizeVoiceWords(value) {
+        return String(value || '')
+          .toLocaleLowerCase()
+          .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, '')
+          .replace(/[أإآ]/g, 'ا')
+          .replace(/ى/g, 'ي')
+          .replace(/[^\\p{L}\\p{N}]+/gu, ' ')
+          .trim()
+          .split(/\\s+/)
+          .filter(Boolean);
+      }
+
+      // SpeechRecognition may return cumulative or overlapping final segments.
+      // Merge those segments instead of concatenating the same words repeatedly.
+      function mergeVoiceTranscriptSegments(segments) {
+        let transcript = '';
+        let transcriptWords = [];
+
+        segments.forEach(function (segment) {
+          const clean = String(segment || '').trim();
+          const nextWords = normalizeVoiceWords(clean);
+          if (!clean || !nextWords.length) return;
+
+          if (!transcriptWords.length) {
+            transcript = clean;
+            transcriptWords = nextWords;
+            return;
+          }
+
+          const extendsCurrent = nextWords.length >= transcriptWords.length
+            && transcriptWords.every(function (word, index) { return word === nextWords[index]; });
+          if (extendsCurrent) {
+            if (nextWords.length > transcriptWords.length) {
+              transcript = clean;
+              transcriptWords = nextWords;
+            }
+            return;
+          }
+
+          const isAlreadyIncluded = nextWords.length <= transcriptWords.length
+            && nextWords.every(function (word, index) { return word === transcriptWords[index]; });
+          if (isAlreadyIncluded) return;
+
+          let overlap = Math.min(transcriptWords.length, nextWords.length);
+          while (overlap > 0) {
+            const matches = transcriptWords.slice(-overlap).every(function (word, index) {
+              return word === nextWords[index];
+            });
+            if (matches) break;
+            overlap -= 1;
+          }
+
+          const remaining = clean.split(/\\s+/).slice(overlap).join(' ');
+          if (remaining) {
+            transcript = (transcript ? transcript + ' ' : '') + remaining;
+            transcriptWords = transcriptWords.concat(nextWords.slice(overlap));
+          }
+        });
+
+        return transcript.trim();
+      }
+
       function startVoiceRecording() {
         if (state.isGenerating) return;
         stopVoiceEngine();
