@@ -868,7 +868,10 @@ def test_markdown_multiple_fenced_blocks_keep_prose_and_code_separate(browser_pa
 
           const html = renderMarkdown(input);
           const host = document.createElement('div');
+          host.className = 'msg-content';
+          host.setAttribute('dir', 'rtl');
           host.innerHTML = html;
+          document.body.appendChild(host);
           const blocks = [...host.querySelectorAll('.code-block')];
           const headings = [...host.querySelectorAll('h3')].map(node => node.textContent.trim());
           const codeTexts = blocks.map(block => block.querySelector('pre code').textContent);
