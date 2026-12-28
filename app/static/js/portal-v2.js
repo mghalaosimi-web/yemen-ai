@@ -1166,13 +1166,35 @@
     $$('[data-close-auth]').forEach((b) => b.addEventListener('click', closeAuthModal));
     $$('[data-auth-mode]').forEach((b) => b.addEventListener('click', () => setAuthMode(b.dataset.authMode)));
     $('#registerForm')?.addEventListener('submit', async (e) => {
-      e.preventDefault(); const btn = e.target.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
+      e.preventDefault();
+      const form = e.currentTarget;
+      const btn = form.querySelector('button[type=submit]');
+      const usernameInput = $('#registerUsername');
+      const passwordInput = $('#registerPassword');
+      const confirmInput = $('#registerPasswordConfirm');
+      const username = (usernameInput?.value || '').trim();
+      const password = passwordInput?.value || '';
+      if (btn?.disabled) return;
+      if (!/^[A-Za-z0-9_.-]{3,64}$/.test(username)) {
+        text('registerStatus', t('اسم المستخدم يجب أن يكون من 3 إلى 64 حرفاً إنجليزياً أو رقماً أو _ أو . أو - فقط.', 'Username must be 3–64 characters and use only English letters, numbers, _, . or -.'));
+        usernameInput?.focus(); return;
+      }
+      if (password.length < 8) {
+        text('registerStatus', t('كلمة المرور يجب ألا تقل عن 8 أحرف.', 'Password must contain at least 8 characters.'));
+        passwordInput?.focus(); return;
+      }
+      if (password !== (confirmInput?.value || '')) {
+        text('registerStatus', t('كلمتا المرور غير متطابقتين.', 'Passwords do not match.'));
+        confirmInput?.focus(); return;
+      }
+      if (btn) btn.disabled = true;
       text('registerStatus', t('جارٍ إنشاء الحساب...', 'Creating account...'));
       try {
-        const d = await api('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: $('#registerUsername').value.trim(), password: $('#registerPassword').value }) });
+        const d = await api('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: username.toLowerCase(), password }) });
         if (d.access_token) localStorage.setItem('yemen_ai_token', d.access_token);
         closeAuthModal(); toast(t('تم إنشاء حسابك المجاني وحفظ محادثاتك', 'Account created'), 'success'); location.reload();
-      } catch (err) { text('registerStatus', err.message); } finally { if (btn) btn.disabled = false; }
+      } catch (err) { text('registerStatus', err?.message || t('تعذر إنشاء الحساب. تحقق من البيانات وحاول مجدداً.', 'Could not create account. Check your details and try again.')); }
+      finally { if (btn) btn.disabled = false; }
     });
     $('#openSettings')?.addEventListener('click', () => { if ($('#settingsPanel')) $('#settingsPanel').hidden = !$('#settingsPanel').hidden; closeSidebar(); });
     $('#settingsClose')?.addEventListener('click', () => { if ($('#settingsPanel')) $('#settingsPanel').hidden = true; });
