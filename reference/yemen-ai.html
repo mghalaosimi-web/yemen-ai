@@ -635,6 +635,24 @@
     }
 
     .msg-content li::marker { color: var(--amber); font-weight: 700; }
+
+    .msg-content h4 { color: var(--text); font-size: .98em; font-weight: 800; margin: 15px 0 7px; }
+    .msg-content ul ul, .msg-content ol ol, .msg-content ul ol, .msg-content ol ul { margin: 7px 0 9px; }
+    .msg-content .task-list-item { list-style: none; display: flex; align-items: flex-start; gap: 9px; }
+    .msg-content .task-checkbox { width: 16px; height: 16px; flex: 0 0 16px; margin-top: .35em; border: 1.5px solid var(--muted); border-radius: 4px; }
+    .msg-content .task-checkbox.checked { background: var(--royal); border-color: var(--royal); box-shadow: inset 0 0 0 3px var(--surface); }
+    .msg-content .md-table-wrap:focus-visible { outline: 2px solid var(--royal); outline-offset: 3px; }
+    .msg-content .md-table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--surface) 55%, transparent); }
+    .msg-content .inline-code, .msg-content pre, .msg-content code { unicode-bidi: isolate; }
+    .msg-content p, .msg-content li, .msg-content blockquote { unicode-bidi: plaintext; }
+    @media (max-width: 600px) {
+      .msg-content { line-height: 1.82; }
+      .msg-content h1 { font-size: 1.22em; margin-top: 19px; }
+      .msg-content h2 { font-size: 1.12em; margin-top: 18px; }
+      .msg-content p { margin-bottom: 13px; }
+      .msg-content .md-table { min-width: 300px; font-size: .88em; }
+      .msg-content .md-table th, .msg-content .md-table td { padding: 8px 9px; }
+    }
     .msg-content blockquote {
       margin: 14px 0;
       padding: 10px 14px;
@@ -2532,126 +2550,151 @@
          6. MARKDOWN RENDERER (SAFE, TABLES, CODE BLOCKS WITH COPY)
          ===================================================================== */
       function renderInlineMd(str) {
-        let s = escHtml(str);
-        const inlineCode = [];
-        s = s.replace(/`([^`]+)`/g, function (_, code) {
-          const token = "%%INLINE_CODE_" + inlineCode.length + "%%";
-          inlineCode.push('<code class="inline-code">' + code + '</code>');
-          return token;
+        let s = escHtml(String(str == null ? '' : str));
+        const tokens = [];
+        const hold = function (value) {
+          const key = '%%MD_TOKEN_' + tokens.length + '%%';
+          tokens.push(value);
+          return key;
+        };
+        s = s.replace(/\x60([^\x60]+)\x60/g, function (_, code) {
+          return hold('<code class="inline-code" dir="ltr">' + code + '</code>');
         });
         s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/g, function (_, label, url) {
-          return '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + label + '</a>';
+          return hold('<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + label + '</a>');
         });
-        s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-        s = s.replace(/__([^_]+)__/g, '<strong>$1</strong>');
-        s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-        s = s.replace(/_([^_]+)_/g, '<em>$1</em>');
-        inlineCode.forEach(function (code, i) {
-          s = s.replace("%%INLINE_CODE_" + i + "%%", code);
+        s = s.replace(/(^|\s)(https?:\/\/[^\s<]+)/g, function (_, prefix, url) {
+          const clean = url.replace(/[.,،؛!?؟)\]]+$/, '');
+          const tail = url.slice(clean.length);
+          return prefix + hold('<a href="' + clean + '" target="_blank" rel="noopener noreferrer">' + clean + '</a>') + tail;
+        });
+        s = s.replace(/\*\*([\s\S]+?)\*\*/g, '<strong>$1</strong>');
+        s = s.replace(/__([\s\S]+?)__/g, '<strong>$1</strong>');
+        s = s.replace(/(^|[^\*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+        s = s.replace(/(^|[^_])_([^_\n]+)_/g, '$1<em>$2</em>');
+        s = s.replace(/^((?:[\u0600-\u06FFA-Za-z0-9][^:\n]{1,52}):)(?=\s|$)/, '<strong>$1</strong>');
+        tokens.forEach(function (value, index) {
+          s = s.replace('%%MD_TOKEN_' + index + '%%', value);
         });
         return s;
       }
 
       function renderMarkdown(md) {
         if (!md) return '';
-        const parts = String(md).replace(/\r\n?/g, '\n').split(/(```[\s\S]*?```)/g);
+        const source = String(md).replace(/\r\n?/g, '\n');
+        const normalized = source
+          .replace(/([:：])\s+([-•])\s+(?=[^\n:：-]{1,48}[:：])/g, '$1\n$2 ')
+          .replace(/([.!؟?])\s+([-•])\s+(?=[^\n:：-]{1,48}[:：])/g, '$1\n$2 ');
+        const parts = normalized.split(/(\x60\x60\x60[\s\S]*?\x60\x60\x60)/g);
         let html = '';
 
         parts.forEach(function (part) {
-          if (part.startsWith('```') && part.endsWith('```')) {
+          if (part.startsWith('\x60\x60\x60') && part.endsWith('\x60\x60\x60')) {
             const lines = part.slice(3, -3).split('\n');
             const first = (lines[0] || '').trim();
             const hasLanguage = /^[a-zA-Z0-9_+#.-]{1,24}$/.test(first);
             const lang = hasLanguage ? first : 'code';
-            const code = (hasLanguage ? lines.slice(1) : lines).join('\n').trimEnd();
+            const code = (hasLanguage ? lines.slice(1) : lines).join('\n').replace(/^\n|\n$/g, '');
             const encoded = encodeURIComponent(code);
             html += '<div class="code-block"><div class="code-block-head"><span>' +
               escHtml(lang) + '</span><button class="copy-code-btn" type="button" data-copy-code="' +
-              encoded + '">' + t('copy') + '</button></div><pre><code>' +
-              escHtml(code) + '</code></pre></div>';
+              encoded + '" aria-label="' + (state.lang === 'ar' ? 'نسخ الكود' : 'Copy code') + '">' +
+              t('copy') + '</button></div><pre><code>' + escHtml(code) +
+              '</code></pre></div>';
             return;
           }
 
           const lines = part.split('\n');
           let i = 0;
           let paragraph = [];
-
           function flushParagraph() {
             if (!paragraph.length) return;
             html += '<p>' + paragraph.map(renderInlineMd).join('<br>') + '</p>';
             paragraph = [];
           }
-
+          function listMarker(value) {
+            const match = value.match(/^(\s*)([-*+]|(\d+)[.)])\s+(.+)$/);
+            if (!match) return null;
+            return { indent: match[1].replace(/\t/g, '  ').length, ordered: !!match[3], number: match[3] ? Number(match[3]) : 1, text: match[4] };
+          }
           while (i < lines.length) {
-            const raw = lines[i];
-            const line = raw.trim();
+            const raw = lines[i], line = raw.trim();
             if (!line) { flushParagraph(); i++; continue; }
-
-            const heading = line.match(/^(#{1,3})\s+(.+)$/);
+            const heading = line.match(/^(#{1,4})\s+(.+)$/);
             if (heading) {
               flushParagraph();
-              const level = heading[1].length;
+              const level = Math.min(heading[1].length, 3);
               html += '<h' + level + '>' + renderInlineMd(heading[2]) + '</h' + level + '>';
               i++; continue;
             }
-
+            if (/^[^:：]{2,58}[:：]$/.test(line) && !/^[-*+]/.test(line)) {
+              flushParagraph();
+              html += '<h3>' + renderInlineMd(line.replace(/[:：]$/, '')) + '</h3>';
+              i++; continue;
+            }
             if (/^(?:[-*_]\s*){3,}$/.test(line)) {
               flushParagraph(); html += '<hr>'; i++; continue;
             }
-
             if (/^>\s?/.test(line)) {
               flushParagraph();
               const quote = [];
               while (i < lines.length && /^\s*>/.test(lines[i])) {
-                quote.push(lines[i].replace(/^\s*>\s?/, ''));
-                i++;
+                quote.push(lines[i].replace(/^\s*>\s?/, '')); i++;
               }
-              html += '<blockquote><p>' + quote.map(renderInlineMd).join('<br>') + '</p></blockquote>';
+              html += '<blockquote>' + renderMarkdown(quote.join('\n')) + '</blockquote>';
               continue;
             }
-
-            if (line.includes('|') && i + 1 < lines.length && /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(lines[i + 1])) {
+            if (line.includes('|') && i + 1 < lines.length &&
+                /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(lines[i + 1])) {
               flushParagraph();
               const parseRow = function (row) {
                 return row.trim().replace(/^\||\|$/g, '').split('|').map(function (cell) { return cell.trim(); });
               };
               const headers = parseRow(line);
+              const alignments = parseRow(lines[i + 1]).map(function (cell) {
+                if (/^:-+:$/.test(cell)) return 'center';
+                if (/^-+:$/.test(cell)) return 'end';
+                return 'start';
+              });
               i += 2;
               const rows = [];
               while (i < lines.length && lines[i].includes('|') && lines[i].trim()) {
                 rows.push(parseRow(lines[i])); i++;
               }
-              html += '<div class="md-table-wrap"><table class="md-table"><thead><tr>' +
-                headers.map(function (cell) { return '<th>' + renderInlineMd(cell) + '</th>'; }).join('') +
-                '</tr></thead><tbody>' + rows.map(function (row) {
+              html += '<div class="md-table-wrap" role="region" tabindex="0" aria-label="' +
+                (state.lang === 'ar' ? 'جدول قابل للتمرير' : 'Scrollable table') +
+                '"><table class="md-table"><thead><tr>' +
+                headers.map(function (cell, index) {
+                  return '<th style="text-align:' + (alignments[index] || 'start') + '">' + renderInlineMd(cell) + '</th>';
+                }).join('') + '</tr></thead><tbody>' +
+                rows.map(function (row) {
                   return '<tr>' + headers.map(function (_, index) {
-                    return '<td>' + renderInlineMd(row[index] || '') + '</td>';
+                    return '<td style="text-align:' + (alignments[index] || 'start') + '">' + renderInlineMd(row[index] || '') + '</td>';
                   }).join('') + '</tr>';
                 }).join('') + '</tbody></table></div>';
               continue;
             }
-
-            const unordered = line.match(/^[-*+]\s+(.+)$/);
-            const ordered = line.match(/^\d+[.)]\s+(.+)$/);
-            if (unordered || ordered) {
+            const marker = listMarker(raw);
+            if (marker) {
               flushParagraph();
-              const isOrdered = !!ordered;
-              const tag = isOrdered ? 'ol' : 'ul';
-              const items = [];
+              const baseIndent = marker.indent, ordered = marker.ordered, items = [];
               while (i < lines.length) {
-                const current = lines[i].trim();
-                const match = isOrdered ? current.match(/^\d+[.)]\s+(.+)$/) : current.match(/^[-*+]\s+(.+)$/);
-                if (!match) break;
-                items.push(match[1]); i++;
+                const current = listMarker(lines[i]);
+                if (!current || current.indent !== baseIndent || current.ordered !== ordered) break;
+                items.push(current); i++;
               }
-              html += '<' + tag + '>' + items.map(function (item) {
-                return '<li>' + renderInlineMd(item) + '</li>';
+              const tag = ordered ? 'ol' : 'ul';
+              const startAttr = ordered && items.length && items[0].number !== 1 ? ' start="' + items[0].number + '"' : '';
+              html += '<' + tag + startAttr + '>' + items.map(function (item) {
+                const task = item.text.match(/^\[([ xX])\]\s+(.+)$/);
+                if (task) return '<li class="task-list-item"><span class="task-checkbox' +
+                  (task[1].toLowerCase() === 'x' ? ' checked' : '') + '" aria-hidden="true"></span>' +
+                  renderInlineMd(task[2]) + '</li>';
+                return '<li>' + renderInlineMd(item.text) + '</li>';
               }).join('') + '</' + tag + '>';
               continue;
             }
-
-            paragraph.push(line);
-            i++;
+            paragraph.push(line); i++;
           }
           flushParagraph();
         });
