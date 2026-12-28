@@ -596,6 +596,8 @@ def test_pwa_manifest_service_worker_and_offline_shell(browser_page, app_url):
     assert registration["active"] is True
 
     page.wait_for_function("Boolean(navigator.serviceWorker.controller)", timeout=10000)
+    # Visit the assistant once under the active worker so its distinct shell is cached.
+    page.goto(app_url + "/assistant", wait_until="networkidle")
     page.context.set_offline(True)
     try:
         page.goto(app_url + "/", wait_until="domcontentloaded", timeout=15000)
