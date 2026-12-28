@@ -1469,6 +1469,7 @@
         if (voiceButton) voiceButton.disabled = false;
         return;
       }
+      $('#chatForm')?.setAttribute('aria-busy', 'true');
       const lang = $('#responseLanguage')?.value || 'auto', detail = $('#responseDetail')?.value || 'balanced', style = $('#responseStyle')?.value || 'clear', mode = $('#retrievalMode')?.value || 'automatic', aiMode = $('#aiMode')?.value || 'fast';
       const L = { ar: 'أجب باللغة العربية.', en: 'Answer in English.', auto: 'استخدم لغة السؤال.' };
       const D = { brief: 'اجعل الإجابة مختصرة.', balanced: 'وازن بين الوضوح والتفصيل.', detailed: 'قدّم إجابة مفصلة ومنظمة.' };
@@ -1477,7 +1478,7 @@
       activeConversationId = activeConversationId || localStorage.getItem('yemen_ai_session') || newId();
       localStorage.setItem('yemen_ai_session', activeConversationId);
       if (welcome) welcome.hidden = true; messages.hidden = false;
-      messages.insertAdjacentHTML('beforeend', `<article class="message user"><div class="message-content">${esc(q)}</div></article><article class="message assistant" id="pending"><div class="message-content">${esc(t('جارٍ إعداد الرد...', 'Thinking...'))}</div></article>`);
+      messages.insertAdjacentHTML('beforeend', `<article class="message user"><div class="message-content">${esc(q)}</div></article><article class="message assistant" id="pending" role="status" aria-live="polite" aria-atomic="true"><div class="message-content">${esc(t('جارٍ إعداد الرد...', 'Thinking...'))}</div></article>`);
       msgEl.value = ''; msgEl.style.height = 'auto'; msgEl.dispatchEvent(new Event('input', { bubbles: true }));
       try {
         const d = await api('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: q, preferences: prefsText, session_id: activeConversationId, document_id: activeDocumentId && mode === 'selected_document_only' ? activeDocumentId : null, retrieval_mode: mode, ai_mode: aiMode }) });
@@ -1521,6 +1522,7 @@
         if (p) { p.textContent = err.message; p.parentElement?.classList.add('error'); p.parentElement?.removeAttribute('id'); }
         toast(err.message, 'error');
       } finally {
+        $('#chatForm')?.setAttribute('aria-busy', 'false');
         if (sendButton) { sendButton.disabled = false; delete sendButton.dataset.sending; }
         if (voiceButton) voiceButton.disabled = false;
         msgEl.focus();

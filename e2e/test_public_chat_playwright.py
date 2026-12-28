@@ -913,3 +913,31 @@ def test_markdown_multiple_fenced_blocks_keep_prose_and_code_separate(browser_pa
     assert all(item["direction"] == "ltr" for item in result["preAttributes"])
     assert all(item["textAlign"] == "left" for item in result["preAttributes"])
 
+
+
+def test_pending_chat_response_is_announced_and_composer_exposes_busy_state(browser_page, app_url):
+    page = browser_page
+    page.goto(app_url + "/static/03-ai-assistant.html", wait_until="networkidle")
+    page.locator("#message").wait_for(state="visible", timeout=10000)
+    install_chat_mock(page, reply="تم اكتمال الرد")
+    page.evaluate(
+        """() => {
+          const originalFetch = window.fetch.bind(window);
+          window.fetch = async (...args) => {
+            const url = String(args[0]?.url || args[0] || '');
+            if (url.includes('/api/chat')) {
+              await new Promise(resolve => setTimeout(resolve, 400));
+            }
+            return originalFetch(...args);
+          };
+        }"""
+    )
+    page.locator("#message").fill("اختبار حالة الانتظار لقارئ الشاشة")
+    page.locator("#chatForm").evaluate("(form) => form.requestSubmit()")
+    assert page.locator("#chatForm").get_attribute("aria-busy") == "true"
+    pending = page.locator("#pending")
+    assert pending.get_attribute("role") == "status"
+    assert pending.get_attribute("aria-live") == "polite"
+    page.get_by_text("تم اكتمال الرد").wait_for(timeout=15000)
+    assert page.locator("#chatForm").get_attribute("aria-busy") == "false"
+    assert page.locator("#pending").count() == 0
