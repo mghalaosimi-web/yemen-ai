@@ -2666,7 +2666,7 @@
         if (!md) return '';
         const source = String(md).replace(/\r\n?/g, '\n');
         const normalized = source
-          .replace(/([.!؟?])\s+([^:\\n]{2,48}[:：])\s+([-•])\s+(?=[^\\n:：-]{1,48}[:：])/g, '$1\n$2\n$3 ')
+          .replace(/([.!؟?])\s+([^:\n]{2,48}[:：])\s+([-•])\s+(?=[^\n:：-]{1,48}[:：])/g, '$1\n$2\n$3 ')
           .replace(/([:：])\s+([-•])\s+(?=[^\n:：-]{1,48}[:：])/g, '$1\n$2 ')
           .replace(/([.!؟?])\s+([-•])\s+(?=[^\n:：-]{1,48}[:：])/g, '$1\n$2 ');
         const parts = normalized.split(/(\x60\x60\x60[\s\S]*?\x60\x60\x60)/g);
