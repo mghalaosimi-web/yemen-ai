@@ -2665,11 +2665,15 @@
       function renderMarkdown(md) {
         if (!md) return '';
         const source = String(md).replace(/\r\n?/g, '\n');
-        const normalized = source
-          .replace(/([.!؟?])\s+([^:\n]{2,48}[:：])\s+([-•])\s+(?=[^\n:：-]{1,48}[:：])/g, '$1\n$2\n$3 ')
-          .replace(/([:：])\s+([-•])\s+(?=[^\n:：-]{1,48}[:：])/g, '$1\n$2 ')
-          .replace(/([.!؟?])\s+([-•])\s+(?=[^\n:：-]{1,48}[:：])/g, '$1\n$2 ');
-        const parts = normalized.split(/(\x60\x60\x60[\s\S]*?\x60\x60\x60)/g);
+        // Split fenced code before applying prose cleanup. Formatting heuristics must
+        // never rewrite source code, commands, JSON, or other literal code content.
+        const parts = source.split(/(\x60\x60\x60[\s\S]*?\x60\x60\x60)/g).map(function (part) {
+          if (part.startsWith('\x60\x60\x60') && part.endsWith('\x60\x60\x60')) return part;
+          return part
+            .replace(/([.!؟?])\s+([^:\n]{2,48}[:：])\s+([-•])\s+(?=[^\n:：-]{1,48}[:：])/g, '$1\n$2\n$3 ')
+            .replace(/([:：])\s+([-•])\s+(?=[^\n:：-]{1,48}[:：])/g, '$1\n$2 ')
+            .replace(/([.!؟?])\s+([-•])\s+(?=[^\n:：-]{1,48}[:：])/g, '$1\n$2 ');
+        });
         let html = '';
 
         parts.forEach(function (part) {
@@ -2710,7 +2714,18 @@
             let itemsHtml = '', firstNumber = null;
             while (i < lines.length) {
               const item = listMarker(lines[i]);
-              if (!item || item.indent < indent) break;
+              if (!item) {
+                // Markdown permits blank lines between items in a loose list.
+                // Keep the same list together instead of splitting it into fragments.
+                if (!lines[i].trim()) {
+                  let nextLine = i;
+                  while (nextLine < lines.length && !lines[nextLine].trim()) nextLine++;
+                  const nextItem = nextLine < lines.length ? listMarker(lines[nextLine]) : null;
+                  if (nextItem && nextItem.indent >= indent) { i = nextLine; continue; }
+                }
+                break;
+              }
+              if (item.indent < indent) break;
               if (item.indent > indent) {
                 const nested = listMarker(lines[i]);
                 if (nested && itemsHtml) itemsHtml += renderListAt(nested.indent, nested.ordered);
@@ -2737,7 +2752,7 @@
             const heading = line.match(/^(#{1,4})\s+(.+)$/);
             if (heading) {
               flushParagraph();
-              const level = Math.min(heading[1].length, 3);
+              const level = Math.min(heading[1].length, 4);
               html += '<h' + level + '>' + renderInlineMd(heading[2]) + '</h' + level + '>';
               i++; continue;
             }
