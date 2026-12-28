@@ -24,6 +24,14 @@ def test_pwa_manifest_has_installable_app_metadata_and_local_icons() -> None:
         assert (ROOT / "app" / "static" / icon["src"].removeprefix("/static/")).is_file()
 
 
+def test_pwa_raster_icons_have_the_required_dimensions() -> None:
+    for size in (192, 512):
+        data = (PWA / "icons" / f"yemen-ai-{size}.png").read_bytes()
+        assert data.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+        assert int.from_bytes(data[16:20], "big") == size
+        assert int.from_bytes(data[20:24], "big") == size
+
+
 def test_pwa_icons_reuse_the_existing_yemen_ai_favicon_artwork() -> None:
     original = (APP / "static" / "favicon.svg").read_text(encoding="utf-8")
     for size in ("192", "512"):
@@ -65,6 +73,8 @@ def test_fastapi_exposes_root_scoped_manifest_and_service_worker() -> None:
 def test_assistant_shell_links_manifest_and_registers_service_worker() -> None:
     main_source = (APP / "main.py").read_text(encoding="utf-8")
     assert 'rel="manifest" href="/manifest.webmanifest"' in main_source
+    assert 'rel="apple-touch-icon" href="/static/pwa/icons/yemen-ai-192.png"' in main_source
+    assert 'sizes="192x192" href="/static/pwa/icons/yemen-ai-192.png"' in main_source
     assert 'navigator.serviceWorker.register("/sw.js", { scope: "/" })' in main_source
     assert 'window.isSecureContext' in main_source
     assert "headers={'Cache-Control': 'no-store'}" in main_source
