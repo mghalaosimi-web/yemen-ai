@@ -2705,6 +2705,32 @@
             if (!match) return null;
             return { indent: match[1].replace(/\t/g, '  ').length, ordered: !!match[3], number: match[3] ? Number(match[3]) : 1, text: match[4] };
           }
+          function renderListAt(indent, ordered) {
+            const tag = ordered ? 'ol' : 'ul';
+            let itemsHtml = '', firstNumber = null;
+            while (i < lines.length) {
+              const item = listMarker(lines[i]);
+              if (!item || item.indent < indent) break;
+              if (item.indent > indent) {
+                const nested = listMarker(lines[i]);
+                if (nested && itemsHtml) itemsHtml += renderListAt(nested.indent, nested.ordered);
+                else i++;
+                continue;
+              }
+              if (item.ordered !== ordered) break;
+              if (firstNumber === null) firstNumber = item.number;
+              i++;
+              const task = item.text.match(/^\[([ xX])\]\s+(.+)$/);
+              let content = task
+                ? '<span class="task-checkbox' + (task[1].toLowerCase() === 'x' ? ' checked' : '') + '" aria-hidden="true"></span>' + renderInlineMd(task[2])
+                : renderInlineMd(item.text);
+              const next = i < lines.length ? listMarker(lines[i]) : null;
+              if (next && next.indent > indent) content += renderListAt(next.indent, next.ordered);
+              itemsHtml += '<li' + (task ? ' class="task-list-item"' : '') + '>' + content + '</li>';
+            }
+            const startAttr = ordered && firstNumber !== null && firstNumber !== 1 ? ' start="' + firstNumber + '"' : '';
+            return '<' + tag + startAttr + '>' + itemsHtml + '</' + tag + '>';
+          }
           while (i < lines.length) {
             const raw = lines[i], line = raw.trim();
             if (!line) { flushParagraph(); i++; continue; }
@@ -2765,21 +2791,7 @@
             const marker = listMarker(raw);
             if (marker) {
               flushParagraph();
-              const baseIndent = marker.indent, ordered = marker.ordered, items = [];
-              while (i < lines.length) {
-                const current = listMarker(lines[i]);
-                if (!current || current.indent !== baseIndent || current.ordered !== ordered) break;
-                items.push(current); i++;
-              }
-              const tag = ordered ? 'ol' : 'ul';
-              const startAttr = ordered && items.length && items[0].number !== 1 ? ' start="' + items[0].number + '"' : '';
-              html += '<' + tag + startAttr + '>' + items.map(function (item) {
-                const task = item.text.match(/^\[([ xX])\]\s+(.+)$/);
-                if (task) return '<li class="task-list-item"><span class="task-checkbox' +
-                  (task[1].toLowerCase() === 'x' ? ' checked' : '') + '" aria-hidden="true"></span>' +
-                  renderInlineMd(task[2]) + '</li>';
-                return '<li>' + renderInlineMd(item.text) + '</li>';
-              }).join('') + '</' + tag + '>';
+              html += renderListAt(marker.indent, marker.ordered);
               continue;
             }
             paragraph.push(line); i++;
