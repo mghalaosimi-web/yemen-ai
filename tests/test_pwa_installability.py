@@ -27,7 +27,7 @@ def test_pwa_manifest_has_installable_app_metadata_and_local_icons() -> None:
 def test_pwa_raster_icons_have_the_required_dimensions() -> None:
     for size in (192, 512):
         data = (PWA / "icons" / f"yemen-ai-{size}.png").read_bytes()
-        assert data.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+        assert data[:8].hex() == "89504e470d0a1a0a"
         assert int.from_bytes(data[16:20], "big") == size
         assert int.from_bytes(data[20:24], "big") == size
 
