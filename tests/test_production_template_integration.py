@@ -159,3 +159,21 @@ def test_navigation_hardening_preserves_fixed_branding() -> None:
     for control in ("settingsLogoPreview", "uploadLogoBtn", "resetLogoBtn", "logoFileInput", "customLogo"):
         assert control not in html
     assert "function renderYemenAILogo(size, variant)" in html
+
+def test_rich_renderer_supports_nested_lists_and_mermaid_flowcharts() -> None:
+    html = REFERENCE.read_text(encoding="utf-8")
+    assert "function renderMermaidFlowchart(source)" in html
+    assert "renderListAt(indent, ordered)" in html
+    assert "md-flow-node" in html
+    assert "md-flow-edge-label" in html
+    assert "String(lang).toLowerCase() === 'mermaid'" in html
+
+
+def test_flowchart_styles_are_responsive_and_direction_safe() -> None:
+    html = REFERENCE.read_text(encoding="utf-8")
+    assert ".md-diagram" in html
+    assert ".md-flow-nodes" in html
+    assert ".md-flow-node.decision" in html
+    assert "unicode-bidi: plaintext" in html
+    assert "@media (max-width: 600px)" in html
+
