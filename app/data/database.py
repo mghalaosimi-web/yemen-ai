@@ -125,8 +125,11 @@ def stats():
 
 
 def get_user(username):
+    # Usernames are case-insensitive for sign-in, matching registration semantics.
+    normalized = str(username or '').strip()
     with connect() as c:
-        r=c.execute('SELECT * FROM users WHERE username=?',(username,)).fetchone(); return dict(r) if r else None
+        r=c.execute('SELECT * FROM users WHERE username=? COLLATE NOCASE',(normalized,)).fetchone()
+        return dict(r) if r else None
 def create_user(username,password_hash,role='user'):
     with connect() as c:return c.execute('INSERT INTO users(username,password_hash,role) VALUES (?,?,?)',(username,password_hash,role)).lastrowid
 def list_users():
@@ -183,9 +186,25 @@ def clear_answer_feedback(session_id):
 
 
 def create_user_safe(username,password_hash,role='user'):
+    """Create a user once, treating username casing as equivalent.
+
+    BEGIN IMMEDIATE serializes competing registration attempts before the
+    existence check, so parallel requests cannot create case-variant duplicates.
+    """
+    normalized = str(username or '').strip().lower()
     with connect() as c:
+        c.execute('BEGIN IMMEDIATE')
+        existing = c.execute(
+            'SELECT id FROM users WHERE username=? COLLATE NOCASE',
+            (normalized,)
+        ).fetchone()
+        if existing:
+            return None
         try:
-            return c.execute('INSERT INTO users(username,password_hash,role) VALUES (?,?,?)',(username,password_hash,role)).lastrowid
+            return c.execute(
+                'INSERT INTO users(username,password_hash,role) VALUES (?,?,?)',
+                (normalized,password_hash,role)
+            ).lastrowid
         except sqlite3.IntegrityError:
             return None
 
