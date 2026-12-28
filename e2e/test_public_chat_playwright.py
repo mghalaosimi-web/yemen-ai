@@ -484,3 +484,40 @@ def test_sidebar_delete_uses_server_api_and_local_only_actions_are_disabled(brow
     assert delete_calls[0].endswith("/api/conversations/" + session_id)
     assert len(calls) == 1
     assert page.locator('[data-del-chat="' + session_id + '"]').count() == 0
+
+
+def test_pwa_manifest_service_worker_and_offline_shell(browser_page, app_url):
+    page = browser_page
+    manifest_link = page.locator('link[rel="manifest"]')
+    assert manifest_link.get_attribute("href") == "/manifest.webmanifest"
+
+    manifest_response = page.request.get(app_url + "/manifest.webmanifest")
+    assert manifest_response.status == 200
+    manifest = manifest_response.json()
+    assert manifest["display"] == "standalone"
+    assert manifest["start_url"] == "/"
+    assert any(icon["sizes"] == "192x192" and icon["type"] == "image/png" for icon in manifest["icons"])
+    assert any(icon["sizes"] == "512x512" and icon["type"] == "image/png" for icon in manifest["icons"])
+
+    worker_response = page.request.get(app_url + "/sw.js")
+    assert worker_response.status == 200
+    assert worker_response.headers.get("service-worker-allowed") == "/"
+    assert "url.pathname.startsWith('/api/')" in worker_response.text()
+
+    registration = page.evaluate(
+        """async () => {
+          const registration = await navigator.serviceWorker.ready;
+          return { scope: registration.scope, active: Boolean(registration.active) };
+        }"""
+    )
+    assert registration["scope"] == app_url + "/"
+    assert registration["active"] is True
+
+    page.wait_for_function("Boolean(navigator.serviceWorker.controller)", timeout=10000)
+    page.context.set_offline(True)
+    try:
+        page.goto(app_url + "/assistant", wait_until="domcontentloaded", timeout=15000)
+        assert page.locator("#composerInput").is_visible()
+        assert page.locator("#sendBtn").is_visible()
+    finally:
+        page.context.set_offline(False)
