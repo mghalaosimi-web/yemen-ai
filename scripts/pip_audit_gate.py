@@ -99,9 +99,9 @@ def audit_profile(
         *[argument for path in requirements for argument in ("-r", str(root / path))],
         "--format=json", "--desc=off",
     ]
-    result = subprocess.run(
+    result = subprocess.run(  # noqa: S603 - fixed executable/arguments, no shell or user input
         command, capture_output=True, text=True, check=False
-    )  # noqa: S603 - fixed executable/arguments, no shell or user input
+    )
     status, message = evaluate_audit(result.returncode, result.stdout, today)
     details = f"[{label}] {message}"
     if result.stderr.strip() and status != 0:
