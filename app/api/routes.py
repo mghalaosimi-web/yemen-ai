@@ -39,10 +39,23 @@ def _check_public_chat_limit(key:str,daily_limit:int):
         if state['count']>=daily_limit: raise HTTPException(429,f'انتهت حصتك المجانية لهذا اليوم ({daily_limit} رسالة). عد غداً.')
         state['recent'].append(now)
         state['count']+=1
+def _prune_registration_usage(now:float):
+    """Remove expired per-IP registration buckets to bound process memory."""
+    expired=[]
+    for client_ip, timestamps in _registration_usage.items():
+        active=[stamp for stamp in timestamps if now-stamp<3600]
+        if active:
+            _registration_usage[client_ip]=active
+        else:
+            expired.append(client_ip)
+    for client_ip in expired:
+        _registration_usage.pop(client_ip, None)
+
 def _check_registration_limit(ip:str):
     now=time.monotonic()
     with _public_usage_lock:
-        attempts=[stamp for stamp in _registration_usage.get(ip,[]) if now-stamp<3600]
+        _prune_registration_usage(now)
+        attempts=_registration_usage.get(ip,[])
         if len(attempts)>=5: raise HTTPException(429,'محاولات إنشاء الحساب كثيرة. حاول بعد ساعة.')
         attempts.append(now)
         _registration_usage[ip]=attempts
@@ -73,7 +86,20 @@ def get_claims(authorization:str|None=Header(default=None),yemen_ai_token:str|No
         token=authorization[7:]
     else: token=yemen_ai_token
     if not token: raise HTTPException(401,'Authentication required')
-    return decode_token(token)
+    claims = decode_token(token)
+    username = claims.get('sub')
+    role = claims.get('role')
+    if not isinstance(username, str) or not username or not isinstance(role, str):
+        raise HTTPException(401, 'Invalid or expired token')
+    # Roles and account existence are authoritative in SQLite, not in long-lived JWT claims.
+    # This immediately invalidates access after role changes or account deletion.
+    try:
+        current_user = get_user(username)
+    except Exception as exc:
+        raise HTTPException(503, 'Authentication verification temporarily unavailable') from exc
+    if not current_user or current_user.get('role') != role:
+        raise HTTPException(401, 'Invalid or expired token')
+    return claims
 def require(*roles):
     def checker(claims=Depends(get_claims)):
         if claims.get('role') not in roles: raise HTTPException(403,'Insufficient permission')
