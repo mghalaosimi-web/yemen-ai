@@ -822,3 +822,91 @@ def test_markdown_inline_tokens_and_rtl_code_presentation(browser_page):
     assert result["styles"]["codeTextAlign"] == "left"
     assert result["styles"]["codeOverflowX"] == "auto"
 
+def test_markdown_multiple_fenced_blocks_keep_prose_and_code_separate(browser_page):
+    page = browser_page
+    template = TEMPLATE_PATH.read_text(encoding="utf-8")
+    match = __import__("re").search(
+        r"function renderMarkdown\(md\) \{[\s\S]*?\n      \}\n\n      /\*",
+        template,
+    )
+    assert match, "canonical Markdown renderer must exist"
+    renderer_source = match.group(0).rsplit("\n\n      /*", 1)[0]
+    result = page.evaluate(
+        """(source) => {
+          const escHtml = (value) => String(value).replace(/[&<>\"]/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'
+          }[ch]));
+          const renderInlineMd = (value) => escHtml(value);
+          const renderMermaidFlowchart = () => null;
+          const state = { lang: 'ar' };
+          const t = () => 'نسخ';
+          const renderMarkdown = new Function(
+            'renderInlineMd', 'renderMermaidFlowchart', 'escHtml', 'state', 't',
+            source + '; return renderMarkdown;'
+          )(renderInlineMd, renderMermaidFlowchart, escHtml, state, t);
+
+          const fence = String.fromCharCode(96).repeat(3);
+          const input = [
+            '### مثال الاستخدام',
+            '',
+            fence + 'javascript',
+            'function isValidEmail(email) {',
+            '  return typeof email === "string" && email.includes("@") && email.endsWith(".com");',
+            '}',
+            fence,
+            '',
+            '### ملاحظات مهمة',
+            '',
+            'يجب أن يبقى هذا النص خارج صندوق الكود، مع الرمز > والنص "سليم".',
+            '',
+            fence + 'json',
+            '{ "ok": true, "count": 2 }',
+            fence,
+            '',
+            'انتهى المثال.'
+          ].join('\\n');
+
+          const html = renderMarkdown(input);
+          const host = document.createElement('div');
+          host.innerHTML = html;
+          const blocks = [...host.querySelectorAll('.code-block')];
+          const headings = [...host.querySelectorAll('h3')].map(node => node.textContent.trim());
+          const codeTexts = blocks.map(block => block.querySelector('pre code').textContent);
+          const preAttributes = blocks.map(block => ({
+            dir: block.querySelector('pre').getAttribute('dir'),
+            style: block.querySelector('pre').getAttribute('style'),
+            direction: getComputedStyle(block.querySelector('pre')).direction,
+            textAlign: getComputedStyle(block.querySelector('pre')).textAlign
+          }));
+          return {
+            html,
+            blocks: blocks.length,
+            headings,
+            codeTexts,
+            prose: host.textContent,
+            preAttributes
+          };
+        }""",
+        renderer_source,
+    )
+    assert result["blocks"] == 2
+    assert result["headings"] == ["مثال الاستخدام", "ملاحظات مهمة"]
+    assert result["codeTexts"][0] == (
+        'function isValidEmail(email) {\\n'
+        '  return typeof email === "string" && email.includes("@") && email.endsWith(".com");\\n'
+        '}'
+    )
+    assert result["codeTexts"][1] == '{ "ok": true, "count": 2 }'
+    assert "يجب أن يبقى هذا النص خارج صندوق الكود" in result["prose"]
+    assert "انتهى المثال." in result["prose"]
+    assert "مثال الاستخدام" in result["prose"]
+    assert "ملاحظات مهمة" in result["prose"]
+    assert "MDTOKEN" not in result["html"]
+    assert "&amp;quot;" not in result["html"]
+    assert "&amp;gt;" not in result["html"]
+    assert all(item["dir"] == "ltr" for item in result["preAttributes"])
+    assert all("text-align:left" in item["style"] for item in result["preAttributes"])
+    assert all("direction:ltr" in item["style"] for item in result["preAttributes"])
+    assert all(item["direction"] == "ltr" for item in result["preAttributes"])
+    assert all(item["textAlign"] == "left" for item in result["preAttributes"])
+
