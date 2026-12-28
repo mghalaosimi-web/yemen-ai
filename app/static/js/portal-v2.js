@@ -881,22 +881,13 @@
   // ---------------------------------------------------------------------------
   function formatRichMessage(raw) {
     const blocks = [];
-    const inlineCodes = [];
-    let source = String(raw || '').replace(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+    let s = String(raw || '').replace(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
       const idx = blocks.length;
       blocks.push(`<div class="msg-code-wrap"><div class="msg-code-bar"><span>${esc(lang || 'code')}</span><button type="button" class="msg-copy-btn" data-copy-code>${esc(t('نسخ', 'Copy'))}</button></div><pre class="msg-code" dir="ltr"><code>${esc(code.trim())}</code></pre></div>`);
       return `@@CODEBLOCK_${idx}@@`;
     });
-
-    // Protect inline code before HTML escaping and all subsequent Markdown transforms.
-    source = source.replace(/`([^`\n]+)`/g, (_, code) => {
-      const idx = inlineCodes.length;
-      inlineCodes.push(`<bdi class="msg-inline-bdi" dir="ltr"><code class="msg-inline-code">${esc(code)}</code></bdi>`);
-      return `@@MDTOKEN_${idx}@@`;
-    });
-
     const tableCells = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(cell => cell.trim());
-    const sourceLines = source.split('\n');
+    const sourceLines = s.split('\n');
     const renderedLines = [];
     for (let i = 0; i < sourceLines.length; i++) {
       const current = sourceLines[i].trim();
@@ -922,47 +913,23 @@
         renderedLines.push(sourceLines[i]);
       }
     }
-
-    let escaped = esc(renderedLines.join('\n'));
-    escaped = escaped.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a class="msg-link" dir="auto" href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-    escaped = escaped.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a class="msg-link" dir="ltr" href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
-    escaped = escaped.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-
-    const lines = escaped.split('\n');
-    const output = [];
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-      if (/^@@(?:CODE|TABLE)BLOCK_\d+@@$/.test(line)) {
-        output.push(line);
-        continue;
-      }
-      if (/^###\s+/.test(line)) output.push(`<h4 class="msg-heading" dir="auto">${line.replace(/^###\s+/, '')}</h4>`);
-      else if (/^##\s+/.test(line)) output.push(`<h3 class="msg-heading" dir="auto">${line.replace(/^##\s+/, '')}</h3>`);
-      else if (/^#\s+/.test(line)) output.push(`<h3 class="msg-heading" dir="auto">${line.replace(/^#\s+/, '')}</h3>`);
-      else if (/^[-*]\s+/.test(line) || /^\d+[.)]\s+/.test(line)) {
-        const ordered = /^\d+[.)]\s+/.test(line);
-        const tag = ordered ? 'ol' : 'ul';
-        const items = [];
-        while (i < lines.length && (ordered ? /^\d+[.)]\s+/.test(lines[i]) : /^[-*]\s+/.test(lines[i]))) {
-          items.push(`<li dir="auto">${lines[i].replace(ordered ? /^\d+[.)]\s+/ : /^[-*]\s+/, '')}</li>`);
-          i++;
-        }
-        i--;
-        output.push(`<${tag} class="msg-markdown-list" dir="auto">${items.join('')}</${tag}>`);
-      } else {
-        output.push(`<p class="msg-text-line" dir="auto">${line}</p>`);
-      }
-    }
-
-    let html = `<div class="msg-markdown" dir="auto">${output.join('')}</div>`;
-
-    // Restore every protected fragment in the final operation before returning HTML.
-    for (let i = 0; i < inlineCodes.length; i++) html = html.split(`@@MDTOKEN_${i}@@`).join(inlineCodes[i]);
-    for (let i = 0; i < blocks.length; i++) {
-      html = html.split(`@@CODEBLOCK_${i}@@`).join(blocks[i]);
-      html = html.split(`@@TABLEBLOCK_${i}@@`).join(blocks[i]);
-    }
-    return html;
+    s = renderedLines.join('\n');
+    s = esc(s);
+    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a class="msg-link" dir="auto" href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a class="msg-link" dir="ltr" href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
+    s = s.replace(/`([^`]+)`/g, '<bdi dir="ltr"><code class="msg-inline-code">$1</code></bdi>');
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    const lines = s.split('\n').map((line) => {
+      if (/^@@(?:CODE|TABLE)BLOCK_\d+@@$/.test(line)) return line;
+      if (/^###\s+/.test(line)) return `<h4 class="msg-heading" dir="auto">${line.replace(/^###\s+/, '')}</h4>`;
+      if (/^##\s+/.test(line)) return `<h3 class="msg-heading" dir="auto">${line.replace(/^##\s+/, '')}</h3>`;
+      if (/^#\s+/.test(line)) return `<h3 class="msg-heading" dir="auto">${line.replace(/^#\s+/, '')}</h3>`;
+      if (/^[-*]\s+/.test(line)) return `<div class="msg-list-item" dir="auto">• ${line.replace(/^[-*]\s+/, '')}</div>`;
+      return `<span class="msg-text-line" dir="auto">${line}</span>`;
+    });
+    let out = lines.join('<br>');
+    blocks.forEach((b, i) => { out = out.replace(`@@CODEBLOCK_${i}@@`, b); out = out.replace(`@@TABLEBLOCK_${i}@@`, b); });
+    return out;
   }
 
   window.__yaiSources = window.__yaiSources || [];
