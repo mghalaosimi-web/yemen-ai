@@ -164,3 +164,20 @@ def test_public_chat_quota_prunes_previous_day_keys():
     assert "stale-guest-ip" not in routes._public_usage
     assert routes._public_usage["current-guest-ip"]["day"] == current_day
     routes._public_usage.clear()
+
+
+def test_account_deletion_invalidates_existing_jwt(monkeypatch, tmp_path):
+    _prepare_test_database(monkeypatch, tmp_path)
+    from app.services.auth_service import create_token
+
+    database.create_user("deleted_account_user", "unused-test-hash", "user")
+    token = create_token("deleted_account_user", "user")
+    client = TestClient(app)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    assert client.get("/api/auth/me", headers=headers).status_code == 200
+    with database.connect() as conn:
+        conn.execute("DELETE FROM users WHERE username=?", ("deleted_account_user",))
+
+    assert client.get("/api/auth/me", headers=headers).status_code == 401
+    assert client.get("/api/conversations", headers=headers).status_code == 401
