@@ -2438,6 +2438,52 @@
         return I18N[state.lang][key];
       }
 
+      // Browser history integration keeps chat/settings navigation stable.
+      let navigationReady = false;
+      let navigationLock = false;
+      function currentNavigationState() {
+        return { yemenAI: true, view: state.view, chatId: state.activeChatId || null };
+      }
+      function syncNavigation(replace) {
+        if (!navigationReady || navigationLock) return;
+        try {
+          const payload = currentNavigationState();
+          if (replace) history.replaceState(payload, '', location.href);
+          else history.pushState(payload, '', location.href);
+        } catch (e) {}
+      }
+      function renderNavigationState(payload) {
+        navigationLock = true;
+        clearSimTimers();
+        state.isGenerating = false;
+        state.view = payload && payload.view === 'settings' ? 'settings' : 'chat';
+        const requestedId = payload && payload.chatId;
+        state.activeChatId = requestedId && state.conversations.some(function (c) { return c.id === requestedId; }) ? requestedId : null;
+        const active = state.conversations.find(function (c) { return c.id === state.activeChatId; });
+        if (active && active.mode) state.mode = active.mode;
+        el.appShell.classList.remove('mobile-sidebar-open');
+        closeAllDropdowns();
+        renderAgentLabels();
+        renderSidebar();
+        renderMainView();
+        updateSendBtnState();
+        navigationLock = false;
+      }
+      function navigateView(view, replace) {
+        const next = view === 'settings' ? 'settings' : 'chat';
+        if (state.view === next) return;
+        state.view = next;
+        el.appShell.classList.remove('mobile-sidebar-open');
+        renderMainView();
+        syncNavigation(!!replace);
+      }
+      function closeTransientUI() {
+        closeAllDropdowns();
+        el.appShell.classList.remove('mobile-sidebar-open');
+        if (el.authModal.classList.contains('open')) el.authModal.classList.remove('open');
+        if (el.renameModal.classList.contains('open')) el.renameModal.classList.remove('open');
+      }
+
       /* =====================================================================
          5. DOM REFERENCES
          ===================================================================== */
@@ -3525,18 +3571,17 @@
           renderSidebar();
           renderMainView();
           updateSendBtnState();
+          syncNavigation(false);
         };
 
         el.newChatBtn.addEventListener('click', startFresh);
         el.brandHomeBtn.addEventListener('click', startFresh);
         el.openSettingsBtn.addEventListener('click', function () {
-          state.view = 'settings';
-          el.appShell.classList.remove('mobile-sidebar-open');
-          renderMainView();
+          navigateView('settings');
         });
         el.backFromSettingsBtn.addEventListener('click', function () {
-          state.view = 'chat';
-          renderMainView();
+          if (state.view === 'settings' && history.state && history.state.yemenAI) history.back();
+          else navigateView('chat');
         });
 
         // Ctrl+K shortcut
@@ -3590,6 +3635,7 @@
             state.isGenerating = false;
             state.view = 'chat';
             state.activeChatId = openItem.getAttribute('data-open-chat');
+            syncNavigation(false);
             const c = state.conversations.find(function (x) { return x.id === state.activeChatId; });
             if (c && c.mode) state.mode = c.mode;
             el.appShell.classList.remove('mobile-sidebar-open');
@@ -3882,6 +3928,29 @@
         el.accountFooterBtn.addEventListener('click', function () { openAuthModal(); });
         el.settingsAuthBtn.addEventListener('click', function () { openAuthModal(); });
         el.closeAuthModalBtn.addEventListener('click', function () { el.authModal.classList.remove('open'); });
+
+        document.addEventListener('keydown', function (e) {
+          if (e.key !== 'Escape') return;
+          if (el.renameModal.classList.contains('open')) { el.renameModal.classList.remove('open'); return; }
+          if (el.authModal.classList.contains('open')) { el.authModal.classList.remove('open'); return; }
+          closeTransientUI();
+        });
+        [el.authModal, el.renameModal].forEach(function (modal) {
+          modal.addEventListener('click', function (e) {
+            if (e.target === modal) modal.classList.remove('open');
+          });
+        });
+        window.addEventListener('popstate', function (e) {
+          renderNavigationState(e.state && e.state.yemenAI ? e.state : { view: 'chat', chatId: null });
+        });
+        window.addEventListener('resize', function () {
+          if (window.innerWidth > 820) el.appShell.classList.remove('mobile-sidebar-open');
+          else el.appShell.classList.remove('sidebar-collapsed');
+        });
+        window.addEventListener('pagehide', function () {
+          clearSimTimers();
+          stopVoiceEngine();
+        });
       }
 
       function init() {
@@ -3890,6 +3959,8 @@
         bindEvents();
         applyThemeLangFont();
         updateSendBtnState();
+        navigationReady = true;
+        try { history.replaceState(currentNavigationState(), '', location.href); } catch (e) {}
       }
 
       if (document.readyState === 'loading') {
