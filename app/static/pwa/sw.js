@@ -32,22 +32,26 @@ self.addEventListener('fetch', (event) => {
   // Never cache API responses, authentication endpoints, or dynamic user data.
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/') || url.pathname === '/login') return;
 
-  // Cache-first is limited to versioned/static file types under /static/.
+  // Network-first for public static assets; use cached copies only when offline.
   if (url.pathname.startsWith('/static/') && STATIC_EXTENSIONS.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(STATIC_CACHE);
-      const cached = await cache.match(request);
-      if (cached) return cached;
-      const response = await fetch(request);
-      if (response.ok && response.type !== 'opaque') {
-        await cache.put(request, response.clone());
+      try {
+        const response = await fetch(request);
+        if (response.ok && response.type !== 'opaque') {
+          await cache.put(request, response.clone());
+        }
+        return response;
+      } catch (error) {
+        const cached = await cache.match(request);
+        if (cached) return cached;
+        throw error;
       }
-      return response;
     })());
     return;
   }
 
-  // Network-first navigation. Cache only the anonymous root application shell.
+  // Network-first navigation. Cache only the assistant application shell, which contains no user data.
   if (request.mode === 'navigate' && (url.pathname === '/' || url.pathname === '/assistant')) {
     event.respondWith((async () => {
       try {
