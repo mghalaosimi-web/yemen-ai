@@ -523,6 +523,71 @@ def test_pwa_manifest_service_worker_and_offline_shell(browser_page, app_url):
         page.context.set_offline(False)
 
 
+
+
+def test_assistant_response_renders_rich_markdown_without_mutating_code(browser_page):
+    page = browser_page
+    reply = """# دليل تنسيق الإجابة
+
+مقدمة قصيرة توضّح الفكرة.
+
+## 1. عناصر الإجابة
+- **Over-fetching:** جلب بيانات أكثر من المطلوب.
+
+- **Under-fetching:** الحاجة إلى بيانات إضافية.
+1. الخطوة الأولى
+2. الخطوة الثانية
+
+| التقنية | الاستخدام |
+| --- | --- |
+| REST | موارد وواجهات مستقلة |
+| GraphQL | استعلامات مرنة |
+
+> **ملاحظة مهمة:** يجب الحفاظ على وضوح الإجابة.
+
+\x60\x60\x60javascript
+console.log("Done. Status: - Continue:");
+\x60\x60\x60
+
+\x60\x60\x60mermaid
+flowchart TD
+  A[Start] --> B{Choose}
+  B -->|Yes| C[Finish]
+\x60\x60\x60"""
+    install_chat_mock(page, reply=reply)
+    page.evaluate(
+        """() => {
+          window.__copiedText = null;
+          Object.defineProperty(navigator, 'clipboard', {
+            configurable: true,
+            value: { writeText: (value) => { window.__copiedText = value; return Promise.resolve(); } }
+          });
+        }"""
+    )
+    page.locator("#composerInput").fill("اعرض الإجابة بتنسيق منظم")
+    page.locator("#sendBtn").click()
+
+    content = page.locator(".msg-content")
+    content.locator("h1").wait_for(timeout=15000)
+    assert content.locator("h1").inner_text() == "دليل تنسيق الإجابة"
+    assert content.locator("h2").count() == 1
+    assert content.locator("ul > li").count() == 2
+    assert content.locator("ol > li").count() == 2
+    assert content.locator("table.md-table").count() == 1
+    assert content.locator("blockquote").count() == 1
+    assert content.locator(".md-diagram .md-flow-node").count() == 3
+
+    code = content.locator(".code-block pre code")
+    assert code.inner_text() == 'console.log("Done. Status: - Continue:");'
+    content.locator(".copy-code-btn").click()
+    assert page.evaluate("window.__copiedText") == 'console.log("Done. Status: - Continue:");'
+
+    page.set_viewport_size({"width": 360, "height": 800})
+    table_region = content.locator(".md-table-wrap")
+    assert table_region.is_visible()
+    assert table_region.evaluate("(el) => getComputedStyle(el).overflowX") in ("auto", "scroll")
+    assert not page.page_errors
+
 def test_unavailable_saved_assistant_mode_falls_back_to_available_mode(browser_page):
     page = browser_page
     page.evaluate(
