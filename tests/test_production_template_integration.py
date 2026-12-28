@@ -179,3 +179,16 @@ def test_flowchart_styles_are_responsive_and_direction_safe() -> None:
     assert "unicode-bidi: plaintext" in html
     assert "@media (max-width: 600px)" in html
 
+
+
+def test_registration_ui_matches_backend_rules_and_prevents_repeat_submit() -> None:
+    auth_patch = (APP / "templates" / "yemen-ai-production-auth.js").read_text(encoding="utf-8")
+    legacy_html = (APP / "static" / "03-ai-assistant.html").read_text(encoding="utf-8")
+    legacy_js = (APP / "static" / "js" / "portal-v2.js").read_text(encoding="utf-8")
+    assert 'pattern="[A-Za-z0-9_.-]+"' in auth_patch
+    assert "authPassConfirm" in auth_patch
+    assert "Passwords do not match." in auth_patch
+    assert "button.disabled=true" in auth_patch
+    assert "registerPasswordConfirm" in legacy_html
+    assert "كلمتا المرور غير متطابقتين" in legacy_js
+    assert "username.toLowerCase()" in legacy_js
