@@ -293,7 +293,7 @@ body { min-width: 320px; }
     background: rgba(0,0,0,.48);
   }
   body.menu-open { overflow: hidden; }
-  .mobile-menu { position: relative; z-index: 41; flex: 0 0 auto; }
+  .mobile-menu { position: relative; z-index: 60; flex: 0 0 auto; }
   .app-top { min-height: 64px; height: auto; }
 }
 @media (max-width: 780px) {
