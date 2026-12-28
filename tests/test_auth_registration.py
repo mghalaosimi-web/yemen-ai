@@ -78,3 +78,20 @@ def test_safe_user_creation_serializes_case_variant_duplicates(monkeypatch, tmp_
             ("concurrent_user",),
         ).fetchone()["n"]
     assert count == 1
+
+def test_login_rate_limit_ignores_untrusted_forwarded_for(monkeypatch, tmp_path):
+    _prepare_test_database(monkeypatch, tmp_path)
+    from app.services.rate_limiter import limiter
+
+    limiter.clear()
+    client = TestClient(app)
+    response = client.post(
+        "/api/auth/login",
+        headers={"X-Forwarded-For": "203.0.113.77"},
+        json={"username": "missing-user", "password": "wrong-password"},
+    )
+    assert response.status_code == 401
+    assert ("testclient", "") in limiter._buckets
+    assert ("203.0.113.77", "") not in limiter._buckets
+    limiter.clear()
+
