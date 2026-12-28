@@ -96,7 +96,9 @@ def test_login_rate_limit_ignores_untrusted_forwarded_for(monkeypatch, tmp_path)
     limiter.clear()
 
 
-\n\ndef test_registration_rate_limit_prunes_expired_ip_buckets(monkeypatch, tmp_path):
+
+
+def test_registration_rate_limit_prunes_expired_ip_buckets(monkeypatch, tmp_path):
     _prepare_test_database(monkeypatch, tmp_path)
     now = [1000.0]
     monkeypatch.setattr(routes.time, "monotonic", lambda: now[0])
@@ -129,7 +131,9 @@ def test_role_change_invalidates_existing_jwt_immediately(monkeypatch, tmp_path)
     response = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 401
 
-\n\ndef test_legacy_case_variant_username_ambiguity_fails_closed(monkeypatch, tmp_path):
+
+
+def test_legacy_case_variant_username_ambiguity_fails_closed(monkeypatch, tmp_path):
     _prepare_test_database(monkeypatch, tmp_path)
     database.create_user("Legacy_User", "hash-one", "user")
     with database.connect() as conn:
