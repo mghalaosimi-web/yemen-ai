@@ -2693,24 +2693,60 @@
       function renderMarkdown(md) {
         if (!md) return '';
         const source = String(md).replace(/\r\n?/g, '\n');
-        // Split fenced code before applying prose cleanup. Formatting heuristics must
-        // never rewrite source code, commands, JSON, or other literal code content.
-        const parts = source.split(/(\x60\x60\x60[\s\S]*?\x60\x60\x60)/g).map(function (part) {
-          if (part.startsWith('\x60\x60\x60') && part.endsWith('\x60\x60\x60')) return part;
-          return part
+        const sourceLines = source.split('\n');
+        const parts = [];
+        let proseLines = [];
+
+        function flushProse() {
+          if (!proseLines.length) return;
+          const prose = proseLines.join('\n')
             .replace(/([.!؟?])\s+([^:\n]{2,48}[:：])\s+([-•])\s+(?=[^\n:：-]{1,48}[:：])/g, '$1\n$2\n$3 ')
             .replace(/([:：])\s+([-•])\s+(?=[^\n:：-]{1,48}[:：])/g, '$1\n$2 ')
             .replace(/([.!؟?])\s+([-•])\s+(?=[^\n:：-]{1,48}[:：])/g, '$1\n$2 ');
-        });
+          parts.push({ type: 'text', content: prose });
+          proseLines = [];
+        }
+
+        // Parse fenced blocks line-by-line. A fence closes only with the same
+        // delimiter and a run at least as long as its opener.
+        for (let lineIndex = 0; lineIndex < sourceLines.length; lineIndex++) {
+          const opening = sourceLines[lineIndex].match(/^ {0,3}(\x60{3,}|~{3,})(.*)$/);
+          if (!opening) {
+            proseLines.push(sourceLines[lineIndex]);
+            continue;
+          }
+
+          const fence = opening[1];
+          const fenceChar = fence.charAt(0);
+          const fenceLength = fence.length;
+          const closingPattern = new RegExp('^ {0,3}' + fenceChar + '{' + fenceLength + ',}[ \\t]*$');
+          let closingIndex = lineIndex + 1;
+          while (closingIndex < sourceLines.length && !closingPattern.test(sourceLines[closingIndex])) {
+            closingIndex++;
+          }
+
+          // An unmatched opener is prose, not permission to swallow the rest
+          // of the assistant response into a code panel.
+          if (closingIndex >= sourceLines.length) {
+            proseLines.push(sourceLines[lineIndex]);
+            continue;
+          }
+
+          flushProse();
+          const info = opening[2].trim();
+          const language = (info.split(/\s+/)[0] || 'code').slice(0, 24);
+          const code = sourceLines.slice(lineIndex + 1, closingIndex).join('\n').replace(/^\n|\n$/g, '');
+          parts.push({ type: 'code', language: language, content: code });
+          lineIndex = closingIndex;
+        }
+        flushProse();
+
         let html = '';
 
         parts.forEach(function (part) {
-          if (part.startsWith('\x60\x60\x60') && part.endsWith('\x60\x60\x60')) {
-            const lines = part.slice(3, -3).split('\n');
-            const first = (lines[0] || '').trim();
-            const hasLanguage = /^[a-zA-Z0-9_+#.-]{1,24}$/.test(first);
-            const lang = hasLanguage ? first : 'code';
-            const code = (hasLanguage ? lines.slice(1) : lines).join('\n').replace(/^\n|\n$/g, '');
+          if (part.type === 'code') {
+            const lang = part.language;
+            const code = part.content;
             if (String(lang).toLowerCase() === 'mermaid') {
               const diagram = renderMermaidFlowchart(code);
               if (diagram) { html += diagram; return; }
@@ -2719,11 +2755,12 @@
             html += '<div class="code-block"><div class="code-block-head"><span>' +
               escHtml(lang) + '</span><button class="copy-code-btn" type="button" data-copy-code="' +
               encoded + '" aria-label="' + (state.lang === 'ar' ? 'نسخ الكود' : 'Copy code') + '">' +
-              t('copy') + '</button></div><pre><code>' + escHtml(code) +
+              t('copy') + '</button></div><pre dir="ltr" style="text-align:left; direction:ltr;"><code>' + escHtml(code) +
               '</code></pre></div>';
             return;
           }
 
+          const lines = part.content.split('\n');
           const lines = part.split('\n');
           let i = 0;
           let paragraph = [];
