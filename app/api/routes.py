@@ -83,14 +83,7 @@ class UserCreate(BaseModel): username:str=Field(min_length=3,max_length=64,patte
 class RoleUpdate(BaseModel): role:str
 class SettingUpdate(BaseModel): value:object
 VALID_ROLES={'admin','developer','trainer','user'}
-def get_claims(authorization:str|None=Header(default=None),yemen_ai_token:str|None=Cookie(default=None)):
-    token=None
-    if authorization:
-        if not authorization.startswith('Bearer '): raise HTTPException(401,'Invalid authorization header')
-        token=authorization[7:]
-    else: token=yemen_ai_token
-    if not token: raise HTTPException(401,'Authentication required')
-    claims = decode_token(token)
+def _validate_live_claims(claims:dict):
     username = claims.get('sub')
     role = claims.get('role')
     if not isinstance(username, str) or not username or not isinstance(role, str):
@@ -104,6 +97,15 @@ def get_claims(authorization:str|None=Header(default=None),yemen_ai_token:str|No
     if not current_user or current_user.get('role') != role:
         raise HTTPException(401, 'Invalid or expired token')
     return claims
+
+def get_claims(authorization:str|None=Header(default=None),yemen_ai_token:str|None=Cookie(default=None)):
+    token=None
+    if authorization:
+        if not authorization.startswith('Bearer '): raise HTTPException(401,'Invalid authorization header')
+        token=authorization[7:]
+    else: token=yemen_ai_token
+    if not token: raise HTTPException(401,'Authentication required')
+    return _validate_live_claims(decode_token(token))
 def require(*roles):
     def checker(claims=Depends(get_claims)):
         if claims.get('role') not in roles: raise HTTPException(403,'Insufficient permission')
@@ -620,8 +622,11 @@ def get_optional_claims(authorization:str|None=Header(default=None),yemen_ai_tok
     token=authorization[7:] if authorization and authorization.startswith('Bearer ') else yemen_ai_token
     if authorization and not authorization.startswith('Bearer '): raise HTTPException(401,'Invalid authorization header')
     if not token: return None
-    try: return decode_token(token)
-    except Exception: raise HTTPException(401,'جلسة الدخول غير صالحة. سجل الدخول مجدداً.')
+    try:
+        claims = decode_token(token)
+    except Exception:
+        raise HTTPException(401,'جلسة الدخول غير صالحة. سجل الدخول مجدداً.')
+    return _validate_live_claims(claims)
 
 @router.get('/ai/modes')
 def ai_mode_availability():
