@@ -232,7 +232,7 @@ def image_gen_status(claims=Depends(get_claims)):
 
 
 @router.get("/generated/{image_id}")
-def serve_generated_image(image_id: str):
+def serve_generated_image(image_id: str, claims=Depends(get_claims)):
     from fastapi.responses import Response
     from backend.services.image_generation import load_generated_image
     found = load_generated_image(image_id)

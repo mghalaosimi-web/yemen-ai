@@ -37,7 +37,7 @@ _GEN_INTENT_AR = re.compile(
     r"^(?:(?:ممكن|لو\s+سمحت|من\s+فضلك|ابغا|ابغي|ابغى|اشتي|ابي|بدي|اريد|ارغب|هات|اعطيني|اعطني)\s+)?"
     r"(?:(?:صمم|انشئ|انشي|ولد|ولّد|ارسم|اخلق|اعمل|سوي|اصنع|كون|كوّن|انتج)\s+(?:لي\s+)?)"
     r"(?:صوره|صورة|صور|تصميم|شعار|لوجو|رسمه|رسمة|رسم|لوحه|لوحة|بوستر|خلفية|خلفيه|أيقونة|ايقونة|انفوجرافيك)"
-    r"(?:\s+(?:لـ\s*|عن\s+|بـ\s*|يظهر\s+|تظهر\s+|يمثل\s+|تمثل\s+|تصف\s+|ل(?=ال|[^\s]))?\s*(.*))?$",
+    r"(?:\s+(?:(?:لـ|بـ)\s*|(?:عن|يظهر|تظهر|يمثل|تمثل|تصف)\s+|ل(?=ال))?\s*(.*))?$",
     re.IGNORECASE | re.DOTALL,
 )
 _DRAW_VERB_AR = re.compile(
@@ -46,8 +46,14 @@ _DRAW_VERB_AR = re.compile(
 )
 _GEN_INTENT_EN = re.compile(
     r"^(?:please\s+)?(?:generate|create|design|make|render|produce|paint|draw)\s+(?:me\s+)?(?:an?\s+)?"
-    r"(?:ai\s+)?(?:image|picture|photo|illustration|artwork|poster|logo|wallpaper|drawing|sketch)\s*(?:of|for|about|showing)?\s*(.+)$",
+    r"(?:ai\s+)?(?:image|picture|photo|illustration|artwork|poster|logo|wallpaper|drawing|sketch)\s+"
+    r"(?:(?:of|for|about|showing)\s+)?(.+)$",
     re.IGNORECASE | re.DOTALL,
+)
+_NON_IMAGE_INTENT_RE = re.compile(
+    r"(?:جدول|مخطط|خريطة\s+موقع|رسم\s+بياني|بياني|كود|برمج|سكربت|بايثون|جافاسكربت|"
+    r"\b(?:table|chart|graph|diagram|flowchart|code|coding|script|python|javascript|typescript|html|css|sql)\b)",
+    re.IGNORECASE,
 )
 
 
@@ -117,8 +123,8 @@ def get_quota_status(user_key: str) -> dict[str, Any]:
     }
 
 
-def _reserve_quota(user_key: str) -> tuple[bool, int, int]:
-    """Atomically reserve one daily generation slot. Returns (allowed, used_after, limit)."""
+def _reserve_quota(user_key: str) -> tuple[bool, int, int, str]:
+    """Atomically reserve one daily generation slot. Returns (allowed, used_after, limit, day)."""
     _ensure_quota_table()
     key = _normalize_user_key(user_key)
     day = _today_key()
@@ -131,25 +137,47 @@ def _reserve_quota(user_key: str) -> tuple[bool, int, int]:
         ).fetchone()
         used = int(row["count"]) if row else 0
         if used >= limit:
-            return False, used, limit
+            return False, used, limit, day
         new_used = used + 1
         c.execute(
             "INSERT INTO image_gen_usage(user_key, day, count) VALUES (?, ?, ?) "
             "ON CONFLICT(user_key, day) DO UPDATE SET count=excluded.count",
             (key, day, new_used),
         )
-        return True, new_used, limit
+        return True, new_used, limit, day
 
 
-def _refund_quota(user_key: str) -> None:
+def _refund_quota(user_key: str, day: str) -> None:
     _ensure_quota_table()
     key = _normalize_user_key(user_key)
-    day = _today_key()
     with connect() as c:
         c.execute(
             "UPDATE image_gen_usage SET count=MAX(0, count - 1) WHERE user_key=? AND day=?",
             (key, day),
         )
+
+
+def _safe_refund_quota(user_key: str, day: str, retries: int = 2) -> bool:
+    for attempt in range(retries + 1):
+        try:
+            _refund_quota(user_key, day)
+            return True
+        except Exception as exc:
+            logger.warning("Image quota refund attempt %d failed (%s)", attempt + 1, type(exc).__name__)
+    return False
+
+
+def _is_verified_user_key(user_key: str | None) -> bool:
+    cleaned = str(user_key or "").strip().lower()
+    return bool(cleaned and cleaned != "default" and not cleaned.startswith(("guest_", "guest:")))
+
+
+def _bound_search_query(prompt: str, max_len: int = 160) -> str:
+    compact = re.sub(r"\s+", " ", str(prompt or "")).strip()
+    if len(compact) <= max_len:
+        return compact
+    trimmed = compact[:max_len].rsplit(" ", 1)[0].strip()
+    return trimmed if trimmed else compact[:max_len]
 
 
 def detect_image_generation_intent(message: str) -> str | None:
@@ -159,6 +187,8 @@ def detect_image_generation_intent(message: str) -> str | None:
         return None
     cleaned = re.sub(r"[؟?!.,،]+$", "", orig).strip()
     norm = re.sub(r"[أإآ]", "ا", cleaned)
+    if _NON_IMAGE_INTENT_RE.search(norm):
+        return None
 
     m = _GEN_INTENT_AR.match(norm)
     if m:
@@ -170,7 +200,7 @@ def detect_image_generation_intent(message: str) -> str | None:
     m_draw = _DRAW_VERB_AR.match(norm)
     if m_draw:
         prompt = (m_draw.group(1) or "").strip()
-        if prompt and not re.search(r"(?:جدول|مخطط|خريطة\s+موقع|رسم\s+بياني|chart|graph|diagram)", prompt, re.IGNORECASE):
+        if prompt:
             return prompt[:400]
 
     m_en = _GEN_INTENT_EN.match(cleaned)
@@ -182,7 +212,7 @@ def detect_image_generation_intent(message: str) -> str | None:
     m_draw_en = re.match(r"^(?:please\s+)?(?:draw|sketch|paint)\s+(?:me\s+)?(.+)$", cleaned, re.IGNORECASE | re.DOTALL)
     if m_draw_en:
         prompt = (m_draw_en.group(1) or "").strip()
-        if prompt and not re.search(r"\b(?:table|chart|graph|diagram|flowchart|map)\b", prompt, re.IGNORECASE):
+        if prompt:
             return prompt[:400]
 
     return None
@@ -225,8 +255,11 @@ def load_generated_image(image_id: str) -> tuple[bytes, str] | None:
         return None
     for ext, mime in (("png", "image/png"), ("jpg", "image/jpeg"), ("webp", "image/webp")):
         candidate = _GENERATED_DIR / f"{image_id}.{ext}"
-        if candidate.is_file():
-            return candidate.read_bytes(), mime
+        try:
+            if candidate.is_file():
+                return candidate.read_bytes(), mime
+        except FileNotFoundError:
+            continue
     return None
 
 
@@ -296,6 +329,30 @@ def generate_cloudflare_image(prompt: str, provider_client: Any = None) -> dict[
     }
 
 
+def _wikimedia_fallback_lines(prompt: str, is_arabic: bool) -> list[str]:
+    from backend.services.media_and_maps import search_images
+
+    query = _bound_search_query(prompt, max_len=160)
+    if not query:
+        return []
+    try:
+        search_res = search_images(query, limit=2)
+        imgs = search_res.get("images") or []
+    except Exception:
+        imgs = []
+    if not imgs:
+        return []
+    lines = [
+        f"\nفي الوقت الحالي، هذه صور حقيقية مجانية قريبة من **{query}**:"
+        if is_arabic
+        else f"\nMeanwhile, here are free real photos related to **{query}**:"
+    ]
+    for img in imgs:
+        lines.append(f"\n![{img['title']}]({img['thumb_url']})")
+        lines.append(f"- [{img['title']}]({img['source_url']})")
+    return lines
+
+
 def handle_chat_image_generation(message: str, user_key: str, provider_client: Any = None) -> dict[str, Any] | None:
     """Handle image creation/design/draw prompts in chat with a 3-image/user/day limit."""
     prompt = detect_image_generation_intent(message)
@@ -304,37 +361,30 @@ def handle_chat_image_generation(message: str, user_key: str, provider_client: A
     is_arabic = bool(re.search(r"[\u0600-\u06ff]", str(message or "")))
 
     if not is_configured():
-        # Graceful fallback: show free real photos from Wikimedia/Wikipedia and explain how to enable free generation.
-        from backend.services.media_and_maps import search_images
-        lines: list[str] = []
-        if is_arabic:
-            lines.append(
-                "توليد الصور بالذكاء الاصطناعي (**3 صور مجاناً لكل مستخدم يومياً**) جاهز في النظام، "
-                "لكنه بانتظار إضافة متغيرَي **Cloudflare Workers AI** المجانيين (`CLOUDFLARE_ACCOUNT_ID` و`CLOUDFLARE_API_TOKEN`) في إعدادات Render."
-            )
-        else:
-            lines.append(
-                "Free AI image generation (**3 images/user/day**) is ready in the codebase, "
-                "waiting for `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in Render environment settings."
-            )
-        try:
-            search_res = search_images(prompt, limit=2)
-            imgs = search_res.get("images") or []
-        except Exception:
-            imgs = []
-        if imgs:
-            lines.append(
-                f"\nفي الوقت الحالي، هذه صور حقيقية مجانية قريبة من **{prompt}**:"
-                if is_arabic
-                else f"\nMeanwhile, here are free real photos related to **{prompt}**:"
-            )
-            for img in imgs:
-                lines.append(f"\n![{img['title']}]({img['thumb_url']})")
-                lines.append(f"- [{img['title']}]({img['source_url']})")
+        lines = [
+            "توليد الصور بالذكاء الاصطناعي (**3 صور مجاناً لكل مستخدم يومياً**) جاهز في النظام، "
+            "لكنه بانتظار إضافة متغيرَي **Cloudflare Workers AI** المجانيين (`CLOUDFLARE_ACCOUNT_ID` و`CLOUDFLARE_API_TOKEN`) في إعدادات Render."
+            if is_arabic
+            else "Free AI image generation (**3 images/user/day**) is ready in the codebase, "
+            "waiting for `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in Render environment settings."
+        ]
+        lines.extend(_wikimedia_fallback_lines(prompt, is_arabic))
         answer = "\n".join(lines)
         return {"tool": "image_generation_unconfigured", "answer": answer, "evidence_text": answer}
 
-    allowed, used_after, limit = _reserve_quota(user_key)
+    if not _is_verified_user_key(user_key):
+        lines = [
+            "لتوليد صور بالذكاء الاصطناعي (**3 صور مجاناً يومياً لكل حساب**)، سجّل الدخول بحسابك أو عبر جوجل أولاً "
+            "لحماية الحصة اليومية المجانية. يمكنك كزائر طلب صور حقيقية مجانية مثل: *اعطيني صورة صنعاء*."
+            if is_arabic
+            else "To generate AI images (**3 free images/day per account**), please sign in with your account or Google first. "
+            "As a guest, you can still ask for free real photos like: *show me a photo of Sanaa*."
+        ]
+        lines.extend(_wikimedia_fallback_lines(prompt, is_arabic))
+        answer = "\n".join(lines)
+        return {"tool": "image_generation_auth_required", "answer": answer, "evidence_text": answer}
+
+    allowed, used_after, limit, reserved_day = _reserve_quota(user_key)
     if not allowed:
         answer = (
             f"وصلت إلى حدك اليومي لتوليد الصور (**{limit} من {limit} صور اليوم**). "
@@ -350,15 +400,24 @@ def handle_chat_image_generation(message: str, user_key: str, provider_client: A
     try:
         generated = generate_cloudflare_image(prompt, provider_client=provider_client)
     except Exception as exc:
-        _refund_quota(user_key)
-        logger.warning("Image generation failed (%s)", type(exc).__name__)
-        answer = (
-            "تعذّر توليد الصورة حالياً من خدمة Cloudflare Workers AI (لم يُخصم شيء من حصتك اليومية). "
-            "تحقق من صحة المفتاح أو حاول مجدداً بعد قليل."
-            if is_arabic
-            else "Could not generate the image right now via Cloudflare Workers AI (your daily quota was not charged). "
-            "Please try again shortly."
-        )
+        refunded = _safe_refund_quota(user_key, reserved_day)
+        logger.warning("Image generation failed (%s, refunded=%s)", type(exc).__name__, refunded)
+        if refunded:
+            answer = (
+                "تعذّر توليد الصورة حالياً من خدمة Cloudflare Workers AI (لم يُخصم شيء من حصتك اليومية). "
+                "تحقق من صحة المفتاح أو حاول مجدداً بعد قليل."
+                if is_arabic
+                else "Could not generate the image right now via Cloudflare Workers AI (your daily quota was not charged). "
+                "Please try again shortly."
+            )
+        else:
+            answer = (
+                "تعذّر توليد الصورة حالياً من خدمة Cloudflare Workers AI، وتعذّر إعادة الحصة اليومية تلقائياً مؤقتاً. "
+                "يرجى المحاولة مجدداً بعد قليل."
+                if is_arabic
+                else "Could not generate the image right now via Cloudflare Workers AI, and automatic quota refund failed temporarily. "
+                "Please try again shortly."
+            )
         return {"tool": "image_generation_error", "answer": answer, "evidence_text": answer}
 
     remaining = max(0, limit - used_after)

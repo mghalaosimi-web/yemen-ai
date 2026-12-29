@@ -208,6 +208,15 @@ class ConversationOrchestrator:
             gen_result = None
         if gen_result and gen_result.get("answer"):
             gen_answer = str(gen_result["answer"])
+            gen_tool = str(gen_result.get("tool") or "image_generation")
+            cf_called = gen_tool in ("image_generation", "image_generation_error")
+            exec_mode_map = {
+                "image_generation": "cloudflare_workers_ai",
+                "image_generation_error": "cloudflare_workers_ai_error",
+                "image_generation_limit": "quota_limit",
+                "image_generation_auth_required": "auth_required",
+                "image_generation_unconfigured": "local_fallback",
+            }
             service.memory.remember_turn(session_id, original_message, gen_answer)
             total_ms = round((time.perf_counter() - start_time) * 1000, 2)
             return {
@@ -218,12 +227,12 @@ class ConversationOrchestrator:
                 'status': 'ok',
                 'session_id': session_id,
                 'reasoning': {
-                    'intent': f'tool_{gen_result.get("tool", "image_generation")}',
+                    'intent': f'tool_{gen_tool}',
                     'routing': 'image_generation',
                     'automatic_tool_execution': {
-                        'executed': True,
-                        'tool': gen_result.get('tool', 'image_generation'),
-                        'execution_mode': 'cloudflare_workers_ai',
+                        'executed': cf_called,
+                        'tool': gen_tool,
+                        'execution_mode': exec_mode_map.get(gen_tool, 'local_fallback'),
                     },
                     'performance': {'total_ms': total_ms},
                     'internal_knowledge_used': False,
