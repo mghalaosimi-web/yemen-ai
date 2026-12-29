@@ -13,7 +13,8 @@ def initialize_database():
       CREATE TABLE IF NOT EXISTS conversations(id INTEGER PRIMARY KEY AUTOINCREMENT,session_id TEXT NOT NULL,role TEXT NOT NULL,content TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS api_keys(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,key_hash TEXT NOT NULL,active INTEGER DEFAULT 1,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
-      CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT,username TEXT UNIQUE NOT NULL,password_hash TEXT NOT NULL,role TEXT NOT NULL DEFAULT 'user',created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+      CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT,username TEXT UNIQUE NOT NULL,password_hash TEXT NOT NULL,role TEXT NOT NULL DEFAULT 'user',onboarding_completed INTEGER NOT NULL DEFAULT 1,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+      CREATE TABLE IF NOT EXISTS user_profiles(user_id INTEGER PRIMARY KEY, display_name TEXT NOT NULL DEFAULT '', institution TEXT NOT NULL DEFAULT '', academic_role TEXT NOT NULL DEFAULT '', interests_json TEXT NOT NULL DEFAULT '[]', updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS google_accounts(google_sub TEXT PRIMARY KEY,user_id INTEGER NOT NULL,email TEXT NOT NULL,name TEXT DEFAULT '',created_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS revoked_tokens(jti TEXT PRIMARY KEY,exp INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS study_courses(id INTEGER PRIMARY KEY AUTOINCREMENT,subject TEXT NOT NULL,title TEXT NOT NULL,content TEXT NOT NULL,uploader TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -91,6 +92,9 @@ def initialize_database():
       for col_name, col_def in api_key_migrations.items():
           if col_name not in existing_api_key_cols:
               c.execute(f'ALTER TABLE api_keys ADD COLUMN {col_name} {col_def}')
+      user_cols = {row['name'] if isinstance(row, sqlite3.Row) else row[1] for row in c.execute('PRAGMA table_info(users)').fetchall()}
+      if 'onboarding_completed' not in user_cols:
+          c.execute('ALTER TABLE users ADD COLUMN onboarding_completed INTEGER NOT NULL DEFAULT 1')
       c.execute('CREATE INDEX IF NOT EXISTS idx_api_keys_owner ON api_keys(owner_username)')
       c.execute('CREATE INDEX IF NOT EXISTS idx_api_keys_prefix ON api_keys(key_prefix)')
 
@@ -209,8 +213,8 @@ def create_user_safe(username,password_hash,role='user'):
             return None
         try:
             return c.execute(
-                'INSERT INTO users(username,password_hash,role) VALUES (?,?,?)',
-                (normalized,password_hash,role)
+                'INSERT INTO users(username,password_hash,role,onboarding_completed) VALUES (?,?,?,?)',
+                (normalized,password_hash,role,0 if role == 'user' else 1)
             ).lastrowid
         except sqlite3.IntegrityError:
             return None
@@ -239,7 +243,7 @@ def get_or_create_google_user(google_sub, email, name='', password_hash_fn=None)
             user_id = existing['id']
         else:
             pw_hash = password_hash_fn() if callable(password_hash_fn) else ''
-            cur = c.execute('INSERT INTO users(username,password_hash,role) VALUES (?,?,?)', (email, pw_hash, 'user'))
+            cur = c.execute('INSERT INTO users(username,password_hash,role,onboarding_completed) VALUES (?,?,?,0)', (email, pw_hash, 'user'))
             user_id = cur.lastrowid
         c.execute(
             'INSERT INTO google_accounts(google_sub,user_id,email,name) VALUES (?,?,?,?) '
@@ -248,6 +252,35 @@ def get_or_create_google_user(google_sub, email, name='', password_hash_fn=None)
         )
         u = c.execute('SELECT id,username,role,created_at FROM users WHERE id=?', (user_id,)).fetchone()
         return dict(u)
+
+def get_user_profile(user_id):
+    with connect() as c:
+        row = c.execute(
+            'SELECT display_name,institution,academic_role,interests_json,updated_at FROM user_profiles WHERE user_id=?',
+            (user_id,),
+        ).fetchone()
+    if not row:
+        return None
+    data = dict(row)
+    try:
+        data['interests'] = json.loads(data.pop('interests_json') or '[]')
+    except (TypeError, ValueError):
+        data['interests'] = []
+    return data
+
+
+def save_user_profile(user_id, display_name, institution='', academic_role='', interests=None):
+    with connect() as c:
+        c.execute(
+            'INSERT INTO user_profiles(user_id,display_name,institution,academic_role,interests_json,updated_at) '
+            'VALUES (?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(user_id) DO UPDATE SET '
+            'display_name=excluded.display_name,institution=excluded.institution,academic_role=excluded.academic_role,'
+            'interests_json=excluded.interests_json,updated_at=CURRENT_TIMESTAMP',
+            (user_id, display_name, institution, academic_role, json.dumps(interests or [], ensure_ascii=False)),
+        )
+        c.execute('UPDATE users SET onboarding_completed=1 WHERE id=?', (user_id,))
+    return get_user_profile(user_id)
+
 
 def set_setting(key,value):
     with connect() as c:
