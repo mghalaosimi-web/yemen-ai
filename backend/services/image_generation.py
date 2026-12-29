@@ -19,15 +19,17 @@ from typing import Any
 
 import httpx
 
-from app.core.config import DATA_DIR
+from app.core.config import DATA_DIR, UPLOAD_DIR
 from app.data.database import connect
 
 logger = logging.getLogger(__name__)
 
 _DEFAULT_MODEL = "@cf/black-forest-labs/flux-1-schnell"
+_EDIT_MODEL = "@cf/black-forest-labs/flux-2-klein-4b"
 _YEMEN_TZ = timezone(timedelta(hours=3))
 _GENERATED_DIR = Path(DATA_DIR) / "generated_images"
 _MAX_IMAGE_BYTES = 6 * 1024 * 1024
+_MAX_INPUT_IMAGE_BYTES = 8 * 1024 * 1024
 _MAX_STORED_FILES = 100
 _SAFE_ACCOUNT_RE = re.compile(r"^[A-Za-z0-9_-]{8,80}$")
 _SAFE_ID_RE = re.compile(r"^[a-f0-9]{32}$")
@@ -55,6 +57,19 @@ _NON_IMAGE_INTENT_RE = re.compile(
     r"\b(?:table|chart|graph|diagram|flowchart|code|coding|script|python|javascript|typescript|html|css|sql)\b)",
     re.IGNORECASE,
 )
+_EDIT_INTENT_WITH_SOURCE_RE = re.compile(
+    r"(?:عدل|عدّل|تعديل|غير|غيّر|تغيير|بدل|بدّل|استبدل|أضف|اضف|أزل|ازل|احذف|شيل|"
+    r"حوّل|حول|اجعل|اجعلني|خليني|خلّيني|ضعني|حطني|ركّب|ركب|صمم|صمّم|لوّن|لون|حسّن|حسن|ارسم\s+فيها|"
+    r"\b(?:edit|modify|change|replace|remove|add|turn|transform|make|put\s+me|place\s+me|redesign|restyle|colorize|enhance)\b)",
+    re.IGNORECASE,
+)
+_EDIT_INTENT_ITERATIVE_RE = re.compile(
+    r"(?:(?:عدل|عدّل|غير|غيّر|بدل|بدّل|حول|حوّل|اجعل|خل|صمم|صمّم|لوّن|لون|ارسم)\s*(?:ها|فيها|عليها)?\s*(?:ال)?صورة|"
+    r"(?:عدلها|عدّلها|غيرها|غيّرها|بدلها|بدّلها|حولها|حوّلها|اجعلها|صممها|صمّمها|أعد\s+تصميمها|اعملها|خلها|خليها)|"
+    r"(?:عدل|عدّل|غير|غيّر|أضف|اضف|أزل|ازل|احذف)\s+(?:على\s+|في\s+)?(?:هذه\s+)?الصورة|"
+    r"\b(?:edit|modify|change|redesign|transform|restyle|update)\s+(?:the\s+|this\s+)?(?:image|photo|picture|it)\b)",
+    re.IGNORECASE,
+)
 
 
 def _daily_limit() -> int:
@@ -70,6 +85,13 @@ def _model_name() -> str:
     if raw and re.fullmatch(r"@[A-Za-z0-9_./-]+", raw):
         return raw
     return _DEFAULT_MODEL
+
+
+def _edit_model_name() -> str:
+    raw = os.getenv("CLOUDFLARE_IMAGE_EDIT_MODEL", _EDIT_MODEL).strip()
+    if raw and re.fullmatch(r"@[A-Za-z0-9_./-]+", raw):
+        return raw
+    return _EDIT_MODEL
 
 
 def is_configured() -> bool:
@@ -263,12 +285,113 @@ def load_generated_image(image_id: str) -> tuple[bytes, str] | None:
     return None
 
 
-def _translate_prompt_if_needed(prompt: str, provider_client: Any = None) -> str:
+def _remember_session_image(session_id: str | None, image_id: str) -> None:
+    sid = str(session_id or "").strip()[:160]
+    if not sid or not _SAFE_ID_RE.fullmatch(str(image_id or "")):
+        return
+    try:
+        with connect() as c:
+            c.execute(
+                """
+                CREATE TABLE IF NOT EXISTS session_last_images(
+                    session_id TEXT PRIMARY KEY,
+                    image_id TEXT NOT NULL,
+                    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+            c.execute(
+                "INSERT INTO session_last_images(session_id, image_id, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) "
+                "ON CONFLICT(session_id) DO UPDATE SET image_id=excluded.image_id, updated_at=CURRENT_TIMESTAMP",
+                (sid, image_id),
+            )
+    except Exception as exc:
+        logger.warning("Could not persist session image (%s)", type(exc).__name__)
+
+
+def _load_session_last_image(session_id: str | None) -> tuple[bytes, str] | None:
+    sid = str(session_id or "").strip()[:160]
+    if not sid:
+        return None
+    try:
+        with connect() as c:
+            c.execute(
+                """
+                CREATE TABLE IF NOT EXISTS session_last_images(
+                    session_id TEXT PRIMARY KEY,
+                    image_id TEXT NOT NULL,
+                    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+            row = c.execute(
+                "SELECT image_id FROM session_last_images WHERE session_id=?",
+                (sid,),
+            ).fetchone()
+        if not row:
+            return None
+        image_id = str(row["image_id"] if isinstance(row, dict) or hasattr(row, "keys") else row[0])
+        return load_generated_image(image_id)
+    except Exception:
+        return None
+
+
+def load_uploaded_chat_image(owner: str | None, document_id: str | None) -> tuple[bytes, str] | None:
+    """Safely load an uploaded PNG/JPG/WEBP image belonging to owner + document_id."""
+    if not owner or not _SAFE_ID_RE.fullmatch(str(document_id or "")):
+        return None
+    safe_owner = Path(str(owner)).name
+    prefix = f"chat_{safe_owner}_{document_id}_"
+    upload_root = Path(UPLOAD_DIR)
+    if not upload_root.is_dir():
+        return None
+    try:
+        for candidate in upload_root.iterdir():
+            if not candidate.is_file() or not candidate.name.startswith(prefix):
+                continue
+            if candidate.suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp"}:
+                continue
+            raw = candidate.read_bytes()
+            if not raw or len(raw) > _MAX_INPUT_IMAGE_BYTES:
+                return None
+            fmt = _sniff_image_format(raw)
+            if not fmt:
+                return None
+            return raw, fmt[1]
+    except OSError:
+        return None
+    return None
+
+
+def detect_image_edit_intent(
+    message: str,
+    has_uploaded_image: bool = False,
+    has_previous_image: bool = False,
+) -> str | None:
+    """Return edit instruction when the user asks to edit an uploaded or previous image."""
+    orig = str(message or "").strip()
+    if not orig or len(orig) > 600 or "```" in orig:
+        return None
+    if _NON_IMAGE_INTENT_RE.search(re.sub(r"[أإآ]", "ا", orig)):
+        return None
+    if has_uploaded_image and _EDIT_INTENT_WITH_SOURCE_RE.search(orig):
+        return orig[:400]
+    if has_previous_image and _EDIT_INTENT_ITERATIVE_RE.search(orig):
+        return orig[:400]
+    return None
+
+
+def _translate_prompt_if_needed(prompt: str, provider_client: Any = None, is_edit: bool = False) -> str:
     if not provider_client or not re.search(r"[\u0600-\u06ff]", prompt):
         return prompt
+    instruction = (
+        f"Translate this image-editing instruction into a concise, direct English image-editing prompt only (no quotes, no explanation):\n{prompt}"
+        if is_edit
+        else f"Translate this image description into a concise English image-generation prompt only (no quotes, no explanation):\n{prompt}"
+    )
     try:
         translated = provider_client.generate(
-            f"Translate this image description into a concise English image-generation prompt only (no quotes, no explanation):\n{prompt}",
+            instruction,
             system="You are a concise translator that outputs only an English visual prompt.",
         )
         text = str(translated or "").strip().strip('"\'')
@@ -279,28 +402,8 @@ def _translate_prompt_if_needed(prompt: str, provider_client: Any = None) -> str
     return prompt
 
 
-def generate_cloudflare_image(prompt: str, provider_client: Any = None) -> dict[str, Any]:
-    """Call Cloudflare Workers AI REST API to generate an image and store it locally."""
-    account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
-    api_token = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
-    if not _SAFE_ACCOUNT_RE.fullmatch(account_id) or not api_token:
-        raise RuntimeError("Cloudflare Workers AI is not configured")
-
-    model = _model_name()
-    url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model}"
-    cf_prompt = _translate_prompt_if_needed(prompt, provider_client=provider_client)
-
-    resp = httpx.post(
-        url,
-        headers={
-            "Authorization": f"Bearer {api_token}",
-            "Content-Type": "application/json",
-        },
-        json={"prompt": cf_prompt, "steps": 4},
-        timeout=_TIMEOUT_SEC,
-    )
+def _store_cf_response_image(resp: httpx.Response, model: str, cf_prompt: str) -> dict[str, Any]:
     resp.raise_for_status()
-
     content_type = (resp.headers.get("content-type") or "").lower()
     raw_bytes: bytes
     if content_type.startswith("image/"):
@@ -329,6 +432,59 @@ def generate_cloudflare_image(prompt: str, provider_client: Any = None) -> dict[
     }
 
 
+def generate_cloudflare_image(prompt: str, provider_client: Any = None) -> dict[str, Any]:
+    """Call Cloudflare Workers AI REST API to generate an image and store it locally."""
+    account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    api_token = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
+    if not _SAFE_ACCOUNT_RE.fullmatch(account_id) or not api_token:
+        raise RuntimeError("Cloudflare Workers AI is not configured")
+
+    model = _model_name()
+    url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model}"
+    cf_prompt = _translate_prompt_if_needed(prompt, provider_client=provider_client)
+
+    resp = httpx.post(
+        url,
+        headers={
+            "Authorization": f"Bearer {api_token}",
+            "Content-Type": "application/json",
+        },
+        json={"prompt": cf_prompt, "steps": 4},
+        timeout=_TIMEOUT_SEC,
+    )
+    return _store_cf_response_image(resp, model, cf_prompt)
+
+
+def edit_cloudflare_image(
+    prompt: str,
+    source_bytes: bytes,
+    source_mime: str = "image/png",
+    provider_client: Any = None,
+) -> dict[str, Any]:
+    """Edit an existing image via Cloudflare Workers AI (@cf/black-forest-labs/flux-2-klein-4b)."""
+    account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    api_token = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
+    if not _SAFE_ACCOUNT_RE.fullmatch(account_id) or not api_token:
+        raise RuntimeError("Cloudflare Workers AI is not configured")
+    fmt = _sniff_image_format(source_bytes)
+    if not fmt:
+        raise ValueError("Unsupported source image format")
+    src_ext, detected_mime = fmt
+
+    model = _edit_model_name()
+    url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model}"
+    cf_prompt = _translate_prompt_if_needed(prompt, provider_client=provider_client, is_edit=True)
+
+    resp = httpx.post(
+        url,
+        headers={"Authorization": f"Bearer {api_token}"},
+        data={"prompt": cf_prompt},
+        files={"input_image_0": (f"input.{src_ext}", source_bytes, source_mime or detected_mime)},
+        timeout=_TIMEOUT_SEC,
+    )
+    return _store_cf_response_image(resp, model, cf_prompt)
+
+
 def _wikimedia_fallback_lines(prompt: str, is_arabic: bool) -> list[str]:
     from backend.services.media_and_maps import search_images
 
@@ -353,41 +509,60 @@ def _wikimedia_fallback_lines(prompt: str, is_arabic: bool) -> list[str]:
     return lines
 
 
-def handle_chat_image_generation(message: str, user_key: str, provider_client: Any = None) -> dict[str, Any] | None:
-    """Handle image creation/design/draw prompts in chat with a 3-image/user/day limit."""
-    prompt = detect_image_generation_intent(message)
+def handle_chat_image_generation(
+    message: str,
+    user_key: str,
+    provider_client: Any = None,
+    session_id: str | None = None,
+    document_id: str | None = None,
+    document_owner: str | None = None,
+) -> dict[str, Any] | None:
+    """Handle AI image generation & editing in chat with a 3-image/user/day limit."""
+    uploaded_source = load_uploaded_chat_image(document_owner, document_id)
+    prev_source = None if uploaded_source else _load_session_last_image(session_id)
+    edit_source = uploaded_source or prev_source
+
+    edit_prompt = detect_image_edit_intent(
+        message,
+        has_uploaded_image=bool(uploaded_source),
+        has_previous_image=bool(prev_source),
+    )
+    is_edit = bool(edit_prompt and edit_source)
+    prompt = edit_prompt if is_edit else detect_image_generation_intent(message)
     if not prompt:
         return None
     is_arabic = bool(re.search(r"[\u0600-\u06ff]", str(message or "")))
 
     if not is_configured():
         lines = [
-            "توليد الصور بالذكاء الاصطناعي (**3 صور مجاناً لكل مستخدم يومياً**) جاهز في النظام، "
+            "توليد وتعديل الصور بالذكاء الاصطناعي (**3 صور مجاناً لكل مستخدم يومياً**) جاهز في النظام، "
             "لكنه بانتظار إضافة متغيرَي **Cloudflare Workers AI** المجانيين (`CLOUDFLARE_ACCOUNT_ID` و`CLOUDFLARE_API_TOKEN`) في إعدادات Render."
             if is_arabic
-            else "Free AI image generation (**3 images/user/day**) is ready in the codebase, "
+            else "Free AI image generation & editing (**3 images/user/day**) is ready in the codebase, "
             "waiting for `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in Render environment settings."
         ]
-        lines.extend(_wikimedia_fallback_lines(prompt, is_arabic))
+        if not is_edit:
+            lines.extend(_wikimedia_fallback_lines(prompt, is_arabic))
         answer = "\n".join(lines)
         return {"tool": "image_generation_unconfigured", "answer": answer, "evidence_text": answer}
 
     if not _is_verified_user_key(user_key):
         lines = [
-            "لتوليد صور بالذكاء الاصطناعي (**3 صور مجاناً يومياً لكل حساب**)، سجّل الدخول بحسابك أو عبر جوجل أولاً "
+            "لتوليد أو تعديل الصور بالذكاء الاصطناعي (**3 صور مجاناً يومياً لكل حساب**)، سجّل الدخول بحسابك أو عبر جوجل أولاً "
             "لحماية الحصة اليومية المجانية. يمكنك كزائر طلب صور حقيقية مجانية مثل: *اعطيني صورة صنعاء*."
             if is_arabic
-            else "To generate AI images (**3 free images/day per account**), please sign in with your account or Google first. "
+            else "To generate or edit AI images (**3 free images/day per account**), please sign in with your account or Google first. "
             "As a guest, you can still ask for free real photos like: *show me a photo of Sanaa*."
         ]
-        lines.extend(_wikimedia_fallback_lines(prompt, is_arabic))
+        if not is_edit:
+            lines.extend(_wikimedia_fallback_lines(prompt, is_arabic))
         answer = "\n".join(lines)
         return {"tool": "image_generation_auth_required", "answer": answer, "evidence_text": answer}
 
     allowed, used_after, limit, reserved_day = _reserve_quota(user_key)
     if not allowed:
         answer = (
-            f"وصلت إلى حدك اليومي لتوليد الصور (**{limit} من {limit} صور اليوم**). "
+            f"وصلت إلى حدك اليومي لتوليد وتعديل الصور (**{limit} من {limit} صور اليوم**). "
             "يتجدد الحد تلقائياً الساعة 12:00 منتصف الليل بتوقيت اليمن (Asia/Aden). "
             "يمكنك في الأثناء طلب صور حقيقية مجانية مثل: *اعطيني صورة صنعاء*."
             if is_arabic
@@ -398,47 +573,58 @@ def handle_chat_image_generation(message: str, user_key: str, provider_client: A
         return {"tool": "image_generation_limit", "answer": answer, "evidence_text": answer}
 
     try:
-        generated = generate_cloudflare_image(prompt, provider_client=provider_client)
+        if is_edit and edit_source:
+            generated = edit_cloudflare_image(
+                prompt,
+                edit_source[0],
+                edit_source[1],
+                provider_client=provider_client,
+            )
+        else:
+            generated = generate_cloudflare_image(prompt, provider_client=provider_client)
     except Exception as exc:
         refunded = _safe_refund_quota(user_key, reserved_day)
-        logger.warning("Image generation failed (%s, refunded=%s)", type(exc).__name__, refunded)
+        logger.warning("Image %s failed (%s, refunded=%s)", "edit" if is_edit else "generation", type(exc).__name__, refunded)
         if refunded:
             answer = (
-                "تعذّر توليد الصورة حالياً من خدمة Cloudflare Workers AI (لم يُخصم شيء من حصتك اليومية). "
+                "تعذّر تنفيذ طلب الصورة حالياً من خدمة Cloudflare Workers AI (لم يُخصم شيء من حصتك اليومية). "
                 "تحقق من صحة المفتاح أو حاول مجدداً بعد قليل."
                 if is_arabic
-                else "Could not generate the image right now via Cloudflare Workers AI (your daily quota was not charged). "
+                else "Could not process the image right now via Cloudflare Workers AI (your daily quota was not charged). "
                 "Please try again shortly."
             )
         else:
             answer = (
-                "تعذّر توليد الصورة حالياً من خدمة Cloudflare Workers AI، وتعذّر إعادة الحصة اليومية تلقائياً مؤقتاً. "
+                "تعذّر تنفيذ طلب الصورة حالياً من خدمة Cloudflare Workers AI، وتعذّر إعادة الحصة اليومية تلقائياً مؤقتاً. "
                 "يرجى المحاولة مجدداً بعد قليل."
                 if is_arabic
-                else "Could not generate the image right now via Cloudflare Workers AI, and automatic quota refund failed temporarily. "
+                else "Could not process the image right now via Cloudflare Workers AI, and automatic quota refund failed temporarily. "
                 "Please try again shortly."
             )
         return {"tool": "image_generation_error", "answer": answer, "evidence_text": answer}
 
+    _remember_session_image(session_id, generated["image_id"])
     remaining = max(0, limit - used_after)
     safe_alt = prompt.replace("[", "").replace("]", "")[:120]
     url = generated["url"]
     if is_arabic:
+        heading = "تم تعديل الصورة بنجاح!" if is_edit else "تم تصميم الصورة بنجاح!"
         answer = (
-            f"تم تصميم الصورة بنجاح!\n\n"
+            f"{heading}\n\n"
             f"![{safe_alt}]({url})\n\n"
             f"- [فتح / تنزيل الصورة كاملة]({url})\n"
             f"- **الحصة اليومية:** تم استخدام {used_after} من {limit} — **المتبقي لك اليوم: {remaining} صور**."
         )
     else:
+        heading = "Your edited image is ready!" if is_edit else "Your image is ready!"
         answer = (
-            f"Your image is ready!\n\n"
+            f"{heading}\n\n"
             f"![{safe_alt}]({url})\n\n"
             f"- [Open / download full image]({url})\n"
             f"- **Daily quota:** {used_after}/{limit} used — **{remaining} left today**."
         )
     return {
-        "tool": "image_generation",
+        "tool": "image_edit" if is_edit else "image_generation",
         "answer": answer,
         "evidence_text": answer,
         "result": {**generated, "used_today": used_after, "daily_limit": limit, "remaining_today": remaining},

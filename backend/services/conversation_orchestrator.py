@@ -182,7 +182,10 @@ class ConversationOrchestrator:
         start_time = time.perf_counter()
         original_message = (message or '').strip()
         provider_client = provider_client or (get_mode_provider(ai_mode) if ai_mode in {'fast', 'balanced', 'deep', 'agent'} else service.provider)
-        # Uploaded/internal documents are deliberately outside the current external-only phase.
+        # Uploaded/internal documents are deliberately outside the current external-only phase,
+        # except for attached-image editing which uses the uploaded image file directly.
+        attached_doc_id = document_id
+        attached_doc_owner = document_owner
         document_id = None
         document_owner = None
 
@@ -198,20 +201,28 @@ class ConversationOrchestrator:
                 'reasoning': {'pipeline': 'empty_input'}
             }
 
-        # Step 2a: Free AI image generation (3 images/user/day via Cloudflare Workers AI) with Wikimedia fallback.
+        # Step 2a: Free AI image generation & editing (3 images/user/day via Cloudflare Workers AI) with Wikimedia fallback.
         try:
             from backend.services.image_generation import handle_chat_image_generation
             owner_key = session_id.split(":", 1)[0] if ":" in str(session_id) else (user_id or "default")
-            gen_result = handle_chat_image_generation(original_message, owner_key, provider_client=provider_client)
+            gen_result = handle_chat_image_generation(
+                original_message,
+                owner_key,
+                provider_client=provider_client,
+                session_id=session_id,
+                document_id=attached_doc_id,
+                document_owner=attached_doc_owner,
+            )
         except Exception as exc:
             logger.warning("Image generation handler error (%s)", type(exc).__name__)
             gen_result = None
         if gen_result and gen_result.get("answer"):
             gen_answer = str(gen_result["answer"])
             gen_tool = str(gen_result.get("tool") or "image_generation")
-            cf_called = gen_tool in ("image_generation", "image_generation_error")
+            cf_called = gen_tool in ("image_generation", "image_edit", "image_generation_error")
             exec_mode_map = {
                 "image_generation": "cloudflare_workers_ai",
+                "image_edit": "cloudflare_workers_ai_edit",
                 "image_generation_error": "cloudflare_workers_ai_error",
                 "image_generation_limit": "quota_limit",
                 "image_generation_auth_required": "auth_required",

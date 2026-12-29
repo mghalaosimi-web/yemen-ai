@@ -195,11 +195,15 @@ let googleAuthAvailable = false;
         patch(function (message) {
           message.activity.steps[0].status = 'completed';
           message.activity.steps.push({
-            title: state.lang === 'ar' ? 'فهرسة المحتوى' : 'Index content',
+            title: uploaded.is_image
+              ? (state.lang === 'ar' ? 'تجهيز الصورة' : 'Prepare image')
+              : (state.lang === 'ar' ? 'فهرسة المحتوى' : 'Index content'),
             status: 'completed',
-            detail: String(uploaded.chunks || 0) + (state.lang === 'ar' ? ' مقطع' : ' chunks')
+            detail: uploaded.is_image
+              ? (state.lang === 'ar' ? 'جاهزة للتعديل والتحليل' : 'Ready for edit/analysis')
+              : (String(uploaded.chunks || 0) + (state.lang === 'ar' ? ' مقطع' : ' chunks'))
           });
-          message.activity.summary = uploaded.message || (state.lang === 'ar' ? 'اكتمل تجهيز المستند' : 'Document is ready');
+          message.activity.summary = uploaded.message || (state.lang === 'ar' ? 'اكتمل تجهيز الملف' : 'File is ready');
         });
       }
 

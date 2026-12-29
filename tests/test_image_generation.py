@@ -181,3 +181,65 @@ def test_generated_image_serving_requires_auth_and_handles_missing_file(monkeypa
         return orig_read(self)
     monkeypatch.setattr(Path, "read_bytes", _vanish)
     assert image_generation.load_generated_image(gen["image_id"]) is None
+
+
+def test_uploaded_photo_without_ocr_and_iterative_image_editing(monkeypatch, tmp_path: Path):
+    _setup_env(monkeypatch, tmp_path)
+    upload_dir = tmp_path / "uploads"
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(image_generation, "UPLOAD_DIR", upload_dir)
+    monkeypatch.setattr("app.api.routes.UPLOAD_DIR", upload_dir)
+
+    posted_calls: list[dict] = []
+
+    class _EditResp:
+        headers = {"content-type": "application/json"}
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"success": True, "result": {"image": base64.b64encode(_TINY_PNG).decode()}}
+
+    def _fake_post(url, **kw):
+        posted_calls.append({"url": url, **kw})
+        return _EditResp()
+
+    monkeypatch.setattr(image_generation.httpx, "post", _fake_post)
+
+    client = TestClient(app)
+    client.cookies.set("yemen_ai_token", create_token("editor_user", "user"))
+    up = client.post(
+        "/api/chat/documents",
+        files={"file": ("photo.png", _TINY_PNG, "image/png")},
+    )
+    assert up.status_code == 200
+    up_json = up.json()
+    assert up_json["is_image"] is True
+    doc_id = up_json["document_id"]
+
+    # Step 1: Edit uploaded photo directly
+    res1 = image_generation.handle_chat_image_generation(
+        "عدّل الصورة واجعلني في جبال صنعاء",
+        "editor_user",
+        session_id="editor_user:chat1",
+        document_id=doc_id,
+        document_owner="editor_user",
+    )
+    assert res1 is not None
+    assert res1["tool"] == "image_edit"
+    assert res1["result"]["used_today"] == 1
+    assert "flux-2-klein-4b" in posted_calls[-1]["url"]
+    assert "input_image_0" in (posted_calls[-1].get("files") or {})
+
+    # Step 2: Iterative follow-up edit without re-uploading
+    res2 = image_generation.handle_chat_image_generation(
+        "عدّلها وأضف نجوماً في السماء",
+        "editor_user",
+        session_id="editor_user:chat1",
+    )
+    assert res2 is not None
+    assert res2["tool"] == "image_edit"
+    assert res2["result"]["used_today"] == 2
+    assert res2["result"]["image_id"] != res1["result"]["image_id"]
+
