@@ -397,6 +397,79 @@ class AutomaticToolRouter:
             "result": res,
         }
 
+    def _try_identity(self, original: str, is_arabic: bool) -> dict[str, Any] | None:
+        cleaned = re.sub(r"[؟?!.,،]+", " ", original).strip().lower()
+        identity_re = re.compile(
+            r"(?:"
+            r"من\s+(?:أنت|انت|صممك|برمجك|طورك|طوّرك|صنعك|أنشأك|انشاك|بناك|اسسك|أسسك|مطورك|مبرمجك|مصممك|مالكك|صاحبك)"
+            r"|مين\s+(?:أنت|انت|صممك|برمجك|طورك|صنعك|عملك|سواك|مطوّرك|مطورك)"
+            r"|من\s+هو\s+(?:محمد\s+(?:غالب\s+)?العصيمي|مطور\s+يمن|مؤسس\s+يمن)"
+            r"|عرفني\s+(?:بنفسك|على\s+نفسك|بمحمد\s+العصيمي|بالمطور)"
+            r"|أخبرني\s+(?:عنك|عن\s+نفسك|عن\s+المطور|عن\s+محمد\s+العصيمي|عن\s+مشاريع(?:ك|\s+محمد)|عن\s+شهادات(?:ك|\s+محمد))"
+            r"|(?:مشاريع|شهادات|إنجازات|انجازات|مسيرة|سيرة|موقع|روابط)\s+(?:محمد\s+(?:غالب\s+)?العصيمي|المطور|المؤسس)"
+            r"|who\s+(?:are\s+you|made\s+you|built\s+you|created\s+you|designed\s+you|programmed\s+you|developed\s+you|is\s+your\s+(?:creator|developer|founder)|is\s+mohammed\s+(?:ghaleb\s+)?alaosimi)"
+            r"|tell\s+me\s+about\s+(?:yourself|your\s+(?:creator|developer)|mohammed\s+(?:ghaleb\s+)?alaosimi)"
+            r")",
+            re.IGNORECASE,
+        )
+        if not identity_re.search(cleaned) or len(cleaned) > 140:
+            return None
+
+        if is_arabic:
+            answer = (
+                "أنا **Yemen AI** — منصة ذكاء اصطناعي عربية/إنجليزية صُمِّمت وبُرمِجت وطُوِّرت بواسطة **محمد غالب العصيمي (Mohammed Ghaleb Alaosimi — M.GH.AL)**، "
+                "مطور برمجيات شامل (Full-Stack Developer) وطالب بكالوريوس تقنية المعلومات في **كلية المنار الجامعية للعلوم والتكنولوجيا، اليمن**.\n\n"
+                "### الروابط الرسمية\n"
+                "- **GitHub:** [github.com/mghalaosimi-web](https://github.com/mghalaosimi-web)\n"
+                "- **LinkedIn:** [mohammed-alaosimi](https://www.linkedin.com/in/mohammed-alaosimi-038155443/)\n"
+                "- **الموقع الرسمي:** [mghalaosimi-web.vercel.app](https://mghalaosimi-web.vercel.app/)\n"
+                "- **السيرة الذاتية:** [العربية](https://mghalaosimi-web.vercel.app/resume) · [English](https://mghalaosimi-web.vercel.app/en/resume)\n"
+                "- **المنظمات:** [Alaosimi Business Systems](https://github.com/M-GH-AL-Business-Systems) · [Alosimi Education & Technology](https://github.com/Alosimi-Education-Technology)\n\n"
+                "### أبرز المشاريع\n"
+                "- **[Yemen AI](https://github.com/mghalaosimi-web/yemen-ai):** منصة ذكاء اصطناعي وRAG وتحليل مستندات ثنائية اللغة (Python، FastAPI، Ollama).\n"
+                "- **[DEBWAN LIVE](https://github.com/mghalaosimi-web/debwan-live):** منصة بث مباشر وفيديو حسب الطلب (Go، PostgreSQL، Redis، Next.js، Kotlin، FFmpeg).\n"
+                "- **[WAYNAH | وَيْنَه؟](https://github.com/mghalaosimi-web/waynah):** دليل جغرافي واستكشاف أماكن لليمن (Next.js، TypeScript، PostgreSQL، PostGIS).\n"
+                "- **[M.GH.AL Content Studio](https://github.com/mghalaosimi-web/mghal-content-os):** مساحة عربية لصناعة المحتوى بالذكاء الاصطناعي (Next.js، TypeScript، Gemini، Prisma).\n"
+                "- **[M.GH.AL WebPilot](https://github.com/mghalaosimi-web/mghal-webpilot):** منصة أتمتة متصفح ذكية وMCP (Playwright، Stagehand).\n"
+                "- ومشاريع أخرى: **Humanity System**، **M.GH.AL Digital OS**، **NASR MARKET PRO**، **FixTrack**، **ABDULMALIK ERP**، **FocusFlow**، **AcademicOS**.\n\n"
+                "### الشهادات والإنجازات الموثّقة (33 سجلاً)\n"
+                "- **OpenJS Foundation / Linux Foundation:** شهادة **OpenJS Node.js Application Developer (JSNAD)** — [سجل Credly الرسمي](https://www.credly.com/badges/b4e7aff3-1117-45bb-afa2-b7913a683efd/public_url).\n"
+                "- **Cisco Networking Academy:** **16 شارة رقمية** (منها Ethical Hacker، Introduction to Cybersecurity، Data Science Essentials With Python، Endpoint Security، IT Support Specialist، Cybersecurity Defense Analyst، Networking Basics).\n"
+                "- **EMC Shiraa:** **10 شهادات إتمام**.\n"
+                "- **Edraak:** **6 سجلات/شهادات مكتملة** (Communications Skills، UX Design، UI Design Principles، Interaction Design Fundamentals، UX Research، UI/UX Design).\n"
+                "- **مشروع جماعي:** **AI Compass (بوصلة الذكاء)** — نموذج Shifa AI الأولي (ترتيب 84/267 إجمالاً مع 13/13 تسليماً)."
+            )
+        else:
+            answer = (
+                "I am **Yemen AI** — a bilingual Arabic/English AI platform designed, programmed, and developed by **Mohammed Ghaleb Alaosimi (M.GH.AL)**, "
+                "a Full-Stack Developer and Information Technology student at **Al-Manar College for Science and Technology, Yemen**.\n\n"
+                "### Official Links\n"
+                "- **GitHub:** [github.com/mghalaosimi-web](https://github.com/mghalaosimi-web)\n"
+                "- **LinkedIn:** [mohammed-alaosimi](https://www.linkedin.com/in/mohammed-alaosimi-038155443/)\n"
+                "- **Official Website:** [mghalaosimi-web.vercel.app](https://mghalaosimi-web.vercel.app/)\n"
+                "- **Resume / CV:** [English](https://mghalaosimi-web.vercel.app/en/resume) · [Arabic](https://mghalaosimi-web.vercel.app/resume)\n"
+                "- **Organizations:** [Alaosimi Business Systems](https://github.com/M-GH-AL-Business-Systems) · [Alosimi Education & Technology](https://github.com/Alosimi-Education-Technology)\n\n"
+                "### Featured Projects\n"
+                "- **[Yemen AI](https://github.com/mghalaosimi-web/yemen-ai):** Bilingual AI, RAG & document intelligence platform (Python, FastAPI, Ollama).\n"
+                "- **[DEBWAN LIVE](https://github.com/mghalaosimi-web/debwan-live):** Self-hosted live TV & VOD platform (Go, PostgreSQL, Redis, Next.js, Kotlin, FFmpeg).\n"
+                "- **[WAYNAH](https://github.com/mghalaosimi-web/waynah):** Yemen geographic discovery directory (Next.js, TypeScript, PostgreSQL, PostGIS).\n"
+                "- **[M.GH.AL Content Studio](https://github.com/mghalaosimi-web/mghal-content-os):** Arabic-first AI content workspace (Next.js, TypeScript, Gemini, Prisma).\n"
+                "- **[M.GH.AL WebPilot](https://github.com/mghalaosimi-web/mghal-webpilot):** Browser automation & MCP platform (Playwright, Stagehand).\n"
+                "- Plus: **Humanity System**, **M.GH.AL Digital OS**, **NASR MARKET PRO**, **FixTrack**, **ABDULMALIK ERP**, **FocusFlow**, **AcademicOS**.\n\n"
+                "### Verified Credentials (33 catalogue records)\n"
+                "- **OpenJS Foundation / Linux Foundation:** **JSNAD** (Nov 12, 2024) — [Credly record](https://www.credly.com/badges/b4e7aff3-1117-45bb-afa2-b7913a683efd/public_url).\n"
+                "- **Cisco Networking Academy:** **16 digital badges** (Ethical Hacker, Intro to Cybersecurity, Data Science Essentials With Python, Endpoint Security, IT Support Specialist, etc.).\n"
+                "- **EMC Shiraa:** **10 completion certificates**.\n"
+                "- **Edraak:** **6 completed records** (Communications Skills, UX Design, UI Design Principles, Interaction Design Fundamentals, UX Research, UI/UX Design).\n"
+                "- **Team Project:** **AI Compass** — Shifa AI prototype (ranked 84/267 overall, 13/13 submissions)."
+            )
+        return {
+            "tool": "founder_identity",
+            "answer": answer,
+            "evidence_text": answer,
+            "result": {"founder": "Mohammed Ghaleb Alaosimi", "github": "https://github.com/mghalaosimi-web"},
+        }
+
     def execute(self, message: str) -> dict[str, Any] | None:
         original = str(message or "")
         if len(original) > MAX_INLINE_CHARS:
@@ -404,6 +477,7 @@ class AutomaticToolRouter:
         is_arabic = bool(re.search(r"[\u0600-\u06ff]", original))
 
         for handler in (
+            self._try_identity,
             self._try_map,
             self._try_image,
             self._try_datetime,
