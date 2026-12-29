@@ -62,13 +62,23 @@ let googleAuthAvailable = false;
       const rows = await apiRequest('/api/conversations/' + encodeURIComponent(sessionId));
       const conversation = state.conversations.find(function (item) { return item.id === sessionId; });
       if (!conversation || !Array.isArray(rows)) return;
+      const existingMessages = Array.isArray(conversation.messages) ? conversation.messages : [];
       conversation.messages = rows.map(function (row, index) {
-        return {
+        const role = row.role === 'user' ? 'user' : 'assistant';
+        const content = String(row.content || '');
+        const prev = existingMessages[index];
+        const msg = {
           id: 'server-' + String(row.id || index),
-          role: row.role === 'user' ? 'user' : 'assistant',
-          content: String(row.content || ''),
+          role: role,
+          content: content,
           createdAt: row.created_at
         };
+        if (role === 'assistant' && prev && prev.role === 'assistant' && prev.content && content && prev.content.indexOf(content) === 0) {
+          if (prev.activity) msg.activity = prev.activity;
+          if (prev.sources) msg.sources = prev.sources;
+          if (prev.engine) msg.engine = prev.engine;
+        }
+        return msg;
       });
       renderMainView();
       renderSidebar();
@@ -192,10 +202,13 @@ let googleAuthAvailable = false;
       }
 
       patch(function (message) {
+        const priorSteps = message.activity && Array.isArray(message.activity.steps)
+          ? message.activity.steps.filter(function (step) { return step.status === 'completed'; })
+          : [];
         message.activity = message.activity || { steps: [] };
         message.activity.status = 'running';
         message.activity.summary = state.lang === 'ar' ? 'جارٍ إرسال الطلب إلى Yemen AI...' : 'Sending request to Yemen AI...';
-        message.activity.steps = (message.activity.steps || []).concat([{
+        message.activity.steps = priorSteps.concat([{
           title: state.lang === 'ar' ? 'معالجة الطلب' : 'Processing request',
           status: 'running',
           detail: chosenMode
@@ -382,7 +395,7 @@ let googleAuthAvailable = false;
       var isEditable = tag === 'input' || tag === 'textarea' || (target && target.isContentEditable);
 
       if (event.key === '/' && !isEditable && !event.ctrlKey && !event.metaKey && !event.altKey) {
-        var composer = document.getElementById('chatInput') || document.querySelector('textarea[data-chat-input], textarea');
+        var composer = document.getElementById('composerInput') || document.getElementById('chatInput') || document.querySelector('textarea[data-chat-input], textarea');
         if (composer && typeof composer.focus === 'function') {
           event.preventDefault();
           composer.focus();
@@ -412,7 +425,15 @@ let googleAuthAvailable = false;
         btn.style.cssText = 'position:absolute;top:6px;left:6px;padding:2px 8px;font-size:11px;border-radius:6px;border:1px solid rgba(255,255,255,0.2);background:rgba(15,41,88,0.85);color:#fff;cursor:pointer;z-index:2;';
         btn.addEventListener('click', function () {
           var codeEl = pre.querySelector('code');
-          var text = codeEl ? codeEl.innerText : pre.innerText;
+          var text = '';
+          if (codeEl) {
+            text = codeEl.innerText;
+          } else {
+            var clone = pre.cloneNode(true);
+            var cloneBtn = clone.querySelector('.yemen-copy-code-btn');
+            if (cloneBtn && cloneBtn.parentNode) cloneBtn.parentNode.removeChild(cloneBtn);
+            text = clone.textContent || '';
+          }
           if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(text).then(function () {
               btn.textContent = 'تم النسخ';
@@ -425,7 +446,14 @@ let googleAuthAvailable = false;
     };
 
     if (typeof MutationObserver !== 'undefined' && document.body) {
-      var observer = new MutationObserver(attachCopyButtons);
+      var copyScheduled = false;
+      var observer = new MutationObserver(function () {
+        if (copyScheduled) return;
+        copyScheduled = true;
+        var run = function () { copyScheduled = false; attachCopyButtons(); };
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+        else setTimeout(run, 16);
+      });
       observer.observe(document.body, { childList: true, subtree: true });
       attachCopyButtons();
     }
