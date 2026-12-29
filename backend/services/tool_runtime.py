@@ -755,7 +755,7 @@ def hash_or_encode(text: str, operation: str = "sha256") -> dict[str, Any]:
     if op == "sha256":
         output = hashlib.sha256(raw.encode("utf-8")).hexdigest()
     elif op == "md5":
-        output = hashlib.md5(raw.encode("utf-8")).hexdigest()
+        output = hashlib.md5(raw.encode("utf-8"), usedforsecurity=False).hexdigest()
     elif op == "base64_encode":
         output = base64.b64encode(raw.encode("utf-8")).decode("ascii")
     elif op == "base64_decode":
