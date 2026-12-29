@@ -50,6 +50,10 @@ def test_arabic_cumulative_and_overlapping_speech_segments_are_not_duplicated() 
             "segments": ["أهلاً وسهلاً", "كيف حالك اليوم؟"],
             "expected": "أهلاً وسهلاً كيف حالك اليوم؟",
         },
+        {
+            "segments": ["مرحبا كيف حالك اليوم", "كيف حالك"],
+            "expected": "مرحبا كيف حالك اليوم",
+        },
     ]
     script = (
         helper

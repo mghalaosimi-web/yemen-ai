@@ -47,14 +47,35 @@ const startRecognition=()=>{
  if(!SpeechRecognition){recognitionError='التعرف الصوتي المباشر غير متاح؛ سيُستخدم التفريغ المحلي بعد إيقاف التسجيل.';return}
  try{
   const current=new SpeechRecognition();recognition=current;current.lang=language();current.continuous=true;current.interimResults=true;current.maxAlternatives=1;
-  current.onresult=event=>{
-   let interim='';
-   for(let i=event.resultIndex;i<event.results.length;i++){
-    const part=event.results[i][0]?.transcript||'';
-    if(event.results[i].isFinal){const clean=part.trim(),key=normalize(clean);if(clean&&key&&!finalSegments.has(key)){finalSegments.add(key);finalTranscript+=(finalTranscript?' ':'')+clean}}
-    else interim+=part;
+  const mergeVoiceSegments = (existing, incoming) => {
+   const base = String(existing || '').trim();
+   const next = String(incoming || '').trim();
+   if (!next) return base;
+   if (!base) return next;
+   const bw = normalize(base).split(' ').filter(Boolean);
+   const nw = normalize(next).split(' ').filter(Boolean);
+   if (!nw.length) return base;
+   if (nw.length >= bw.length && bw.every((w, idx) => w === nw[idx])) return next;
+   if (nw.length <= bw.length) {
+    for (let s = 0; s <= bw.length - nw.length; s++) {
+     if (nw.every((w, idx) => bw[s + idx] === w)) return base;
+    }
    }
-   const preview=$('voiceTranscriptPreview');if(preview)preview.textContent=(finalTranscript+(interim?' '+interim:'')).trim();
+   let overlap = Math.min(bw.length, nw.length);
+   while (overlap > 0 && !bw.slice(-overlap).every((w, idx) => w === nw[idx])) overlap--;
+   const tail = next.split(/\s+/).slice(overlap).join(' ');
+   return tail ? base + ' ' + tail : base;
+  };
+  current.onresult=event=>{
+   let merged='';
+   let interim='';
+   for(let i=0;i<event.results.length;i++){
+    const part=event.results[i][0]?.transcript||'';
+    if(event.results[i].isFinal){merged=mergeVoiceSegments(merged,part)}
+    else interim=mergeVoiceSegments(interim,part);
+   }
+   finalTranscript=merged;
+   const preview=$('voiceTranscriptPreview');if(preview)preview.textContent=mergeVoiceSegments(finalTranscript,interim);
   };
   current.onerror=event=>{const code=event.error||'unknown';if(code==='aborted'&&stopRequested)return;recognitionError=mapRecognitionError(code);setStatus(recognitionError,code!=='no-speech');if(['not-allowed','service-not-allowed','audio-capture','language-not-supported'].includes(code))stopRequested=true};
   current.onend=()=>{

@@ -760,58 +760,130 @@ let googleAuthAvailable = false;
         }
       };
 
+      var mergeCallTranscript = function (segments) {
+        if (typeof mergeVoiceTranscriptSegments === 'function') {
+          return mergeVoiceTranscriptSegments(segments);
+        }
+        var out = '';
+        var outWords = [];
+        var norm = function (s) { return String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(/\s+/).filter(Boolean); };
+        segments.forEach(function (seg) {
+          var clean = String(seg || '').trim();
+          var nw = norm(clean);
+          if (!clean || !nw.length) return;
+          if (!outWords.length) { out = clean; outWords = nw; return; }
+          if (nw.length >= outWords.length && outWords.every(function (w, idx) { return w === nw[idx]; })) {
+            out = clean; outWords = nw; return;
+          }
+          if (nw.length <= outWords.length) {
+            for (var s = 0; s <= outWords.length - nw.length; s++) {
+              if (nw.every(function (w, idx) { return outWords[s + idx] === w; })) return;
+            }
+          }
+          var ov = Math.min(outWords.length, nw.length);
+          while (ov > 0 && !outWords.slice(-ov).every(function (w, idx) { return w === nw[idx]; })) ov--;
+          var rest = clean.split(/\s+/).slice(ov).join(' ');
+          if (rest) { out = out + ' ' + rest; outWords = outWords.concat(nw.slice(ov)); }
+        });
+        return out.trim();
+      };
+
+      var langAttempt = 0;
+      var turnSubmitted = false;
+      var callErrorMap = function (code, isAr) {
+        var ar = {
+          'not-allowed': 'لم يُسمح بالوصول إلى الميكروفون. فعّل إذن الميكروفون من إعدادات المتصفح ثم اضغط الكرة للمحاولة.',
+          'service-not-allowed': 'خدمة التعرف الصوتي محظورة في هذا المتصفح. جرّب Chrome أو Edge.',
+          'audio-capture': 'تعذر العثور على ميكروفون متاح. تحقق من جهاز الصوت ثم اضغط الكرة للمحاولة.',
+          'network': 'انقطع الاتصال بخدمة التعرف الصوتي. تحقق من الإنترنت ثم اضغط الكرة للمحاولة.',
+          'language-not-supported': 'اللغة غير مدعومة على هذا الجهاز؛ جارٍ تجربة لغة عربية عامة...'
+        };
+        var en = {
+          'not-allowed': 'Microphone permission denied. Allow mic access in browser settings and tap the orb.',
+          'service-not-allowed': 'Speech recognition is blocked in this browser. Try Chrome or Edge.',
+          'audio-capture': 'No available microphone detected. Check your audio input and tap the orb.',
+          'network': 'Speech recognition network error. Check your connection and tap the orb.',
+          'language-not-supported': 'Selected locale unsupported; trying generic Arabic...'
+        };
+        return (isAr ? ar : en)[code] || (isAr ? 'تعذر التقاط الصوت (' + code + '). اضغط الكرة للمحاولة.' : 'Voice error (' + code + '). Tap the orb to retry.');
+      };
+
       var startListening = function () {
         if (!voiceCallActive || callMuted || callBusy) return;
         var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         var isAr = typeof state === 'undefined' || state.lang !== 'en';
         if (!SR) {
-          if (typeof showToast === 'function') {
-            showToast(isAr ? 'المحادثة الصوتية المباشرة غير مدعومة في هذا المتصفح.' : 'Live voice call is not supported in this browser.', 'error');
-          }
-          endVoiceCall(false);
+          setCallState('muted', isAr ? 'المتصفح لا يدعم المكالمة المباشرة' : 'Unsupported browser', isAr ? 'استخدم Google Chrome أو Microsoft Edge لتفعيل المحادثة الصوتية المباشرة.' : 'Use Google Chrome or Microsoft Edge for live voice calls.');
           return;
+        }
+        if (typeof stopVoiceEngine === 'function') {
+          try { stopVoiceEngine(); } catch (_) {}
         }
         stopListening();
         finalBuffer = '';
+        turnSubmitted = false;
         try {
           recognition = new SR();
-          recognition.lang = isAr ? 'ar-SA' : 'en-US';
+          recognition.lang = isAr ? (langAttempt > 0 ? 'ar' : 'ar-SA') : 'en-US';
           recognition.interimResults = true;
-          recognition.continuous = true;
+          // Single-turn mode prevents Android Chrome from duplicating cumulative final segments.
+          recognition.continuous = false;
+          recognition.maxAlternatives = 1;
+          var latestTranscript = '';
+
           recognition.onresult = function (event) {
-            var interim = '';
-            for (var i = event.resultIndex; i < event.results.length; i++) {
-              var chunk = event.results[i][0] ? event.results[i][0].transcript : '';
-              if (event.results[i].isFinal) finalBuffer += chunk + ' ';
-              else interim += chunk;
+            var segments = [];
+            for (var i = 0; i < event.results.length; i++) {
+              var seg = event.results[i] && event.results[i][0] ? event.results[i][0].transcript : '';
+              if (seg) segments.push(seg);
             }
-            var preview = (finalBuffer + interim).trim();
-            if (preview) callCaption.textContent = preview;
+            latestTranscript = mergeCallTranscript(segments);
+            if (latestTranscript) callCaption.textContent = latestTranscript;
             if (silenceTimer) clearTimeout(silenceTimer);
-            if (preview) {
+            if (latestTranscript) {
               silenceTimer = setTimeout(function () {
-                var textToSend = (finalBuffer || interim).trim();
-                finalBuffer = '';
-                if (textToSend) submitVoiceTurn(textToSend);
-              }, 1150);
+                if (latestTranscript && !turnSubmitted && voiceCallActive && !callMuted) {
+                  turnSubmitted = true;
+                  var textToSend = latestTranscript;
+                  latestTranscript = '';
+                  submitVoiceTurn(textToSend);
+                }
+              }, 1200);
             }
           };
+
           recognition.onerror = function (ev) {
-            if (ev && ev.error === 'not-allowed') {
-              if (typeof showToast === 'function') showToast(isAr ? 'يرجى السماح بالوصول إلى الميكروفون للمكالمة.' : 'Please allow microphone access.', 'error');
-              endVoiceCall(false);
+            var code = ev && ev.error ? ev.error : 'unknown';
+            if (code === 'aborted' || code === 'no-speech') return;
+            if (code === 'language-not-supported' && isAr && langAttempt === 0) {
+              langAttempt = 1;
+              setCallState('thinking', isAr ? 'جارٍ ضبط اللغة...' : 'Adjusting language...', callErrorMap(code, isAr));
+              setTimeout(startListening, 350);
+              return;
             }
+            setCallState('muted', isAr ? 'تعذر الاتصال الصوتي' : 'Voice connection issue', callErrorMap(code, isAr));
+            callBusy = true;
           };
+
           recognition.onend = function () {
-            if (voiceCallActive && !callMuted && !callBusy) {
-              setTimeout(startListening, 300);
+            recognition = null;
+            if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
+            if (!voiceCallActive || callMuted || callBusy) return;
+            if (latestTranscript && !turnSubmitted) {
+              turnSubmitted = true;
+              var sendNow = latestTranscript;
+              latestTranscript = '';
+              submitVoiceTurn(sendNow);
+              return;
             }
+            setTimeout(startListening, 350);
           };
+
           setCallState('listening', isAr ? 'أستمع لك الآن...' : 'Listening...');
           recognition.start();
-        } catch (_) {
-          if (typeof showToast === 'function') showToast(isAr ? 'تعذر بدء الميكروفون.' : 'Could not start microphone.', 'error');
-          endVoiceCall(false);
+        } catch (err) {
+          callBusy = true;
+          setCallState('muted', isAr ? 'تعذر تشغيل الميكروفون' : 'Could not start microphone', isAr ? 'أغلق أي تسجيل صوتي آخر ثم اضغط الكرة لإعادة المحاولة.' : 'Close any other recording and tap the orb to retry.');
         }
       };
 
@@ -819,6 +891,8 @@ let googleAuthAvailable = false;
         voiceCallActive = false;
         callBusy = false;
         callMuted = false;
+        langAttempt = 0;
+        turnSubmitted = false;
         stopListening();
         if (callTimerId) { clearInterval(callTimerId); callTimerId = null; }
         try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (_) {}
@@ -827,21 +901,32 @@ let googleAuthAvailable = false;
       };
       endVoiceCallRef = endVoiceCall;
 
-      callBtn.addEventListener('click', function () {
+      callBtn.addEventListener('click', async function () {
         var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         var isAr = typeof state === 'undefined' || state.lang !== 'en';
-        if (!SR) {
-          if (typeof showToast === 'function') {
-            showToast(isAr ? 'المحادثة الصوتية المباشرة غير مدعومة في هذا المتصفح.' : 'Live voice call is not supported in this browser.', 'error');
-          }
+        if (!window.isSecureContext) {
+          if (typeof showToast === 'function') showToast(isAr ? 'المكالمة الصوتية تتطلب فتح الموقع عبر HTTPS.' : 'Voice call requires HTTPS.', 'error');
           return;
         }
+        if (typeof stopVoiceEngine === 'function') {
+          try { stopVoiceEngine(); } catch (_) {}
+        }
+        // Unlock TTS inside the user gesture for mobile browsers.
+        try {
+          if (window.speechSynthesis && typeof SpeechSynthesisUtterance !== 'undefined') {
+            window.speechSynthesis.cancel();
+            var unlock = new SpeechSynthesisUtterance('');
+            unlock.volume = 0;
+            window.speechSynthesis.speak(unlock);
+          }
+        } catch (_) {}
+
         voiceCallActive = true;
         callMuted = false;
         callBusy = false;
+        langAttempt = 0;
         callSeconds = 0;
         callTimer.textContent = '00:00';
-        callCaption.textContent = isAr ? 'تحدث بحرية وسأجيبك بصوتي مباشرة.' : 'Speak freely and I will reply aloud.';
         overlay.classList.add('open');
         pushReturnState('voice-call');
         if (callTimerId) clearInterval(callTimerId);
@@ -851,6 +936,24 @@ let googleAuthAvailable = false;
           var s = String(callSeconds % 60).padStart(2, '0');
           callTimer.textContent = m + ':' + s;
         }, 1000);
+
+        if (!SR) {
+          setCallState('muted', isAr ? 'المتصفح لا يدعم المكالمة المباشرة' : 'Unsupported browser', isAr ? 'افتح المنصة في Google Chrome أو Microsoft Edge للاستفادة من المكالمة الصوتية المباشرة.' : 'Open in Chrome or Edge for live voice calls.');
+          return;
+        }
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          setCallState('thinking', isAr ? 'جارٍ طلب إذن الميكروفون...' : 'Requesting microphone...');
+          try {
+            var preflight = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+            preflight.getTracks().forEach(function (t) { try { t.stop(); } catch (_) {} });
+          } catch (permErr) {
+            callBusy = true;
+            setCallState('muted', isAr ? 'مطلوب إذن الميكروفون' : 'Microphone permission required', callErrorMap('not-allowed', isAr));
+            return;
+          }
+        }
+        if (!voiceCallActive) return;
+        callCaption.textContent = isAr ? 'تحدث بحرية وسأجيبك بصوتي مباشرة.' : 'Speak freely and I will reply aloud.';
         startListening();
       });
 
@@ -859,6 +962,7 @@ let googleAuthAvailable = false;
         try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (_) {}
         callBusy = false;
         callMuted = false;
+        turnSubmitted = false;
         callMuteBtn.classList.remove('is-muted');
         startListening();
       });
@@ -871,6 +975,7 @@ let googleAuthAvailable = false;
           stopListening();
           setCallState('muted', isAr ? 'الميكروفون مكتوم' : 'Microphone muted');
         } else {
+          callBusy = false;
           startListening();
         }
       });

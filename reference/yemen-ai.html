@@ -3474,6 +3474,15 @@
             && nextWords.every(function (word, index) { return word === transcriptWords[index]; });
           if (isAlreadyIncluded) return;
 
+          if (nextWords.length <= transcriptWords.length) {
+            for (let start = 1; start <= transcriptWords.length - nextWords.length; start += 1) {
+              const found = nextWords.every(function (word, idx) {
+                return transcriptWords[start + idx] === word;
+              });
+              if (found) return;
+            }
+          }
+
           let overlap = Math.min(transcriptWords.length, nextWords.length);
           while (overlap > 0) {
             const matches = transcriptWords.slice(-overlap).every(function (word, index) {
