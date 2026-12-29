@@ -211,6 +211,56 @@ def test_voice_call_settings_logo_and_fast_timeout():
     assert "popstate" in assistant_html
 
 
+def test_admin_access_logs_audit_and_rbac():
+    from app.data.database import create_user, get_user
+    from app.services.auth_service import create_token, hash_password
+
+    client = TestClient(app)
+    assert client.get("/api/admin/access-logs").status_code == 401
+
+    user_tok = create_token("access_log_regular_user", "user")
+    client.cookies.set("yemen_ai_token", user_tok)
+    assert client.get("/api/admin/access-logs").status_code == 403
+    assert client.get("/api/admin/access-logs.csv").status_code == 403
+    client.cookies.clear()
+
+    if not get_user("audit_test_user"):
+        create_user("audit_test_user", hash_password("StrongPass!2026"), "user")
+
+    bad_login = client.post("/api/auth/login", json={"username": "audit_test_user", "password": "wrong"})
+    assert bad_login.status_code == 401
+
+    good_login = client.post("/api/auth/login", json={"username": "audit_test_user", "password": "StrongPass!2026"})
+    assert good_login.status_code == 200
+    assert client.post("/api/auth/logout").status_code == 200
+
+    admin_tok = create_token("access_log_admin", "admin")
+    client.cookies.set("yemen_ai_token", admin_tok)
+
+    res = client.get("/api/admin/access-logs?event=all&limit=50")
+    assert res.status_code == 200
+    data = res.json()
+    actions = [row["action"] for row in data["logs"]]
+    assert "login" in actions
+    assert "logout" in actions
+    assert "login_failed" in actions
+    assert data["summary"]["logins_today"] >= 1
+    assert data["summary"]["logouts_today"] >= 1
+    assert data["summary"]["failed_today"] >= 1
+
+    csv_res = client.get("/api/admin/access-logs.csv")
+    assert csv_res.status_code == 200
+    assert "text/csv" in csv_res.headers.get("content-type", "")
+    assert "audit_test_user" in csv_res.text
+
+    admin_html = client.get("/administration")
+    assert admin_html.status_code == 200
+    assert 'id="access-log-section"' in admin_html.text
+    assert 'id="kpiLoginsToday"' in admin_html.text
+    assert 'id="kpiLogoutsToday"' in admin_html.text
+
+
+
 
 
 

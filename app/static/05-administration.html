@@ -136,6 +136,64 @@
         </section>
       </section>
 
+      <section id="access-log-section" class="card" aria-labelledby="accessLogHeading">
+        <div class="card-head">
+          <div>
+            <h2 id="accessLogHeading">سجل الدخول والخروج ومراقبة الحسابات</h2>
+            <p class="muted" style="margin-top:4px;font-size:12.5px">متابعة من دخل إلى المنصة، من خرج، الحسابات الجديدة، ومحاولات الدخول الفاشلة.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <button class="btn-secondary btn-sm" id="refreshAccessLogBtn" type="button">↻ تحديث السجل</button>
+            <a class="btn-secondary btn-sm" href="/api/admin/access-logs.csv">تصدير CSV</a>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:12px 0 14px">
+          <div class="stat-card" style="padding:12px 14px">
+            <span class="muted" style="font-size:12px">دخول اليوم</span>
+            <strong id="kpiLoginsToday" style="display:block;font-size:22px;margin-top:4px">—</strong>
+          </div>
+          <div class="stat-card" style="padding:12px 14px">
+            <span class="muted" style="font-size:12px">خروج اليوم</span>
+            <strong id="kpiLogoutsToday" style="display:block;font-size:22px;margin-top:4px">—</strong>
+          </div>
+          <div class="stat-card" style="padding:12px 14px">
+            <span class="muted" style="font-size:12px">تسجيلات جديدة اليوم</span>
+            <strong id="kpiRegsToday" style="display:block;font-size:22px;margin-top:4px">—</strong>
+          </div>
+          <div class="stat-card" style="padding:12px 14px">
+            <span class="muted" style="font-size:12px">محاولات فاشلة اليوم</span>
+            <strong id="kpiFailedToday" style="display:block;font-size:22px;margin-top:4px">—</strong>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+          <input type="search" id="accessLogSearch" placeholder="بحث باسم المستخدم أو التفاصيل..." aria-label="بحث في سجل الدخول والخروج" style="flex:1;min-width:190px">
+          <select id="accessLogFilter" aria-label="تصفية نوع الحدث">
+            <option value="all">كل الأحداث</option>
+            <option value="login">تسجيل دخول</option>
+            <option value="google_login">دخول Google</option>
+            <option value="logout">تسجيل خروج</option>
+            <option value="self_registration">إنشاء حساب جديد</option>
+            <option value="failed">محاولات فاشلة / قفل</option>
+            <option value="accounts">تعديلات الحسابات والأدوار</option>
+          </select>
+        </div>
+        <div style="overflow-x:auto">
+          <table class="data-table" aria-label="جدول سجل الدخول والخروج">
+            <thead>
+              <tr>
+                <th>الحدث</th>
+                <th>المستخدم / التفاصيل</th>
+                <th>الدور</th>
+                <th>التوقيت (UTC)</th>
+              </tr>
+            </thead>
+            <tbody id="accessLogsBody">
+              <tr><td colspan="4" class="muted">جارٍ تحميل السجل...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <section id="users-section" class="card" aria-labelledby="usersHeading">
         <div class="card-head">
           <div>
@@ -427,6 +485,82 @@
     document.body.classList.remove('menu-open');
     $('#menuToggle')?.setAttribute('aria-expanded', 'false');
   });
+
+  let cachedAccessLogs = [];
+  const badgeStyleFor = (action) => {
+    if (action === 'login') return 'success';
+    if (action === 'google_login') return 'info';
+    if (action === 'logout') return 'neutral';
+    if (action === 'self_registration' || action === 'user_created') return 'info';
+    if (action === 'login_failed' || action === 'login_lockout' || action === 'user_deleted') return 'danger';
+    return 'warning';
+  };
+  const renderAccessLogs = () => {
+    const body = $('#accessLogsBody');
+    if (!body) return;
+    const query = ($('#accessLogSearch')?.value || '').trim().toLowerCase();
+    const rows = cachedAccessLogs.filter((row) => {
+      if (!query) return true;
+      return `${row.label_ar || ''} ${row.action || ''} ${row.details || ''} ${row.portal || ''}`.toLowerCase().includes(query);
+    });
+    body.textContent = '';
+    if (!rows.length) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 4;
+      td.className = 'muted';
+      td.textContent = 'لا توجد سجلات مطابقة حالياً.';
+      tr.appendChild(td);
+      body.appendChild(tr);
+      return;
+    }
+    rows.forEach((row) => {
+      const tr = document.createElement('tr');
+
+      const tdEvent = document.createElement('td');
+      const badge = document.createElement('span');
+      badge.className = `status ${badgeStyleFor(row.action)}`;
+      badge.textContent = row.label_ar || row.action || '—';
+      tdEvent.appendChild(badge);
+
+      const tdDetails = document.createElement('td');
+      tdDetails.textContent = row.details || '—';
+
+      const tdRole = document.createElement('td');
+      tdRole.textContent = row.portal || '—';
+
+      const tdTime = document.createElement('td');
+      tdTime.style.direction = 'ltr';
+      tdTime.textContent = row.created_at || '—';
+
+      tr.appendChild(tdEvent);
+      tr.appendChild(tdDetails);
+      tr.appendChild(tdRole);
+      tr.appendChild(tdTime);
+      body.appendChild(tr);
+    });
+  };
+  const loadAccessLogs = async () => {
+    const ev = $('#accessLogFilter')?.value || 'all';
+    try {
+      const res = await fetch(`/api/admin/access-logs?event=${encodeURIComponent(ev)}&limit=120`, { credentials: 'same-origin' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const s = data.summary || {};
+      const setVal = (sel, val) => { const node = $(sel); if (node) node.textContent = String(val ?? 0); };
+      setVal('#kpiLoginsToday', s.logins_today);
+      setVal('#kpiLogoutsToday', s.logouts_today);
+      setVal('#kpiRegsToday', s.registrations_today);
+      setVal('#kpiFailedToday', s.failed_today);
+      cachedAccessLogs = Array.isArray(data.logs) ? data.logs : [];
+      renderAccessLogs();
+    } catch (_) {}
+  };
+  $('#accessLogFilter')?.addEventListener('change', loadAccessLogs);
+  $('#accessLogSearch')?.addEventListener('input', renderAccessLogs);
+  $('#refreshAccessLogBtn')?.addEventListener('click', loadAccessLogs);
+  $('#refreshAdmin')?.addEventListener('click', loadAccessLogs);
+  loadAccessLogs();
 })();
 </script>
 </body>

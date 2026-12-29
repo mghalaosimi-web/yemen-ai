@@ -152,6 +152,8 @@ def login(payload:Login,response:Response,request:Request):
         raise HTTPException(429,detail=f'Too many login attempts. Please wait {status["retry_after"]} seconds before trying again.')
     u=get_user(payload.username)
     if not u or not verify_password(payload.password,u['password_hash']):
+        safe_user = str(payload.username or '').strip()[:40]
+        add_activity('security','login_failed',f'{safe_user} (ip={ip})')
         newly_locked=_login_limiter.record_failure(ip)
         if newly_locked:
             add_system_event('warning','login_lockout_triggered',f'ip={ip}')
@@ -220,14 +222,16 @@ def _google_redirect_uri(request: Request) -> str:
 @router.get('/auth/google/status')
 def google_auth_status():
     import os
+    from backend.services.google_drive_store import is_drive_sync_enabled
     enabled = bool(os.getenv('GOOGLE_CLIENT_ID', '').strip() and os.getenv('GOOGLE_CLIENT_SECRET', '').strip())
-    return {'enabled': enabled}
+    return {'enabled': enabled, 'drive_sync_enabled': enabled and is_drive_sync_enabled()}
 
 @router.get('/auth/google/login')
 def google_auth_login(request: Request, next: str = '/assistant'):
     import os, secrets, json
     from urllib.parse import urlencode
     from fastapi.responses import RedirectResponse
+    from backend.services.google_drive_store import DRIVE_APPDATA_SCOPE, is_drive_sync_enabled
     client_id = os.getenv('GOOGLE_CLIENT_ID', '').strip()
     client_secret = os.getenv('GOOGLE_CLIENT_SECRET', '').strip()
     safe_next = _safe_next_path(next)
@@ -235,11 +239,14 @@ def google_auth_login(request: Request, next: str = '/assistant'):
         return RedirectResponse('/login?' + urlencode({'google_error': 'not_configured', 'next': safe_next}), status_code=303)
     state = secrets.token_urlsafe(24)
     redirect_uri = _google_redirect_uri(request)
+    scope = 'openid email profile'
+    if is_drive_sync_enabled():
+        scope = f'{scope} {DRIVE_APPDATA_SCOPE}'
     auth_url = 'https://accounts.google.com/o/oauth2/v2/auth?' + urlencode({
         'client_id': client_id,
         'redirect_uri': redirect_uri,
         'response_type': 'code',
-        'scope': 'openid email profile',
+        'scope': scope,
         'state': state,
         'prompt': 'select_account',
     })
@@ -316,17 +323,198 @@ def google_auth_callback(request: Request, code: str = '', state: str = '', erro
     token = create_token(user['username'], user['role'], ttl_minutes=ttl_7d)
     resp = RedirectResponse(safe_next, status_code=303)
     resp.set_cookie('yemen_ai_token', token, httponly=True, samesite='lax', secure=COOKIE_SECURE, max_age=ttl_7d * 60)
+    from backend.services.google_drive_store import is_drive_sync_enabled
+    if is_drive_sync_enabled() and access_token:
+        resp.set_cookie(
+            'yemen_ai_gdrive_token',
+            access_token,
+            path='/',
+            httponly=True,
+            samesite='lax',
+            secure=COOKIE_SECURE,
+            max_age=3500,
+        )
     resp.delete_cookie('yemen_ai_oauth_state', path='/', httponly=True, samesite='lax', secure=COOKIE_SECURE)
     resp.delete_cookie('yemen_ai_guest', path='/', httponly=True, samesite='lax', secure=COOKIE_SECURE)
     return resp
 
+
+class DriveWorkspacePayload(BaseModel):
+    conversations: list[dict] = Field(default_factory=list, max_length=500)
+    preferences: dict = Field(default_factory=dict)
+    prune_server_sessions: bool = True
+
+
+@router.get('/drive/status')
+def drive_status(request: Request, claims=Depends(get_claims)):
+    from backend.services.google_drive_store import WORKSPACE_FILENAME, is_drive_sync_enabled
+    enabled = is_drive_sync_enabled()
+    connected = bool(enabled and request.cookies.get('yemen_ai_gdrive_token', '').strip())
+    return {
+        'enabled': enabled,
+        'connected': connected,
+        'folder': 'appDataFolder',
+        'filename': WORKSPACE_FILENAME,
+    }
+
+
+@router.get('/drive/workspace')
+def drive_load_workspace(request: Request, claims=Depends(get_claims)):
+    from backend.services.google_drive_store import is_drive_sync_enabled, load_workspace
+    if not is_drive_sync_enabled():
+        raise HTTPException(503, 'مزامنة Google Drive غير مفعّلة على الخادم حالياً.')
+    gdrive_token = request.cookies.get('yemen_ai_gdrive_token', '').strip()
+    if not gdrive_token:
+        raise HTTPException(409, 'سجّل الدخول بحساب Google أولاً لربط مساحة Google Drive الخاصة بك.')
+    try:
+        return load_workspace(gdrive_token)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, 'تعذر قراءة بياناتك من Google Drive. أعد تسجيل الدخول بحساب Google.') from exc
+
+
+@router.post('/drive/workspace')
+def drive_save_workspace(payload: DriveWorkspacePayload, request: Request, claims=Depends(get_claims)):
+    from backend.services.google_drive_store import is_drive_sync_enabled, save_workspace
+    if not is_drive_sync_enabled():
+        raise HTTPException(503, 'مزامنة Google Drive غير مفعّلة على الخادم حالياً.')
+    gdrive_token = request.cookies.get('yemen_ai_gdrive_token', '').strip()
+    if not gdrive_token:
+        raise HTTPException(409, 'سجّل الدخول بحساب Google أولاً لحفظ محادثاتك في Google Drive.')
+    owner = str(claims['sub'])
+    workspace = {
+        'owner': owner,
+        'conversations': payload.conversations,
+        'preferences': payload.preferences,
+    }
+    try:
+        saved = save_workspace(gdrive_token, workspace)
+    except ValueError as exc:
+        raise HTTPException(413 if 'limit' in str(exc) else 422, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, 'تعذر حفظ بياناتك في Google Drive. أعد تسجيل الدخول بحساب Google.') from exc
+
+    pruned_rows = 0
+    if payload.prune_server_sessions:
+        prefix = f"{owner}:%"
+        with connect() as c:
+            cur_conv = c.execute("DELETE FROM conversations WHERE session_id LIKE ?", (prefix,))
+            cur_mem = c.execute("DELETE FROM memories WHERE session_id LIKE ?", (prefix,))
+            pruned_rows = int((cur_conv.rowcount or 0) + (cur_mem.rowcount or 0))
+    return {**saved, 'pruned_server_rows': pruned_rows}
+
+
+_ACCESS_ACTIONS = (
+    'login', 'google_login', 'logout', 'self_registration',
+    'login_failed', 'login_lockout', 'user_created', 'user_role_updated', 'user_deleted',
+)
+_ACCESS_ACTION_LABELS = {
+    'login': 'تسجيل دخول',
+    'google_login': 'دخول Google',
+    'logout': 'تسجيل خروج',
+    'self_registration': 'إنشاء حساب جديد',
+    'login_failed': 'محاولة دخول فاشلة',
+    'login_lockout': 'قفل مؤقت للحماية',
+    'user_created': 'إضافة مستخدم',
+    'user_role_updated': 'تعديل صلاحية',
+    'user_deleted': 'حذف مستخدم',
+}
+
+
+def _csv_safe(value: object) -> str:
+    text = str(value if value is not None else '')
+    return "'" + text if text and text[0] in ('=', '+', '-', '@', '\t', '\r') else text
+
+
+def _query_access_logs(event: str = 'all', limit: int = 120) -> dict:
+    from datetime import datetime, timezone
+    today = datetime.now(timezone.utc).strftime('%Y-%m-%d')
+    bounded = max(1, min(500, int(limit)))
+    filter_map = {
+        'login': ('login',),
+        'google_login': ('google_login',),
+        'logout': ('logout',),
+        'self_registration': ('self_registration',),
+        'failed': ('login_failed', 'login_lockout'),
+        'accounts': ('user_created', 'user_role_updated', 'user_deleted'),
+    }
+    selected = filter_map.get(event, _ACCESS_ACTIONS)
+    placeholders = ','.join('?' for _ in selected)
+    all_placeholders = ','.join('?' for _ in _ACCESS_ACTIONS)
+    with connect() as c:
+        rows = [
+            dict(r) for r in c.execute(
+                f"SELECT id, portal, action, details, created_at FROM activities "  # noqa: S608
+                f"WHERE action IN ({placeholders}) ORDER BY id DESC LIMIT ?",
+                (*selected, bounded),
+            ).fetchall()
+        ]
+        summary_rows = c.execute(
+            f"SELECT action, COUNT(*) AS cnt FROM activities "  # noqa: S608
+            f"WHERE action IN ({all_placeholders}) AND substr(created_at, 1, 10) = ? GROUP BY action",
+            (*_ACCESS_ACTIONS, today),
+        ).fetchall()
+        counts = {str(r['action']): int(r['cnt']) for r in summary_rows}
+        total_users = int(c.execute("SELECT COUNT(*) FROM users").fetchone()[0])
+    for row in rows:
+        row['label_ar'] = _ACCESS_ACTION_LABELS.get(row.get('action', ''), row.get('action', ''))
+    return {
+        'summary': {
+            'total_users': total_users,
+            'logins_today': counts.get('login', 0) + counts.get('google_login', 0),
+            'logouts_today': counts.get('logout', 0),
+            'registrations_today': counts.get('self_registration', 0),
+            'failed_today': counts.get('login_failed', 0) + counts.get('login_lockout', 0),
+            'today_utc': today,
+        },
+        'logs': rows,
+    }
+
+
+@router.get('/admin/access-logs')
+def admin_access_logs(event: str = 'all', limit: int = 120, claims=Depends(require('admin'))):
+    return _query_access_logs(event=event, limit=limit)
+
+
+@router.get('/admin/access-logs.csv')
+def admin_access_logs_csv(event: str = 'all', claims=Depends(require('admin'))):
+    data = _query_access_logs(event=event, limit=500)
+    out = io.StringIO()
+    out.write('\ufeff')
+    writer = csv.writer(out)
+    writer.writerow(['id', 'event', 'event_ar', 'role', 'user_or_details', 'created_at_utc'])
+    for row in data['logs']:
+        writer.writerow([
+            row.get('id', ''),
+            _csv_safe(row.get('action', '')),
+            _csv_safe(row.get('label_ar', '')),
+            _csv_safe(row.get('portal', '')),
+            _csv_safe(row.get('details', '')),
+            _csv_safe(row.get('created_at', '')),
+        ])
+    return StreamingResponse(
+        iter([out.getvalue()]),
+        media_type='text/csv; charset=utf-8',
+        headers={'Content-Disposition': 'attachment; filename=access-logs.csv'},
+    )
+
+
 @router.post('/auth/logout')
 def logout(response:Response,authorization:str|None=Header(default=None),yemen_ai_token:str|None=Cookie(default=None)):
+    raw_token = authorization[7:] if (authorization and authorization.startswith('Bearer ')) else yemen_ai_token
+    if raw_token:
+        try:
+            claims = decode_token(raw_token)
+            add_activity(str(claims.get('role') or 'user'), 'logout', str(claims.get('sub') or 'unknown'))
+        except Exception:
+            pass
     if authorization and authorization.startswith('Bearer '):
         revoke_token(authorization[7:])
     if yemen_ai_token:
         revoke_token(yemen_ai_token)
     response.delete_cookie('yemen_ai_token', path='/', httponly=True, samesite='lax', secure=COOKIE_SECURE)
+    response.delete_cookie('yemen_ai_gdrive_token', path='/', httponly=True, samesite='lax', secure=COOKIE_SECURE)
     return {'message':'Logged out'}
 @router.get('/auth/me')
 def me(claims=Depends(get_claims)):return {'username':claims['sub'],'role':claims['role']}
