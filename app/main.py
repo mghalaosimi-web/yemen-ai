@@ -216,6 +216,16 @@ async def portal_gate(request: Request, call_next):
                 return RedirectResponse('/?denied=1', status_code=303)
             if role == 'user' and not current_user.get('onboarding_completed', 1):
                 return RedirectResponse('/welcome', status_code=303)
+    if path == '/assistant':
+        token = request.cookies.get('yemen_ai_token')
+        if token:
+            try:
+                claims = decode_token(token)
+                current_user = get_user(claims.get('sub', ''))
+                if current_user and current_user.get('role') == 'user' and not current_user.get('onboarding_completed', 1):
+                    return RedirectResponse('/welcome', status_code=303)
+            except Exception:
+                pass
     response = await call_next(request)
     response.headers.setdefault('X-Content-Type-Options', 'nosniff')
     response.headers.setdefault('X-Frame-Options', 'DENY')
