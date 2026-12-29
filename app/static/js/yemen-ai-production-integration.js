@@ -340,4 +340,60 @@ let googleAuthAvailable = false;
       applyAvailability();
     }
   }).catch(function () {});
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('keydown', function (event) {
+      var target = event.target;
+      var tag = target && target.tagName ? target.tagName.toLowerCase() : '';
+      var isEditable = tag === 'input' || tag === 'textarea' || (target && target.isContentEditable);
+
+      if (event.key === '/' && !isEditable && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        var composer = document.getElementById('chatInput') || document.querySelector('textarea[data-chat-input], textarea');
+        if (composer && typeof composer.focus === 'function') {
+          event.preventDefault();
+          composer.focus();
+        }
+      } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && isEditable) {
+        var sendBtn = document.getElementById('sendBtn') || document.querySelector('button[data-send-btn], button[type="submit"]');
+        if (sendBtn && !sendBtn.disabled && typeof sendBtn.click === 'function') {
+          event.preventDefault();
+          sendBtn.click();
+        }
+      }
+    });
+
+    var attachCopyButtons = function () {
+      var blocks = document.querySelectorAll('pre');
+      blocks.forEach(function (pre) {
+        if (pre.dataset.yemenCopyAttached === '1') return;
+        pre.dataset.yemenCopyAttached = '1';
+        if (getComputedStyle(pre).position === 'static') {
+          pre.style.position = 'relative';
+        }
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'yemen-copy-code-btn';
+        btn.textContent = 'نسخ';
+        btn.setAttribute('aria-label', 'Copy code');
+        btn.style.cssText = 'position:absolute;top:6px;left:6px;padding:2px 8px;font-size:11px;border-radius:6px;border:1px solid rgba(255,255,255,0.2);background:rgba(15,41,88,0.85);color:#fff;cursor:pointer;z-index:2;';
+        btn.addEventListener('click', function () {
+          var codeEl = pre.querySelector('code');
+          var text = codeEl ? codeEl.innerText : pre.innerText;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () {
+              btn.textContent = 'تم النسخ';
+              setTimeout(function () { btn.textContent = 'نسخ'; }, 1500);
+            }).catch(function () {});
+          }
+        });
+        pre.appendChild(btn);
+      });
+    };
+
+    if (typeof MutationObserver !== 'undefined' && document.body) {
+      var observer = new MutationObserver(attachCopyButtons);
+      observer.observe(document.body, { childList: true, subtree: true });
+      attachCopyButtons();
+    }
+  }
 })();

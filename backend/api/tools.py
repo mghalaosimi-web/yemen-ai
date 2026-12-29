@@ -124,3 +124,82 @@ async def chart_file(
         return {"chart": tool_runtime.build_chart(records, x, y, kind), "rows": len(frame), "truncated_to_10000_rows": bool(frame.attrs.get("truncated_to_max_rows", False))}
     except (ValueError, ImportError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+class MathInput(BaseModel):
+    expression: str = Field(min_length=1, max_length=512)
+
+
+class UnitConvertInput(BaseModel):
+    value: float
+    from_unit: str = Field(min_length=1, max_length=40)
+    to_unit: str = Field(min_length=1, max_length=40)
+
+
+class JsonInput(BaseModel):
+    raw_json: str = Field(min_length=1, max_length=200000)
+
+
+class TextInput(BaseModel):
+    text: str = Field(min_length=1, max_length=200000)
+    strip_diacritics: bool = False
+
+
+@router.post("/calculate")
+def calculate(body: MathInput, claims=Depends(get_claims)):
+    try:
+        return tool_runtime.evaluate_math(body.expression)
+    except (ValueError, SyntaxError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/convert")
+def convert(body: UnitConvertInput, claims=Depends(get_claims)):
+    try:
+        return tool_runtime.convert_units(body.value, body.from_unit, body.to_unit)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/json")
+def inspect_json(body: JsonInput, claims=Depends(get_claims)):
+    try:
+        return tool_runtime.analyze_json(body.raw_json)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/text")
+def inspect_text(body: TextInput, claims=Depends(get_claims)):
+    try:
+        return tool_runtime.analyze_text(body.text, strip_diacritics=body.strip_diacritics)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+class DateTimeInput(BaseModel):
+    date_a: str | None = Field(default=None, max_length=20)
+    date_b: str | None = Field(default=None, max_length=20)
+
+
+class EncodeInput(BaseModel):
+    text: str = Field(min_length=1, max_length=200000)
+    operation: str = Field(default="sha256", pattern="^(sha256|md5|base64_encode|base64_decode)$")
+
+
+@router.post("/datetime")
+def datetime_tool(body: DateTimeInput, claims=Depends(get_claims)):
+    try:
+        return tool_runtime.datetime_info(body.date_a, body.date_b)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/encode")
+def encode_tool(body: EncodeInput, claims=Depends(get_claims)):
+    try:
+        return tool_runtime.hash_or_encode(body.text, body.operation)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
