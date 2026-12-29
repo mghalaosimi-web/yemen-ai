@@ -126,12 +126,223 @@ def _format_number(value: Any) -> str:
     return str(int(number)) if number.is_integer() else f"{number:.2f}"
 
 
+_JSON_BLOCK = re.compile(r"```\s*json\s*\n(.*?)\n\s*```", re.IGNORECASE | re.DOTALL)
+_CONVERT_RE = re.compile(
+    r"(?:حول|حوّل|convert)\s+([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s+([^\s]+)\s+(?:إلى|الى|لـ|to|in)\s+([^\s؟?!.]+)",
+    re.IGNORECASE,
+)
+_MATH_INTENT = re.compile(
+    r"^(?:احسب|أحسب|ما\s+ناتج|كم\s+يساوي|calculate|compute|eval(?:uate)?)\s+(.+)$",
+    re.IGNORECASE,
+)
+_TEXT_INTENT = re.compile(
+    r"(?:احصائيات\s+النص|إحصائيات\s+النص|عدد\s+الكلمات|حلل\s+النص|أزل\s+التشكيل|تشكيل\s+النص|word\s+count|text\s+stats|analyze\s+text)\s*[:：]\s*(.+)$",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
 class AutomaticToolRouter:
     """Execute only deterministic tools whose intent and input are both explicit."""
 
+    def _try_unit_conversion(self, original: str, is_arabic: bool) -> dict[str, Any] | None:
+        normalized = original.translate(ARABIC_DIGITS)
+        match = _CONVERT_RE.search(normalized)
+        if not match:
+            return None
+        raw_val, src_unit, dst_unit = match.groups()
+        try:
+            res = tool_runtime.convert_units(float(raw_val), src_unit, dst_unit)
+        except ValueError:
+            return None
+        answer = (
+            f"نتيجة التحويل محلياً: **{res['value']} {res['from_unit']} = {res['result']} {res['to_unit']}** (الفئة: {res['category']})."
+            if is_arabic
+            else f"Converted locally: **{res['value']} {res['from_unit']} = {res['result']} {res['to_unit']}** (category: {res['category']})."
+        )
+        return {
+            "tool": "unit_converter",
+            "answer": answer,
+            "evidence_text": answer + "\n" + json.dumps(res, ensure_ascii=False, sort_keys=True),
+            "result": res,
+        }
+
+    def _try_math(self, original: str, is_arabic: bool) -> dict[str, Any] | None:
+        match = _MATH_INTENT.match(original.strip())
+        if not match:
+            return None
+        expr = match.group(1).strip().rstrip("؟?!")
+        # Avoid intercepting table/JSON requests
+        if "|" in expr or "```" in expr or "{" in expr:
+            return None
+        try:
+            res = tool_runtime.evaluate_math(expr)
+        except (ValueError, SyntaxError):
+            return None
+        answer = (
+            f"ناتج الحساب محلياً: `{res['expression']}` = **{res['result']}**."
+            if is_arabic
+            else f"Calculated locally: `{res['expression']}` = **{res['result']}**."
+        )
+        return {
+            "tool": "math_calculator",
+            "answer": answer,
+            "evidence_text": answer + "\n" + json.dumps(res, ensure_ascii=False, sort_keys=True),
+            "result": res,
+        }
+
+    def _try_json(self, original: str, is_arabic: bool) -> dict[str, Any] | None:
+        if not ANALYSIS_INTENT.search(original) and "json" not in original.lower():
+            return None
+        match = _JSON_BLOCK.search(original)
+        if not match:
+            return None
+        try:
+            res = tool_runtime.analyze_json(match.group(1))
+        except (ValueError, TypeError):
+            return None
+        keys_preview = ", ".join(res["top_keys"][:10]) if res["top_keys"] else "—"
+        if is_arabic:
+            answer = (
+                "تم التحقق من صحة بيانات JSON وتحليلها محلياً:\n"
+                f"- النوع الجذري: `{res['root_type']}`\n"
+                f"- عدد العناصر/المفاتيح: {res['item_count']}\n"
+                f"- أقصى عمق: {res['max_depth']}\n"
+                f"- المفاتيح الرئيسية: {keys_preview}"
+            )
+        else:
+            answer = (
+                "Validated and inspected the JSON payload locally:\n"
+                f"- Root type: `{res['root_type']}`\n"
+                f"- Items/keys: {res['item_count']}\n"
+                f"- Max depth: {res['max_depth']}\n"
+                f"- Top-level keys: {keys_preview}"
+            )
+        return {
+            "tool": "json_analyzer",
+            "answer": answer,
+            "evidence_text": answer + "\n" + json.dumps(res, ensure_ascii=False, sort_keys=True),
+            "result": res,
+        }
+
+    def _try_text(self, original: str, is_arabic: bool) -> dict[str, Any] | None:
+        match = _TEXT_INTENT.search(original)
+        if not match:
+            return None
+        target = match.group(1).strip()
+        strip_d = "تشكيل" in original
+        try:
+            res = tool_runtime.analyze_text(target, strip_diacritics=strip_d)
+        except ValueError:
+            return None
+        if is_arabic:
+            lines = [
+                "تحليل النص محلياً:",
+                f"- عدد الكلمات: {res['words']}",
+                f"- عدد الأحرف (مع المسافات / بدونها): {res['characters']} / {res['characters_no_spaces']}",
+                f"- عدد الجمل: {res['sentences']} | الأسطر: {res['lines']}",
+                f"- وقت القراءة التقديري: ~{res['reading_time_seconds']} ثانية",
+            ]
+            if res.get("cleaned_text"):
+                lines.append(f"- النص بدون تشكيل:\n{res['cleaned_text'][:1000]}")
+        else:
+            lines = [
+                "Local text analysis:",
+                f"- Words: {res['words']}",
+                f"- Characters (with/without spaces): {res['characters']} / {res['characters_no_spaces']}",
+                f"- Sentences: {res['sentences']} | Lines: {res['lines']}",
+                f"- Estimated reading time: ~{res['reading_time_seconds']}s",
+            ]
+        answer = "\n".join(lines)
+        return {
+            "tool": "text_analyzer",
+            "answer": answer,
+            "evidence_text": answer + "\n" + json.dumps(res, ensure_ascii=False, sort_keys=True),
+            "result": res,
+        }
+
+    def _try_datetime(self, original: str, is_arabic: bool) -> dict[str, Any] | None:
+        normalized = original.translate(ARABIC_DIGITS).strip()
+        diff_match = re.search(
+            r"(?:الفرق\s+بين|difference\s+between|days\s+between)\s+(\d{4}-\d{2}-\d{2})\s+(?:و|and|to)\s+(\d{4}-\d{2}-\d{2})",
+            normalized,
+            re.IGNORECASE,
+        )
+        now_match = re.fullmatch(
+            r"(?:كم\s+(?:الساعة|الوقت|التاريخ)(?:\s+الآن|\s+اليوم)?|ما\s+(?:هو\s+)?التاريخ\s+اليوم|what\s+time\s+is\s+it|current\s+(?:date|time))[؟?!.]*",
+            normalized,
+            re.IGNORECASE,
+        )
+        if not diff_match and not now_match:
+            return None
+        try:
+            if diff_match:
+                res = tool_runtime.datetime_info(diff_match.group(1), diff_match.group(2))
+                answer = (
+                    f"الفرق بين `{res['date_a']}` و `{res['date_b']}` هو **{res['days_difference']} يوم**."
+                    if is_arabic
+                    else f"Difference between `{res['date_a']}` and `{res['date_b']}` is **{res['days_difference']} days**."
+                )
+            else:
+                res = tool_runtime.datetime_info()
+                answer = (
+                    f"الوقت والتاريخ الحاليان:\n- توقيت اليمن (صنعاء/عدن): `{res['yemen_time']}`\n- التوقيت العالمي (UTC): `{res['utc']}`"
+                    if is_arabic
+                    else f"Current date & time:\n- Yemen (Asia/Aden): `{res['yemen_time']}`\n- UTC: `{res['utc']}`"
+                )
+        except ValueError:
+            return None
+        return {
+            "tool": "datetime_utility",
+            "answer": answer,
+            "evidence_text": answer + "\n" + json.dumps(res, ensure_ascii=False, sort_keys=True),
+            "result": res,
+        }
+
+    def _try_encode(self, original: str, is_arabic: bool) -> dict[str, Any] | None:
+        match = re.match(
+            r"^(?:(sha256|md5)|(?:(تشفير|شفر|encode)\s+base64)|(?:(فك\s+تشفير|decode)\s+base64))\s*[:：]\s*(.+)$",
+            original.strip(),
+            re.IGNORECASE | re.DOTALL,
+        )
+        if not match:
+            return None
+        hash_alg, enc_b64, dec_b64, payload = match.groups()
+        op = hash_alg.lower() if hash_alg else ("base64_encode" if enc_b64 else "base64_decode")
+        try:
+            res = tool_runtime.hash_or_encode(payload.strip(), op)
+        except ValueError:
+            return None
+        answer = (
+            f"نتيجة `{res['operation']}` محلياً:\n`{res['output']}`"
+            if is_arabic
+            else f"Local `{res['operation']}` result:\n`{res['output']}`"
+        )
+        return {
+            "tool": "developer_encoder",
+            "answer": answer,
+            "evidence_text": answer + "\n" + json.dumps(res, ensure_ascii=False, sort_keys=True),
+            "result": res,
+        }
+
     def execute(self, message: str) -> dict[str, Any] | None:
         original = str(message or "")
-        if len(original) > MAX_INLINE_CHARS or not ANALYSIS_INTENT.search(original):
+        if len(original) > MAX_INLINE_CHARS:
+            return None
+        is_arabic = bool(re.search(r"[\u0600-\u06ff]", original))
+
+        for handler in (
+            self._try_datetime,
+            self._try_encode,
+            self._try_unit_conversion,
+            self._try_math,
+            self._try_json,
+            self._try_text,
+        ):
+            outcome = handler(original, is_arabic)
+            if outcome is not None:
+                return outcome
+
+        if not ANALYSIS_INTENT.search(original):
             return None
 
         records = _records_from_csv_block(original) or _records_from_markdown(original)

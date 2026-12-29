@@ -123,8 +123,18 @@ def catalog() -> dict[str, Any]:
     }
     result["automatic_chat_routing"] = {
         "enabled": True,
-        "tools": ["tabular_analysis", "csv_file_analysis", "xlsx_file_analysis"],
-        "trigger": "Explicit analysis request plus a recognizable inline Markdown/CSV/TSV table, or an authenticated CSV/XLSX chat attachment.",
+        "tools": [
+            "tabular_analysis",
+            "csv_file_analysis",
+            "xlsx_file_analysis",
+            "math_calculator",
+            "unit_converter",
+            "json_analyzer",
+            "text_analyzer",
+            "datetime_utility",
+            "developer_encoder",
+        ],
+        "trigger": "Explicit analysis/calculation/conversion/JSON/text request with matching input, or an authenticated CSV/XLSX chat attachment.",
         "mode": "local_deterministic",
         "manual_tool_selection_required": False,
         "limitations": "CSV/XLSX chat attachments are indexed and analyzed automatically. Other document types are indexed for grounded questions; chart creation remains an explicit tool action.",
@@ -473,3 +483,288 @@ def recognize_image(image: bytes, language: str = "ara+eng") -> dict[str, Any]:
     with Image.open(io.BytesIO(image)) as source:
         text = pytesseract.image_to_string(source, lang=language)
     return {"text": text.strip(), "language": language, "engine": "tesseract"}
+
+
+_ARABIC_DIGITS_MAP = str.maketrans("٠١٢٣٤٥٦٧٨٩٫×÷−", "0123456789.*/-")
+_MAX_AST_NODES = 128
+_MAX_POWER_EXP = 1000
+
+
+def evaluate_math(expression: str) -> dict[str, Any]:
+    """Safely evaluate arithmetic, percentages, and standard math functions via AST."""
+    import ast
+    import math
+    import operator
+    import re
+
+    raw = str(expression or "").strip()
+    if not raw or len(raw) > 512:
+        raise ValueError("expression must be 1 to 512 characters")
+
+    normalized = raw.translate(_ARABIC_DIGITS_MAP)
+    # Support "15% من 2400" or "15% of 2400"
+    normalized = re.sub(
+        r"(\d+(?:\.\d+)?)\s*%\s*(?:من|of)\s*(\d+(?:\.\d+)?)",
+        r"((\1 / 100.0) * \2)",
+        normalized,
+        flags=re.IGNORECASE,
+    )
+    # Support "100 + 15%" -> "100 + (100 * 15 / 100.0)"
+    normalized = re.sub(
+        r"(\d+(?:\.\d+)?)\s*([+\-])\s*(\d+(?:\.\d+)?)\s*%",
+        r"(\1 \2 (\1 * \3 / 100.0))",
+        normalized,
+    )
+    # Support standalone "25%" -> "(25 / 100.0)"
+    normalized = re.sub(r"(\d+(?:\.\d+)?)\s*%", r"(\1 / 100.0)", normalized)
+    normalized = normalized.replace("^", "**")
+
+    tree = ast.parse(normalized, mode="eval")
+    if sum(1 for _ in ast.walk(tree)) > _MAX_AST_NODES:
+        raise ValueError("expression is too complex")
+
+    bin_ops = {
+        ast.Add: operator.add,
+        ast.Sub: operator.sub,
+        ast.Mult: operator.mul,
+        ast.Div: operator.truediv,
+        ast.FloorDiv: operator.floordiv,
+        ast.Mod: operator.mod,
+        ast.Pow: operator.pow,
+    }
+    unary_ops = {
+        ast.UAdd: operator.pos,
+        ast.USub: operator.neg,
+    }
+    funcs = {
+        "sqrt": math.sqrt,
+        "abs": abs,
+        "round": round,
+        "sin": math.sin,
+        "cos": math.cos,
+        "tan": math.tan,
+        "log": math.log,
+        "log10": math.log10,
+        "exp": math.exp,
+        "floor": math.floor,
+        "ceil": math.ceil,
+        "factorial": lambda n: math.factorial(int(n)) if 0 <= int(n) <= 100 and float(n).is_integer() else (_ for _ in ()).throw(ValueError("factorial domain error")),
+    }
+    consts = {"pi": math.pi, "e": math.e, "tau": math.tau}
+
+    def _eval(node: ast.AST) -> float | int:
+        if isinstance(node, ast.Expression):
+            return _eval(node.body)
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+            return node.value
+        if isinstance(node, ast.Name):
+            key = node.id.lower()
+            if key in consts:
+                return consts[key]
+            raise ValueError(f"unsupported symbol: {node.id}")
+        if isinstance(node, ast.UnaryOp) and type(node.op) in unary_ops:
+            return unary_ops[type(node.op)](_eval(node.operand))
+        if isinstance(node, ast.BinOp) and type(node.op) in bin_ops:
+            left = _eval(node.left)
+            right = _eval(node.right)
+            if isinstance(node.op, ast.Pow) and abs(float(right)) > _MAX_POWER_EXP:
+                raise ValueError("exponent exceeds safe limit")
+            if isinstance(node.op, (ast.Div, ast.FloorDiv, ast.Mod)) and right == 0:
+                raise ValueError("division by zero")
+            return bin_ops[type(node.op)](left, right)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and not node.keywords:
+            fname = node.func.id.lower()
+            if fname not in funcs or len(node.args) > 2:
+                raise ValueError(f"unsupported function: {node.func.id}")
+            args = [_eval(arg) for arg in node.args]
+            return funcs[fname](*args)
+        raise ValueError("unsupported expression construct")
+
+    val = _eval(tree)
+    if isinstance(val, float) and val.is_integer():
+        val = int(val)
+    elif isinstance(val, float):
+        val = round(val, 10)
+    return {"expression": raw, "normalized": normalized, "result": val}
+
+
+_UNIT_FACTORS: dict[str, tuple[str, float]] = {
+    # Length (base: meter)
+    "m": ("length", 1.0), "meter": ("length", 1.0), "meters": ("length", 1.0), "متر": ("length", 1.0), "أمتار": ("length", 1.0),
+    "km": ("length", 1000.0), "kilometer": ("length", 1000.0), "kilometers": ("length", 1000.0), "كم": ("length", 1000.0), "كيلومتر": ("length", 1000.0),
+    "cm": ("length", 0.01), "سم": ("length", 0.01), "سنتيمتر": ("length", 0.01),
+    "mm": ("length", 0.001), "مم": ("length", 0.001), "مليمتر": ("length", 0.001),
+    "mi": ("length", 1609.344), "mile": ("length", 1609.344), "miles": ("length", 1609.344), "ميل": ("length", 1609.344),
+    "ft": ("length", 0.3048), "foot": ("length", 0.3048), "feet": ("length", 0.3048), "قدم": ("length", 0.3048),
+    "in": ("length", 0.0254), "inch": ("length", 0.0254), "inches": ("length", 0.0254), "بوصة": ("length", 0.0254), "إنش": ("length", 0.0254),
+    # Mass (base: kilogram)
+    "kg": ("mass", 1.0), "kilogram": ("mass", 1.0), "كجم": ("mass", 1.0), "كيلو": ("mass", 1.0), "كيلوجرام": ("mass", 1.0), "كيلوغرام": ("mass", 1.0),
+    "g": ("mass", 0.001), "gram": ("mass", 0.001), "grams": ("mass", 0.001), "جم": ("mass", 0.001), "جرام": ("mass", 0.001), "غرام": ("mass", 0.001),
+    "mg": ("mass", 1e-6), "مجم": ("mass", 1e-6), "مليجرام": ("mass", 1e-6),
+    "lb": ("mass", 0.45359237), "lbs": ("mass", 0.45359237), "pound": ("mass", 0.45359237), "رطل": ("mass", 0.45359237),
+    "oz": ("mass", 0.028349523125), "أوقية": ("mass", 0.028349523125), "أونصة": ("mass", 0.028349523125),
+    "ton": ("mass", 1000.0), "tonne": ("mass", 1000.0), "طن": ("mass", 1000.0),
+    # Data storage (base: byte)
+    "b": ("data", 1.0), "byte": ("data", 1.0), "bytes": ("data", 1.0), "بايت": ("data", 1.0),
+    "kb": ("data", 1024.0), "كيلوبايت": ("data", 1024.0),
+    "mb": ("data", 1024.0**2), "ميجابايت": ("data", 1024.0**2),
+    "gb": ("data", 1024.0**3), "جيجابايت": ("data", 1024.0**3),
+    "tb": ("data", 1024.0**4), "تيرابايت": ("data", 1024.0**4),
+    # Time (base: second)
+    "s": ("time", 1.0), "sec": ("time", 1.0), "second": ("time", 1.0), "seconds": ("time", 1.0), "ثانية": ("time", 1.0),
+    "min": ("time", 60.0), "minute": ("time", 60.0), "minutes": ("time", 60.0), "دقيقة": ("time", 60.0),
+    "h": ("time", 3600.0), "hr": ("time", 3600.0), "hour": ("time", 3600.0), "hours": ("time", 3600.0), "ساعة": ("time", 3600.0),
+    "d": ("time", 86400.0), "day": ("time", 86400.0), "days": ("time", 86400.0), "يوم": ("time", 86400.0),
+    "wk": ("time", 604800.0), "week": ("time", 604800.0), "weeks": ("time", 604800.0), "أسبوع": ("time", 604800.0),
+}
+
+_TEMP_UNITS = {
+    "c": "c", "celsius": "c", "مئوية": "c", "مئوي": "c", "سليزيوس": "c",
+    "f": "f", "fahrenheit": "f", "فهرنهايت": "f",
+    "k": "k", "kelvin": "k", "كلفن": "k",
+}
+
+
+def convert_units(value: float, from_unit: str, to_unit: str) -> dict[str, Any]:
+    """Convert between common length, mass, data, time, and temperature units."""
+    src = str(from_unit or "").strip().lower()
+    dst = str(to_unit or "").strip().lower()
+    val = float(value)
+
+    if src in _TEMP_UNITS and dst in _TEMP_UNITS:
+        s, d = _TEMP_UNITS[src], _TEMP_UNITS[dst]
+        celsius = val if s == "c" else ((val - 32.0) * 5.0 / 9.0 if s == "f" else val - 273.15)
+        out = celsius if d == "c" else (celsius * 9.0 / 5.0 + 32.0 if d == "f" else celsius + 273.15)
+        out = int(out) if float(out).is_integer() else round(out, 6)
+        return {"value": val, "from_unit": from_unit, "to_unit": to_unit, "category": "temperature", "result": out}
+
+    if src not in _UNIT_FACTORS or dst not in _UNIT_FACTORS:
+        raise ValueError("unsupported unit")
+    cat_a, factor_a = _UNIT_FACTORS[src]
+    cat_b, factor_b = _UNIT_FACTORS[dst]
+    if cat_a != cat_b:
+        raise ValueError(f"cannot convert {cat_a} to {cat_b}")
+
+    out = (val * factor_a) / factor_b
+    out = int(out) if float(out).is_integer() else round(out, 6)
+    return {"value": val, "from_unit": from_unit, "to_unit": to_unit, "category": cat_a, "result": out}
+
+
+def analyze_json(raw_json: str) -> dict[str, Any]:
+    """Validate and inspect a JSON payload, returning structure summary and formatted output."""
+    text = str(raw_json or "").strip()
+    if not text or len(text) > MAX_MESSAGE_CHARS:
+        raise ValueError("JSON input is empty or exceeds size limit")
+    parsed = json.loads(text)
+
+    def _depth(obj: Any) -> int:
+        if isinstance(obj, dict):
+            return 1 + max((_depth(v) for v in obj.values()), default=0)
+        if isinstance(obj, list):
+            return 1 + max((_depth(v) for v in obj), default=0)
+        return 0
+
+    root_type = type(parsed).__name__
+    top_keys = list(parsed.keys())[:50] if isinstance(parsed, dict) else []
+    item_count = len(parsed) if isinstance(parsed, (dict, list)) else 1
+    formatted = json.dumps(parsed, ensure_ascii=False, indent=2)
+    return {
+        "valid": True,
+        "root_type": root_type,
+        "item_count": item_count,
+        "max_depth": _depth(parsed),
+        "top_keys": top_keys,
+        "formatted": formatted[:4000],
+        "truncated": len(formatted) > 4000,
+    }
+
+
+def analyze_text(text: str, strip_diacritics: bool = False) -> dict[str, Any]:
+    """Compute deterministic text statistics, reading time, and top terms."""
+    import re
+    from collections import Counter
+
+    raw = str(text or "")
+    if not raw.strip() or len(raw) > MAX_MESSAGE_CHARS:
+        raise ValueError("text is empty or exceeds size limit")
+
+    diacritics_re = re.compile(r"[\u064B-\u065F\u0670\u0640]")
+    cleaned = diacritics_re.sub("", raw) if strip_diacritics else raw
+    words = re.findall(r"[\w\u0600-\u06FF]+", cleaned)
+    sentences = [s for s in re.split(r"[.!؟?\n]+", cleaned) if s.strip()]
+    arabic_chars = len(re.findall(r"[\u0600-\u06FF]", cleaned))
+    latin_chars = len(re.findall(r"[A-Za-z]", cleaned))
+
+    stopwords = {
+        "في", "من", "على", "إلى", "الى", "عن", "مع", "هذا", "هذه", "التي", "الذي",
+        "أن", "إن", "كان", "كما", "أو", "او", "و", "ثم", "ما", "لا", "لم", "لن",
+        "the", "and", "for", "that", "this", "with", "from", "are", "was", "have",
+    }
+    freq = Counter(w.lower() for w in words if len(w) > 2 and w.lower() not in stopwords)
+    word_count = len(words)
+    reading_seconds = max(1, round((word_count / 200.0) * 60)) if word_count else 0
+
+    return {
+        "characters": len(cleaned),
+        "characters_no_spaces": len(re.sub(r"\s+", "", cleaned)),
+        "words": word_count,
+        "sentences": len(sentences),
+        "lines": len(cleaned.splitlines()),
+        "arabic_characters": arabic_chars,
+        "latin_characters": latin_chars,
+        "reading_time_seconds": reading_seconds,
+        "top_terms": [{"term": term, "count": count} for term, count in freq.most_common(8)],
+        "cleaned_text": cleaned if strip_diacritics else None,
+    }
+
+
+def datetime_info(date_a: str | None = None, date_b: str | None = None) -> dict[str, Any]:
+    """Return current UTC & Yemen (Asia/Aden) timestamps, or compute date difference."""
+    from datetime import date, datetime, timezone
+    from zoneinfo import ZoneInfo
+
+    now_utc = datetime.now(timezone.utc)
+    aden_tz = ZoneInfo("Asia/Aden")
+    now_aden = now_utc.astimezone(aden_tz)
+
+    result: dict[str, Any] = {
+        "utc": now_utc.strftime("%Y-%m-%d %H:%M:%S UTC"),
+        "yemen_time": now_aden.strftime("%Y-%m-%d %H:%M:%S %Z"),
+        "weekday_en": now_aden.strftime("%A"),
+    }
+    if date_a and date_b:
+        d1 = date.fromisoformat(date_a.strip())
+        d2 = date.fromisoformat(date_b.strip())
+        delta = (d2 - d1).days
+        result["date_a"] = d1.isoformat()
+        result["date_b"] = d2.isoformat()
+        result["days_difference"] = abs(delta)
+        result["signed_days_difference"] = delta
+    return result
+
+
+def hash_or_encode(text: str, operation: str = "sha256") -> dict[str, Any]:
+    """Compute SHA-256/MD5 hash or Base64 encode/decode for a bounded input string."""
+    import base64
+    import hashlib
+
+    raw = str(text or "")
+    if not raw or len(raw) > MAX_MESSAGE_CHARS:
+        raise ValueError("input is empty or exceeds size limit")
+    op = str(operation or "sha256").strip().lower()
+    if op == "sha256":
+        output = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    elif op == "md5":
+        output = hashlib.md5(raw.encode("utf-8"), usedforsecurity=False).hexdigest()
+    elif op == "base64_encode":
+        output = base64.b64encode(raw.encode("utf-8")).decode("ascii")
+    elif op == "base64_decode":
+        try:
+            output = base64.b64decode(raw.encode("ascii"), validate=True).decode("utf-8")
+        except Exception as exc:
+            raise ValueError("invalid base64 or non-UTF-8 payload") from exc
+    else:
+        raise ValueError("unsupported operation: use sha256, md5, base64_encode, or base64_decode")
+    return {"operation": op, "output": output}
+
+

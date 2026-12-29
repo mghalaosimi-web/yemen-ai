@@ -143,6 +143,22 @@ app.include_router(tools_router)
 app.mount('/static', StaticFiles(directory=STATIC), name='static')
 
 
+@app.middleware('http')
+async def security_and_observability_middleware(request: Request, call_next):
+    import re
+    import time
+
+    incoming_id = request.headers.get('X-Request-ID', '').strip()
+    req_id = incoming_id if re.fullmatch(r'[A-Za-z0-9_-]{6,64}', incoming_id) else uuid.uuid4().hex[:12]
+    request.state.request_id = req_id
+    start = time.perf_counter()
+    response = await call_next(request)
+    elapsed_ms = round((time.perf_counter() - start) * 1000.0, 2)
+    response.headers.setdefault('X-Request-ID', req_id)
+    response.headers.setdefault('X-Process-Time-Ms', str(elapsed_ms))
+    return response
+
+
 @app.exception_handler(HTTPException)
 async def http_error_envelope(request: Request, exc: HTTPException):
     req_id = getattr(request.state, 'request_id', None) or uuid.uuid4().hex[:12]

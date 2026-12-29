@@ -114,7 +114,10 @@ def require(*roles):
 from app.core.version import get_runtime_identity, PIPELINE_VERSION, BUILD_ID
 @router.get('/health')
 def health():
+    import os
     identity = get_runtime_identity()
+    from backend.services import tool_runtime
+    cat = tool_runtime.catalog()
     return {
         'status': 'ok',
         'project': 'Yemen AI',
@@ -122,7 +125,18 @@ def health():
         'pipeline_version': PIPELINE_VERSION,
         'build_id': BUILD_ID,
         'started_at': identity['started_at'],
-        'timestamp': datetime.now(timezone.utc).isoformat()
+        'timestamp': datetime.now(timezone.utc).isoformat(),
+        'capabilities': {
+            'automatic_tools': cat.get('automatic_chat_routing', {}).get('tools', []),
+            'ocr_ready': bool(cat.get('image_audio', {}).get('pytesseract', {}).get('available')),
+            'charts_ready': bool(cat.get('visualization', {}).get('plotly', {}).get('available')),
+            'providers_configured': {
+                'mode': os.getenv('AI_PROVIDER', 'echo'),
+                'gemini': bool(os.getenv('GEMINI_API_KEY', '').strip()),
+                'openrouter': bool(os.getenv('OPENROUTER_API_KEY', '').strip()),
+                'custom_api': bool(os.getenv('AI_API_KEY', '').strip()),
+            },
+        },
     }
 
 @router.get('/admin/runtime')

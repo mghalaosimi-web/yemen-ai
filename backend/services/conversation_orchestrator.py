@@ -61,15 +61,19 @@ def _should_abstain_for_external_evidence(
 
 
 def _needs_external_research(question: str) -> bool:
-    """Only route Deep-mode questions to external sources when freshness or citations matter."""
+    """Only route Deep-mode questions to external sources when freshness, URLs, or citations matter."""
     text = str(question or "").lower()
+    if "http://" in text or "https://" in text:
+        return True
     markers = (
         "ابحث", "بحث", "مصادر", "مراجع", "دراسة", "أبحاث", "بحث علمي", "أحدث", "آخر",
         "حالياً", "حاليا", "اليوم", "هذا الأسبوع", "الأسبوع الحالي", "سعر", "أسعار",
-        "قانون", "تحديث", "أخبار", "مصدر موثوق", "استشهاد", "research", "sources",
-        "references", "citation", "latest", "current", "today", "this week", "recent",
-        "news", "price", "pricing", "law", "regulation", "paper", "study", "evidence",
-        "search", "official", "documentation", "docs", "open the page", "verify the source",
+        "قانون", "تحديث", "أخبار", "مصدر موثوق", "استشهاد", "إصدار", "نسخة",
+        "2025", "2026", "2027", "research", "sources", "references", "citation",
+        "latest", "current", "today", "this week", "recent", "news", "price",
+        "pricing", "law", "regulation", "paper", "study", "evidence", "search",
+        "official", "documentation", "docs", "open the page", "verify the source",
+        "release", "changelog", "github", "arxiv", "wikipedia",
     )
     return any(marker in text for marker in markers)
 
