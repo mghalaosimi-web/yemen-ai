@@ -364,15 +364,22 @@ class AutomaticToolRouter:
         }
 
     def _try_image(self, original: str, is_arabic: bool) -> dict[str, Any] | None:
+        text = re.sub(r"[أإآ]", "ا", original.strip())
         match = re.match(
-            r"^(?:(?:أعطني|اعطني|أريد|اريد|اعرض|هات|أرني|ارني|جلب)\s+)?(?:صورة|صور)\s+(?:لـ|عن|ل|of\s+)?(.+?)[؟?!.\s]*$"
-            r"|^(?:show\s+(?:me\s+)?(?:an?\s+)?(?:image|photo|picture)\s+of|image\s+of|photo\s+of)\s+(.+?)[?!.\s]*$",
-            original.strip(),
+            r"^(?:(?:اعطيني|اعطني|اعرض\s+لي|اعرض|اريد|اشتي|ابغي|ابغى|ابي|بدي|هات\s+لي|هات|ارني|وريني|ورني|جيب\s+لي|جب\s+لي|جبلي|دور\s+لي|ابحث\s+(?:لي\s+)?عن|ارسل\s+لي|ممكن|جلب)\s+)?(?:صوره|صورة|صور)\s+(?:لـ\s*|عن\s+|من\s+|of\s+|ل(?=ال|[^\s]))?(.+?)[؟?!.\s]*$"
+            r"|^(?:show\s+(?:me\s+)?(?:an?\s+)?(?:image|photo|picture|pic)s?\s+of|find\s+(?:me\s+)?(?:an?\s+)?(?:image|photo|picture)s?\s+of|search\s+(?:for\s+)?(?:images|photos|pictures)\s+of|image\s+of|photo\s+of|picture\s+of)\s+(.+?)[?!.\s]*$",
+            text,
             re.IGNORECASE,
         )
         if not match:
             return None
         query = (match.group(1) or match.group(2) or "").strip()
+        # Normalize Arabic attached preposition: "صورة لليمن" -> "اليمن", "صورة لصنعاء" -> "صنعاء"
+        orig_trimmed = original.strip()
+        if re.search(r"(?:صورة|صوره|صور)\s+للي", orig_trimmed):
+            query = "ال" + query if not query.startswith("ال") else query
+        elif re.search(r"(?:صورة|صوره|صور)\s+لل", orig_trimmed) and not query.startswith("ال"):
+            query = "ال" + query.removeprefix("ل")
         if not query or len(query) > 120 or "|" in query or "```" in query:
             return None
         from backend.services.media_and_maps import search_images

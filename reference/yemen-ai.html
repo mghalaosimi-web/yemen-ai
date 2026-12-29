@@ -2850,9 +2850,19 @@
           tokens.push(value);
           return key;
         };
-        // Protect inline code and links before Markdown formatting.
+        // Protect inline code, allowlisted Wikimedia images, and links before Markdown formatting.
         s = s.replace(/\x60([^\x60]+)\x60/g, function (_, code) {
           return hold('<bdi class="inline-code-bdi" dir="ltr"><code class="inline-code" dir="ltr">' + code + '</code></bdi>');
+        });
+        s = s.replace(/!\[([^\]]{0,160})\]\((https:\/\/(?:upload|thumb)\.wikimedia\.org\/[^\s)]+)\)/g, function (_, alt, url) {
+          return hold(
+            '<figure class="msg-media-card" style="margin:10px 0;border-radius:14px;overflow:hidden;border:1px solid var(--border);background:var(--bg);max-width:440px;">' +
+              '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' +
+                '<img src="' + url + '" alt="' + alt + '" loading="lazy" referrerpolicy="no-referrer" style="width:100%;max-height:300px;object-fit:cover;display:block;" />' +
+              '</a>' +
+              (alt ? '<figcaption style="padding:6px 10px;font-size:12px;color:var(--muted);">' + alt + '</figcaption>' : '') +
+            '</figure>'
+          );
         });
         s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/g, function (_, label, url) {
           return hold('<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + label + '</a>');

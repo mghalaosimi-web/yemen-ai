@@ -1104,12 +1104,14 @@ let googleAuthAvailable = false;
     var enhanceRichMedia = function () {
       var contents = document.querySelectorAll('.msg-content');
       contents.forEach(function (container) {
-        if (container.dataset.yemenMediaDone === '1') return;
         var text = container.textContent || '';
-        if (text.indexOf('upload.wikimedia.org') === -1 && text.indexOf('openstreetmap.org/export/embed.html') === -1) {
+        if (
+          text.indexOf('upload.wikimedia.org') === -1 &&
+          text.indexOf('thumb.wikimedia.org') === -1 &&
+          text.indexOf('openstreetmap.org/export/embed.html') === -1
+        ) {
           return;
         }
-        container.dataset.yemenMediaDone = '1';
 
         var walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null);
         var textNodes = [];
@@ -1122,7 +1124,7 @@ let googleAuthAvailable = false;
         }
         textNodes.forEach(function (tn) {
           var val = tn.nodeValue || '';
-          var imgMatch = val.match(/!\[([^\]]{0,160})\]\((https:\/\/upload\.wikimedia\.org\/[^\s)]+)\)/);
+          var imgMatch = val.match(/!\[([^\]]{0,160})\]\((https:\/\/(?:upload|thumb)\.wikimedia\.org\/[^\s)]+)\)/);
           if (imgMatch && tn.parentNode) {
             var wrap = document.createElement('div');
             wrap.style.cssText = 'margin:10px 0;border-radius:14px;overflow:hidden;border:1px solid var(--border);background:var(--surface);max-width:440px;';
@@ -1182,7 +1184,7 @@ let googleAuthAvailable = false;
         });
 
         // Also handle cases where markdown renderer turned ![title](url) into "!<a href=...>title</a>".
-        container.querySelectorAll('a[href^="https://upload.wikimedia.org/"]').forEach(function (link) {
+        container.querySelectorAll('a[href^="https://upload.wikimedia.org/"], a[href^="https://thumb.wikimedia.org/"]').forEach(function (link) {
           if (link.dataset.yemenImgUpgraded === '1') return;
           var prev = link.previousSibling;
           if (!prev || prev.nodeType !== 3 || !/!\s*$/.test(prev.nodeValue || '')) return;
