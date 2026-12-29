@@ -992,5 +992,132 @@ let googleAuthAvailable = false;
       if (driveAutoSyncTimer) clearTimeout(driveAutoSyncTimer);
       driveAutoSyncTimer = setTimeout(function () { syncToGoogleDrive(true); }, 3500);
     };
+
+    /* ── 5. Safe inline rendering for allowlisted Wikimedia images & OSM maps ── */
+    var enhanceRichMedia = function () {
+      var contents = document.querySelectorAll('.msg-content');
+      contents.forEach(function (container) {
+        if (container.dataset.yemenMediaDone === '1') return;
+        var text = container.textContent || '';
+        if (text.indexOf('upload.wikimedia.org') === -1 && text.indexOf('openstreetmap.org/export/embed.html') === -1) {
+          return;
+        }
+        container.dataset.yemenMediaDone = '1';
+
+        var walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null);
+        var textNodes = [];
+        var node;
+        while ((node = walker.nextNode())) {
+          var v = node.nodeValue || '';
+          if (v.indexOf('![') !== -1 || v.indexOf('openstreetmap.org/export/embed.html') !== -1) {
+            textNodes.push(node);
+          }
+        }
+        textNodes.forEach(function (tn) {
+          var val = tn.nodeValue || '';
+          var imgMatch = val.match(/!\[([^\]]{0,160})\]\((https:\/\/upload\.wikimedia\.org\/[^\s)]+)\)/);
+          if (imgMatch && tn.parentNode) {
+            var wrap = document.createElement('div');
+            wrap.style.cssText = 'margin:10px 0;border-radius:14px;overflow:hidden;border:1px solid var(--border);background:var(--surface);max-width:440px;';
+            var a = document.createElement('a');
+            a.href = imgMatch[2];
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            var img = document.createElement('img');
+            img.src = imgMatch[2];
+            img.alt = imgMatch[1] || 'Image';
+            img.loading = 'lazy';
+            img.referrerPolicy = 'no-referrer';
+            img.style.cssText = 'width:100%;max-height:300px;object-fit:cover;display:block;';
+            a.appendChild(img);
+            wrap.appendChild(a);
+            if (imgMatch[1]) {
+              var cap = document.createElement('div');
+              cap.textContent = imgMatch[1];
+              cap.style.cssText = 'padding:6px 10px;font-size:12px;color:var(--muted);';
+              wrap.appendChild(cap);
+            }
+            tn.parentNode.replaceChild(wrap, tn);
+            return;
+          }
+          var mapMatch = val.match(/(https:\/\/www\.openstreetmap\.org\/export\/embed\.html\?[^\s)]+)/);
+          if (mapMatch && tn.parentNode) {
+            var frameWrap = document.createElement('div');
+            frameWrap.style.cssText = 'margin:10px 0;border-radius:14px;overflow:hidden;border:1px solid var(--border);background:var(--surface);max-width:520px;';
+            var iframe = document.createElement('iframe');
+            iframe.src = mapMatch[1];
+            iframe.title = 'Interactive Map';
+            iframe.loading = 'lazy';
+            iframe.referrerPolicy = 'no-referrer';
+            iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+            iframe.style.cssText = 'width:100%;height:260px;border:0;display:block;';
+            frameWrap.appendChild(iframe);
+            tn.parentNode.replaceChild(frameWrap, tn);
+          }
+        });
+
+        // Also handle cases where markdown renderer turned the embed URL into an <a> link.
+        container.querySelectorAll('a[href^="https://www.openstreetmap.org/export/embed.html"]').forEach(function (link) {
+          if (link.dataset.yemenMapUpgraded === '1') return;
+          link.dataset.yemenMapUpgraded = '1';
+          var href = link.getAttribute('href') || '';
+          var frameWrap = document.createElement('div');
+          frameWrap.style.cssText = 'margin:10px 0;border-radius:14px;overflow:hidden;border:1px solid var(--border);background:var(--surface);max-width:520px;';
+          var iframe = document.createElement('iframe');
+          iframe.src = href;
+          iframe.title = 'Interactive Map';
+          iframe.loading = 'lazy';
+          iframe.referrerPolicy = 'no-referrer';
+          iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+          iframe.style.cssText = 'width:100%;height:260px;border:0;display:block;';
+          frameWrap.appendChild(iframe);
+          link.parentNode.insertBefore(frameWrap, link.nextSibling);
+        });
+
+        // Also handle cases where markdown renderer turned ![title](url) into "!<a href=...>title</a>".
+        container.querySelectorAll('a[href^="https://upload.wikimedia.org/"]').forEach(function (link) {
+          if (link.dataset.yemenImgUpgraded === '1') return;
+          var prev = link.previousSibling;
+          if (!prev || prev.nodeType !== 3 || !/!\s*$/.test(prev.nodeValue || '')) return;
+          link.dataset.yemenImgUpgraded = '1';
+          var href = link.getAttribute('href') || '';
+          var altText = link.textContent || 'Image';
+          var wrap = document.createElement('div');
+          wrap.style.cssText = 'margin:10px 0;border-radius:14px;overflow:hidden;border:1px solid var(--border);background:var(--surface);max-width:440px;';
+          var a = document.createElement('a');
+          a.href = href;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          var img = document.createElement('img');
+          img.src = href;
+          img.alt = altText;
+          img.loading = 'lazy';
+          img.referrerPolicy = 'no-referrer';
+          img.style.cssText = 'width:100%;max-height:300px;object-fit:cover;display:block;';
+          a.appendChild(img);
+          wrap.appendChild(a);
+          if (altText) {
+            var cap = document.createElement('div');
+            cap.textContent = altText;
+            cap.style.cssText = 'padding:6px 10px;font-size:12px;color:var(--muted);';
+            wrap.appendChild(cap);
+          }
+          prev.nodeValue = (prev.nodeValue || '').replace(/!\s*$/, '');
+          link.parentNode.replaceChild(wrap, link);
+        });
+      });
+    };
+    if (typeof MutationObserver !== 'undefined' && document.body) {
+      var mediaScheduled = false;
+      var mediaObserver = new MutationObserver(function () {
+        if (mediaScheduled) return;
+        mediaScheduled = true;
+        var run = function () { mediaScheduled = false; enhanceRichMedia(); };
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+        else setTimeout(run, 24);
+      });
+      mediaObserver.observe(document.body, { childList: true, subtree: true });
+      enhanceRichMedia();
+    }
   }
 })();
