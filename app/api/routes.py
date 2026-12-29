@@ -335,6 +335,9 @@ def save_onboarding(payload:OnboardingProfile, claims=Depends(require('user'))):
     user = get_user(claims['sub'])
     if not user:
         raise HTTPException(401, 'Authentication required')
+    display_name = payload.display_name.strip()
+    if len(display_name) < 2:
+        raise HTTPException(422, 'Display name must contain at least two non-space characters.')
     clean_interests = []
     for item in payload.interests:
         value = str(item).strip()
@@ -342,7 +345,7 @@ def save_onboarding(payload:OnboardingProfile, claims=Depends(require('user'))):
             clean_interests.append(value)
     profile = save_user_profile(
         user['id'],
-        payload.display_name.strip(),
+        display_name,
         payload.institution.strip(),
         payload.academic_role.strip(),
         clean_interests,
