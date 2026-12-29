@@ -13,9 +13,9 @@ from backend.ai.circuit_breaker import CircuitBreaker
 
 def _provider_timeout() -> float:
     try:
-        val = float(os.getenv('YEMEN_AI_PROVIDER_TIMEOUT', '60'))
+        val = float(os.getenv('YEMEN_AI_PROVIDER_TIMEOUT', '30'))
     except ValueError:
-        val = 60.0
+        val = 30.0
     return max(5.0, min(180.0, val))
 
 

@@ -197,5 +197,20 @@ def test_auth_entry_clears_deleted_user_cookie(monkeypatch):
     assert "yemen_ai_token=" in res.headers.get("set-cookie", "").lower()
 
 
+def test_voice_call_settings_logo_and_fast_timeout():
+    from backend.ai.provider import _provider_timeout
+
+    assert _provider_timeout() == 30.0
+
+    client = TestClient(app)
+    assistant_html = client.get("/assistant").text
+    assert "yemenSettingsBrandCard" in assistant_html
+    assert "renderYemenAILogo(200, 'full')" in assistant_html
+    assert "liveVoiceCallBtn" in assistant_html
+    assert "yemenVoiceCallOverlay" in assistant_html
+    assert "popstate" in assistant_html
+
+
+
 
 

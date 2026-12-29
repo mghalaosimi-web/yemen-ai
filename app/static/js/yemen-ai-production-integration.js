@@ -270,15 +270,39 @@ let googleAuthAvailable = false;
         message.engine = 'Yemen AI';
       });
       saveState();
-      loadServerConversations();
+      if (state.user) {
+        apiRequest('/api/conversations').then(function (data) {
+          const rows = Array.isArray(data && data.conversations) ? data.conversations : [];
+          if (!rows.length) return;
+          const byId = new Map(state.conversations.map(function (c) { return [c.id, c]; }));
+          let changed = false;
+          rows.forEach(function (row) {
+            const existing = byId.get(row.id);
+            if (!existing) {
+              state.conversations.push({
+                id: row.id,
+                title: row.title || (state.lang === 'ar' ? 'محادثة جديدة' : 'New conversation'),
+                mode: 'flash', isDemo: false, pinned: false, messages: [], updatedAt: row.updated_at
+              });
+              changed = true;
+            } else if (row.updated_at && existing.updatedAt !== row.updated_at) {
+              existing.updatedAt = row.updated_at;
+              if (row.title && existing.title !== row.title) existing.title = row.title;
+              changed = true;
+            }
+          });
+          if (changed) { saveState(); renderSidebar(); }
+        }).catch(function () {});
+      }
     } catch (error) {
       const needsSignIn = !state.user && error && (error.status === 429 || (error.status === 401 && !!document.getElementById('authModal')));
+      const safeErr = String(error && error.message ? error.message : error);
       patch(function (message) {
         message.content = needsSignIn
           ? (state.lang === 'ar'
               ? '**انتهت الجلسة التجريبية أو هذه الميزة تتطلب حساباً.** سجّل الدخول أو أنشئ حساباً مجانياً للمتابعة وحفظ محادثاتك.'
               : '**Trial limit reached or sign-in required.** Sign in or create a free account to continue and save your chats.')
-          : (state.lang === 'ar' ? '**تعذر إكمال الطلب:** ' : '**Request failed:** ') + String(error.message || error);
+          : (state.lang === 'ar' ? '**تعذر إكمال الطلب:** \u2066' + safeErr + '\u2069' : '**Request failed:** ' + safeErr);
         message.activity = message.activity || { steps: [] };
         message.activity.status = 'failed';
         message.activity.summary = state.lang === 'ar' ? 'فشل الاتصال بالخدمة الفعلية' : 'The live service request failed';
@@ -464,6 +488,394 @@ let googleAuthAvailable = false;
       });
       observer.observe(document.body, { childList: true, subtree: true });
       attachCopyButtons();
+    }
+
+    /* ── Enhanced UI polish, real Settings logo, back navigation & live voice call ── */
+    if (!document.getElementById('yemenEnhancedStyles') && document.head) {
+      var styleEl = document.createElement('style');
+      styleEl.id = 'yemenEnhancedStyles';
+      styleEl.textContent = [
+        '.yemen-settings-brand-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:26px 20px;margin-bottom:14px;border-radius:18px;border:1px solid var(--border);background:radial-gradient(circle at 50% 0%,rgba(30,58,138,.08),transparent 65%),var(--surface);text-align:center;}',
+        'html[data-theme="dark"] .yemen-settings-brand-card{background:radial-gradient(circle at 50% 0%,rgba(245,158,11,.10),transparent 65%),var(--surface);}',
+        '.yemen-settings-brand-card svg{max-width:210px;height:auto;display:block;}',
+        '.yemen-settings-brand-sub{font-size:12.5px;color:var(--muted);font-weight:600;}',
+        '.msg-row{animation:yemenFadeUp .18s ease-out;}',
+        '@keyframes yemenFadeUp{from{opacity:.0;transform:translateY(4px);}to{opacity:1;transform:none;}}',
+        'pre{direction:ltr;text-align:left;padding-top:30px !important;border-radius:12px !important;overflow-x:auto;}',
+        '#composerShell{padding-bottom:max(10px,env(safe-area-inset-bottom));}',
+        '.yemen-call-btn{color:var(--royal,#1E3A8A);}',
+        '.yemen-call-overlay{position:fixed;inset:0;z-index:9999;display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:max(28px,env(safe-area-inset-top)) 20px max(34px,env(safe-area-inset-bottom));background:radial-gradient(circle at 50% 30%,rgba(30,58,138,.36),rgba(9,16,32,.97) 68%);color:#f8fafc;backdrop-filter:blur(14px);}',
+        '.yemen-call-overlay.open{display:flex;}',
+        '.yemen-call-head{width:100%;max-width:520px;display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:700;}',
+        '.yemen-call-stage{display:flex;flex-direction:column;align-items:center;gap:22px;max-width:520px;width:100%;text-align:center;}',
+        '.yemen-call-orb{width:148px;height:148px;border-radius:999px;border:2px solid rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;cursor:pointer;background:radial-gradient(circle at 35% 30%,#3b82f6,#1e3a8a 65%,#0f172a);box-shadow:0 0 42px rgba(59,130,246,.45);transition:transform .2s ease,box-shadow .25s ease;}',
+        '.yemen-call-orb[data-state="listening"]{background:radial-gradient(circle at 35% 30%,#10b981,#0f766e 68%,#064e3b);box-shadow:0 0 54px rgba(16,185,129,.55);animation:yemenPulse 1.6s ease-in-out infinite;}',
+        '.yemen-call-orb[data-state="thinking"]{background:radial-gradient(circle at 35% 30%,#f59e0b,#d97706 68%,#78350f);box-shadow:0 0 52px rgba(245,158,11,.55);animation:yemenPulse 1.1s ease-in-out infinite;}',
+        '.yemen-call-orb[data-state="speaking"]{background:radial-gradient(circle at 35% 30%,#60a5fa,#1d4ed8 68%,#1e3a8a);box-shadow:0 0 60px rgba(96,165,250,.65);animation:yemenSpeak .75s ease-in-out infinite;}',
+        '.yemen-call-orb[data-state="muted"]{background:radial-gradient(circle at 35% 30%,#64748b,#334155 70%,#0f172a);box-shadow:none;}',
+        '@keyframes yemenPulse{0%,100%{transform:scale(1);}50%{transform:scale(1.07);}}',
+        '@keyframes yemenSpeak{0%,100%{transform:scale(1);}50%{transform:scale(1.12);}}',
+        '.yemen-call-status{font-size:19px;font-weight:800;margin:0;}',
+        '.yemen-call-caption{min-height:54px;max-height:140px;overflow-y:auto;width:100%;padding:12px 16px;border-radius:14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);font-size:14.5px;line-height:1.65;color:#e2e8f0;}',
+        '.yemen-call-actions{display:flex;align-items:center;justify-content:center;gap:18px;width:100%;max-width:420px;}',
+        '.yemen-call-circle{width:58px;height:58px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.12);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s ease,background .15s ease;}',
+        '.yemen-call-circle:hover{transform:scale(1.06);background:rgba(255,255,255,.2);}',
+        '.yemen-call-circle.is-end{background:#dc2626;border-color:#ef4444;width:66px;height:66px;}',
+        '.yemen-call-circle.is-muted{background:#475569;}'
+      ].join('');
+      document.head.appendChild(styleEl);
+    }
+
+    /* ── 1. Real Official Yemen AI Logo prominently inside Settings ── */
+    var renderSettingsBrandCard = function () {
+      var container = document.querySelector('#settingsView .settings-container');
+      if (!container || typeof renderYemenAILogo !== 'function') return;
+      var card = document.getElementById('yemenSettingsBrandCard');
+      if (!card) {
+        card = document.createElement('div');
+        card.id = 'yemenSettingsBrandCard';
+        card.className = 'yemen-settings-brand-card';
+        container.insertBefore(card, container.firstChild);
+      }
+      var isAr = typeof state === 'undefined' || state.lang !== 'en';
+      card.innerHTML =
+        renderYemenAILogo(200, 'full') +
+        '<div class="yemen-settings-brand-sub">' +
+        (isAr ? 'منصة اليمن للذكاء الاصطناعي • الشعار الرسمي' : 'Yemen AI Platform • Official Brand') +
+        '</div>';
+    };
+    renderSettingsBrandCard();
+    if (typeof MutationObserver !== 'undefined') {
+      var themeObserver = new MutationObserver(renderSettingsBrandCard);
+      themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'lang'] });
+    }
+
+    /* ── 2. Back button & browser history always return to main screen ── */
+    var voiceCallActive = false;
+    var endVoiceCallRef = null;
+    var pushReturnState = function (viewTag) {
+      try {
+        if (!history.state || history.state.yemenOverlay !== viewTag) {
+          history.pushState({ yemenOverlay: viewTag }, '', location.pathname + location.search + location.hash);
+        }
+      } catch (_) {}
+    };
+    var goHomeMain = function () {
+      if (voiceCallActive && typeof endVoiceCallRef === 'function') {
+        endVoiceCallRef(true);
+        return true;
+      }
+      var authModal = document.getElementById('authModal');
+      if (authModal && authModal.classList.contains('open')) {
+        authModal.classList.remove('open');
+        return true;
+      }
+      var shell = document.getElementById('appShell');
+      if (shell && shell.classList.contains('mobile-sidebar-open')) {
+        shell.classList.remove('mobile-sidebar-open');
+        return true;
+      }
+      if (typeof state !== 'undefined' && state.view === 'settings' && typeof navigateView === 'function') {
+        navigateView('chat', true);
+        return true;
+      }
+      return false;
+    };
+    window.addEventListener('popstate', function () {
+      goHomeMain();
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') {
+        goHomeMain();
+      }
+    });
+    var backBtnEl = document.getElementById('backFromSettingsBtn');
+    if (backBtnEl) {
+      backBtnEl.addEventListener('click', function () {
+        if (typeof navigateView === 'function') navigateView('chat', true);
+      });
+    }
+    var openSettingsEl = document.getElementById('openSettingsBtn');
+    if (openSettingsEl) {
+      openSettingsEl.addEventListener('click', function () {
+        pushReturnState('settings');
+      });
+    }
+
+    /* ── 3. Free Browser-Native Two-Way Live Voice Call Mode ── */
+    var composerRight = document.querySelector('.composer-right');
+    var micBtnEl = document.getElementById('micBtn');
+    if (composerRight && !document.getElementById('liveVoiceCallBtn')) {
+      var callBtn = document.createElement('button');
+      callBtn.id = 'liveVoiceCallBtn';
+      callBtn.type = 'button';
+      callBtn.className = 'icon-btn yemen-call-btn';
+      callBtn.title = (typeof state !== 'undefined' && state.lang === 'en') ? 'Live voice call' : 'محادثة صوتية مباشرة';
+      callBtn.setAttribute('aria-label', callBtn.title);
+      callBtn.innerHTML = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>';
+      if (micBtnEl && micBtnEl.nextSibling) composerRight.insertBefore(callBtn, micBtnEl.nextSibling);
+      else composerRight.appendChild(callBtn);
+
+      var overlay = document.createElement('div');
+      overlay.id = 'yemenVoiceCallOverlay';
+      overlay.className = 'yemen-call-overlay';
+      overlay.setAttribute('role', 'dialog');
+      overlay.setAttribute('aria-modal', 'true');
+      overlay.setAttribute('aria-label', 'المحادثة الصوتية المباشرة');
+      overlay.innerHTML =
+        '<div class="yemen-call-head">' +
+          '<button id="yemenCallBackBtn" type="button" class="yemen-call-circle" style="width:42px;height:42px;" aria-label="رجوع"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></button>' +
+          '<span id="yemenCallTitle">مكالمة صوتية • Yemen AI</span>' +
+          '<span id="yemenCallTimer" style="direction:ltr;font-variant-numeric:tabular-nums;">00:00</span>' +
+        '</div>' +
+        '<div class="yemen-call-stage">' +
+          '<button id="yemenCallOrb" type="button" class="yemen-call-orb" data-state="listening" aria-label="مقاطعة والتحدث">' +
+            '<svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>' +
+          '</button>' +
+          '<p id="yemenCallStatus" class="yemen-call-status">أستمع لك الآن...</p>' +
+          '<div id="yemenCallCaption" class="yemen-call-caption">تحدث بحرية وسأجيبك بصوتي مباشرة.</div>' +
+        '</div>' +
+        '<div class="yemen-call-actions">' +
+          '<button id="yemenCallMuteBtn" type="button" class="yemen-call-circle" aria-label="كتم الميكروفون" title="كتم الميكروفون"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg></button>' +
+          '<button id="yemenCallEndBtn" type="button" class="yemen-call-circle is-end" aria-label="إنهاء المكالمة" title="إنهاء المكالمة"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="23" y1="1" x2="1" y2="23"/></svg></button>' +
+        '</div>';
+      document.body.appendChild(overlay);
+
+      var callOrb = document.getElementById('yemenCallOrb');
+      var callStatus = document.getElementById('yemenCallStatus');
+      var callCaption = document.getElementById('yemenCallCaption');
+      var callTimer = document.getElementById('yemenCallTimer');
+      var callMuteBtn = document.getElementById('yemenCallMuteBtn');
+      var callEndBtn = document.getElementById('yemenCallEndBtn');
+      var callBackBtn = document.getElementById('yemenCallBackBtn');
+
+      var recognition = null;
+      var callMuted = false;
+      var callBusy = false;
+      var callTimerId = null;
+      var callSeconds = 0;
+      var silenceTimer = null;
+      var finalBuffer = '';
+
+      var setCallState = function (mode, label, captionText) {
+        callOrb.dataset.state = mode;
+        callStatus.textContent = label;
+        if (typeof captionText === 'string') callCaption.textContent = captionText;
+      };
+
+      var cleanSpeechText = function (text) {
+        return String(text || '')
+          .replace(/```[\s\S]*?```/g, ' (مقطع برمجي معروض في المحادثة) ')
+          .replace(/[*_#`>~\[\]]+/g, ' ')
+          .replace(/https?:\/\/\S+/g, '')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 700);
+      };
+
+      var stopListening = function () {
+        if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
+        if (recognition) {
+          try { recognition.onend = null; recognition.stop(); } catch (_) {}
+          recognition = null;
+        }
+      };
+
+      var speakAndContinue = function (replyText) {
+        if (!voiceCallActive) return;
+        var isAr = typeof state === 'undefined' || state.lang !== 'en';
+        if (typeof window.speechSynthesis === 'undefined') {
+          setCallState('listening', isAr ? 'أستمع لك الآن...' : 'Listening...', replyText);
+          startListening();
+          return;
+        }
+        try { window.speechSynthesis.cancel(); } catch (_) {}
+        var spoken = cleanSpeechText(replyText);
+        if (!spoken) { startListening(); return; }
+        setCallState('speaking', isAr ? 'أتحدث معك... (اضغط للمقاطعة)' : 'Speaking... (tap to interrupt)', replyText);
+        var utter = new SpeechSynthesisUtterance(spoken);
+        utter.lang = isAr ? 'ar-SA' : 'en-US';
+        utter.rate = 1.02;
+        var voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+        var match = voices.find(function (v) { return String(v.lang || '').toLowerCase().indexOf(isAr ? 'ar' : 'en') === 0; });
+        if (match) utter.voice = match;
+        utter.onend = function () {
+          callBusy = false;
+          if (voiceCallActive && !callMuted) startListening();
+        };
+        utter.onerror = function () {
+          callBusy = false;
+          if (voiceCallActive && !callMuted) startListening();
+        };
+        window.speechSynthesis.speak(utter);
+      };
+
+      var submitVoiceTurn = async function (spokenPrompt) {
+        var cleaned = String(spokenPrompt || '').trim();
+        if (!cleaned || !voiceCallActive) return;
+        stopListening();
+        callBusy = true;
+        var isAr = typeof state === 'undefined' || state.lang !== 'en';
+        setCallState('thinking', isAr ? 'جارٍ التفكير...' : 'Thinking...', cleaned);
+
+        var chatId = (typeof state !== 'undefined' && state.activeChatId) ? state.activeChatId : ('voice-' + Date.now());
+        var payload = JSON.stringify({
+          message: cleaned,
+          session_id: String(chatId).replace(/[^A-Za-z0-9_.:-]/g, '-').slice(0, 120),
+          retrieval_mode: 'automatic',
+          ai_mode: 'fast'
+        });
+
+        try {
+          var result;
+          try {
+            result = await apiRequest('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload });
+          } catch (err) {
+            if (err && err.status === 401) {
+              await recoverExpiredSession();
+              result = await apiRequest('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload });
+            } else {
+              throw err;
+            }
+          }
+          var answer = result && result.reply ? String(result.reply) : (isAr ? 'لم أتلق إجابة.' : 'No reply received.');
+          if (typeof state !== 'undefined') {
+            var conv = state.conversations.find(function (c) { return c.id === state.activeChatId; });
+            if (!conv) {
+              conv = { id: chatId, title: cleaned.slice(0, 42), mode: 'flash', isDemo: false, pinned: false, messages: [], updatedAt: new Date().toISOString() };
+              state.conversations.unshift(conv);
+              state.activeChatId = conv.id;
+            }
+            conv.messages.push({ id: 'vu-' + Date.now(), role: 'user', content: cleaned });
+            conv.messages.push({ id: 'va-' + Date.now(), role: 'assistant', content: answer, engine: 'Yemen AI' });
+            saveState();
+            renderMessages();
+          }
+          speakAndContinue(answer);
+        } catch (err) {
+          callBusy = false;
+          setCallState('listening', isAr ? 'تعذر الرد، حاول التحدث مجدداً' : 'Could not reply, please speak again', String(err && err.message ? err.message : err));
+          if (voiceCallActive && !callMuted) setTimeout(startListening, 1200);
+        }
+      };
+
+      var startListening = function () {
+        if (!voiceCallActive || callMuted || callBusy) return;
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        var isAr = typeof state === 'undefined' || state.lang !== 'en';
+        if (!SR) {
+          if (typeof showToast === 'function') {
+            showToast(isAr ? 'المحادثة الصوتية المباشرة غير مدعومة في هذا المتصفح.' : 'Live voice call is not supported in this browser.', 'error');
+          }
+          endVoiceCall(false);
+          return;
+        }
+        stopListening();
+        finalBuffer = '';
+        try {
+          recognition = new SR();
+          recognition.lang = isAr ? 'ar-SA' : 'en-US';
+          recognition.interimResults = true;
+          recognition.continuous = true;
+          recognition.onresult = function (event) {
+            var interim = '';
+            for (var i = event.resultIndex; i < event.results.length; i++) {
+              var chunk = event.results[i][0] ? event.results[i][0].transcript : '';
+              if (event.results[i].isFinal) finalBuffer += chunk + ' ';
+              else interim += chunk;
+            }
+            var preview = (finalBuffer + interim).trim();
+            if (preview) callCaption.textContent = preview;
+            if (silenceTimer) clearTimeout(silenceTimer);
+            if (preview) {
+              silenceTimer = setTimeout(function () {
+                var textToSend = (finalBuffer || interim).trim();
+                finalBuffer = '';
+                if (textToSend) submitVoiceTurn(textToSend);
+              }, 1150);
+            }
+          };
+          recognition.onerror = function (ev) {
+            if (ev && ev.error === 'not-allowed') {
+              if (typeof showToast === 'function') showToast(isAr ? 'يرجى السماح بالوصول إلى الميكروفون للمكالمة.' : 'Please allow microphone access.', 'error');
+              endVoiceCall(false);
+            }
+          };
+          recognition.onend = function () {
+            if (voiceCallActive && !callMuted && !callBusy) {
+              setTimeout(startListening, 300);
+            }
+          };
+          setCallState('listening', isAr ? 'أستمع لك الآن...' : 'Listening...');
+          recognition.start();
+        } catch (_) {
+          if (typeof showToast === 'function') showToast(isAr ? 'تعذر بدء الميكروفون.' : 'Could not start microphone.', 'error');
+          endVoiceCall(false);
+        }
+      };
+
+      var endVoiceCall = function () {
+        voiceCallActive = false;
+        callBusy = false;
+        callMuted = false;
+        stopListening();
+        if (callTimerId) { clearInterval(callTimerId); callTimerId = null; }
+        try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (_) {}
+        overlay.classList.remove('open');
+        callMuteBtn.classList.remove('is-muted');
+      };
+      endVoiceCallRef = endVoiceCall;
+
+      callBtn.addEventListener('click', function () {
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        var isAr = typeof state === 'undefined' || state.lang !== 'en';
+        if (!SR) {
+          if (typeof showToast === 'function') {
+            showToast(isAr ? 'المحادثة الصوتية المباشرة غير مدعومة في هذا المتصفح.' : 'Live voice call is not supported in this browser.', 'error');
+          }
+          return;
+        }
+        voiceCallActive = true;
+        callMuted = false;
+        callBusy = false;
+        callSeconds = 0;
+        callTimer.textContent = '00:00';
+        callCaption.textContent = isAr ? 'تحدث بحرية وسأجيبك بصوتي مباشرة.' : 'Speak freely and I will reply aloud.';
+        overlay.classList.add('open');
+        pushReturnState('voice-call');
+        if (callTimerId) clearInterval(callTimerId);
+        callTimerId = setInterval(function () {
+          callSeconds += 1;
+          var m = String(Math.floor(callSeconds / 60)).padStart(2, '0');
+          var s = String(callSeconds % 60).padStart(2, '0');
+          callTimer.textContent = m + ':' + s;
+        }, 1000);
+        startListening();
+      });
+
+      callOrb.addEventListener('click', function () {
+        if (!voiceCallActive) return;
+        try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (_) {}
+        callBusy = false;
+        callMuted = false;
+        callMuteBtn.classList.remove('is-muted');
+        startListening();
+      });
+
+      callMuteBtn.addEventListener('click', function () {
+        callMuted = !callMuted;
+        callMuteBtn.classList.toggle('is-muted', callMuted);
+        var isAr = typeof state === 'undefined' || state.lang !== 'en';
+        if (callMuted) {
+          stopListening();
+          setCallState('muted', isAr ? 'الميكروفون مكتوم' : 'Microphone muted');
+        } else {
+          startListening();
+        }
+      });
+
+      callEndBtn.addEventListener('click', endVoiceCall);
+      callBackBtn.addEventListener('click', endVoiceCall);
     }
   }
 })();
