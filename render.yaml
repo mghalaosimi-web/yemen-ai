@@ -37,6 +37,12 @@ services:
         sync: false
       - key: GOOGLE_DRIVE_SYNC_ENABLED
         value: "false"
+      - key: CLOUDFLARE_ACCOUNT_ID
+        sync: false
+      - key: CLOUDFLARE_API_TOKEN
+        sync: false
+      - key: IMAGE_GEN_DAILY_LIMIT
+        value: "3"
       - key: AI_API_KEY
         sync: false
       - key: YEMEN_AI_BOOTSTRAP_ADMIN_USER

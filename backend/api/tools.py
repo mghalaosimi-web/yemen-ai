@@ -225,3 +225,28 @@ def image_search(q: str, limit: int = 3, claims=Depends(get_claims)):
         raise HTTPException(status_code=502, detail="Image search service temporarily unavailable") from exc
 
 
+@router.get("/image-gen/status")
+def image_gen_status(claims=Depends(get_claims)):
+    from backend.services.image_generation import get_quota_status
+    return get_quota_status(str(claims["sub"]))
+
+
+@router.get("/generated/{image_id}")
+def serve_generated_image(image_id: str, claims=Depends(get_claims)):
+    from fastapi.responses import Response
+    from backend.services.image_generation import load_generated_image
+    found = load_generated_image(image_id)
+    if not found:
+        raise HTTPException(status_code=404, detail="Generated image not found")
+    data, mime = found
+    return Response(
+        content=data,
+        media_type=mime,
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, max-age=86400",
+        },
+    )
+
+
+
