@@ -15,6 +15,7 @@ def initialize_database():
       CREATE TABLE IF NOT EXISTS api_keys(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,key_hash TEXT NOT NULL,active INTEGER DEFAULT 1,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT,username TEXT UNIQUE NOT NULL,password_hash TEXT NOT NULL,role TEXT NOT NULL DEFAULT 'user',created_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS google_accounts(google_sub TEXT PRIMARY KEY,user_id INTEGER NOT NULL,email TEXT NOT NULL,name TEXT DEFAULT '',created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+      CREATE TABLE IF NOT EXISTS deleted_accounts(identifier TEXT PRIMARY KEY,deleted_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS revoked_tokens(jti TEXT PRIMARY KEY,exp INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS study_courses(id INTEGER PRIMARY KEY AUTOINCREMENT,subject TEXT NOT NULL,title TEXT NOT NULL,content TEXT NOT NULL,uploader TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS ingestion_jobs(id INTEGER PRIMARY KEY AUTOINCREMENT,dataset_id INTEGER,filename TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'queued',chunks INTEGER DEFAULT 0,error TEXT DEFAULT '',created_at TEXT DEFAULT CURRENT_TIMESTAMP,completed_at TEXT DEFAULT '');
@@ -221,7 +222,49 @@ def update_user_role(user_id,role):
 
 def delete_user(user_id):
     with connect() as c:
-        cur=c.execute('DELETE FROM users WHERE id=?',(user_id,)); return cur.rowcount
+        row = c.execute('SELECT username FROM users WHERE id=?', (user_id,)).fetchone()
+        if not row:
+            return 0
+        g_rows = c.execute('SELECT google_sub FROM google_accounts WHERE user_id=?', (user_id,)).fetchall()
+        c.execute('DELETE FROM google_accounts WHERE user_id=?', (user_id,))
+        cur = c.execute('DELETE FROM users WHERE id=?', (user_id,))
+        if cur.rowcount:
+            c.execute(
+                'INSERT OR REPLACE INTO deleted_accounts(identifier, deleted_at) VALUES (?, CURRENT_TIMESTAMP)',
+                (f"user:{str(row['username']).strip().lower()}",),
+            )
+            for g in g_rows:
+                sub = str(g['google_sub'] or '').strip()
+                if sub:
+                    c.execute(
+                        'INSERT OR REPLACE INTO deleted_accounts(identifier, deleted_at) VALUES (?, CURRENT_TIMESTAMP)',
+                        (f'google:{sub}',),
+                    )
+        return cur.rowcount
+
+def is_account_deleted(username, google_sub=''):
+    user_key = f'user:{str(username or "").strip().lower()}'
+    sub = str(google_sub or '').strip()
+    with connect() as c:
+        if sub:
+            r = c.execute(
+                'SELECT 1 FROM deleted_accounts WHERE identifier IN (?, ?) LIMIT 1',
+                (user_key, f'google:{sub}'),
+            ).fetchone()
+        else:
+            r = c.execute(
+                'SELECT 1 FROM deleted_accounts WHERE identifier=? LIMIT 1',
+                (user_key,),
+            ).fetchone()
+        return bool(r)
+
+def clear_deleted_account(username, google_sub=''):
+    user_key = f'user:{str(username or "").strip().lower()}'
+    sub = str(google_sub or '').strip()
+    with connect() as c:
+        c.execute('DELETE FROM deleted_accounts WHERE identifier=?', (user_key,))
+        if sub:
+            c.execute('DELETE FROM deleted_accounts WHERE identifier=?', (f'google:{sub}',))
 
 def get_user_by_id(user_id):
     with connect() as c:

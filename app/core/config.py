@@ -11,6 +11,7 @@ MAX_MESSAGE_CHARS=int(os.getenv('YEMEN_AI_MAX_MESSAGE_CHARS','4000'))
 DEV_KEY_PLACEHOLDER='development-only-change-me'
 SECRET_KEY=os.getenv('YEMEN_AI_SECRET_KEY',DEV_KEY_PLACEHOLDER)
 TOKEN_TTL_MINUTES=int(os.getenv('YEMEN_AI_TOKEN_TTL_MINUTES','120'))
+PERSISTENT_SESSION_MINUTES=max(TOKEN_TTL_MINUTES,int(os.getenv('YEMEN_AI_PERSISTENT_TTL_MINUTES',str(60*24*365))))
 COOKIE_SECURE=os.getenv('YEMEN_AI_COOKIE_SECURE','true' if ENVIRONMENT=='production' else 'false').lower()=='true'
 ALLOWED_UPLOAD_EXTENSIONS={'.txt','.md','.json','.csv','.pdf','.docx'}
 for p in (DATA_DIR,UPLOAD_DIR,EXPORT_DIR): p.mkdir(parents=True,exist_ok=True)

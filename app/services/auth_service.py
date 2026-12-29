@@ -5,10 +5,11 @@ import hmac
 import json
 import logging
 import os
+import secrets
 import threading
 import uuid
 from fastapi import HTTPException
-from app.core.config import SECRET_KEY, TOKEN_TTL_MINUTES
+from app.core.config import COOKIE_SECURE, PERSISTENT_SESSION_MINUTES, SECRET_KEY, TOKEN_TTL_MINUTES
 from app.data import database as _db
 
 logger = logging.getLogger(__name__)
@@ -75,9 +76,26 @@ def _prune_revoked(now_ts: int) -> None:
         _REVOKED_TOKENS.pop(jti, None)
 
 
-def create_token(username: str, role: str, ttl_minutes: int | None = None) -> str:
+def session_ttl_minutes(role: str, auth_provider: str | None = None) -> int:
+    if role == 'user':
+        return PERSISTENT_SESSION_MINUTES
+    if auth_provider == 'google':
+        return max(TOKEN_TTL_MINUTES, 60 * 24 * 7)
+    return TOKEN_TTL_MINUTES
+
+
+def create_token(
+    username: str,
+    role: str,
+    ttl_minutes: int | None = None,
+    *,
+    auth_provider: str | None = None,
+    google_sub: str | None = None,
+    email: str | None = None,
+    display_name: str | None = None,
+) -> str:
     now = datetime.now(timezone.utc)
-    ttl = max(1, int(ttl_minutes)) if ttl_minutes is not None else TOKEN_TTL_MINUTES
+    ttl = max(1, int(ttl_minutes)) if ttl_minutes is not None else session_ttl_minutes(role, auth_provider)
     payload = {
         'sub': username,
         'role': role,
@@ -85,9 +103,83 @@ def create_token(username: str, role: str, ttl_minutes: int | None = None) -> st
         'iat': int(now.timestamp()),
         'exp': int((now + timedelta(minutes=ttl)).timestamp()),
     }
+    if auth_provider:
+        payload['auth_provider'] = str(auth_provider).strip().lower()
+    if auth_provider == 'google':
+        if google_sub:
+            payload['google_sub'] = str(google_sub).strip()
+        if email:
+            payload['email'] = str(email).strip().lower()
+        if display_name:
+            payload['display_name'] = str(display_name).strip()[:120]
     body = _b64(json.dumps(payload, separators=(',', ':')).encode())
     sig = _b64(hmac.new(SECRET_KEY.encode(), body.encode(), hashlib.sha256).digest())
     return body + '.' + sig
+
+
+def set_session_cookie(response, token: str, ttl_minutes: int) -> None:
+    max_age = min(max(60, int(ttl_minutes) * 60), 60 * 60 * 24 * 365)
+    response.set_cookie(
+        'yemen_ai_token',
+        token,
+        path='/',
+        httponly=True,
+        samesite='lax',
+        secure=COOKIE_SECURE,
+        max_age=max_age,
+    )
+
+
+def should_refresh_token(claims: dict, target_ttl_minutes: int | None = None) -> bool:
+    if claims.get('role') != 'user':
+        return False
+    ttl = max(1, int(target_ttl_minutes)) if target_ttl_minutes is not None else PERSISTENT_SESSION_MINUTES
+    exp = int(claims.get('exp') or 0)
+    now_ts = int(datetime.now(timezone.utc).timestamp())
+    return exp > now_ts and (exp - now_ts) < (ttl * 60) // 2
+
+
+def refresh_persistent_session_if_needed(response, claims: dict) -> str | None:
+    if not should_refresh_token(claims):
+        return None
+    ttl = session_ttl_minutes(str(claims.get('role') or 'user'), claims.get('auth_provider'))
+    new_token = create_token(
+        str(claims['sub']),
+        str(claims['role']),
+        ttl_minutes=ttl,
+        auth_provider=claims.get('auth_provider'),
+        google_sub=claims.get('google_sub'),
+        email=claims.get('email'),
+        display_name=claims.get('display_name'),
+    )
+    set_session_cookie(response, new_token, ttl)
+    return new_token
+
+
+def resolve_live_user_claims(claims: dict) -> dict | None:
+    """Validate claims against SQLite, safely restoring non-privileged Google users after ephemeral DB resets."""
+    username = claims.get('sub')
+    role = claims.get('role')
+    if not isinstance(username, str) or not username or not isinstance(role, str) or not role:
+        return None
+    current_user = _db.get_user(username)
+    if current_user:
+        return claims if current_user.get('role') == role else None
+    if claims.get('auth_provider') == 'google' and role == 'user':
+        google_sub = str(claims.get('google_sub') or '').strip()
+        email = str(claims.get('email') or '').strip().lower()
+        if google_sub and email and email == username.strip().lower():
+            if _db.is_account_deleted(username, google_sub):
+                return None
+            restored = _db.get_or_create_google_user(
+                google_sub=google_sub,
+                email=email,
+                name=str(claims.get('display_name') or '').strip(),
+                password_hash_fn=lambda: hash_password(secrets.token_urlsafe(32)),
+            )
+            if restored and restored.get('role') == 'user':
+                return claims
+    return None
 
 
 def revoke_token(value: str | None) -> bool:

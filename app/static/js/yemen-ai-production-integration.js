@@ -153,8 +153,10 @@ let googleAuthAvailable = false;
     try {
       const me = await apiRequest('/api/auth/me');
       state.user = { name: me.username, username: me.username, role: me.role, email: me.role || 'user' };
-    } catch (_) {
-      state.user = null;
+    } catch (err) {
+      if (err && err.status === 401) {
+        state.user = null;
+      }
     }
     renderUserFooter();
     saveState();

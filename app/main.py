@@ -285,19 +285,21 @@ def _auth_entry_response(request: Request):
     stale_cookie = False
     if token:
         try:
+            from app.services.auth_service import resolve_live_user_claims, refresh_persistent_session_if_needed
             claims = decode_token(token)
-            from app.data.database import get_user
-            current_user = get_user(claims.get('sub'))
-            if current_user and current_user.get('role') == claims.get('role'):
+            live_claims = resolve_live_user_claims(claims)
+            if live_claims:
                 role_home = {
                     'admin': '/administration',
                     'developer': '/operations',
                     'trainer': '/knowledge',
                     'user': '/assistant',
                 }
-                destination = role_home.get(claims.get('role'))
+                destination = role_home.get(live_claims.get('role'))
                 if destination:
-                    return RedirectResponse(destination, status_code=303)
+                    redirect = RedirectResponse(destination, status_code=303)
+                    refresh_persistent_session_if_needed(redirect, live_claims)
+                    return redirect
             else:
                 stale_cookie = True
         except Exception:
