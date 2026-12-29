@@ -1,7 +1,25 @@
-import sqlite3, json
+import os, sqlite3, json
 from app.core.config import DB_PATH
+from app.data.turso_adapter import TursoConnection
+
+_DEFAULT_DB_PATH = DB_PATH
+
+
+def is_turso_active() -> bool:
+    return bool(
+        DB_PATH == _DEFAULT_DB_PATH
+        and os.getenv("YEMEN_AI_ENV", "").strip().lower() != "test"
+        and os.getenv("TURSO_DATABASE_URL", "").strip()
+        and os.getenv("TURSO_AUTH_TOKEN", "").strip()
+    )
+
 
 def connect():
+    if is_turso_active():
+        return TursoConnection(
+            os.getenv("TURSO_DATABASE_URL", "").strip(),
+            os.getenv("TURSO_AUTH_TOKEN", "").strip(),
+        )
     c=sqlite3.connect(DB_PATH); c.row_factory=sqlite3.Row; return c
 
 def initialize_database():
@@ -77,7 +95,7 @@ def initialize_database():
       CREATE INDEX IF NOT EXISTS idx_notif_role ON notifications(target_role, is_read, created_at);
       ''')
       existing_api_key_cols = {
-          row['name'] if isinstance(row, sqlite3.Row) else row[1]
+          row['name'] if isinstance(row, (sqlite3.Row, dict)) else row[1]
           for row in c.execute('PRAGMA table_info(api_keys)').fetchall()
       }
       api_key_migrations = {

@@ -45,6 +45,10 @@ services:
         value: "3"
       - key: GOOGLE_SERVICES_API_KEY
         sync: false
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
       - key: AI_API_KEY
         sync: false
       - key: YEMEN_AI_BOOTSTRAP_ADMIN_USER
