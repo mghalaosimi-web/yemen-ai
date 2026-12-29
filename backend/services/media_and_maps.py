@@ -241,3 +241,84 @@ def search_images(query: str, limit: int = 3) -> dict[str, Any]:
             _IMAGE_CACHE.clear()
         _IMAGE_CACHE[cache_key] = (now, payload)
     return payload
+
+
+_YOUTUBE_URL = "https://www.googleapis.com/youtube/v3/search"
+_YOUTUBE_CACHE: dict[tuple[str, int], tuple[float, dict[str, Any]]] = {}
+_YOUTUBE_CACHE_TTL_SEC = 600.0
+_YOUTUBE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,20}$")
+
+
+def _youtube_api_key() -> str:
+    import os
+    return (os.getenv("GOOGLE_SERVICES_API_KEY", "").strip() or os.getenv("YOUTUBE_API_KEY", "").strip())
+
+
+def is_youtube_configured() -> bool:
+    return bool(_youtube_api_key())
+
+
+def search_youtube(query: str, limit: int = 3) -> dict[str, Any]:
+    """Search public YouTube videos via YouTube Data API v3 with TTL caching."""
+    import html
+    import time
+
+    cleaned = re.sub(r"\s+", " ", str(query or "").strip())
+    if not cleaned or len(cleaned) > 160:
+        raise ValueError("YouTube query must be 1 to 160 characters")
+    bounded_limit = max(1, min(5, int(limit)))
+
+    api_key = _youtube_api_key()
+    if not api_key:
+        return {"query": cleaned, "count": 0, "videos": [], "configured": False, "source": "youtube_data_v3"}
+
+    cache_key = (cleaned.lower(), bounded_limit)
+    now = time.monotonic()
+    cached = _YOUTUBE_CACHE.get(cache_key)
+    if cached and (now - cached[0]) < _YOUTUBE_CACHE_TTL_SEC:
+        return cached[1]
+
+    resp = httpx.get(
+        _YOUTUBE_URL,
+        params={
+            "part": "snippet",
+            "q": cleaned,
+            "maxResults": bounded_limit,
+            "type": "video",
+            "safeSearch": "moderate",
+            "key": api_key,
+        },
+        headers={"User-Agent": _USER_AGENT},
+        timeout=_TIMEOUT,
+    )
+    resp.raise_for_status()
+    items = resp.json().get("items") or []
+    videos: list[dict[str, str]] = []
+    for item in items:
+        vid = str(((item.get("id") or {}).get("videoId")) or "").strip()
+        if not _YOUTUBE_ID_RE.fullmatch(vid):
+            continue
+        snippet = item.get("snippet") or {}
+        title = html.unescape(str(snippet.get("title") or cleaned)).replace("[", "").replace("]", "")[:120]
+        channel = html.unescape(str(snippet.get("channelTitle") or ""))[:80]
+        thumbs = snippet.get("thumbnails") or {}
+        thumb_url = str((thumbs.get("high") or thumbs.get("medium") or thumbs.get("default") or {}).get("url") or "")
+        if not thumb_url.startswith("https://i.ytimg.com/"):
+            thumb_url = f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+        videos.append({
+            "video_id": vid,
+            "title": title,
+            "channel": channel,
+            "thumb_url": thumb_url,
+            "url": f"https://www.youtube.com/watch?v={vid}",
+        })
+        if len(videos) >= bounded_limit:
+            break
+
+    payload = {"query": cleaned, "count": len(videos), "videos": videos, "configured": True, "source": "youtube_data_v3"}
+    if videos:
+        if len(_YOUTUBE_CACHE) > 200:
+            _YOUTUBE_CACHE.clear()
+        _YOUTUBE_CACHE[cache_key] = (now, payload)
+    return payload
+

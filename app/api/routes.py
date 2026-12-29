@@ -147,6 +147,7 @@ def health():
                 'openrouter': bool(os.getenv('OPENROUTER_API_KEY', '').strip()),
                 'custom_api': bool(os.getenv('AI_API_KEY', '').strip()),
                 'image_generation': bool(os.getenv('CLOUDFLARE_ACCOUNT_ID', '').strip() and os.getenv('CLOUDFLARE_API_TOKEN', '').strip()),
+                'youtube': bool(os.getenv('GOOGLE_SERVICES_API_KEY', '').strip() or os.getenv('YOUTUBE_API_KEY', '').strip()),
             },
         },
     }

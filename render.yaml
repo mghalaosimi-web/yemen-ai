@@ -43,6 +43,8 @@ services:
         sync: false
       - key: IMAGE_GEN_DAILY_LIMIT
         value: "3"
+      - key: GOOGLE_SERVICES_API_KEY
+        sync: false
       - key: AI_API_KEY
         sync: false
       - key: YEMEN_AI_BOOTSTRAP_ADMIN_USER

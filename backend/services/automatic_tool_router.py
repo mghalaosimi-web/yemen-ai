@@ -404,6 +404,51 @@ class AutomaticToolRouter:
             "result": res,
         }
 
+    def _try_youtube(self, original: str, is_arabic: bool) -> dict[str, Any] | None:
+        text = re.sub(r"\s+", " ", original.strip())
+        if not text or len(text) > 180 or "```" in text:
+            return None
+        match = re.match(
+            r"^(?:(?:ابحث|دور|فتش)\s+(?:لي\s+)?(?:في\s+)?(?:يوتيوب|اليوتيوب|youtube)\s*(?:عن)?|(?:فيديو|فيديوهات|مقطع|مقاطع)\s+(?:في\s+)?(?:يوتيوب|اليوتيوب)\s*(?:عن|لـ?)?|(?:اعطيني|أعطني|اعرض\s+لي|هات|وريني|شغل)\s+(?:فيديو|فيديوهات|مقطع|مقاطع)\s+(?:يوتيوب\s+)?(?:عن|لـ?)?|يوتيوب\s+(?:عن)?)\s+(.+?)[؟?!.\s]*$"
+            r"|^(?:search\s+youtube\s+(?:for\s+)?|youtube\s+(?:search|video|videos)\s+(?:for|about|on)?|find\s+(?:me\s+)?youtube\s+videos?\s+(?:for|about|on)?)\s+(.+?)[?!.\s]*$",
+            text,
+            re.IGNORECASE,
+        )
+        if not match:
+            return None
+        query = (match.group(1) or match.group(2) or "").strip()
+        if not query or len(query) > 120 or "|" in query:
+            return None
+        from backend.services.media_and_maps import search_youtube
+        try:
+            res = search_youtube(query, limit=3)
+        except Exception:
+            return None
+        if not res.get("configured"):
+            return None
+        videos = res.get("videos") or []
+        if not videos:
+            msg = (
+                f"لم أجد مقاطع يوتيوب مطابقة لـ **{query}** حالياً."
+                if is_arabic
+                else f"No matching YouTube videos were found for **{query}**."
+            )
+            return {"tool": "youtube_search", "answer": msg, "evidence_text": msg, "result": res}
+        lines = [
+            f"نتائج يوتيوب لـ **{query}**:" if is_arabic else f"YouTube results for **{query}**:"
+        ]
+        for v in videos:
+            ch = f" — {v['channel']}" if v.get("channel") else ""
+            lines.append(f"\n![{v['title']}]({v['thumb_url']})")
+            lines.append(f"- [{v['title']}{ch}]({v['url']})")
+        answer = "\n".join(lines)
+        return {
+            "tool": "youtube_search",
+            "answer": answer,
+            "evidence_text": answer + "\n" + json.dumps(res, ensure_ascii=False, sort_keys=True),
+            "result": res,
+        }
+
     def _try_identity(self, original: str, is_arabic: bool) -> dict[str, Any] | None:
         cleaned = re.sub(r"[؟?!.,،:؛]+", " ", original).strip().lower()
         cleaned = re.sub(r"\s+", " ", cleaned)
@@ -507,6 +552,7 @@ class AutomaticToolRouter:
 
         for handler in (
             self._try_identity,
+            self._try_youtube,
             self._try_map,
             self._try_image,
             self._try_datetime,

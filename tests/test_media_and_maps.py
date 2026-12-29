@@ -154,3 +154,51 @@ def test_image_search_accepts_thumb_host_and_wikipedia_fallback(monkeypatch):
 
     media_and_maps._IMAGE_CACHE.clear()
 
+
+def test_youtube_search_and_router_and_endpoint(monkeypatch):
+    media_and_maps._YOUTUBE_CACHE.clear()
+    monkeypatch.setenv("GOOGLE_SERVICES_API_KEY", "AIza-test-youtube-key")
+
+    def fake_get(url, **kw):
+        assert "googleapis.com/youtube/v3/search" in url
+        return _resp({
+            "items": [
+                {
+                    "id": {"videoId": "dQw4w9WgXcQ"},
+                    "snippet": {
+                        "title": "Learn Python in Arabic &amp; Fast",
+                        "channelTitle": "Yemen Dev",
+                        "thumbnails": {"high": {"url": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"}},
+                    },
+                },
+                {
+                    "id": {"videoId": "bad id!"},
+                    "snippet": {"title": "Invalid ID"},
+                },
+            ]
+        })
+
+    monkeypatch.setattr(media_and_maps.httpx, "get", fake_get)
+    res = media_and_maps.search_youtube("تعلم بايثون", limit=3)
+    assert res["configured"] is True
+    assert res["count"] == 1
+    assert res["videos"][0]["title"] == "Learn Python in Arabic & Fast"
+    assert res["videos"][0]["url"] == "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+    assert res["videos"][0]["thumb_url"].startswith("https://i.ytimg.com/")
+
+    router = AutomaticToolRouter()
+    out = router.execute("ابحث في يوتيوب عن تعلم بايثون")
+    assert out is not None
+    assert out["tool"] == "youtube_search"
+    assert "youtube.com/watch?v=dQw4w9WgXcQ" in out["answer"]
+
+    client = TestClient(app)
+    assert client.get("/api/tools/youtube?q=python").status_code == 401
+    client.cookies.set("yemen_ai_token", create_token("yt_user", "user"))
+    yt_res = client.get("/api/tools/youtube?q=python")
+    assert yt_res.status_code == 200
+    assert yt_res.json()["videos"][0]["video_id"] == "dQw4w9WgXcQ"
+
+    media_and_maps._YOUTUBE_CACHE.clear()
+
+

@@ -225,6 +225,17 @@ def image_search(q: str, limit: int = 3, claims=Depends(get_claims)):
         raise HTTPException(status_code=502, detail="Image search service temporarily unavailable") from exc
 
 
+@router.get("/youtube")
+def youtube_search(q: str, limit: int = 3, claims=Depends(get_claims)):
+    from backend.services.media_and_maps import search_youtube
+    try:
+        return search_youtube(q, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="YouTube search service temporarily unavailable") from exc
+
+
 @router.get("/image-gen/status")
 def image_gen_status(claims=Depends(get_claims)):
     from backend.services.image_generation import get_quota_status
