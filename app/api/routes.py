@@ -146,6 +146,7 @@ def health():
                 'gemini': bool(os.getenv('GEMINI_API_KEY', '').strip()),
                 'openrouter': bool(os.getenv('OPENROUTER_API_KEY', '').strip()),
                 'custom_api': bool(os.getenv('AI_API_KEY', '').strip()),
+                'image_generation': bool(os.getenv('CLOUDFLARE_ACCOUNT_ID', '').strip() and os.getenv('CLOUDFLARE_API_TOKEN', '').strip()),
             },
         },
     }
