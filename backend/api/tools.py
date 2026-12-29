@@ -203,3 +203,25 @@ def encode_tool(body: EncodeInput, claims=Depends(get_claims)):
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+@router.get("/map")
+def map_lookup(q: str, claims=Depends(get_claims)):
+    from backend.services.media_and_maps import lookup_location
+    try:
+        return lookup_location(q)
+    except ValueError as exc:
+        raise HTTPException(status_code=404 if "not found" in str(exc).lower() else 422, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Map lookup service temporarily unavailable") from exc
+
+
+@router.get("/images")
+def image_search(q: str, limit: int = 3, claims=Depends(get_claims)):
+    from backend.services.media_and_maps import search_images
+    try:
+        return search_images(q, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Image search service temporarily unavailable") from exc
+
+

@@ -324,6 +324,79 @@ class AutomaticToolRouter:
             "result": res,
         }
 
+    def _try_map(self, original: str, is_arabic: bool) -> dict[str, Any] | None:
+        match = re.match(
+            r"^(?:خريطة|موقع|أين\s+تقع|أين\s+يقع|اين\s+تقع|اين\s+يقع|إحداثيات|احداثيات|map\s+of|location\s+of|where\s+is)\s+(.+?)[؟?!.\s]*$",
+            original.strip(),
+            re.IGNORECASE,
+        )
+        if not match:
+            return None
+        query = match.group(1).strip()
+        if len(query) > 120 or "|" in query or "```" in query:
+            return None
+        from backend.services.media_and_maps import lookup_location
+        try:
+            res = lookup_location(query)
+        except Exception:
+            return None
+        if is_arabic:
+            answer = (
+                f"**{res['name']}**\n"
+                f"- الإحداثيات: `{res['lat']}, {res['lon']}`\n"
+                f"- [فتح في خرائط جوجل (Google Maps)]({res['google_maps_url']})\n"
+                f"- [فتح في OpenStreetMap]({res['osm_url']})\n"
+                f"- خريطة تفاعلية: {res['osm_embed_url']}"
+            )
+        else:
+            answer = (
+                f"**{res['name']}**\n"
+                f"- Coordinates: `{res['lat']}, {res['lon']}`\n"
+                f"- [Open in Google Maps]({res['google_maps_url']})\n"
+                f"- [Open in OpenStreetMap]({res['osm_url']})\n"
+                f"- Interactive map: {res['osm_embed_url']}"
+            )
+        return {
+            "tool": "map_lookup",
+            "answer": answer,
+            "evidence_text": answer + "\n" + json.dumps(res, ensure_ascii=False, sort_keys=True),
+            "result": res,
+        }
+
+    def _try_image(self, original: str, is_arabic: bool) -> dict[str, Any] | None:
+        match = re.match(
+            r"^(?:(?:أعطني|اعطني|أريد|اريد|اعرض|هات|أرني|ارني|جلب)\s+)?(?:صورة|صور)\s+(?:لـ|عن|ل|of\s+)?(.+?)[؟?!.\s]*$"
+            r"|^(?:show\s+(?:me\s+)?(?:an?\s+)?(?:image|photo|picture)\s+of|image\s+of|photo\s+of)\s+(.+?)[?!.\s]*$",
+            original.strip(),
+            re.IGNORECASE,
+        )
+        if not match:
+            return None
+        query = (match.group(1) or match.group(2) or "").strip()
+        if not query or len(query) > 120 or "|" in query or "```" in query:
+            return None
+        from backend.services.media_and_maps import search_images
+        try:
+            res = search_images(query, limit=3)
+        except Exception:
+            return None
+        images = res.get("images") or []
+        if not images:
+            return None
+        lines = [
+            f"هذه صور حرة من Wikimedia Commons لـ **{query}**:" if is_arabic else f"Here are free Wikimedia Commons images for **{query}**:"
+        ]
+        for img in images:
+            lines.append(f"\n![{img['title']}]({img['thumb_url']})")
+            lines.append(f"- [{img['title']}]({img['source_url']})")
+        answer = "\n".join(lines)
+        return {
+            "tool": "image_search",
+            "answer": answer,
+            "evidence_text": answer + "\n" + json.dumps(res, ensure_ascii=False, sort_keys=True),
+            "result": res,
+        }
+
     def execute(self, message: str) -> dict[str, Any] | None:
         original = str(message or "")
         if len(original) > MAX_INLINE_CHARS:
@@ -331,6 +404,8 @@ class AutomaticToolRouter:
         is_arabic = bool(re.search(r"[\u0600-\u06ff]", original))
 
         for handler in (
+            self._try_map,
+            self._try_image,
             self._try_datetime,
             self._try_encode,
             self._try_unit_conversion,
