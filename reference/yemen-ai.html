@@ -1142,46 +1142,69 @@
       text-align: start;
     }
 
-    /* Activity Card */
+    /* Compact Activity Badge & Expandable Details */
     .activity-card {
-      margin-bottom: 12px;
+      margin-bottom: 8px;
       border: 1px solid var(--border);
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--surface) 75%, transparent);
+      overflow: hidden;
+      display: inline-flex;
+      flex-direction: column;
+      width: fit-content;
+      max-width: 100%;
+    }
+
+    .activity-card.open {
+      display: flex;
+      width: 100%;
       border-radius: var(--radius-md);
       background: var(--surface);
-      overflow: hidden;
     }
 
     .activity-head {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding: 9px 12px;
+      gap: 6px;
+      padding: 4px 10px;
       cursor: pointer;
+      min-height: 28px;
+    }
+
+    .activity-card.open .activity-head {
+      display: flex;
+      padding: 8px 12px;
     }
 
     .activity-head-left {
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       min-width: 0;
-      flex: 1;
     }
 
     .activity-title {
-      font-size: 13px;
+      font-size: 11.5px;
       font-weight: 600;
+      color: var(--muted);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      unicode-bidi: plaintext;
     }
 
     .activity-status-pill {
-      font-size: 11px;
+      display: none;
+      font-size: 10.5px;
       font-weight: 600;
-      padding: 2px 8px;
+      padding: 2px 7px;
       border-radius: 999px;
       flex-shrink: 0;
+    }
+
+    .activity-card.open .activity-status-pill {
+      display: inline-flex;
     }
 
     .status-running { background: var(--navy-soft); color: var(--navy); }
@@ -1191,13 +1214,22 @@
 
     .activity-body {
       border-top: 1px solid var(--border);
-      padding: 10px 12px;
+      padding: 9px 12px;
       display: none;
       flex-direction: column;
-      gap: 8px;
+      gap: 7px;
     }
 
     .activity-card.open .activity-body { display: flex; }
+
+    .msg-bubble-assistant {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 13px 15px;
+      min-width: 0;
+      max-width: 100%;
+    }
 
     .activity-step {
       display: flex;
@@ -3272,14 +3304,20 @@
       function renderActivityCard(msg) {
         const act = msg.activity;
         if (!act) return '';
-        const isOpen = state.autoExpandActivity || act.status === 'running' || act.status === 'failed' || act.expanded;
+        const isOpen = Boolean(act.expanded) || act.status === 'failed';
         const statusLabel = t('statuses')[act.status] || act.status;
         const statusCls = 'status-' + act.status;
         const iconSvg = act.status === 'running'
-          ? '<svg class="spin" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--navy)" stroke-width="2.4"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>'
+          ? '<svg class="spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--navy)" stroke-width="2.4"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>'
           : act.status === 'failed'
-          ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2.4"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
-          : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>';
+          ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2.4"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
+          : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>';
+        const compactLabel = act.status === 'running'
+          ? (state.lang === 'ar' ? 'جارٍ التفكير...' : 'Thinking...')
+          : act.status === 'failed'
+          ? (state.lang === 'ar' ? 'تعذر التنفيذ' : 'Failed')
+          : (state.lang === 'ar' ? 'تم' : 'Done');
+        const headText = isOpen ? (act.summary || compactLabel) : compactLabel;
 
         const stepsHtml = (act.steps || []).map(function (st) {
           return (
@@ -3302,15 +3340,15 @@
 
         return (
           '<div class="activity-card ' + (isOpen ? 'open' : '') + '" data-activity-msg="' + msg.id + '">' +
-            '<div class="activity-head" data-toggle-activity="' + msg.id + '">' +
+            '<div class="activity-head" data-toggle-activity="' + msg.id + '" title="' + escHtml(act.summary || compactLabel) + '">' +
               '<div class="activity-head-left">' +
                 iconSvg +
-                '<span class="activity-title">' + escHtml(act.summary) + '</span>' +
+                '<span class="activity-title">' + escHtml(headText) + '</span>' +
                 '<span class="activity-status-pill ' + statusCls + '">' + escHtml(statusLabel) + '</span>' +
               '</div>' +
-              '<div style="display:flex;align-items:center;gap:6px;">' +
+              '<div style="display:flex;align-items:center;gap:4px;">' +
                 retryHtml +
-                '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>' +
+                '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>' +
               '</div>' +
             '</div>' +
             '<div class="activity-body">' + stepsHtml + sourcesHtml + '</div>' +
@@ -3355,7 +3393,7 @@
                 '<div class="msg-avatar">' + avatarHtml + '</div>' +
                 '<div class="msg-assistant-body">' +
                   renderActivityCard(msg) +
-                  '<div class="msg-content">' + renderMarkdown(msg.content) + '</div>' +
+                  (msg.content ? '<div class="msg-bubble-assistant"><div class="msg-content">' + renderMarkdown(msg.content) + '</div></div>' : '') +
                   (msg.content ? (
                     '<div class="msg-actions">' +
                       '<button class="msg-act-btn" type="button" data-copy-msg="' + msg.id + '">' + t('copy') + '</button>' +

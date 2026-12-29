@@ -209,7 +209,7 @@ let googleAuthAvailable = false;
           : [];
         message.activity = message.activity || { steps: [] };
         message.activity.status = 'running';
-        message.activity.summary = state.lang === 'ar' ? 'جارٍ إرسال الطلب إلى Yemen AI...' : 'Sending request to Yemen AI...';
+        message.activity.summary = state.lang === 'ar' ? 'جارٍ التفكير...' : 'Thinking...';
         message.activity.steps = priorSteps.concat([{
           title: state.lang === 'ar' ? 'معالجة الطلب' : 'Processing request',
           status: 'running',
@@ -265,7 +265,7 @@ let googleAuthAvailable = false;
         message.content = answer;
         message.activity = message.activity || { steps: [] };
         message.activity.status = 'completed';
-        message.activity.summary = state.lang === 'ar' ? 'اكتملت المعالجة من خادم Yemen AI' : 'Completed by the Yemen AI server';
+        message.activity.summary = state.lang === 'ar' ? 'تم التنفيذ' : 'Done';
         const steps = message.activity.steps || [];
         steps.forEach(function (step) { if (step.status === 'running') step.status = 'completed'; });
         message.sources = sources;
