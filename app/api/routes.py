@@ -152,6 +152,8 @@ def login(payload:Login,response:Response,request:Request):
         raise HTTPException(429,detail=f'Too many login attempts. Please wait {status["retry_after"]} seconds before trying again.')
     u=get_user(payload.username)
     if not u or not verify_password(payload.password,u['password_hash']):
+        safe_user = str(payload.username or '').strip()[:40]
+        add_activity('security','login_failed',f'{safe_user} (ip={ip})')
         newly_locked=_login_limiter.record_failure(ip)
         if newly_locked:
             add_system_event('warning','login_lockout_triggered',f'ip={ip}')
@@ -403,8 +405,110 @@ def drive_save_workspace(payload: DriveWorkspacePayload, request: Request, claim
     return {**saved, 'pruned_server_rows': pruned_rows}
 
 
+_ACCESS_ACTIONS = (
+    'login', 'google_login', 'logout', 'self_registration',
+    'login_failed', 'login_lockout', 'user_created', 'user_role_updated', 'user_deleted',
+)
+_ACCESS_ACTION_LABELS = {
+    'login': 'تسجيل دخول',
+    'google_login': 'دخول Google',
+    'logout': 'تسجيل خروج',
+    'self_registration': 'إنشاء حساب جديد',
+    'login_failed': 'محاولة دخول فاشلة',
+    'login_lockout': 'قفل مؤقت للحماية',
+    'user_created': 'إضافة مستخدم',
+    'user_role_updated': 'تعديل صلاحية',
+    'user_deleted': 'حذف مستخدم',
+}
+
+
+def _csv_safe(value: object) -> str:
+    text = str(value if value is not None else '')
+    return "'" + text if text and text[0] in ('=', '+', '-', '@', '\t', '\r') else text
+
+
+def _query_access_logs(event: str = 'all', limit: int = 120) -> dict:
+    from datetime import datetime, timezone
+    today = datetime.now(timezone.utc).strftime('%Y-%m-%d')
+    bounded = max(1, min(500, int(limit)))
+    filter_map = {
+        'login': ('login',),
+        'google_login': ('google_login',),
+        'logout': ('logout',),
+        'self_registration': ('self_registration',),
+        'failed': ('login_failed', 'login_lockout'),
+        'accounts': ('user_created', 'user_role_updated', 'user_deleted'),
+    }
+    selected = filter_map.get(event, _ACCESS_ACTIONS)
+    placeholders = ','.join('?' for _ in selected)
+    all_placeholders = ','.join('?' for _ in _ACCESS_ACTIONS)
+    with connect() as c:
+        rows = [
+            dict(r) for r in c.execute(
+                f"SELECT id, portal, action, details, created_at FROM activities "  # noqa: S608
+                f"WHERE action IN ({placeholders}) ORDER BY id DESC LIMIT ?",
+                (*selected, bounded),
+            ).fetchall()
+        ]
+        summary_rows = c.execute(
+            f"SELECT action, COUNT(*) AS cnt FROM activities "  # noqa: S608
+            f"WHERE action IN ({all_placeholders}) AND substr(created_at, 1, 10) = ? GROUP BY action",
+            (*_ACCESS_ACTIONS, today),
+        ).fetchall()
+        counts = {str(r['action']): int(r['cnt']) for r in summary_rows}
+        total_users = int(c.execute("SELECT COUNT(*) FROM users").fetchone()[0])
+    for row in rows:
+        row['label_ar'] = _ACCESS_ACTION_LABELS.get(row.get('action', ''), row.get('action', ''))
+    return {
+        'summary': {
+            'total_users': total_users,
+            'logins_today': counts.get('login', 0) + counts.get('google_login', 0),
+            'logouts_today': counts.get('logout', 0),
+            'registrations_today': counts.get('self_registration', 0),
+            'failed_today': counts.get('login_failed', 0) + counts.get('login_lockout', 0),
+            'today_utc': today,
+        },
+        'logs': rows,
+    }
+
+
+@router.get('/admin/access-logs')
+def admin_access_logs(event: str = 'all', limit: int = 120, claims=Depends(require('admin'))):
+    return _query_access_logs(event=event, limit=limit)
+
+
+@router.get('/admin/access-logs.csv')
+def admin_access_logs_csv(event: str = 'all', claims=Depends(require('admin'))):
+    data = _query_access_logs(event=event, limit=500)
+    out = io.StringIO()
+    out.write('\ufeff')
+    writer = csv.writer(out)
+    writer.writerow(['id', 'event', 'event_ar', 'role', 'user_or_details', 'created_at_utc'])
+    for row in data['logs']:
+        writer.writerow([
+            row.get('id', ''),
+            _csv_safe(row.get('action', '')),
+            _csv_safe(row.get('label_ar', '')),
+            _csv_safe(row.get('portal', '')),
+            _csv_safe(row.get('details', '')),
+            _csv_safe(row.get('created_at', '')),
+        ])
+    return StreamingResponse(
+        iter([out.getvalue()]),
+        media_type='text/csv; charset=utf-8',
+        headers={'Content-Disposition': 'attachment; filename=access-logs.csv'},
+    )
+
+
 @router.post('/auth/logout')
 def logout(response:Response,authorization:str|None=Header(default=None),yemen_ai_token:str|None=Cookie(default=None)):
+    raw_token = authorization[7:] if (authorization and authorization.startswith('Bearer ')) else yemen_ai_token
+    if raw_token:
+        try:
+            claims = decode_token(raw_token)
+            add_activity(str(claims.get('role') or 'user'), 'logout', str(claims.get('sub') or 'unknown'))
+        except Exception:
+            pass
     if authorization and authorization.startswith('Bearer '):
         revoke_token(authorization[7:])
     if yemen_ai_token:
