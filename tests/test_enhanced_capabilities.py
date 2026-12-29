@@ -83,7 +83,7 @@ def test_security_headers_and_health_capabilities():
     assert resp.headers.get("X-Request-ID") == "test-req-12345"
     assert "X-Process-Time-Ms" in resp.headers
     assert resp.headers.get("X-Content-Type-Options") == "nosniff"
-    assert resp.headers.get("X-Frame-Options") == "SAMEORIGIN"
+    assert resp.headers.get("X-Frame-Options") == "DENY"
     assert resp.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
 
     body = resp.json()

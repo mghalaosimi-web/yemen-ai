@@ -156,10 +156,6 @@ async def security_and_observability_middleware(request: Request, call_next):
     elapsed_ms = round((time.perf_counter() - start) * 1000.0, 2)
     response.headers.setdefault('X-Request-ID', req_id)
     response.headers.setdefault('X-Process-Time-Ms', str(elapsed_ms))
-    response.headers.setdefault('X-Content-Type-Options', 'nosniff')
-    response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
-    response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
-    response.headers.setdefault('Permissions-Policy', 'camera=(), geolocation=()')
     return response
 
 
