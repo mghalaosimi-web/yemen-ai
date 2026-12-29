@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('yai_theme')||'light';var l=localStorage.getItem('yai_lang')||'ar';document.documentElement.lang=l;document.documentElement.dir=l==='en'?'ltr':'rtl';}catch(e){}</script>
+<meta name="theme-color" content="#1E3A8A">
+<title>Yemen AI | إعداد الحساب</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+<link rel="stylesheet" href="/static/css/tokens.css">
+<link rel="stylesheet" href="/static/css/shell.css">
+<link rel="stylesheet" href="/static/css/components.css">
+<link rel="stylesheet" href="/static/css/portal-fixes.css">
+<style>
+.setup-page{min-height:100vh;background:var(--bg,#f5f7fb);color:var(--text,#172033);display:flex;flex-direction:column}
+.setup-topbar{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem clamp(1rem,4vw,3.5rem);border-bottom:1px solid var(--border,#dce2eb);background:var(--surface,#fff)}
+.setup-brand{display:flex;align-items:center;gap:.7rem;font-weight:750}.setup-brand-mark{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:#1e3a8a;color:white;font-weight:800}
+.setup-actions{display:flex;gap:.5rem}.setup-actions button{border:1px solid var(--border,#dce2eb);background:transparent;color:inherit;border-radius:9px;padding:.55rem .8rem;cursor:pointer}
+.setup-main{width:min(100% - 2rem,680px);margin:clamp(2rem,7vh,5rem) auto;flex:1}
+.setup-card{background:var(--surface,#fff);border:1px solid var(--border,#dce2eb);border-radius:20px;padding:clamp(1.25rem,4vw,2.4rem);box-shadow:0 18px 55px rgba(15,41,88,.08)}
+.setup-progress{height:5px;background:var(--border,#e2e7ef);border-radius:9px;overflow:hidden;margin-bottom:1.6rem}.setup-progress span{display:block;width:100%;height:100%;background:#e5850a}
+.setup-eyebrow{color:#1e3a8a;font-size:.78rem;font-weight:800;letter-spacing:.08em}.setup-card h1{font-size:clamp(1.55rem,4vw,2rem);line-height:1.4;margin:.55rem 0}.setup-intro{color:var(--muted,#687386);line-height:1.8;margin:0 0 1.6rem}
+.setup-field{margin:1.1rem 0}.setup-field label,.setup-label{display:block;font-weight:650;margin-bottom:.5rem}.setup-field input,.setup-field select{width:100%;box-sizing:border-box;border:1px solid var(--border,#cfd7e3);border-radius:10px;background:var(--surface,#fff);color:inherit;padding:.85rem .9rem;font:inherit;min-height:48px}.setup-field input:focus,.setup-field select:focus{outline:3px solid rgba(30,58,138,.16);border-color:#1e3a8a}.setup-hint{font-size:.83rem;color:var(--muted,#687386);margin:.4rem 0 0}
+.setup-options{display:flex;flex-wrap:wrap;gap:.55rem}.setup-option{display:flex;align-items:center;gap:.45rem;border:1px solid var(--border,#dce2eb);border-radius:999px;padding:.55rem .8rem;cursor:pointer;font-size:.9rem}.setup-option:has(input:checked){border-color:#1e3a8a;background:rgba(30,58,138,.07)}.setup-option input{accent-color:#1e3a8a}
+.setup-error{color:#b42318;min-height:1.3rem;font-size:.9rem}.setup-actions-bottom{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-top:1.7rem}.setup-primary{border:0;border-radius:10px;background:#1e3a8a;color:#fff;font:inherit;font-weight:700;padding:.85rem 1.35rem;min-height:48px;cursor:pointer}.setup-primary:disabled{opacity:.65;cursor:wait}.setup-skip{border:0;background:transparent;color:var(--muted,#687386);font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.setup-footer{text-align:center;padding:1rem;color:var(--muted,#687386);font-size:.8rem}
+@media(max-width:560px){.setup-main{margin:1.2rem auto}.setup-card{border-radius:15px}.setup-actions-bottom{align-items:stretch;flex-direction:column-reverse}.setup-primary{width:100%}.setup-skip{padding:.5rem}}
+html[data-theme="dark"] .setup-page{background:#0b1220;color:#e7edf7}html[data-theme="dark"] .setup-topbar,html[data-theme="dark"] .setup-card{background:#111c2e;border-color:#26344a}html[data-theme="dark"] .setup-field input,html[data-theme="dark"] .setup-field select{background:#0b1220;border-color:#34445d;color:#e7edf7}
+</style>
+</head>
+<body class="setup-page">
+<header class="setup-topbar">
+  <div class="setup-brand"><span class="setup-brand-mark" aria-hidden="true">Y</span><span>Yemen AI</span></div>
+  <div class="setup-actions"><button id="setupLang" type="button" aria-label="Switch language">EN</button><button id="setupTheme" type="button" aria-label="Toggle theme">◐</button></div>
+</header>
+<main class="setup-main">
+<section class="setup-card" aria-labelledby="setupTitle">
+  <div class="setup-progress" role="progressbar" aria-label="Account setup" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span></span></div>
+  <div class="setup-eyebrow" data-ar="الخطوة الأولى • إعداد الحساب" data-en="FIRST STEP • ACCOUNT SETUP">الخطوة الأولى • إعداد الحساب</div>
+  <h1 id="setupTitle" data-ar="مرحباً بك في Yemen AI" data-en="Welcome to Yemen AI">مرحباً بك في Yemen AI</h1>
+  <p class="setup-intro" data-ar="لنجهّز مساحتك قبل البدء. الاسم الظاهر مطلوب، أما بقية المعلومات فاختيارية ويمكنك تخطيها." data-en="Let’s prepare your workspace. Your display name is required; the remaining details are optional and can be skipped.">لنجهّز مساحتك قبل البدء. الاسم الظاهر مطلوب، أما بقية المعلومات فاختيارية ويمكنك تخطيها.</p>
+  <form id="setupForm" novalidate>
+    <div class="setup-field">
+      <label for="displayName" data-ar="الاسم الذي سيظهر في حسابك *" data-en="Your display name *">الاسم الذي سيظهر في حسابك *</label>
+      <input id="displayName" name="display_name" type="text" minlength="2" maxlength="80" autocomplete="name" required placeholder="مثال: محمد العصيمي">
+      <p class="setup-hint" data-ar="يمكنك استخدام اسمك الحقيقي أو الاسم الذي تفضّل ظهوره." data-en="Use your real name or the name you prefer others to see.">يمكنك استخدام اسمك الحقيقي أو الاسم الذي تفضّل ظهوره.</p>
+    </div>
+    <div class="setup-field">
+      <label for="institution" data-ar="المؤسسة أو الجامعة (اختياري)" data-en="Institution or university (optional)">المؤسسة أو الجامعة (اختياري)</label>
+      <input id="institution" name="institution" type="text" maxlength="160" autocomplete="organization" placeholder=" ">
+    </div>
+    <div class="setup-field">
+      <label for="academicRole" data-ar="صفة الاستخدام (اختياري)" data-en="Your role (optional)">صفة الاستخدام (اختياري)</label>
+      <select id="academicRole" name="academic_role">
+        <option value="" data-ar="اختر إن رغبت" data-en="Select if you wish">اختر إن رغبت</option>
+        <option value="student" data-ar="طالب" data-en="Student">طالب</option>
+        <option value="researcher" data-ar="باحث" data-en="Researcher">باحث</option>
+        <option value="faculty" data-ar="عضو هيئة تدريس" data-en="Faculty member">عضو هيئة تدريس</option>
+        <option value="professional" data-ar="مهتم أو مختص" data-en="Professional / enthusiast">مهتم أو مختص</option>
+        <option value="other" data-ar="أخرى" data-en="Other">أخرى</option>
+      </select>
+    </div>
+    <div class="setup-field">
+      <span class="setup-label" data-ar="ما الذي تهتم باستخدام المنصة فيه؟ (اختياري)" data-en="What would you like to use the platform for? (optional)">ما الذي تهتم باستخدام المنصة فيه؟ (اختياري)</span>
+      <div class="setup-options">
+        <label class="setup-option"><input type="checkbox" value="research"><span data-ar="البحث العلمي" data-en="Research">البحث العلمي</span></label>
+        <label class="setup-option"><input type="checkbox" value="documents"><span data-ar="تحليل المستندات" data-en="Document analysis">تحليل المستندات</span></label>
+        <label class="setup-option"><input type="checkbox" value="learning"><span data-ar="التعلم والدراسة" data-en="Learning">التعلم والدراسة</span></label>
+        <label class="setup-option"><input type="checkbox" value="programming"><span data-ar="البرمجة والتقنية" data-en="Programming">البرمجة والتقنية</span></label>
+        <label class="setup-option"><input type="checkbox" value="writing"><span data-ar="الكتابة والتلخيص" data-en="Writing">الكتابة والتلخيص</span></label>
+      </div>
+    </div>
+    <p id="setupError" class="setup-error" role="alert" aria-live="polite"></p>
+    <div class="setup-actions-bottom">
+      <button class="setup-skip" id="skipOptional" type="button" data-ar="تخطي المعلومات الاختيارية" data-en="Skip optional details">تخطي المعلومات الاختيارية</button>
+      <button class="setup-primary" id="setupSubmit" type="submit" data-ar="حفظ ومتابعة إلى المنصة" data-en="Save and continue">حفظ ومتابعة إلى المنصة</button>
+    </div>
+  </form>
+</section>
+</main>
+<footer class="setup-footer">Yemen AI • Academic Intelligence Platform</footer>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const lang = () => document.documentElement.lang === 'en' ? 'en' : 'ar';
+  const tr = (ar,en) => lang() === 'en' ? en : ar;
+  function applyLang(next) {
+    const en = next === 'en';
+    document.documentElement.lang = en ? 'en' : 'ar';
+    document.documentElement.dir = en ? 'ltr' : 'rtl';
+    localStorage.setItem('yai_lang', next);
+    document.querySelectorAll('[data-ar][data-en]').forEach(el => { el.textContent = en ? el.dataset.en : el.dataset.ar; });
+    $('setupLang').textContent = en ? 'العربية' : 'EN';
+    $('displayName').placeholder = en ? 'e.g. Mohammed Alosimi' : 'مثال: محمد العصيمي';
+    $('institution').placeholder = en ? 'University or institution' : 'اسم الجامعة أو المؤسسة';
+    document.title = en ? 'Yemen AI | Account setup' : 'Yemen AI | إعداد الحساب';
+  }
+  $('setupLang').addEventListener('click', () => applyLang(lang() === 'en' ? 'ar' : 'en'));
+  $('setupTheme').addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next; localStorage.setItem('yai_theme', next);
+  });
+  const save = async (skipOptional) => {
+    const name = $('displayName').value.trim();
+    const error = $('setupError');
+    if (name.length < 2) { error.textContent = tr('يرجى إدخال اسم ظاهر يتكون من حرفين على الأقل.','Enter a display name with at least two characters.'); $('displayName').focus(); return; }
+    const button = $('setupSubmit'); button.disabled = true; error.textContent = '';
+    try {
+      const interests = skipOptional ? [] : [...document.querySelectorAll('.setup-options input:checked')].map(x => x.value);
+      const response = await fetch('/api/auth/onboarding', {
+        method: 'PUT', credentials: 'same-origin',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          display_name: name,
+          institution: skipOptional ? '' : $('institution').value.trim(),
+          academic_role: skipOptional ? '' : $('academicRole').value,
+          interests
+        })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || tr('تعذر حفظ إعداد الحساب. حاول مجدداً.','Could not save your account setup. Please try again.'));
+      location.replace('/assistant');
+    } catch (e) {
+      error.textContent = e.message || tr('حدث خطأ غير متوقع.','An unexpected error occurred.');
+      button.disabled = false;
+    }
+  };
+  $('setupForm').addEventListener('submit', e => { e.preventDefault(); save(false); });
+  $('skipOptional').addEventListener('click', () => save(true));
+  fetch('/api/auth/onboarding', {credentials:'same-origin'}).then(r => {
+    if (!r.ok) throw new Error('auth');
+    return r.json();
+  }).then(data => {
+    if (!data.required && data.completed) location.replace('/assistant');
+    if (data.profile?.display_name) $('displayName').value = data.profile.display_name;
+    if (data.profile?.institution) $('institution').value = data.profile.institution;
+    if (data.profile?.academic_role) $('academicRole').value = data.profile.academic_role;
+  }).catch(() => { location.replace('/login'); });
+  applyLang(document.documentElement.lang);
+})();
+</script>
+</body>
+</html>
