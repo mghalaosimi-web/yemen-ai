@@ -139,3 +139,78 @@ def test_expired_token_recovery_via_logout():
     assert recovered.json().get("reply")
 
 
+def test_agent_provider_synthesis_uses_real_newlines():
+    from backend.ai.provider import AgentProvider
+
+    captured = {}
+
+    class _FakeProvider:
+        def __init__(self, name, answer):
+            self.name = name
+            self.answer = answer
+
+        def status(self):
+            return {"provider": self.name, "configured": True, "api_key_configured": True}
+
+        def generate(self, prompt, system=""):
+            captured[self.name] = prompt
+            return self.answer
+
+    agent = AgentProvider(
+        _FakeProvider("openrouter", "first assessment"),
+        _FakeProvider("gemini", "second assessment"),
+    )
+    out = agent.generate("hello")
+    assert out == "second assessment"
+    assert "\\n" not in captured["gemini"]
+    assert "\n\nAssessment (OpenRouter):\nfirst assessment" in captured["gemini"]
+
+
+def test_logout_cookie_attributes_and_portal_request_id():
+    client = TestClient(app)
+    logout_res = client.post("/api/auth/logout")
+    assert logout_res.status_code == 200
+    set_cookie = logout_res.headers.get("set-cookie", "").lower()
+    assert "yemen_ai_token=" in set_cookie
+    assert "path=/" in set_cookie
+    assert "samesite=lax" in set_cookie
+    assert "httponly" in set_cookie
+
+    redir = client.get("/training", headers={"X-Request-ID": "bad id!@#"}, follow_redirects=False)
+    assert redir.status_code == 303
+    req_id = redir.headers.get("x-request-id", "")
+    assert req_id and req_id != "bad id!@#"
+
+
+def test_auth_entry_clears_deleted_user_cookie(monkeypatch):
+    from app.data import database
+    from app.services.auth_service import create_token
+
+    client = TestClient(app)
+    ghost_token = create_token("ghost_deleted_user_999", "user")
+    monkeypatch.setattr(database, "get_user", lambda _u: None)
+    client.cookies.set("yemen_ai_token", ghost_token)
+    res = client.get("/", follow_redirects=False)
+    assert res.status_code == 200
+    assert 'id="loginForm"' in res.text
+    assert "auth-step-indicator" in res.text
+    assert "yemen_ai_token=" in res.headers.get("set-cookie", "").lower()
+
+
+def test_voice_call_settings_logo_and_fast_timeout():
+    from backend.ai.provider import _provider_timeout
+
+    assert _provider_timeout() == 30.0
+
+    client = TestClient(app)
+    assistant_html = client.get("/assistant").text
+    assert "yemenSettingsBrandCard" in assistant_html
+    assert "renderYemenAILogo(200, 'full')" in assistant_html
+    assert "liveVoiceCallBtn" in assistant_html
+    assert "yemenVoiceCallOverlay" in assistant_html
+    assert "popstate" in assistant_html
+
+
+
+
+

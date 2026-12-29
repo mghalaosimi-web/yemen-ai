@@ -5,7 +5,7 @@ on:
     paths:
       - ".github/workflows/render-free-keepalive.yml"
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "*/12 * * * *"
   workflow_dispatch:
 
 permissions:

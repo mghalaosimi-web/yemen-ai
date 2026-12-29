@@ -197,7 +197,7 @@ def register(payload:Register,response:Response,request:Request):
     add_activity('user','self_registration',username)
     token=create_token(username,'user')
     response.set_cookie('yemen_ai_token',token,httponly=True,samesite='lax',secure=COOKIE_SECURE,max_age=TOKEN_TTL_MINUTES*60)
-    response.delete_cookie('yemen_ai_guest')
+    response.delete_cookie('yemen_ai_guest',path='/',httponly=True,samesite='lax',secure=COOKIE_SECURE)
     return {'access_token':token,'token_type':'bearer','user':{'id':user_id,'username':username,'role':'user'}}
 
 def _safe_next_path(next_url: str | None) -> str:
@@ -316,8 +316,8 @@ def google_auth_callback(request: Request, code: str = '', state: str = '', erro
     token = create_token(user['username'], user['role'], ttl_minutes=ttl_7d)
     resp = RedirectResponse(safe_next, status_code=303)
     resp.set_cookie('yemen_ai_token', token, httponly=True, samesite='lax', secure=COOKIE_SECURE, max_age=ttl_7d * 60)
-    resp.delete_cookie('yemen_ai_oauth_state')
-    resp.delete_cookie('yemen_ai_guest')
+    resp.delete_cookie('yemen_ai_oauth_state', path='/', httponly=True, samesite='lax', secure=COOKIE_SECURE)
+    resp.delete_cookie('yemen_ai_guest', path='/', httponly=True, samesite='lax', secure=COOKIE_SECURE)
     return resp
 
 @router.post('/auth/logout')
@@ -326,7 +326,7 @@ def logout(response:Response,authorization:str|None=Header(default=None),yemen_a
         revoke_token(authorization[7:])
     if yemen_ai_token:
         revoke_token(yemen_ai_token)
-    response.delete_cookie('yemen_ai_token')
+    response.delete_cookie('yemen_ai_token', path='/', httponly=True, samesite='lax', secure=COOKIE_SECURE)
     return {'message':'Logged out'}
 @router.get('/auth/me')
 def me(claims=Depends(get_claims)):return {'username':claims['sub'],'role':claims['role']}

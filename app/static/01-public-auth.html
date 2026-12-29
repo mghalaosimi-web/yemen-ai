@@ -6,14 +6,14 @@
 <meta name="color-scheme" content="light dark">
 <script>try{var t=localStorage.getItem('yai_theme')||'light';document.documentElement.dataset.theme=t;var l=localStorage.getItem('yai_lang')||'ar';document.documentElement.lang=l;document.documentElement.dir=l==='en'?'ltr':'rtl';}catch(e){}</script>
 <meta name="theme-color" content="#1E3A8A">
-<title>Yemen AI | الدخول المؤسسي</title>
+<title>Yemen AI | تسجيل الدخول</title>
 <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
 <link rel="stylesheet" href="/static/css/tokens.css">
 <link rel="stylesheet" href="/static/css/shell.css">
 <link rel="stylesheet" href="/static/css/components.css">
 <link rel="stylesheet" href="/static/css/portal-fixes.css">
 </head>
-<body data-page="auth" class="auth-page">
+<body data-page="auth" class="auth-page auth-page-centered">
 <header class="auth-topbar">
   <div class="auth-topbar-brand">
     <svg class="brand-svg" viewBox="0 0 40 40" width="28" height="28" fill="none" aria-hidden="true">
@@ -24,7 +24,7 @@
       <circle cx="20" cy="9.5" r="2.6" fill="#E5850A"/>
       <path d="M13 18.2H17M13 21.8H17M23 18.2H27M23 21.8H27" stroke="#E5850A" stroke-width="1.5" stroke-linecap="round"/>
     </svg>
-    <span data-i18n data-i18n-ar="منصة اليمن للذكاء الاصطناعي • الدخول المؤسسي الموحد" data-i18n-en="Yemen AI Platform • Unified Institutional Sign-In">منصة اليمن للذكاء الاصطناعي • الدخول المؤسسي الموحد</span>
+    <span>Yemen AI</span>
   </div>
   <div class="auth-topbar-actions">
     <button class="icon-button lang-toggle" id="langToggle" type="button" aria-label="تغيير اللغة والاتجاه">العربية / EN</button>
@@ -36,57 +36,35 @@
   </div>
 </header>
 
-<main class="auth-split">
-  <section class="auth-brand-col" aria-label="نبذة عن منصة اليمن للذكاء الاصطناعي">
-    <div class="auth-brand-eyebrow">
-      <svg class="brand-svg" viewBox="0 0 40 40" width="40" height="40" fill="none" aria-hidden="true">
-        <rect width="40" height="40" rx="10" fill="#1E3A8A"/>
-        <path d="M9 13.5C12.2 12.6 16.3 13 20 15.2V28.5C16.3 26.4 12.2 26 9 26.8V13.5Z" fill="#FFFFFF" fill-opacity="0.95"/>
-        <path d="M31 13.5C27.8 12.6 23.7 13 20 15.2V28.5C23.7 26.4 27.8 26 31 26.8V13.5Z" fill="#FFFFFF" fill-opacity="0.82"/>
-        <path d="M20 15.2V28.5" stroke="#1E3A8A" stroke-width="1.5" stroke-linecap="round"/>
-        <circle cx="20" cy="9.5" r="2.6" fill="#E5850A"/>
-        <path d="M13 18.2H17M13 21.8H17M23 18.2H27M23 21.8H27" stroke="#E5850A" stroke-width="1.5" stroke-linecap="round"/>
-      </svg>
-      <span>Yemen AI</span>
+<main class="auth-center-stage">
+  <section class="auth-center-wrap" aria-label="تسجيل الدخول إلى Yemen AI">
+    <div class="auth-step-indicator" aria-label="خطوات الدخول">
+      <span class="auth-step is-current" data-i18n data-i18n-ar="1. تسجيل الدخول" data-i18n-en="1. Sign in">1. تسجيل الدخول</span>
+      <span class="auth-step-arrow" aria-hidden="true">←</span>
+      <span class="auth-step" data-i18n data-i18n-ar="2. مساحة العمل الذكية" data-i18n-en="2. AI Workspace">2. مساحة العمل الذكية</span>
     </div>
-    <h1 class="auth-headline" data-i18n data-i18n-ar="المنصة الوطنية للذكاء الاصطناعي التعليمي وتحليل المستندات وإدارة المعرفة" data-i18n-en="National Platform for Educational AI, Document Intelligence &amp; Knowledge Management">المنصة الوطنية للذكاء الاصطناعي التعليمي وتحليل المستندات وإدارة المعرفة</h1>
-    <p class="auth-subline" data-i18n data-i18n-ar="بيئة أكاديمية موحّدة تمكّن الطلبة والباحثين والفرق المؤسسية من استكشاف المصادر واستخلاص المعرفة الموثّقة." data-i18n-en="A unified academic environment empowering students, researchers, and institutional teams to explore sources and extract verified knowledge.">بيئة أكاديمية موحّدة تمكّن الطلبة والباحثين والفرق المؤسسية من استكشاف المصادر واستخلاص المعرفة الموثّقة.</p>
 
-    <ol class="auth-editorial-list">
-      <li class="auth-editorial-item">
-        <span class="editorial-num" data-i18n data-i18n-ar="01 / تحليل المستندات" data-i18n-en="01 / Document Analysis">01 / تحليل المستندات</span>
-        <p data-i18n data-i18n-ar="قراءة ملفات PDF وDOCX بدقة مع ربط الإجابات بمواضع الاقتباس الأصلية داخل المستند." data-i18n-en="Accurate reading of PDF and DOCX files with answers grounded in exact document citations.">قراءة ملفات PDF وDOCX بدقة مع ربط الإجابات بمواضع الاقتباس الأصلية داخل المستند.</p>
-      </li>
-      <li class="auth-editorial-item">
-        <span class="editorial-num" data-i18n data-i18n-ar="02 / مساعد البحث" data-i18n-en="02 / Research Assistant">02 / مساعد البحث</span>
-        <p data-i18n data-i18n-ar="حوار أكاديمي منضبط يدعم العربية والإنجليزية ويلتزم بالمصادر المعتمدة والموثوقة." data-i18n-en="Disciplined academic dialogue supporting Arabic and English, strictly grounded in trusted sources.">حوار أكاديمي منضبط يدعم العربية والإنجليزية ويلتزم بالمصادر المعتمدة والموثوقة.</p>
-      </li>
-      <li class="auth-editorial-item">
-        <span class="editorial-num" data-i18n data-i18n-ar="03 / إدارة المعرفة" data-i18n-en="03 / Knowledge Management">03 / إدارة المعرفة</span>
-        <p data-i18n data-i18n-ar="تنظيم مجموعات البيانات والمقررات ضمن بوابات مؤسسية محمية حسب الدور والصلاحيات." data-i18n-en="Organize datasets and courses within role-protected institutional portals.">تنظيم مجموعات البيانات والمقررات ضمن بوابات مؤسسية محمية حسب الدور والصلاحيات.</p>
-      </li>
-    </ol>
-  </section>
-
-  <section class="auth-form-col" aria-label="نموذج تسجيل الدخول">
-    <div class="auth-card">
-      <div class="auth-card-brand">
-        <svg class="brand-svg" viewBox="0 0 40 40" width="44" height="44" fill="none" aria-hidden="true">
-          <rect width="40" height="40" rx="10" fill="#1E3A8A"/>
+    <div class="auth-card auth-card-minimal">
+      <div class="auth-center-emblem">
+        <svg class="brand-svg" viewBox="0 0 40 40" width="48" height="48" fill="none" aria-hidden="true">
+          <rect width="40" height="40" rx="12" fill="#1E3A8A"/>
           <path d="M9 13.5C12.2 12.6 16.3 13 20 15.2V28.5C16.3 26.4 12.2 26 9 26.8V13.5Z" fill="#FFFFFF" fill-opacity="0.95"/>
           <path d="M31 13.5C27.8 12.6 23.7 13 20 15.2V28.5C23.7 26.4 27.8 26 31 26.8V13.5Z" fill="#FFFFFF" fill-opacity="0.82"/>
           <path d="M20 15.2V28.5" stroke="#1E3A8A" stroke-width="1.5" stroke-linecap="round"/>
           <circle cx="20" cy="9.5" r="2.6" fill="#E5850A"/>
           <path d="M13 18.2H17M13 21.8H17M23 18.2H27M23 21.8H27" stroke="#E5850A" stroke-width="1.5" stroke-linecap="round"/>
         </svg>
-        <div>
-          <strong>Yemen AI</strong>
-          <small>ACADEMIC INTELLIGENCE PLATFORM</small>
-        </div>
       </div>
 
-      <h2 id="authTitle" data-i18n data-i18n-ar="تسجيل الدخول إلى حسابك" data-i18n-en="Sign in to your account">تسجيل الدخول إلى حسابك</h2>
-      <p id="authDescription" class="muted" data-i18n data-i18n-ar="أدخل بيانات حسابك للمتابعة إلى مساحة العمل الخاصة بك." data-i18n-en="Enter your account details to continue to your workspace.">أدخل بيانات حسابك للمتابعة إلى مساحة العمل الخاصة بك.</p>
+      <h1 id="authTitle" class="auth-center-title" data-i18n data-i18n-ar="تسجيل الدخول إلى حسابك" data-i18n-en="Sign in to your account">تسجيل الدخول إلى حسابك</h1>
+      <p id="authDescription" class="muted auth-center-subtitle" data-i18n data-i18n-ar="ابدأ من حسابك لحفظ محادثاتك وتحليل ملفاتك بأمان." data-i18n-en="Sign in to save your chats and analyze documents securely.">ابدأ من حسابك لحفظ محادثاتك وتحليل ملفاتك بأمان.</p>
+
+      <a href="/api/auth/google/login?next=/assistant" class="btn-google-auth auth-google-top" id="googleLoginBtn" aria-disabled="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/><path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.13H1.03v3.14C3.04 21.18 7.21 24 12 24Z"/><path fill="#FBBC05" d="M5.03 14.04c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.18H1.03C.37 7.5 0 8.99 0 10.68c0 1.69.37 3.18 1.03 4.5l4-3.14Z"/><path fill="#EA4335" d="M12 4.75c1.79 0 3.4.62 4.67 1.83l3.5-3.5C18.07 1.19 15.3 0 12 0 7.21 0 3.04 2.82 1.03 6.18l4 3.14C6.01 6.94 8.76 4.75 12 4.75Z"/></svg>
+        <span data-i18n data-i18n-ar="المتابعة بحساب Google" data-i18n-en="Continue with Google">المتابعة بحساب Google</span>
+      </a>
+
+      <div class="auth-divider"><span data-i18n data-i18n-ar="أو عبر اسم المستخدم" data-i18n-en="or with username">أو عبر اسم المستخدم</span></div>
 
       <div class="auth-mode-switch" role="group" aria-label="اختيار نوع الدخول">
         <button type="button" class="active" data-auth-mode="login" aria-pressed="true" data-i18n data-i18n-ar="تسجيل الدخول" data-i18n-en="Sign in">تسجيل الدخول</button>
@@ -116,10 +94,10 @@
 
         <div class="auth-options-row">
           <span></span>
-          <button type="button" class="auth-link-btn" id="forgotPwBtn">نسيت كلمة المرور؟</button>
+          <button type="button" class="auth-link-btn" id="forgotPwBtn" data-i18n data-i18n-ar="نسيت كلمة المرور؟" data-i18n-en="Forgot password?">نسيت كلمة المرور؟</button>
         </div>
 
-        <button class="btn-primary auth-submit" type="submit" data-i18n data-i18n-ar="تسجيل الدخول" data-i18n-en="Sign in">تسجيل الدخول</button>
+        <button class="btn-primary auth-submit" type="submit" data-i18n data-i18n-ar="متابعة" data-i18n-en="Continue">متابعة</button>
         <p id="loginStatus" class="field-error" role="alert"></p>
       </form>
 
@@ -131,35 +109,29 @@
         </div>
         <div class="field">
           <label for="registerPassword"><span data-i18n data-i18n-ar="كلمة المرور" data-i18n-en="Password">كلمة المرور</span> <span class="req-mark" aria-hidden="true">*</span></label>
-          <input id="registerPassword" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="256" required aria-describedby="registerPasswordError">
+          <input id="registerPassword" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="256" placeholder="••••••••" required aria-describedby="registerPasswordError">
           <p id="registerPasswordError" class="field-error" role="alert" hidden></p>
         </div>
         <div class="field">
           <label for="registerPasswordConfirm"><span data-i18n data-i18n-ar="تأكيد كلمة المرور" data-i18n-en="Confirm password">تأكيد كلمة المرور</span> <span class="req-mark" aria-hidden="true">*</span></label>
-          <input id="registerPasswordConfirm" name="passwordConfirm" type="password" autocomplete="new-password" minlength="8" maxlength="256" required aria-describedby="registerConfirmError">
+          <input id="registerPasswordConfirm" name="passwordConfirm" type="password" autocomplete="new-password" minlength="8" maxlength="256" placeholder="••••••••" required aria-describedby="registerConfirmError">
           <p id="registerConfirmError" class="field-error" role="alert" hidden></p>
         </div>
         <p id="registerStatus" class="field-error" role="alert" aria-live="polite"></p>
         <button class="btn-primary auth-submit" type="submit" data-i18n data-i18n-ar="إنشاء حساب مجاني" data-i18n-en="Create free account">إنشاء حساب مجاني</button>
-        <p class="auth-register-note" data-i18n data-i18n-ar="سيُنشأ الحساب بصلاحية مستخدم، ويمكن لمسؤول المنصة تعديل الصلاحيات عند الحاجة." data-i18n-en="New accounts start with the user role. Platform administrators manage role changes.">سيُنشأ الحساب بصلاحية مستخدم، ويمكن لمسؤول المنصة تعديل الصلاحيات عند الحاجة.</p>
+        <p class="auth-register-note" data-i18n data-i18n-ar="يُنشأ الحساب بصلاحية مستخدم لحفظ محادثاتك ومستنداتك." data-i18n-en="New accounts start with the user role to save chats and documents.">يُنشأ الحساب بصلاحية مستخدم لحفظ محادثاتك ومستنداتك.</p>
       </form>
 
-      <div class="auth-divider"><span data-i18n data-i18n-ar="أو" data-i18n-en="or">أو</span></div>
-      <a href="/api/auth/google/login?next=/assistant" class="btn-google-auth" id="googleLoginBtn" aria-disabled="true">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/><path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.13H1.03v3.14C3.04 21.18 7.21 24 12 24Z"/><path fill="#FBBC05" d="M5.03 14.04c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.18H1.03C.37 7.5 0 8.99 0 10.68c0 1.69.37 3.18 1.03 4.5l4-3.14Z"/><path fill="#EA4335" d="M12 4.75c1.79 0 3.4.62 4.67 1.83l3.5-3.5C18.07 1.19 15.3 0 12 0 7.21 0 3.04 2.82 1.03 6.18l4 3.14C6.01 6.94 8.76 4.75 12 4.75Z"/></svg>
-        <span data-i18n data-i18n-ar="المتابعة بحساب Google" data-i18n-en="Continue with Google">المتابعة بحساب Google</span>
-      </a>
-
-      <div class="auth-card-footer">
-        <a href="/assistant" class="auth-public-link" data-i18n data-i18n-ar="الدخول إلى المساعد العام المجاني ←" data-i18n-en="Go to Free Public AI Assistant →">الدخول إلى المساعد العام المجاني ←</a>
-        <p class="auth-support-note" data-i18n data-i18n-ar="تواجه مشكلة؟ تواصل مع الدعم الفني للمؤسسة" data-i18n-en="Having trouble? Contact your institution's IT support">تواجه مشكلة؟ تواصل مع الدعم الفني للمؤسسة</p>
+      <div class="auth-guest-box">
+        <a href="/assistant" class="auth-public-link" data-i18n data-i18n-ar="تجربة المحادثة كضيف (محدودة)" data-i18n-en="Try chat as a guest (limited)">تجربة المحادثة كضيف (محدودة)</a>
+        <p class="auth-support-note" data-i18n data-i18n-ar="الدخول التجريبي يسمح برسائل محدودة؛ سيُطلب منك تسجيل الدخول لحفظ المحادثات أو رفع المستندات." data-i18n-en="Trial access allows limited messages; sign in is required to save chats or upload files.">الدخول التجريبي يسمح برسائل محدودة؛ سيُطلب منك تسجيل الدخول لحفظ المحادثات أو رفع المستندات.</p>
       </div>
     </div>
   </section>
 </main>
 
 <footer class="auth-footer">
-  <span data-i18n data-i18n-ar="Yemen AI • منصة الذكاء الاصطناعي الأكاديمية • إصدار v10.2" data-i18n-en="Yemen AI • Academic Intelligence Platform • v10.2">Yemen AI • منصة الذكاء الاصطناعي الأكاديمية • إصدار v10.2</span>
+  <span data-i18n data-i18n-ar="Yemen AI • مساعد الذكاء الاصطناعي العربي والإنجليزي • v10.2" data-i18n-en="Yemen AI • Bilingual AI Assistant • v10.2">Yemen AI • مساعد الذكاء الاصطناعي العربي والإنجليزي • v10.2</span>
 </footer>
 
 <dialog id="forgotPwDialog" class="auth-dialog" aria-labelledby="forgotPwTitle">
@@ -168,7 +140,7 @@
       <h2 id="forgotPwTitle" data-i18n data-i18n-ar="استعادة كلمة المرور" data-i18n-en="Password Recovery">استعادة كلمة المرور</h2>
       <button type="submit" class="chat-icon-button" aria-label="إغلاق نافذة استعادة كلمة المرور" data-i18n-aria-label data-aria-ar="إغلاق نافذة استعادة كلمة المرور" data-aria-en="Close password recovery dialog">×</button>
     </div>
-    <p class="muted" data-i18n data-i18n-ar="تُدار عملية إعادة تعيين كلمات المرور حصرياً عبر مسؤول النظام في مؤسستك الأكاديمية. يرجى التواصل مع وحدة تقنية المعلومات أو الدعم الفني للمؤسسة مع تقديم اسم المستخدم أو البريد الأكاديمي الخاص بك." data-i18n-en="Password resets are managed exclusively by your institution's system administrator. Please contact IT support with your username or academic email.">تُدار عملية إعادة تعيين كلمات المرور حصرياً عبر مسؤول النظام في مؤسستك الأكاديمية. يرجى التواصل مع وحدة تقنية المعلومات أو الدعم الفني للمؤسسة مع تقديم اسم المستخدم أو البريد الأكاديمي الخاص بك.</p>
+    <p class="muted" data-i18n data-i18n-ar="تُدار عملية إعادة تعيين كلمات المرور عبر مسؤول النظام. يرجى التواصل مع الدعم الفني مع تقديم اسم المستخدم الخاص بك." data-i18n-en="Password resets are managed by your system administrator. Please contact support with your username.">تُدار عملية إعادة تعيين كلمات المرور عبر مسؤول النظام. يرجى التواصل مع الدعم الفني مع تقديم اسم المستخدم الخاص بك.</p>
     <div class="auth-dialog-actions">
       <button type="submit" class="btn-primary" data-i18n data-i18n-ar="حسناً، فهمت" data-i18n-en="Got it">حسناً، فهمت</button>
     </div>

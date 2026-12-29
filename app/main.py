@@ -143,17 +143,28 @@ app.include_router(tools_router)
 app.mount('/static', StaticFiles(directory=STATIC), name='static')
 
 
+import re as _re
+import time as _time
+
+_REQUEST_ID_RE = _re.compile(r'[A-Za-z0-9_-]{6,64}')
+
+
+def _resolve_request_id(request: Request) -> str:
+    existing = getattr(request.state, 'request_id', None)
+    if existing:
+        return existing
+    incoming_id = request.headers.get('X-Request-ID', '').strip()
+    req_id = incoming_id if _REQUEST_ID_RE.fullmatch(incoming_id) else uuid.uuid4().hex[:12]
+    request.state.request_id = req_id
+    return req_id
+
+
 @app.middleware('http')
 async def security_and_observability_middleware(request: Request, call_next):
-    import re
-    import time
-
-    incoming_id = request.headers.get('X-Request-ID', '').strip()
-    req_id = incoming_id if re.fullmatch(r'[A-Za-z0-9_-]{6,64}', incoming_id) else uuid.uuid4().hex[:12]
-    request.state.request_id = req_id
-    start = time.perf_counter()
+    req_id = _resolve_request_id(request)
+    start = _time.perf_counter()
     response = await call_next(request)
-    elapsed_ms = round((time.perf_counter() - start) * 1000.0, 2)
+    elapsed_ms = round((_time.perf_counter() - start) * 1000.0, 2)
     response.headers.setdefault('X-Request-ID', req_id)
     response.headers.setdefault('X-Process-Time-Ms', str(elapsed_ms))
     return response
@@ -207,24 +218,28 @@ PORTALS = {
 
 @app.middleware('http')
 async def portal_gate(request: Request, call_next):
-    request.state.request_id = request.headers.get('X-Request-ID') or uuid.uuid4().hex[:12]
+    req_id = _resolve_request_id(request)
     path = request.url.path
+    response = None
     if path in PORTALS:
         token = request.cookies.get('yemen_ai_token')
         if not token:
-            return RedirectResponse('/login?' + urlencode({'next': path}), status_code=303)
-        try:
-            claims = decode_token(token)
-        except Exception:
-            return RedirectResponse('/login?' + urlencode({'next': path}), status_code=303)
-        if claims.get('role') not in PORTALS[path]:
-            return RedirectResponse('/?denied=1', status_code=303)
-    response = await call_next(request)
+            response = RedirectResponse('/login?' + urlencode({'next': path}), status_code=303)
+        else:
+            try:
+                claims = decode_token(token)
+            except Exception:
+                response = RedirectResponse('/login?' + urlencode({'next': path}), status_code=303)
+            else:
+                if claims.get('role') not in PORTALS[path]:
+                    response = RedirectResponse('/?denied=1', status_code=303)
+    if response is None:
+        response = await call_next(request)
     response.headers.setdefault('X-Content-Type-Options', 'nosniff')
     response.headers.setdefault('X-Frame-Options', 'DENY')
     response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
     response.headers.setdefault('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=()')
-    response.headers.setdefault('X-Request-ID', request.state.request_id)
+    response.headers.setdefault('X-Request-ID', req_id)
     return response
 
 
@@ -265,27 +280,37 @@ def pwa_service_worker():
 
 
 def _auth_entry_response(request: Request):
-    """Show the public sign-in portal to guests and route authenticated users by role."""
+    """Show the public sign-in portal to guests and route live authenticated users by role."""
     token = request.cookies.get('yemen_ai_token')
+    stale_cookie = False
     if token:
         try:
             claims = decode_token(token)
-            role_home = {
-                'admin': '/administration',
-                'developer': '/operations',
-                'trainer': '/knowledge',
-                'user': '/assistant',
-            }
-            destination = role_home.get(claims.get('role'))
-            if destination:
-                return RedirectResponse(destination, status_code=303)
+            from app.data.database import get_user
+            current_user = get_user(claims.get('sub'))
+            if current_user and current_user.get('role') == claims.get('role'):
+                role_home = {
+                    'admin': '/administration',
+                    'developer': '/operations',
+                    'trainer': '/knowledge',
+                    'user': '/assistant',
+                }
+                destination = role_home.get(claims.get('role'))
+                if destination:
+                    return RedirectResponse(destination, status_code=303)
+            else:
+                stale_cookie = True
         except Exception:
             # Invalid or expired cookies must never bypass the sign-in screen.
-            pass
-    return FileResponse(
+            stale_cookie = True
+    response = FileResponse(
         STATIC / '01-public-auth.html',
         headers={'Cache-Control': 'no-store'},
     )
+    if stale_cookie:
+        from app.core.config import COOKIE_SECURE
+        response.delete_cookie('yemen_ai_token', path='/', httponly=True, samesite='lax', secure=COOKIE_SECURE)
+    return response
 
 
 @app.get('/')
