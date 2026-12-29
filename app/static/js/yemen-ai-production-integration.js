@@ -11,9 +11,22 @@ let googleAuthAvailable = false;
     try { data = await response.json(); } catch (_) {}
     if (!response.ok) {
       const message = data.detail || data.message || ('HTTP ' + response.status);
-      throw new Error(typeof message === 'string' ? message : JSON.stringify(message));
+      const err = new Error(typeof message === 'string' ? message : JSON.stringify(message));
+      err.status = response.status;
+      throw err;
     }
     return data;
+  };
+
+  const recoverExpiredSession = async function () {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+    } catch (_) {}
+    if (typeof state !== 'undefined' && state.user) {
+      state.user = null;
+      if (typeof saveState === 'function') saveState();
+      if (typeof renderUserFooter === 'function') renderUserFooter();
+    }
   };
 
   const loadServerConversations = async function () {
@@ -35,7 +48,10 @@ let googleAuthAvailable = false;
       renderSidebar();
       if (state.activeChatId) await loadServerHistory(state.activeChatId);
       else renderMainView();
-    } catch (_) {
+    } catch (err) {
+      if (err && err.status === 401) {
+        await recoverExpiredSession();
+      }
       // A fresh guest has no guest cookie until their first chat request.
     }
   };
@@ -187,17 +203,35 @@ let googleAuthAvailable = false;
       });
 
       const modeMap = { flash: 'fast', fast: 'fast', deep: 'deep', agent: 'agent' };
-      const result = await apiRequest('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: prompt || (state.lang === 'ar' ? 'حلل المستند المرفق واستخرج أهم النقاط.' : 'Analyze the attached document and extract key points.'),
-          session_id: String(chatId).replace(/[^A-Za-z0-9_.:-]/g, '-').slice(0, 120),
-          document_id: documentId,
-          retrieval_mode: 'automatic',
-          ai_mode: modeMap[chosenMode] || 'fast'
-        })
+      const chatPayload = JSON.stringify({
+        message: prompt || (state.lang === 'ar' ? 'حلل المستند المرفق واستخرج أهم النقاط.' : 'Analyze the attached document and extract key points.'),
+        session_id: String(chatId).replace(/[^A-Za-z0-9_.:-]/g, '-').slice(0, 120),
+        document_id: documentId,
+        retrieval_mode: 'automatic',
+        ai_mode: modeMap[chosenMode] || 'fast'
       });
+      let result;
+      try {
+        result = await apiRequest('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: chatPayload
+        });
+      } catch (chatErr) {
+        if (chatErr && chatErr.status === 401 && !documentId) {
+          await recoverExpiredSession();
+          if (typeof showToast === 'function') {
+            showToast(state.lang === 'ar' ? 'انتهت الجلسة السابقة؛ تمت المتابعة كضيف.' : 'Previous session expired; continuing as guest.');
+          }
+          result = await apiRequest('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: chatPayload
+          });
+        } else {
+          throw chatErr;
+        }
+      }
 
       if (!result || !result.reply) throw new Error(state.lang === 'ar' ? 'لم يُرجع الخادم إجابة.' : 'The server returned no answer.');
       let answer = String(result.reply);

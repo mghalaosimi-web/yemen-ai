@@ -123,3 +123,19 @@ def test_datetime_and_encoder_tools_and_routing():
     assert b64_res is not None
     assert b64_res["tool"] == "developer_encoder"
 
+
+def test_expired_token_recovery_via_logout():
+    client = TestClient(app)
+    client.cookies.set("yemen_ai_token", "invalid.expired.token")
+    res = client.post("/api/chat", json={"message": "احسب 2 + 2", "ai_mode": "fast"})
+    assert res.status_code == 401
+
+    logout_res = client.post("/api/auth/logout")
+    assert logout_res.status_code == 200
+    client.cookies.delete("yemen_ai_token")
+
+    recovered = client.post("/api/chat", json={"message": "احسب 2 + 2", "ai_mode": "fast"})
+    assert recovered.status_code == 200
+    assert recovered.json().get("reply")
+
+
