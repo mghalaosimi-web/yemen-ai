@@ -272,13 +272,21 @@ let googleAuthAvailable = false;
       saveState();
       loadServerConversations();
     } catch (error) {
+      const needsSignIn = !state.user && error && (error.status === 429 || (error.status === 401 && !!document.getElementById('authModal')));
       patch(function (message) {
-        message.content = (state.lang === 'ar' ? '**تعذر إكمال الطلب:** ' : '**Request failed:** ') + String(error.message || error);
+        message.content = needsSignIn
+          ? (state.lang === 'ar'
+              ? '**انتهت الجلسة التجريبية أو هذه الميزة تتطلب حساباً.** سجّل الدخول أو أنشئ حساباً مجانياً للمتابعة وحفظ محادثاتك.'
+              : '**Trial limit reached or sign-in required.** Sign in or create a free account to continue and save your chats.')
+          : (state.lang === 'ar' ? '**تعذر إكمال الطلب:** ' : '**Request failed:** ') + String(error.message || error);
         message.activity = message.activity || { steps: [] };
         message.activity.status = 'failed';
         message.activity.summary = state.lang === 'ar' ? 'فشل الاتصال بالخدمة الفعلية' : 'The live service request failed';
         (message.activity.steps || []).forEach(function (step) { if (step.status === 'running') step.status = 'failed'; });
       });
+      if (needsSignIn && typeof openAuthModal === 'function') {
+        openAuthModal('signin');
+      }
     } finally {
       state.isGenerating = false;
       saveState();

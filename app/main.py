@@ -280,27 +280,37 @@ def pwa_service_worker():
 
 
 def _auth_entry_response(request: Request):
-    """Show the public sign-in portal to guests and route authenticated users by role."""
+    """Show the public sign-in portal to guests and route live authenticated users by role."""
     token = request.cookies.get('yemen_ai_token')
+    stale_cookie = False
     if token:
         try:
             claims = decode_token(token)
-            role_home = {
-                'admin': '/administration',
-                'developer': '/operations',
-                'trainer': '/knowledge',
-                'user': '/assistant',
-            }
-            destination = role_home.get(claims.get('role'))
-            if destination:
-                return RedirectResponse(destination, status_code=303)
+            from app.data.database import get_user
+            current_user = get_user(claims.get('sub'))
+            if current_user and current_user.get('role') == claims.get('role'):
+                role_home = {
+                    'admin': '/administration',
+                    'developer': '/operations',
+                    'trainer': '/knowledge',
+                    'user': '/assistant',
+                }
+                destination = role_home.get(claims.get('role'))
+                if destination:
+                    return RedirectResponse(destination, status_code=303)
+            else:
+                stale_cookie = True
         except Exception:
             # Invalid or expired cookies must never bypass the sign-in screen.
-            pass
-    return FileResponse(
+            stale_cookie = True
+    response = FileResponse(
         STATIC / '01-public-auth.html',
         headers={'Cache-Control': 'no-store'},
     )
+    if stale_cookie:
+        from app.core.config import COOKIE_SECURE
+        response.delete_cookie('yemen_ai_token', path='/', httponly=True, samesite='lax', secure=COOKIE_SECURE)
+    return response
 
 
 @app.get('/')

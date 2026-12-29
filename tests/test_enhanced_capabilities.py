@@ -182,4 +182,20 @@ def test_logout_cookie_attributes_and_portal_request_id():
     assert req_id and req_id != "bad id!@#"
 
 
+def test_auth_entry_clears_deleted_user_cookie(monkeypatch):
+    from app.data import database
+    from app.services.auth_service import create_token
+
+    client = TestClient(app)
+    ghost_token = create_token("ghost_deleted_user_999", "user")
+    monkeypatch.setattr(database, "get_user", lambda _u: None)
+    client.cookies.set("yemen_ai_token", ghost_token)
+    res = client.get("/", follow_redirects=False)
+    assert res.status_code == 200
+    assert 'id="loginForm"' in res.text
+    assert "auth-step-indicator" in res.text
+    assert "yemen_ai_token=" in res.headers.get("set-cookie", "").lower()
+
+
+
 
