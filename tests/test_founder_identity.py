@@ -18,7 +18,7 @@ def test_founder_identity_arabic_and_english_queries():
         assert res["tool"] == "founder_identity"
         assert "محمد غالب العصيمي" in res["answer"]
         assert "https://github.com/mghalaosimi-web" in res["answer"]
-        assert "https://mghalaosimi-web.vercel.app/" in res["answer"]
+        assert "https://mghalaosimi.pages.dev/" in res["answer"]
         assert "JSNAD" in res["answer"]
         assert "DEBWAN LIVE" in res["answer"]
 

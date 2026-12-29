@@ -5,9 +5,11 @@ Yemen AI was designed, programmed, and developed by **Mohammed Ghaleb Alaosimi (
 ## Official Links
 - **GitHub:** https://github.com/mghalaosimi-web
 - **LinkedIn:** https://www.linkedin.com/in/mohammed-alaosimi-038155443/
-- **Portfolio / Website:** https://mghalaosimi-web.vercel.app/
-- **CV (Arabic):** https://mghalaosimi-web.vercel.app/resume
-- **CV (English):** https://mghalaosimi-web.vercel.app/en/resume
+- **Portfolio / Website:** https://mghalaosimi.pages.dev/
+- **CV / Resume:** https://mghalaosimi.pages.dev/cv
+- **Certificates & Credentials:** https://mghalaosimi.pages.dev/credentials
+- **About & Career:** https://mghalaosimi.pages.dev/about
+- **Contact:** https://mghalaosimi.pages.dev/contact
 - **Organizations:**
   - [Alaosimi Business Systems](https://github.com/M-GH-AL-Business-Systems)
   - [Alosimi Education & Technology](https://github.com/Alosimi-Education-Technology)
