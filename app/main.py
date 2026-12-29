@@ -8,7 +8,7 @@ import gzip
 import os
 from urllib.parse import urlencode
 import uuid
-from app.data.database import initialize_database, ensure_demo_users, ensure_bootstrap_admin
+from app.data.database import initialize_database, ensure_demo_users, ensure_bootstrap_admin, get_user
 from app.services.auth_service import hash_password, verify_password, decode_token
 from app.api.routes import router
 from app.api.notifications import router as notifications_router
@@ -193,16 +193,29 @@ PORTALS = {
 async def portal_gate(request: Request, call_next):
     request.state.request_id = request.headers.get('X-Request-ID') or uuid.uuid4().hex[:12]
     path = request.url.path
-    if path in PORTALS:
+    if path in PORTALS or path == '/welcome':
         token = request.cookies.get('yemen_ai_token')
         if not token:
             return RedirectResponse('/login?' + urlencode({'next': path}), status_code=303)
         try:
             claims = decode_token(token)
+            current_user = get_user(claims.get('sub', ''))
         except Exception:
             return RedirectResponse('/login?' + urlencode({'next': path}), status_code=303)
-        if claims.get('role') not in PORTALS[path]:
-            return RedirectResponse('/?denied=1', status_code=303)
+        role = claims.get('role')
+        if not current_user or current_user.get('role') != role:
+            return RedirectResponse('/login', status_code=303)
+        if path == '/welcome':
+            if role != 'user':
+                destination = {'admin': '/administration', 'developer': '/operations', 'trainer': '/knowledge'}.get(role, '/assistant')
+                return RedirectResponse(destination, status_code=303)
+            if current_user.get('onboarding_completed', 1):
+                return RedirectResponse('/assistant', status_code=303)
+        else:
+            if role not in PORTALS[path]:
+                return RedirectResponse('/?denied=1', status_code=303)
+            if role == 'user' and not current_user.get('onboarding_completed', 1):
+                return RedirectResponse('/welcome', status_code=303)
     response = await call_next(request)
     response.headers.setdefault('X-Content-Type-Options', 'nosniff')
     response.headers.setdefault('X-Frame-Options', 'DENY')
@@ -305,6 +318,11 @@ def dashboard_page():
 @app.get('/student')
 def student_portal():
     return FileResponse(STATIC / '02-student-portal.html')
+
+@app.get('/welcome')
+def first_run_welcome():
+    return FileResponse(STATIC / '07-first-run-setup.html', headers={'Cache-Control': 'no-store'})
+
 
 @app.get('/assistant')
 def assistant_portal():
