@@ -220,14 +220,16 @@ def _google_redirect_uri(request: Request) -> str:
 @router.get('/auth/google/status')
 def google_auth_status():
     import os
+    from backend.services.google_drive_store import is_drive_sync_enabled
     enabled = bool(os.getenv('GOOGLE_CLIENT_ID', '').strip() and os.getenv('GOOGLE_CLIENT_SECRET', '').strip())
-    return {'enabled': enabled}
+    return {'enabled': enabled, 'drive_sync_enabled': enabled and is_drive_sync_enabled()}
 
 @router.get('/auth/google/login')
 def google_auth_login(request: Request, next: str = '/assistant'):
     import os, secrets, json
     from urllib.parse import urlencode
     from fastapi.responses import RedirectResponse
+    from backend.services.google_drive_store import DRIVE_APPDATA_SCOPE, is_drive_sync_enabled
     client_id = os.getenv('GOOGLE_CLIENT_ID', '').strip()
     client_secret = os.getenv('GOOGLE_CLIENT_SECRET', '').strip()
     safe_next = _safe_next_path(next)
@@ -235,11 +237,14 @@ def google_auth_login(request: Request, next: str = '/assistant'):
         return RedirectResponse('/login?' + urlencode({'google_error': 'not_configured', 'next': safe_next}), status_code=303)
     state = secrets.token_urlsafe(24)
     redirect_uri = _google_redirect_uri(request)
+    scope = 'openid email profile'
+    if is_drive_sync_enabled():
+        scope = f'{scope} {DRIVE_APPDATA_SCOPE}'
     auth_url = 'https://accounts.google.com/o/oauth2/v2/auth?' + urlencode({
         'client_id': client_id,
         'redirect_uri': redirect_uri,
         'response_type': 'code',
-        'scope': 'openid email profile',
+        'scope': scope,
         'state': state,
         'prompt': 'select_account',
     })
@@ -316,9 +321,87 @@ def google_auth_callback(request: Request, code: str = '', state: str = '', erro
     token = create_token(user['username'], user['role'], ttl_minutes=ttl_7d)
     resp = RedirectResponse(safe_next, status_code=303)
     resp.set_cookie('yemen_ai_token', token, httponly=True, samesite='lax', secure=COOKIE_SECURE, max_age=ttl_7d * 60)
+    from backend.services.google_drive_store import is_drive_sync_enabled
+    if is_drive_sync_enabled() and access_token:
+        resp.set_cookie(
+            'yemen_ai_gdrive_token',
+            access_token,
+            path='/',
+            httponly=True,
+            samesite='lax',
+            secure=COOKIE_SECURE,
+            max_age=3500,
+        )
     resp.delete_cookie('yemen_ai_oauth_state', path='/', httponly=True, samesite='lax', secure=COOKIE_SECURE)
     resp.delete_cookie('yemen_ai_guest', path='/', httponly=True, samesite='lax', secure=COOKIE_SECURE)
     return resp
+
+
+class DriveWorkspacePayload(BaseModel):
+    conversations: list[dict] = Field(default_factory=list, max_length=500)
+    preferences: dict = Field(default_factory=dict)
+    prune_server_sessions: bool = True
+
+
+@router.get('/drive/status')
+def drive_status(request: Request, claims=Depends(get_claims)):
+    from backend.services.google_drive_store import WORKSPACE_FILENAME, is_drive_sync_enabled
+    enabled = is_drive_sync_enabled()
+    connected = bool(enabled and request.cookies.get('yemen_ai_gdrive_token', '').strip())
+    return {
+        'enabled': enabled,
+        'connected': connected,
+        'folder': 'appDataFolder',
+        'filename': WORKSPACE_FILENAME,
+    }
+
+
+@router.get('/drive/workspace')
+def drive_load_workspace(request: Request, claims=Depends(get_claims)):
+    from backend.services.google_drive_store import is_drive_sync_enabled, load_workspace
+    if not is_drive_sync_enabled():
+        raise HTTPException(503, 'مزامنة Google Drive غير مفعّلة على الخادم حالياً.')
+    gdrive_token = request.cookies.get('yemen_ai_gdrive_token', '').strip()
+    if not gdrive_token:
+        raise HTTPException(409, 'سجّل الدخول بحساب Google أولاً لربط مساحة Google Drive الخاصة بك.')
+    try:
+        return load_workspace(gdrive_token)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, 'تعذر قراءة بياناتك من Google Drive. أعد تسجيل الدخول بحساب Google.') from exc
+
+
+@router.post('/drive/workspace')
+def drive_save_workspace(payload: DriveWorkspacePayload, request: Request, claims=Depends(get_claims)):
+    from backend.services.google_drive_store import is_drive_sync_enabled, save_workspace
+    if not is_drive_sync_enabled():
+        raise HTTPException(503, 'مزامنة Google Drive غير مفعّلة على الخادم حالياً.')
+    gdrive_token = request.cookies.get('yemen_ai_gdrive_token', '').strip()
+    if not gdrive_token:
+        raise HTTPException(409, 'سجّل الدخول بحساب Google أولاً لحفظ محادثاتك في Google Drive.')
+    owner = str(claims['sub'])
+    workspace = {
+        'owner': owner,
+        'conversations': payload.conversations,
+        'preferences': payload.preferences,
+    }
+    try:
+        saved = save_workspace(gdrive_token, workspace)
+    except ValueError as exc:
+        raise HTTPException(413 if 'limit' in str(exc) else 422, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, 'تعذر حفظ بياناتك في Google Drive. أعد تسجيل الدخول بحساب Google.') from exc
+
+    pruned_rows = 0
+    if payload.prune_server_sessions:
+        prefix = f"{owner}:%"
+        with connect() as c:
+            cur_conv = c.execute("DELETE FROM conversations WHERE session_id LIKE ?", (prefix,))
+            cur_mem = c.execute("DELETE FROM memories WHERE session_id LIKE ?", (prefix,))
+            pruned_rows = int((cur_conv.rowcount or 0) + (cur_mem.rowcount or 0))
+    return {**saved, 'pruned_server_rows': pruned_rows}
+
 
 @router.post('/auth/logout')
 def logout(response:Response,authorization:str|None=Header(default=None),yemen_ai_token:str|None=Cookie(default=None)):
@@ -327,6 +410,7 @@ def logout(response:Response,authorization:str|None=Header(default=None),yemen_a
     if yemen_ai_token:
         revoke_token(yemen_ai_token)
     response.delete_cookie('yemen_ai_token', path='/', httponly=True, samesite='lax', secure=COOKIE_SECURE)
+    response.delete_cookie('yemen_ai_gdrive_token', path='/', httponly=True, samesite='lax', secure=COOKIE_SECURE)
     return {'message':'Logged out'}
 @router.get('/auth/me')
 def me(claims=Depends(get_claims)):return {'username':claims['sub'],'role':claims['role']}

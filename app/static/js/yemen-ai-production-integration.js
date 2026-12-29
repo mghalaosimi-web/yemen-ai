@@ -270,6 +270,7 @@ let googleAuthAvailable = false;
         message.engine = 'Yemen AI';
       });
       saveState();
+      if (typeof window.__yemenDriveAutoSync === 'function') window.__yemenDriveAutoSync();
       if (state.user) {
         apiRequest('/api/conversations').then(function (data) {
           const rows = Array.isArray(data && data.conversations) ? data.conversations : [];
@@ -877,5 +878,119 @@ let googleAuthAvailable = false;
       callEndBtn.addEventListener('click', endVoiceCall);
       callBackBtn.addEventListener('click', endVoiceCall);
     }
+
+    /* ── 4. Optional Per-User Google Drive (appDataFolder) Storage ── */
+    var driveConnected = false;
+    var buildDrivePayload = function (pruneServer) {
+      var conversations = (typeof state !== 'undefined' && Array.isArray(state.conversations))
+        ? state.conversations.filter(function (c) { return !c.isDemo; }).slice(0, 200)
+        : [];
+      var preferences = (typeof state !== 'undefined')
+        ? { lang: state.lang, theme: state.theme, mode: state.defaultMode || state.mode }
+        : {};
+      return {
+        conversations: conversations,
+        preferences: preferences,
+        prune_server_sessions: pruneServer !== false
+      };
+    };
+
+    var syncToGoogleDrive = async function (silent) {
+      if (!driveConnected) return false;
+      var isAr = typeof state === 'undefined' || state.lang !== 'en';
+      try {
+        var res = await apiRequest('/api/drive/workspace', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(buildDrivePayload(true))
+        });
+        if (!silent && typeof showToast === 'function') {
+          showToast(isAr ? 'تم حفظ محادثاتك في Google Drive الخاص بك وتخفيف الخادم.' : 'Saved to your Google Drive and pruned server copy.');
+        }
+        return !!res;
+      } catch (err) {
+        if (!silent && typeof showToast === 'function') {
+          showToast(String(err && err.message ? err.message : err), 'error');
+        }
+        return false;
+      }
+    };
+
+    var restoreFromGoogleDrive = async function () {
+      var isAr = typeof state === 'undefined' || state.lang !== 'en';
+      try {
+        var res = await apiRequest('/api/drive/workspace');
+        if (!res || !res.found || !res.workspace) {
+          if (typeof showToast === 'function') showToast(isAr ? 'لا توجد نسخة محفوظة في Google Drive بعد.' : 'No backup found in Google Drive yet.');
+          return;
+        }
+        var ws = res.workspace;
+        if (typeof state !== 'undefined' && Array.isArray(ws.conversations)) {
+          state.conversations = ws.conversations;
+          state.activeChatId = state.conversations.length ? state.conversations[0].id : null;
+          saveState();
+          renderSidebar();
+          renderMainView();
+        }
+        if (typeof showToast === 'function') showToast(isAr ? 'تمت استعادة محادثاتك من Google Drive.' : 'Restored conversations from Google Drive.');
+      } catch (err) {
+        if (typeof showToast === 'function') showToast(String(err && err.message ? err.message : err), 'error');
+      }
+    };
+
+    var initGoogleDriveCard = function () {
+      var container = document.querySelector('#settingsView .settings-container');
+      if (!container || document.getElementById('yemenDriveCard')) return;
+      var card = document.createElement('div');
+      card.id = 'yemenDriveCard';
+      card.className = 'settings-card';
+      card.innerHTML =
+        '<div class="settings-card-title" id="yemenDriveTitle">التخزين الشخصي عبر Google Drive</div>' +
+        '<p id="yemenDriveStatus" class="setting-desc">جارٍ التحقق من حالة الربط...</p>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">' +
+          '<button id="yemenDriveSaveBtn" type="button" class="btn-secondary" disabled>حفظ في Google Drive</button>' +
+          '<button id="yemenDriveRestoreBtn" type="button" class="btn-secondary" disabled>استعادة من Google Drive</button>' +
+        '</div>';
+      var brandCard = document.getElementById('yemenSettingsBrandCard');
+      if (brandCard && brandCard.nextSibling) container.insertBefore(card, brandCard.nextSibling);
+      else container.appendChild(card);
+
+      var statusEl = document.getElementById('yemenDriveStatus');
+      var saveBtn = document.getElementById('yemenDriveSaveBtn');
+      var restoreBtn = document.getElementById('yemenDriveRestoreBtn');
+      saveBtn.addEventListener('click', function () { syncToGoogleDrive(false); });
+      restoreBtn.addEventListener('click', restoreFromGoogleDrive);
+
+      apiRequest('/api/drive/status').then(function (data) {
+        var isAr = typeof state === 'undefined' || state.lang !== 'en';
+        if (!data || !data.enabled) {
+          statusEl.textContent = isAr
+            ? 'ميزة حفظ المحادثات على Google Drive جاهزة في النظام؛ لتفعيلها شغّل GOOGLE_DRIVE_SYNC_ENABLED في إعدادات الخادم بعد تفعيل Google Drive API.'
+            : 'Google Drive sync is ready; enable GOOGLE_DRIVE_SYNC_ENABLED after activating Google Drive API.';
+          return;
+        }
+        if (!data.connected) {
+          statusEl.textContent = isAr
+            ? 'سجّل الدخول بحساب Google لحفظ محادثاتك في مساحة التطبيق الخاصة بك داخل Google Drive دون إثقال قاعدة البيانات.'
+            : 'Sign in with Google to store conversations in your own private Drive app folder.';
+          return;
+        }
+        driveConnected = true;
+        saveBtn.disabled = false;
+        restoreBtn.disabled = false;
+        statusEl.textContent = isAr
+          ? 'متصل: تُحفظ محادثاتك في مجلد التطبيق الخاص داخل Google Drive التابع لك، وتُخفّف نسخة الخادم تلقائياً.'
+          : 'Connected: conversations sync to your private Google Drive appDataFolder and prune server copies.';
+      }).catch(function () {
+        statusEl.textContent = 'سجّل الدخول بحساب Google لتفعيل التخزين الشخصي في Google Drive.';
+      });
+    };
+    initGoogleDriveCard();
+    var driveAutoSyncTimer = null;
+    window.__yemenDriveAutoSync = function () {
+      if (!driveConnected) return;
+      if (driveAutoSyncTimer) clearTimeout(driveAutoSyncTimer);
+      driveAutoSyncTimer = setTimeout(function () { syncToGoogleDrive(true); }, 3500);
+    };
   }
 })();
