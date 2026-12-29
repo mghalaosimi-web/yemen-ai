@@ -116,3 +116,41 @@ def test_tools_map_and_images_api_auth(monkeypatch):
     i = client.get("/api/tools/images?q=سقطرى")
     assert i.status_code == 200
     assert i.json()["source"] == "wikimedia_commons"
+
+
+def test_image_search_accepts_thumb_host_and_wikipedia_fallback(monkeypatch):
+    media_and_maps._IMAGE_CACHE.clear()
+
+    def fake_get(url, **kw):
+        if "commons.wikimedia.org" in url:
+            return _resp({"query": {"pages": {}}})
+        return _resp({
+            "query": {
+                "pages": {
+                    "10": {
+                        "index": 1,
+                        "title": "صنعاء",
+                        "fullurl": "https://ar.wikipedia.org/wiki/%D8%B5%D9%86%D8%B9%D8%A7%D8%A1",
+                        "thumbnail": {
+                            "source": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Sanaa.jpg/800px-Sanaa.jpg"
+                        },
+                    }
+                }
+            }
+        })
+
+    monkeypatch.setattr(media_and_maps.httpx, "get", fake_get)
+    res = media_and_maps.search_images("صنعاء", limit=3)
+    assert res["source"] == "wikipedia_pageimages"
+    assert res["count"] == 1
+    assert res["images"][0]["thumb_url"].startswith("https://thumb.wikimedia.org/")
+
+    router = AutomaticToolRouter()
+    for phrase in ("اعطيني صورة صنعاء", "اشتي صورة صنعاء", "صورة لليمن", "اعرض لي صورة صنعاء"):
+        out = router.execute(phrase)
+        assert out is not None, phrase
+        assert out["tool"] == "image_search"
+        assert "https://thumb.wikimedia.org/" in out["answer"]
+
+    media_and_maps._IMAGE_CACHE.clear()
+

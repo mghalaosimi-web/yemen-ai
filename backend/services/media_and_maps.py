@@ -15,7 +15,7 @@ import httpx
 _USER_AGENT = "YemenAI-Assistant/10.2 (https://github.com/mghalaosimi-web/yemen-ai)"
 _NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 _COMMONS_URL = "https://commons.wikimedia.org/w/api.php"
-_ALLOWED_IMAGE_HOSTS = {"upload.wikimedia.org"}
+_ALLOWED_IMAGE_HOSTS = {"upload.wikimedia.org", "thumb.wikimedia.org"}
 _ALLOWED_MIMES = {"image/jpeg", "image/png", "image/webp"}
 _TIMEOUT = 10.0
 
@@ -100,33 +100,107 @@ def _is_allowed_wikimedia_url(url: str) -> bool:
         return False
 
 
+_IMAGE_CACHE: dict[tuple[str, int], tuple[float, dict[str, Any]]] = {}
+_IMAGE_CACHE_TTL_SEC = 300.0
+
+
+def _search_wikipedia_pageimages(query: str, limit: int, seen_urls: set[str]) -> list[dict[str, str]]:
+    import urllib.parse
+
+    is_ar = bool(re.search(r"[\u0600-\u06ff]", query))
+    hosts = ("https://ar.wikipedia.org/w/api.php", "https://en.wikipedia.org/w/api.php") if is_ar else ("https://en.wikipedia.org/w/api.php",)
+    found: list[dict[str, str]] = []
+    for api_url in hosts:
+        if len(found) >= limit:
+            break
+        try:
+            resp = httpx.get(
+                api_url,
+                params={
+                    "action": "query",
+                    "generator": "search",
+                    "gsrsearch": query,
+                    "gsrlimit": max(6, limit * 3),
+                    "prop": "pageimages|info",
+                    "inprop": "url",
+                    "piprop": "thumbnail|original",
+                    "pithumbsize": 800,
+                    "format": "json",
+                },
+                headers={"User-Agent": _USER_AGENT},
+                timeout=_TIMEOUT,
+            )
+            resp.raise_for_status()
+            pages = (resp.json().get("query") or {}).get("pages") or {}
+        except Exception:
+            continue
+        for page in sorted(pages.values(), key=lambda p: int(p.get("index", 999))):
+            thumb = (page.get("thumbnail") or {}).get("source") or ""
+            orig = (page.get("original") or {}).get("source") or thumb
+            thumb_str = str(thumb or orig)
+            if not _is_allowed_wikimedia_url(thumb_str):
+                continue
+            path_lower = thumb_str.lower().split("?", 1)[0]
+            if path_lower.endswith(".svg") or path_lower.endswith(".pdf") or path_lower.endswith(".tif"):
+                continue
+            if thumb_str in seen_urls:
+                continue
+            seen_urls.add(thumb_str)
+            title = str(page.get("title") or query)[:120]
+            page_url = str(page.get("fullurl") or "")
+            if not page_url.startswith("https://"):
+                wiki_host = "ar.wikipedia.org" if "ar.wikipedia.org" in api_url else "en.wikipedia.org"
+                page_url = f"https://{wiki_host}/wiki/{urllib.parse.quote(title.replace(' ', '_'))}"
+            found.append({
+                "title": title,
+                "thumb_url": thumb_str,
+                "url": str(orig) if _is_allowed_wikimedia_url(str(orig)) else thumb_str,
+                "source_url": page_url,
+            })
+            if len(found) >= limit:
+                break
+    return found
+
+
 def search_images(query: str, limit: int = 3) -> dict[str, Any]:
-    """Search free CC-licensed images from Wikimedia Commons without any API key."""
+    """Search free CC-licensed images from Wikimedia Commons (+ Wikipedia pageimages fallback) without any API key."""
+    import time
+
     cleaned = re.sub(r"\s+", " ", str(query or "").strip())
     if not cleaned or len(cleaned) > 160:
         raise ValueError("Image query must be 1 to 160 characters")
     bounded_limit = max(1, min(5, int(limit)))
 
-    resp = httpx.get(
-        _COMMONS_URL,
-        params={
-            "action": "query",
-            "generator": "search",
-            "gsrnamespace": 6,
-            "gsrsearch": cleaned,
-            "gsrlimit": bounded_limit * 3,
-            "prop": "imageinfo",
-            "iiprop": "url|mime|extmetadata",
-            "iiurlwidth": 800,
-            "format": "json",
-        },
-        headers={"User-Agent": _USER_AGENT},
-        timeout=_TIMEOUT,
-    )
-    resp.raise_for_status()
-    pages = (resp.json().get("query") or {}).get("pages") or {}
+    cache_key = (cleaned.lower(), bounded_limit)
+    now = time.monotonic()
+    cached = _IMAGE_CACHE.get(cache_key)
+    if cached and (now - cached[0]) < _IMAGE_CACHE_TTL_SEC:
+        return cached[1]
 
     results: list[dict[str, str]] = []
+    seen_urls: set[str] = set()
+    try:
+        resp = httpx.get(
+            _COMMONS_URL,
+            params={
+                "action": "query",
+                "generator": "search",
+                "gsrnamespace": 6,
+                "gsrsearch": cleaned,
+                "gsrlimit": max(12, bounded_limit * 4),
+                "prop": "imageinfo",
+                "iiprop": "url|mime|extmetadata",
+                "iiurlwidth": 800,
+                "format": "json",
+            },
+            headers={"User-Agent": _USER_AGENT},
+            timeout=_TIMEOUT,
+        )
+        resp.raise_for_status()
+        pages = (resp.json().get("query") or {}).get("pages") or {}
+    except Exception:
+        pages = {}
+
     for page in pages.values():
         infos = page.get("imageinfo") or []
         if not infos:
@@ -138,6 +212,9 @@ def search_images(query: str, limit: int = 3) -> dict[str, Any]:
         full_url = str(info.get("url") or thumb_url)
         if not _is_allowed_wikimedia_url(thumb_url):
             continue
+        if thumb_url in seen_urls:
+            continue
+        seen_urls.add(thumb_url)
         raw_title = str(page.get("title") or cleaned).removeprefix("File:").rsplit(".", 1)[0]
         desc_url = str(info.get("descriptionurl") or full_url)
         if not desc_url.startswith("https://"):
@@ -151,4 +228,16 @@ def search_images(query: str, limit: int = 3) -> dict[str, Any]:
         if len(results) >= bounded_limit:
             break
 
-    return {"query": cleaned, "count": len(results), "images": results, "source": "wikimedia_commons"}
+    source = "wikimedia_commons"
+    if not results:
+        wiki_hits = _search_wikipedia_pageimages(cleaned, bounded_limit, seen_urls)
+        if wiki_hits:
+            results.extend(wiki_hits)
+            source = "wikipedia_pageimages"
+
+    payload = {"query": cleaned, "count": len(results), "images": results, "source": source}
+    if results:
+        if len(_IMAGE_CACHE) > 200:
+            _IMAGE_CACHE.clear()
+        _IMAGE_CACHE[cache_key] = (now, payload)
+    return payload

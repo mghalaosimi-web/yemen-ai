@@ -209,7 +209,7 @@ let googleAuthAvailable = false;
           : [];
         message.activity = message.activity || { steps: [] };
         message.activity.status = 'running';
-        message.activity.summary = state.lang === 'ar' ? 'جارٍ إرسال الطلب إلى Yemen AI...' : 'Sending request to Yemen AI...';
+        message.activity.summary = state.lang === 'ar' ? 'جارٍ التفكير...' : 'Thinking...';
         message.activity.steps = priorSteps.concat([{
           title: state.lang === 'ar' ? 'معالجة الطلب' : 'Processing request',
           status: 'running',
@@ -265,7 +265,7 @@ let googleAuthAvailable = false;
         message.content = answer;
         message.activity = message.activity || { steps: [] };
         message.activity.status = 'completed';
-        message.activity.summary = state.lang === 'ar' ? 'اكتملت المعالجة من خادم Yemen AI' : 'Completed by the Yemen AI server';
+        message.activity.summary = state.lang === 'ar' ? 'تم التنفيذ' : 'Done';
         const steps = message.activity.steps || [];
         steps.forEach(function (step) { if (step.status === 'running') step.status = 'completed'; });
         message.sources = sources;
@@ -1104,12 +1104,14 @@ let googleAuthAvailable = false;
     var enhanceRichMedia = function () {
       var contents = document.querySelectorAll('.msg-content');
       contents.forEach(function (container) {
-        if (container.dataset.yemenMediaDone === '1') return;
         var text = container.textContent || '';
-        if (text.indexOf('upload.wikimedia.org') === -1 && text.indexOf('openstreetmap.org/export/embed.html') === -1) {
+        if (
+          text.indexOf('upload.wikimedia.org') === -1 &&
+          text.indexOf('thumb.wikimedia.org') === -1 &&
+          text.indexOf('openstreetmap.org/export/embed.html') === -1
+        ) {
           return;
         }
-        container.dataset.yemenMediaDone = '1';
 
         var walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null);
         var textNodes = [];
@@ -1122,7 +1124,7 @@ let googleAuthAvailable = false;
         }
         textNodes.forEach(function (tn) {
           var val = tn.nodeValue || '';
-          var imgMatch = val.match(/!\[([^\]]{0,160})\]\((https:\/\/upload\.wikimedia\.org\/[^\s)]+)\)/);
+          var imgMatch = val.match(/!\[([^\]]{0,160})\]\((https:\/\/(?:upload|thumb)\.wikimedia\.org\/[^\s)]+)\)/);
           if (imgMatch && tn.parentNode) {
             var wrap = document.createElement('div');
             wrap.style.cssText = 'margin:10px 0;border-radius:14px;overflow:hidden;border:1px solid var(--border);background:var(--surface);max-width:440px;';
@@ -1182,7 +1184,7 @@ let googleAuthAvailable = false;
         });
 
         // Also handle cases where markdown renderer turned ![title](url) into "!<a href=...>title</a>".
-        container.querySelectorAll('a[href^="https://upload.wikimedia.org/"]').forEach(function (link) {
+        container.querySelectorAll('a[href^="https://upload.wikimedia.org/"], a[href^="https://thumb.wikimedia.org/"]').forEach(function (link) {
           if (link.dataset.yemenImgUpgraded === '1') return;
           var prev = link.previousSibling;
           if (!prev || prev.nodeType !== 3 || !/!\s*$/.test(prev.nodeValue || '')) return;
@@ -1227,4 +1229,317 @@ let googleAuthAvailable = false;
       enhanceRichMedia();
     }
   }
+
+  /* =====================================================================
+   * Web App Auto-Update Button & Release Watcher
+   * Checks /api/health build_id + Service Worker updates automatically,
+   * highlights #yemenAppUpdateBtn, and safely refreshes caches & page
+   * without touching cookies or conversation storage.
+   * ===================================================================== */
+  (function installYemenAppUpdater() {
+    var updateBtn = document.getElementById('yemenAppUpdateBtn');
+    if (!updateBtn) return;
+
+    var baselineBuildId = null;
+    var baselineVersion = null;
+    var updateAvailable = false;
+    var waitingWorker = null;
+    var swRegistration = null;
+    var checking = false;
+    var reloadingForUpdate = false;
+    var toastDismissed = false;
+    var lastCheckAt = 0;
+    var lastFocusBeforeToast = null;
+
+    var isArLang = function () {
+      return (typeof state !== 'undefined' && state.lang) ? state.lang === 'ar' : (document.documentElement.lang !== 'en');
+    };
+
+    var ensureToastUI = function () {
+      var region = document.getElementById('yemenUpdateRegion');
+      if (!region) {
+        region = document.createElement('div');
+        region.id = 'yemenUpdateRegion';
+        region.setAttribute('role', 'region');
+        region.setAttribute('aria-label', isArLang() ? 'تحديثات التطبيق' : 'App updates');
+        document.body.appendChild(region);
+      }
+      var live = document.getElementById('yemenUpdateLive');
+      if (!live) {
+        live = document.createElement('div');
+        live.id = 'yemenUpdateLive';
+        live.className = 'yemen-update-sr';
+        live.setAttribute('aria-live', 'polite');
+        region.appendChild(live);
+      }
+      var toast = document.getElementById('yemenUpdateToast');
+      if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'yemenUpdateToast';
+        toast.className = 'yemen-update-toast';
+        toast.setAttribute('popover', 'manual');
+        toast.setAttribute('role', 'status');
+        var body = document.createElement('div');
+        body.className = 'yemen-update-toast-body';
+        var title = document.createElement('div');
+        title.id = 'yemenUpdateToastTitle';
+        title.className = 'yemen-update-toast-title';
+        var actions = document.createElement('div');
+        actions.className = 'yemen-update-toast-actions';
+        var applyBtn = document.createElement('button');
+        applyBtn.type = 'button';
+        applyBtn.id = 'yemenUpdateApplyBtn';
+        applyBtn.className = 'yemen-update-primary';
+        applyBtn.addEventListener('click', function () { applyWebAppUpdate(); });
+        var closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.id = 'yemenUpdateDismissBtn';
+        closeBtn.className = 'yemen-update-dismiss';
+        closeBtn.setAttribute('popovertarget', 'yemenUpdateToast');
+        closeBtn.setAttribute('popovertargetaction', 'hide');
+        closeBtn.addEventListener('click', function () {
+          toastDismissed = true;
+          var focusWasInside = toast.contains(document.activeElement);
+          hideUpdateToast();
+          if (focusWasInside) {
+            var target = (lastFocusBeforeToast && document.contains(lastFocusBeforeToast)) ? lastFocusBeforeToast : updateBtn;
+            try { target.focus(); } catch (_) {}
+          }
+        });
+        actions.appendChild(applyBtn);
+        actions.appendChild(closeBtn);
+        body.appendChild(title);
+        body.appendChild(actions);
+        toast.appendChild(body);
+        region.appendChild(toast);
+      }
+      return { region: region, live: live, toast: toast };
+    };
+
+    var announceUpdate = function (text, hasActions) {
+      var fullText = hasActions ? (text + (isArLang() ? ' — توجد إجراءات متاحة' : ' — Actions available')) : text;
+      if (typeof document.ariaNotify === 'function') {
+        try { document.ariaNotify(fullText); return; } catch (_) {}
+      }
+      var ui = ensureToastUI();
+      ui.live.textContent = '';
+      setTimeout(function () { ui.live.textContent = fullText; }, 50);
+    };
+
+    var isModalOrCallOpen = function () {
+      var voiceOverlay = document.getElementById('yemenVoiceCallOverlay');
+      if (voiceOverlay && voiceOverlay.style.display && voiceOverlay.style.display !== 'none' && !voiceOverlay.hidden) return true;
+      var modal = document.querySelector('dialog[open], .modal-backdrop.open, .modal.open, #authModal.open');
+      return !!modal;
+    };
+
+    var showUpdateToast = function (msg) {
+      if (toastDismissed || isModalOrCallOpen()) return;
+      var ui = ensureToastUI();
+      var titleEl = document.getElementById('yemenUpdateToastTitle');
+      var applyBtn = document.getElementById('yemenUpdateApplyBtn');
+      var closeBtn = document.getElementById('yemenUpdateDismissBtn');
+      if (titleEl) titleEl.textContent = msg;
+      if (applyBtn) applyBtn.textContent = isArLang() ? 'تحديث الآن' : 'Update now';
+      if (closeBtn) closeBtn.textContent = isArLang() ? 'لاحقاً' : 'Later';
+      lastFocusBeforeToast = document.activeElement;
+      if (typeof ui.toast.showPopover === 'function' && Object.hasOwn(HTMLElement.prototype, 'popover')) {
+        try {
+          if (!ui.toast.matches(':popover-open')) ui.toast.showPopover();
+        } catch (_) {
+          ui.toast.classList.add('is-fallback-open');
+        }
+      } else {
+        ui.toast.classList.add('is-fallback-open');
+      }
+      announceUpdate(msg, true);
+    };
+
+    var hideUpdateToast = function () {
+      var toast = document.getElementById('yemenUpdateToast');
+      if (!toast) return;
+      if (typeof toast.hidePopover === 'function' && Object.hasOwn(HTMLElement.prototype, 'popover')) {
+        try {
+          if (toast.matches(':popover-open')) toast.hidePopover();
+        } catch (_) {}
+      }
+      toast.classList.remove('is-fallback-open');
+    };
+
+    var syncButtonUI = function () {
+      var ar = isArLang();
+      var labelEl = updateBtn.querySelector('.update-label');
+      if (checking) {
+        updateBtn.classList.add('is-checking');
+        updateBtn.setAttribute('aria-busy', 'true');
+        if (labelEl) labelEl.textContent = ar ? 'جارٍ الفحص...' : 'Checking...';
+        return;
+      }
+      updateBtn.classList.remove('is-checking');
+      updateBtn.setAttribute('aria-busy', 'false');
+      if (updateAvailable) {
+        updateBtn.classList.add('has-update');
+        updateBtn.title = ar ? 'يتوفر تحديث جديد — اضغط للتحديث الآن' : 'New update available — click to update now';
+        updateBtn.setAttribute('aria-label', updateBtn.title);
+        if (labelEl) labelEl.textContent = ar ? 'تحديث متاح' : 'Update ready';
+      } else {
+        updateBtn.classList.remove('has-update');
+        updateBtn.title = ar ? 'التحقق من تحديثات التطبيق' : 'Check for app updates';
+        updateBtn.setAttribute('aria-label', updateBtn.title);
+        if (labelEl) labelEl.textContent = ar ? 'تحديث' : 'Update';
+      }
+    };
+
+    var markUpdateAvailable = function (newVersion) {
+      updateAvailable = true;
+      syncButtonUI();
+      var ar = isArLang();
+      var msg = newVersion
+        ? (ar ? ('يتوفر تحديث جديد لـ Yemen AI (إصدار ' + newVersion + ').') : ('A new Yemen AI update is ready (v' + newVersion + ').'))
+        : (ar ? 'يتوفر تحديث جديد لـ Yemen AI.' : 'A new Yemen AI update is ready.');
+      showUpdateToast(msg);
+    };
+
+    var clearAppCaches = async function () {
+      try {
+        if ('caches' in window && typeof caches.keys === 'function') {
+          var keys = await caches.keys();
+          await Promise.all(
+            keys.filter(function (k) { return k.indexOf('yemen-ai-pwa-') === 0; }).map(function (k) { return caches.delete(k); })
+          );
+        }
+      } catch (_) {}
+    };
+
+    var applyWebAppUpdate = async function () {
+      if (reloadingForUpdate) return;
+      reloadingForUpdate = true;
+      checking = true;
+      syncButtonUI();
+      hideUpdateToast();
+      if (typeof showToast === 'function') {
+        showToast(isArLang() ? 'جارٍ تطبيق التحديث وإعادة التحميل...' : 'Applying update and reloading...');
+      }
+      await clearAppCaches();
+      if (waitingWorker) {
+        try { waitingWorker.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
+      } else if (swRegistration && swRegistration.active) {
+        try { swRegistration.active.postMessage({ type: 'CLEAR_PWA_CACHES' }); } catch (_) {}
+      }
+      setTimeout(function () {
+        var url = new URL(window.location.href);
+        url.searchParams.set('_u', String(Date.now()));
+        window.location.replace(url.toString());
+      }, 350);
+    };
+
+    var cleanUpdateQueryParam = function () {
+      try {
+        var url = new URL(window.location.href);
+        if (url.searchParams.has('_u')) {
+          url.searchParams.delete('_u');
+          window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+        }
+      } catch (_) {}
+    };
+
+    var checkForUpdates = async function (manual) {
+      if (checking) return false;
+      var now = Date.now();
+      if (!manual && now - lastCheckAt < 30000) return false;
+      lastCheckAt = now;
+      if (manual) {
+        checking = true;
+        syncButtonUI();
+      }
+      var foundUpdate = false;
+      var detectedVersion = '';
+      try {
+        var resp = await fetch('/api/health?_=' + now, { cache: 'no-store', credentials: 'same-origin' });
+        if (resp.ok) {
+          var data = await resp.json();
+          var serverBuild = String(data.build_id || '').trim();
+          var serverVersion = String(data.version || '').trim();
+          if (baselineBuildId === null && serverBuild) {
+            baselineBuildId = serverBuild;
+            baselineVersion = serverVersion;
+          } else if ((serverBuild && serverBuild !== baselineBuildId) || (serverVersion && baselineVersion && serverVersion !== baselineVersion)) {
+            foundUpdate = true;
+            detectedVersion = serverVersion;
+          }
+        }
+      } catch (_) {}
+
+      if (swRegistration && typeof swRegistration.update === 'function') {
+        try {
+          await swRegistration.update();
+          if (swRegistration.waiting && navigator.serviceWorker.controller) {
+            waitingWorker = swRegistration.waiting;
+            foundUpdate = true;
+          }
+        } catch (_) {}
+      }
+
+      checking = false;
+      if (foundUpdate || updateAvailable) {
+        markUpdateAvailable(detectedVersion);
+        if (manual) {
+          await applyWebAppUpdate();
+        }
+        return true;
+      }
+      syncButtonUI();
+      if (manual && typeof showToast === 'function') {
+        showToast(isArLang() ? 'أنت تعمل على أحدث إصدار من Yemen AI ✓' : 'You are on the latest version of Yemen AI ✓');
+      }
+      return false;
+    };
+
+    if ('serviceWorker' in navigator && window.isSecureContext) {
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (updateAvailable && !reloadingForUpdate) {
+          reloadingForUpdate = true;
+          window.location.reload();
+        }
+      });
+      navigator.serviceWorker.ready.then(function (reg) {
+        swRegistration = reg;
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          waitingWorker = reg.waiting;
+          markUpdateAvailable('');
+        }
+        reg.addEventListener('updatefound', function () {
+          var installing = reg.installing;
+          if (!installing) return;
+          installing.addEventListener('statechange', function () {
+            if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+              waitingWorker = installing;
+              markUpdateAvailable('');
+            }
+          });
+        });
+      }).catch(function () {});
+    }
+
+    updateBtn.addEventListener('click', function () {
+      if (updateAvailable) {
+        applyWebAppUpdate();
+      } else {
+        checkForUpdates(true);
+      }
+    });
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') {
+        checkForUpdates(false);
+      }
+    });
+
+    cleanUpdateQueryParam();
+    syncButtonUI();
+    setTimeout(function () { checkForUpdates(false); }, 1500);
+    setInterval(function () {
+      if (document.visibilityState === 'visible') checkForUpdates(false);
+    }, 5 * 60 * 1000);
+  })();
 })();

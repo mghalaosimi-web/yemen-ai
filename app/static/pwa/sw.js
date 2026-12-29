@@ -82,3 +82,22 @@ self.addEventListener('fetch', (event) => {
     })());
   }
 });
+
+self.addEventListener('message', (event) => {
+  const data = event.data || {};
+  if (data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  } else if (data.type === 'CLEAR_PWA_CACHES') {
+    event.waitUntil((async () => {
+      const keys = await caches.keys();
+      await Promise.all(
+        keys
+          .filter((key) => key.startsWith('yemen-ai-pwa-'))
+          .map((key) => caches.delete(key))
+      );
+      if (event.ports && event.ports[0]) {
+        event.ports[0].postMessage({ cleared: true });
+      }
+    })());
+  }
+});

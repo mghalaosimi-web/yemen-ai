@@ -85,3 +85,22 @@ def test_assistant_shell_links_manifest_and_registers_service_worker() -> None:
     assert 'navigator.serviceWorker.register("/sw.js", { scope: "/" })' in main_source
     assert 'window.isSecureContext' in main_source
     assert "headers={'Cache-Control': 'no-store'}" in main_source
+
+
+def test_web_app_update_button_and_sw_message_handlers() -> None:
+    worker = (PWA / "sw.js").read_text(encoding="utf-8")
+    assert "self.addEventListener('message'" in worker
+    assert "'SKIP_WAITING'" in worker
+    assert "'CLEAR_PWA_CACHES'" in worker
+
+    template = (ROOT / "reference" / "yemen-ai.html").read_text(encoding="utf-8")
+    assert 'id="yemenAppUpdateBtn"' in template
+    assert "app-update-btn" in template
+
+    adapter = (APP / "static" / "js" / "yemen-ai-production-integration.js").read_text(encoding="utf-8")
+    assert "installYemenAppUpdater" in adapter
+    assert "/api/health?_=" in adapter
+    assert "popover" in adapter
+    assert "controllerchange" in adapter
+    assert "updatefound" in adapter
+

@@ -364,15 +364,22 @@ class AutomaticToolRouter:
         }
 
     def _try_image(self, original: str, is_arabic: bool) -> dict[str, Any] | None:
+        text = re.sub(r"[أإآ]", "ا", original.strip())
         match = re.match(
-            r"^(?:(?:أعطني|اعطني|أريد|اريد|اعرض|هات|أرني|ارني|جلب)\s+)?(?:صورة|صور)\s+(?:لـ|عن|ل|of\s+)?(.+?)[؟?!.\s]*$"
-            r"|^(?:show\s+(?:me\s+)?(?:an?\s+)?(?:image|photo|picture)\s+of|image\s+of|photo\s+of)\s+(.+?)[?!.\s]*$",
-            original.strip(),
+            r"^(?:(?:اعطيني|اعطني|اعرض\s+لي|اعرض|اريد|اشتي|ابغي|ابغى|ابي|بدي|هات\s+لي|هات|ارني|وريني|ورني|جيب\s+لي|جب\s+لي|جبلي|دور\s+لي|ابحث\s+(?:لي\s+)?عن|ارسل\s+لي|ممكن|جلب)\s+)?(?:صوره|صورة|صور)\s+(?:لـ\s*|عن\s+|من\s+|of\s+|ل(?=ال|[^\s]))?(.+?)[؟?!.\s]*$"
+            r"|^(?:show\s+(?:me\s+)?(?:an?\s+)?(?:image|photo|picture|pic)s?\s+of|find\s+(?:me\s+)?(?:an?\s+)?(?:image|photo|picture)s?\s+of|search\s+(?:for\s+)?(?:images|photos|pictures)\s+of|image\s+of|photo\s+of|picture\s+of)\s+(.+?)[?!.\s]*$",
+            text,
             re.IGNORECASE,
         )
         if not match:
             return None
         query = (match.group(1) or match.group(2) or "").strip()
+        # Normalize Arabic attached preposition: "صورة لليمن" -> "اليمن", "صورة لصنعاء" -> "صنعاء"
+        orig_trimmed = original.strip()
+        if re.search(r"(?:صورة|صوره|صور)\s+للي", orig_trimmed):
+            query = "ال" + query if not query.startswith("ال") else query
+        elif re.search(r"(?:صورة|صوره|صور)\s+لل", orig_trimmed) and not query.startswith("ال"):
+            query = "ال" + query.removeprefix("ل")
         if not query or len(query) > 120 or "|" in query or "```" in query:
             return None
         from backend.services.media_and_maps import search_images
@@ -398,21 +405,41 @@ class AutomaticToolRouter:
         }
 
     def _try_identity(self, original: str, is_arabic: bool) -> dict[str, Any] | None:
-        cleaned = re.sub(r"[؟?!.,،]+", " ", original).strip().lower()
+        cleaned = re.sub(r"[؟?!.,،:؛]+", " ", original).strip().lower()
+        cleaned = re.sub(r"\s+", " ", cleaned)
+        norm = re.sub(r"[أإآ]", "ا", cleaned).replace("ى", "ي").replace("ة", "ه")
+        exact_founder = re.fullmatch(
+            r"(?:محمد\s+(?:غالب\s+)?العصيمي|mohammed\s+(?:ghaleb\s+)?alaosimi|m[\s.]*gh[\s.]*al|mghalaosimi(?:-web)?)",
+            norm,
+        )
         identity_re = re.compile(
             r"(?:"
-            r"من\s+(?:أنت|انت|صممك|برمجك|طورك|طوّرك|صنعك|أنشأك|انشاك|بناك|اسسك|أسسك|مطورك|مبرمجك|مصممك|مالكك|صاحبك)"
-            r"|مين\s+(?:أنت|انت|صممك|برمجك|طورك|صنعك|عملك|سواك|مطوّرك|مطورك)"
-            r"|من\s+هو\s+(?:محمد\s+(?:غالب\s+)?العصيمي|مطور\s+يمن|مؤسس\s+يمن)"
-            r"|عرفني\s+(?:بنفسك|على\s+نفسك|بمحمد\s+العصيمي|بالمطور)"
-            r"|أخبرني\s+(?:عنك|عن\s+نفسك|عن\s+المطور|عن\s+محمد\s+العصيمي|عن\s+مشاريع(?:ك|\s+محمد)|عن\s+شهادات(?:ك|\s+محمد))"
-            r"|(?:مشاريع|شهادات|إنجازات|انجازات|مسيرة|سيرة|موقع|روابط)\s+(?:محمد\s+(?:غالب\s+)?العصيمي|المطور|المؤسس)"
-            r"|who\s+(?:are\s+you|made\s+you|built\s+you|created\s+you|designed\s+you|programmed\s+you|developed\s+you|is\s+your\s+(?:creator|developer|founder)|is\s+mohammed\s+(?:ghaleb\s+)?alaosimi)"
-            r"|tell\s+me\s+about\s+(?:yourself|your\s+(?:creator|developer)|mohammed\s+(?:ghaleb\s+)?alaosimi)"
+            r"من\s+(?:انت|تكون|صممك|برمجك|طورك|طوّرك|صنعك|انشاك|بناك|اسسك|مطورك|مبرمجك|مصممك|مالكك|صاحبك|مخترعك|وراءك|مسؤولك)"
+            r"|(?:انت|نفسك)\s+(?:من|مين)"
+            r"|مين\s+(?:انت|صممك|برمجك|طورك|صنعك|عملك|سواك|مطوّرك|مطورك|مبرمجك|مصممك)"
+            r"|(?:من|مين)\s+(?:اللي\s+)?(?:صمم|برمج|طور|طوّر|صنع|انشا|عمل|سوي|بني|اسس)\s+(?:هذا\s+)?(?:التطبيق|الموقع|النظام|المنصه|يمن\s*(?:اي|ai))"
+            r"|(?:ما|ايش|شو|وش)\s+(?:هو\s+)?(?:يمن\s*(?:اي\s*اي|ai)|اسمك)"
+            r"|(?:ماذا|ايش|شو|وش)\s+تعرف\s+عن\s+(?:محمد\s+(?:غالب\s+)?العصيمي|مطور\s+يمن|مؤسس\s+يمن|المطور|المبرمج|المؤسس|نفسك|يمن\s*(?:اي|ai))"
+            r"|(?:من\s+هو|منو|عرفني\s+(?:بنفسك|علي\s+نفسك|بـ?\s*محمد\s+(?:غالب\s+)?العصيمي|بالمطور|بالمبرمج|بالمؤسس)|حدثني\s+عن|كلمني\s+عن|نبذه\s+عن|معلومات\s+عن|اخبرني\s+عن)\s*(?:محمد\s+(?:غالب\s+)?العصيمي|المطور|المبرمج|المؤسس|مطورك|مبرمجك|مصممك|نفسك|عنك|يمن\s*(?:اي|ai))?"
+            r"|(?:مشاريع|شهادات|انجازات|مسيره|سيره|موقع|روابط|حسابات)\s+(?:محمد\s+(?:غالب\s+)?العصيمي|المطور|المبرمج|المؤسس)"
+            r"|من\s+(?:مطور|مبرمج|مصمم|مؤسس)\s+(?:يمن|هذا\s+التطبيق|النظام|المنصه)"
+            r"|who\s+(?:are\s+you|made\s+you|built\s+you|created\s+you|designed\s+you|programmed\s+you|developed\s+you|is\s+your\s+(?:creator|developer|founder|programmer|designer|owner)|is\s+mohammed\s+(?:ghaleb\s+)?alaosimi|is\s+behind\s+yemen\s*ai)"
+            r"|what\s+(?:is\s+yemen\s*ai|do\s+you\s+know\s+about\s+(?:yourself|yemen\s*ai|mohammed\s+(?:ghaleb\s+)?alaosimi|your\s+(?:creator|developer|founder)))"
+            r"|tell\s+me\s+about\s+(?:yourself|yemen\s*ai|your\s+(?:creator|developer|founder)|mohammed\s+(?:ghaleb\s+)?alaosimi)"
             r")",
             re.IGNORECASE,
         )
-        if not identity_re.search(cleaned) or len(cleaned) > 140:
+        # Avoid matching bare "حدثني عن" / "نبذة عن" / "معلومات عن" without an identity target.
+        bare_generic = re.fullmatch(
+            r"(?:حدثني\s+عن|كلمني\s+عن|نبذه\s+عن|معلومات\s+عن|اخبرني\s+عن)(?:\s+.*)?",
+            norm,
+        )
+        if bare_generic and not re.search(
+            r"(?:محمد\s+(?:غالب\s+)?العصيمي|المطور|المبرمج|المؤسس|مطورك|مبرمجك|مصممك|نفسك|عنك|يمن\s*(?:اي|ai)|مشاريعك|شهاداتك|مشاريع\s+محمد|شهادات\s+محمد)",
+            norm,
+        ):
+            return None
+        if (not exact_founder and not identity_re.search(norm)) or len(cleaned) > 160:
             return None
 
         if is_arabic:
