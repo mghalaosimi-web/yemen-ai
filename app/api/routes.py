@@ -9,7 +9,17 @@ from app.core.config import UPLOAD_DIR,MAX_UPLOAD_MB,APP_VERSION,MAX_MESSAGE_CHA
 from app.data.database import *
 from app.services.ai_service import ai_service
 from backend.ai.factory import get_mode_provider
-from app.services.auth_service import verify_password,create_token,decode_token,hash_password,revoke_token
+from app.services.auth_service import (
+    verify_password,
+    create_token,
+    decode_token,
+    hash_password,
+    revoke_token,
+    session_ttl_minutes,
+    set_session_cookie,
+    resolve_live_user_claims,
+    refresh_persistent_session_if_needed,
+)
 from app.services.seed_importer import import_seed_knowledge, seed_status
 from app.services.rate_limiter import limiter as _login_limiter
 from backend.services.document_workspace import DocumentWorkspace
@@ -89,14 +99,15 @@ def _validate_live_claims(claims:dict):
     if not isinstance(username, str) or not username or not isinstance(role, str):
         raise HTTPException(401, 'Invalid or expired token')
     # Roles and account existence are authoritative in SQLite, not in long-lived JWT claims.
-    # This immediately invalidates access after role changes or account deletion.
+    # This immediately invalidates access after role changes or explicit account deletion,
+    # while safely restoring non-privileged Google users after ephemeral SQLite resets.
     try:
-        current_user = get_user(username)
+        live_claims = resolve_live_user_claims(claims)
     except Exception as exc:
         raise HTTPException(503, 'Authentication verification temporarily unavailable') from exc
-    if not current_user or current_user.get('role') != role:
+    if not live_claims:
         raise HTTPException(401, 'Invalid or expired token')
-    return claims
+    return live_claims
 
 def get_claims(authorization:str|None=Header(default=None),yemen_ai_token:str|None=Cookie(default=None)):
     token=None
@@ -160,8 +171,10 @@ def login(payload:Login,response:Response,request:Request):
             add_activity('security','login_lockout',f'ip={ip}')
         raise HTTPException(401,'Invalid credentials')
     _login_limiter.record_success(ip)
-    add_activity(u['role'],'login',u['username']); token=create_token(u['username'],u['role'])
-    response.set_cookie('yemen_ai_token',token,httponly=True,samesite='lax',secure=COOKIE_SECURE,max_age=TOKEN_TTL_MINUTES*60)
+    add_activity(u['role'],'login',u['username'])
+    ttl = session_ttl_minutes(u['role'], 'password')
+    token = create_token(u['username'], u['role'], ttl_minutes=ttl, auth_provider='password')
+    set_session_cookie(response, token, ttl)
     return {'access_token':token,'token_type':'bearer','user':{'username':u['username'],'role':u['role']}}
 def _migrate_guest_sessions(guest_id: str, username: str) -> None:
     if len(guest_id) == 32 and all(ch in '0123456789abcdef' for ch in guest_id):
@@ -197,8 +210,9 @@ def register(payload:Register,response:Response,request:Request):
         raise HTTPException(409,'اسم المستخدم مستخدم بالفعل. جرّب اسماً آخر أو سجّل الدخول.')
     _migrate_guest_sessions(request.cookies.get('yemen_ai_guest',''), username)
     add_activity('user','self_registration',username)
-    token=create_token(username,'user')
-    response.set_cookie('yemen_ai_token',token,httponly=True,samesite='lax',secure=COOKIE_SECURE,max_age=TOKEN_TTL_MINUTES*60)
+    ttl = session_ttl_minutes('user', 'password')
+    token = create_token(username, 'user', ttl_minutes=ttl, auth_provider='password')
+    set_session_cookie(response, token, ttl)
     response.delete_cookie('yemen_ai_guest',path='/',httponly=True,samesite='lax',secure=COOKIE_SECURE)
     return {'access_token':token,'token_type':'bearer','user':{'id':user_id,'username':username,'role':'user'}}
 
@@ -311,6 +325,7 @@ def google_auth_callback(request: Request, code: str = '', state: str = '', erro
     if not google_sub or not email or not profile.get('email_verified', False):
         return RedirectResponse('/login?' + urlencode({'google_error': 'unverified_email'}), status_code=303)
 
+    clear_deleted_account(email, google_sub)
     user = get_or_create_google_user(
         google_sub=google_sub,
         email=email,
@@ -319,10 +334,18 @@ def google_auth_callback(request: Request, code: str = '', state: str = '', erro
     )
     _migrate_guest_sessions(request.cookies.get('yemen_ai_guest', ''), user['username'])
     add_activity(user['role'], 'google_login', user['username'])
-    ttl_7d = 60 * 24 * 7
-    token = create_token(user['username'], user['role'], ttl_minutes=ttl_7d)
+    ttl = session_ttl_minutes(user['role'], 'google')
+    token = create_token(
+        user['username'],
+        user['role'],
+        ttl_minutes=ttl,
+        auth_provider='google',
+        google_sub=google_sub if user['role'] == 'user' else None,
+        email=email if user['role'] == 'user' else None,
+        display_name=name if user['role'] == 'user' else None,
+    )
     resp = RedirectResponse(safe_next, status_code=303)
-    resp.set_cookie('yemen_ai_token', token, httponly=True, samesite='lax', secure=COOKIE_SECURE, max_age=ttl_7d * 60)
+    set_session_cookie(resp, token, ttl)
     from backend.services.google_drive_store import is_drive_sync_enabled
     if is_drive_sync_enabled() and access_token:
         resp.set_cookie(
@@ -517,7 +540,9 @@ def logout(response:Response,authorization:str|None=Header(default=None),yemen_a
     response.delete_cookie('yemen_ai_gdrive_token', path='/', httponly=True, samesite='lax', secure=COOKIE_SECURE)
     return {'message':'Logged out'}
 @router.get('/auth/me')
-def me(claims=Depends(get_claims)):return {'username':claims['sub'],'role':claims['role']}
+def me(response:Response,claims=Depends(get_claims)):
+    refresh_persistent_session_if_needed(response, claims)
+    return {'username':claims['sub'],'role':claims['role']}
 @router.get('/dashboard')
 def dashboard(claims=Depends(require('admin','developer'))):return {'stats':stats(),'recent':list_activities(10),'version':APP_VERSION}
 @router.get('/datasets')
