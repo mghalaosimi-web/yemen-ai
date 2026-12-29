@@ -344,7 +344,39 @@ class ConversationOrchestrator:
         external_sources: List[Dict[str, Any]] = []
         cloud_answered = False
         connector_outcomes: List[Dict[str, Any]] = []
-        needs_research = _should_run_external_research(ai_mode, original_message)
+        doc_context_text = ''
+        doc_filename = ''
+        if attached_doc_id and attached_doc_owner:
+            try:
+                from backend.services.document_research import DocumentResearch
+                store = getattr(service, 'rag', None).store if getattr(service, 'rag', None) is not None else service.intelligence.rag.store
+                owned_items = [
+                    x for x in getattr(store, 'items', [])
+                    if x.get('metadata', {}).get('document_id') == attached_doc_id
+                    and x.get('metadata', {}).get('owner') == attached_doc_owner
+                ]
+                if owned_items:
+                    doc_filename = str(owned_items[0].get('metadata', {}).get('source') or 'attached_document')
+                    dr = DocumentResearch(store)
+                    excerpts: list[str] = []
+                    seen_txt: set[str] = set()
+                    search_res = dr.search([attached_doc_id], attached_doc_owner, original_message, limit=8) or {}
+                    for hit in search_res.get('results') or []:
+                        t = str(hit.get('text') or '').strip()
+                        if t and t not in seen_txt:
+                            seen_txt.add(t)
+                            excerpts.append(f"[ص {hit.get('page', 1)}] {t}")
+                    for item in owned_items[:12]:
+                        t = str(item.get('text') or '').strip()
+                        p = item.get('metadata', {}).get('page', 1)
+                        if t and t not in seen_txt:
+                            seen_txt.add(t)
+                            excerpts.append(f"[ص {p}] {t}")
+                    doc_context_text = '\n\n'.join(excerpts)[:10000]
+                    external_sources = [{'title': f"{doc_filename} (المستند المرفق)", 'source': doc_filename}]
+            except Exception as exc:
+                logger.warning("Attached document lookup error (%s)", type(exc).__name__)
+        needs_research = False if doc_context_text else _should_run_external_research(ai_mode, original_message)
         research_plan = (
             service.research_director.plan(provider_client, original_message, document_id=None)
             if needs_research else
@@ -374,7 +406,18 @@ class ConversationOrchestrator:
             'Official links: https://mghalaosimi.pages.dev/ and https://github.com/mghalaosimi-web . '
             'Never claim to be created or developed by NVIDIA, OpenAI, Google, Meta, Anthropic, or any third-party vendor. '
         )
-        if research_was_requested:
+        if doc_context_text:
+            system = (
+                identity_clause +
+                'The user uploaded a document or handout. Answer in the user language (clear Arabic for Arabic input) '
+                'strictly grounded in the supplied document excerpts below, citing page numbers like [ص 1] where helpful. '
+                'If the excerpts do not contain the requested detail, state that clearly without inventing facts.'
+            )
+            research_section = (
+                f'Attached document ({doc_filename}) excerpts:\n'
+                f'{doc_context_text}\n'
+            )
+        elif research_was_requested:
             system = (
                 identity_clause +
                 'Answer in the user language, preferring clear Arabic for Arabic input. '

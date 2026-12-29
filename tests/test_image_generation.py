@@ -243,3 +243,47 @@ def test_uploaded_photo_without_ocr_and_iterative_image_editing(monkeypatch, tmp
     assert res2["result"]["used_today"] == 2
     assert res2["result"]["image_id"] != res1["result"]["image_id"]
 
+
+def test_uploaded_document_is_grounded_in_chat_prompt(monkeypatch, tmp_path: Path):
+    _setup_env(monkeypatch, tmp_path)
+    upload_dir = tmp_path / "uploads"
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr("app.api.routes.UPLOAD_DIR", upload_dir)
+
+    client = TestClient(app)
+    client.cookies.set("yemen_ai_token", create_token("doc_user", "user"))
+    import uuid
+    unique_tag = uuid.uuid4().hex[:8]
+    up = client.post(
+        "/api/chat/documents",
+        files={"file": ("lecture1.txt", f"ملزمة الشبكات ({unique_tag}): البروتوكول TCP يضمن موثوقية نقل البيانات عبر الشبكة.".encode("utf-8"), "text/plain")},
+    )
+    assert up.status_code == 200
+    doc_id = up.json()["document_id"]
+
+    seen_prompts: list[str] = []
+
+    class _FakeProvider:
+        def generate(self, prompt: str, system: str = "") -> str:
+            seen_prompts.append(prompt)
+            return "بناءً على الملزمة المرفقة، يضمن بروتوكول TCP موثوقية نقل البيانات [ص 1]."
+
+    from app.services.ai_service import ai_service
+    from backend.services.conversation_orchestrator import ConversationOrchestrator
+
+    out = ConversationOrchestrator().process_turn(
+        ai_service.intelligence,
+        "لخص هذه الملزمة",
+        session_id="doc_user:lecture",
+        document_id=doc_id,
+        document_owner="doc_user",
+        user_id="doc_user",
+        user_role="user",
+        ai_mode="fast",
+        provider_client=_FakeProvider(),
+    )
+    assert out["status"] == "ok"
+    assert seen_prompts and "TCP" in seen_prompts[0]
+    assert "lecture1.txt" in seen_prompts[0]
+
+

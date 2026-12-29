@@ -62,12 +62,13 @@ def read_document_pages(path: str):
         # PyMuPDF is preferred because it gives stable page-level extraction and rendering.
         try:
             import fitz
-            doc = fitz.open(str(p)); pages=[]; scanned=[]
+            doc = fitz.open(str(p)); pages=[]; scanned=[]; ocr_pages_done = 0
             for i, page in enumerate(doc, 1):
                 text = _clean(page.get_text('text'))
                 ocr_used = False
-                if len(re.sub(r'\s+', '', text)) < 20:
+                if len(re.sub(r'\s+', '', text)) < 20 and ocr_pages_done < 8:
                     text, ocr_used = _ocr_pdf_page(page, i)
+                    ocr_pages_done += 1
                 if text:
                     pages.append((i, text, {'ocr': ocr_used}))
                 elif ocr_used:
