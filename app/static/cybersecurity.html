@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>تخصص الأمن السيبراني الخاص — Yemen AI</title>
+  <title>أكاديمية الأمن السيبراني (اشتراك خاص) — Yemen AI</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
   <style>
     :root {
@@ -87,12 +87,7 @@
     }
     .kpi-label { color: var(--muted); font-size: 0.82rem; }
     .kpi-val { font-size: 1.55rem; font-weight: 700; margin-top: 4px; color: var(--cyan); }
-    .tabs {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 18px;
-    }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
     .tab-btn {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -111,7 +106,8 @@
     .panel { display: none; }
     .panel.active { display: block; }
     .grid-2 { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 18px; }
-    @media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
+    .grid-even { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    @media (max-width: 960px) { .grid-2, .grid-even { grid-template-columns: 1fr; } }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -132,13 +128,8 @@
     }
     .pill.done, .pill.solved { background: rgba(16, 185, 129, 0.18); color: var(--emerald); }
     .pill.prog { background: rgba(245, 158, 11, 0.18); color: var(--amber); }
-    .progress-bar {
-      height: 8px;
-      background: rgba(255, 255, 255, 0.08);
-      border-radius: 999px;
-      overflow: hidden;
-      margin: 10px 0;
-    }
+    .pill.crit { background: rgba(244, 63, 94, 0.2); color: #fda4af; }
+    .progress-bar { height: 8px; background: rgba(255, 255, 255, 0.08); border-radius: 999px; overflow: hidden; margin: 10px 0; }
     .progress-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--emerald)); }
     input, select, textarea {
       width: 100%;
@@ -161,31 +152,11 @@
       border-radius: var(--radius);
       overflow: hidden;
     }
-    .chat-messages {
-      flex: 1;
-      overflow-y: auto;
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .msg {
-      max-width: 85%;
-      padding: 11px 14px;
-      border-radius: 12px;
-      line-height: 1.65;
-      white-space: pre-wrap;
-      font-size: 0.92rem;
-    }
+    .chat-messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .msg { max-width: 85%; padding: 11px 14px; border-radius: 12px; line-height: 1.65; white-space: pre-wrap; font-size: 0.92rem; }
     .msg.user { align-self: flex-start; background: #143252; border: 1px solid rgba(34, 211, 238, 0.3); }
     .msg.assistant { align-self: flex-end; background: var(--panel-2); border: 1px solid var(--border); }
-    .chat-input-row {
-      display: flex;
-      gap: 8px;
-      padding: 12px;
-      border-top: 1px solid var(--border);
-      background: #0a1220;
-    }
+    .chat-input-row { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--border); background: #0a1220; }
     .chat-input-row input { margin-bottom: 0; flex: 1; }
     .quick-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
     .chip {
@@ -199,18 +170,29 @@
     }
     .chip:hover { color: var(--cyan); border-color: var(--cyan); }
     .actions-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
+    .tool-output {
+      background: #060b14;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 10px;
+      font-size: 0.85rem;
+      white-space: pre-wrap;
+      max-height: 320px;
+      overflow-y: auto;
+    }
     code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   </style>
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <span>🛡️ تخصص الأمن السيبراني</span>
-      <span class="badge-private">خاص بالمالك فقط</span>
+      <span>🛡️ أكاديمية الأمن السيبراني</span>
+      <span class="badge-private" id="subBadge">اشتراك خاص</span>
     </div>
     <div class="nav-links">
       <span id="ownerEmail" class="muted"></span>
-      <a class="btn btn-sm" href="/administration">لوحة الإدارة</a>
+      <a class="btn btn-sm" id="adminLink" href="/administration" style="display:none">لوحة الإدارة</a>
       <a class="btn btn-sm" href="/assistant">المساعد العام</a>
     </div>
   </header>
@@ -236,10 +218,12 @@
     </section>
 
     <nav class="tabs" role="tablist">
-      <button class="tab-btn active" data-tab="mentor">🤖 المرشد السيبراني (Cyber AI Mentor)</button>
-      <button class="tab-btn" data-tab="roadmap">📚 الخطة الدراسية والمقررات</button>
-      <button class="tab-btn" data-tab="labs">🧪 المختبرات وتحديات CTF</button>
-      <button class="tab-btn" data-tab="vault">🗂️ ملاحظاتي ومكتبتي الخاصة</button>
+      <button class="tab-btn active" data-tab="mentor">🤖 المرشد السيبراني</button>
+      <button class="tab-btn" data-tab="workbench">🛠️ مختبر العمليات الحقيقية</button>
+      <button class="tab-btn" data-tab="roadmap">📚 الخطة الدراسية</button>
+      <button class="tab-btn" data-tab="labs">🧪 تحديات CTF</button>
+      <button class="tab-btn" data-tab="vault">🗂️ ملاحظاتي ومكتبتي</button>
+      <button class="tab-btn" data-tab="subscriptions" id="subsTabBtn" style="display:none">🔑 إدارة الاشتراكات</button>
     </nav>
 
     <!-- Tab 1: Cyber AI Mentor -->
@@ -247,30 +231,34 @@
       <div class="grid-2">
         <div>
           <div class="quick-chips">
-            <button class="chip" onclick="askPreset('اشرح لي منهجية فحص الشبكات بـ Nmap بشكل آمن وعملي')">فحص الشبكات بـ Nmap</button>
-            <button class="chip" onclick="askPreset('كيف أكتشف ثغرة SQL Injection وأصلحها في Python/FastAPI؟')">إصلاح SQL Injection</button>
-            <button class="chip" onclick="askPreset('اعطني قائمة فحص لتأمين خادم Linux جديد (Hardening Checklist)')">تحصين خادم Linux</button>
-            <button class="chip" onclick="askPreset('لخّص لي خطتي الحالية في الأمن السيبراني واقترح خطوتي التالية')">خطتي الحالية والخطوة التالية</button>
+            <button class="chip" onclick="askPreset('اشرح لي آلية هجوم SQL Injection ومؤشرات كشفه في السجلات وكيفية إصلاحه في Python')">آلية هجوم SQLi + الكشف + الإصلاح</button>
+            <button class="chip" onclick="askPreset('ابحث لي عن تفاصيل الثغرة CVE-2024-3094 وكيف يتم التعامل معها دفاعياً')">فحص ثغرة CVE-2024-3094</button>
+            <button class="chip" onclick="askPreset('اعطني خطوات عملية لتحصين خادم Linux واكتشاف ملفات SUID الخطرة')">تحصين خادم Linux</button>
+            <button class="chip" onclick="askPreset('اشرح ثغرات JWT الشائعة وكيف يكتشفها المدافع')">أمان JWT والمصادقة</button>
           </div>
           <div class="chat-box">
             <div class="chat-messages" id="chatMessages"></div>
             <form class="chat-input-row" onsubmit="sendCyberChat(event)">
-              <select id="aiMode" style="width: 120px; margin-bottom: 0;">
-                <option value="fast">سريع (Fast)</option>
-                <option value="deep">عميق (Deep)</option>
-                <option value="agent">وكيل (Agent)</option>
+              <select id="aiMode" style="width: 115px; margin-bottom: 0;">
+                <option value="fast">سريع</option>
+                <option value="deep">عميق</option>
+                <option value="agent">وكيل</option>
               </select>
-              <input id="chatInput" type="text" placeholder="اسأل مرشدك السيبراني الخاص (تحليل ثغرات، شبكات، لينكس، CTF)..." required />
+              <input id="chatInput" type="text" placeholder="اسأل عن هجوم حقيقي، ثغرة CVE، تحليل سجلات، أو خطتك..." required />
               <button class="btn btn-primary" type="submit" id="sendBtn">إرسال</button>
             </form>
           </div>
         </div>
         <div>
           <div class="card">
-            <h3>كيف يعمل المرشد الخاص؟</h3>
+            <h3>المصادر الحقيقية والتدريب الموجه</h3>
             <p class="muted">
-              هذا المرشد مخصص لك وحدك، ويربط إجاباته مباشرة بمقرراتك، ملاحظاتك، وملفاتك المرفوعة في المكتبة الخاصة للأمن السيبراني دون أي تسريب لبقية مستخدمي المنصة.
+              يجيب المرشد استناداً إلى <strong>NVD CVE</strong> و<strong>MITRE ATT&amp;CK</strong> و<strong>OWASP Top 10</strong> ومكتبتك الخاصة، ويشرح دائماً: آلية الهجوم، مؤشرات الكشف (Blue Team)، والتطبيق العملي الآمن.
             </p>
+            <label style="display:flex; align-items:center; gap:8px; font-size:0.86rem; margin-bottom:10px; cursor:pointer">
+              <input type="checkbox" id="useLiveSources" checked style="width:auto; margin:0" />
+              تفعيل المصادر الحية (NVD CVE / MITRE / OWASP)
+            </label>
             <div id="lastSources" class="muted"></div>
           </div>
           <div class="card">
@@ -285,32 +273,81 @@
       </div>
     </section>
 
-    <!-- Tab 2: Study Roadmap -->
+    <!-- Tab 2: Real Operations Workbench -->
+    <section id="tab-workbench" class="panel">
+      <div class="grid-even">
+        <div class="card">
+          <h3>1) فحص رؤوس الأمان الحقيقي (HTTP Headers &amp; TLS Auditor)</h3>
+          <p class="muted">يفحص رابط موقع عام فعلياً (مع حماية SSRF) أو ترويسات HTTP ملصقة ويعرض التقييم والثغرات وطريقة الإصلاح.</p>
+          <form onsubmit="runHeadersAudit(event)">
+            <input id="hdrUrl" type="text" placeholder="رابط موقع عام (مثل https://example.com) أو اتركه فارغاً" />
+            <textarea id="hdrRaw" placeholder="أو الصق ترويسات HTTP خام هنا (مثال: Server: nginx&#10;Set-Cookie: session=abc)..."></textarea>
+            <button class="btn btn-primary" type="submit">تشغيل الفحص الحقيقي</button>
+          </form>
+          <div id="hdrOutput" class="tool-output" style="display:none"></div>
+        </div>
+
+        <div class="card">
+          <h3>2) محلل السجلات واكتشاف الهجمات (SOC Log Analyzer)</h3>
+          <p class="muted">يحلل سجلات Nginx/Apache/auth.log ويكتشف SQLi وXSS وPath Traversal وBrute Force مع أرقام MITRE ATT&amp;CK وقواعد الحظر.</p>
+          <form onsubmit="runLogsAnalysis(event)">
+            <textarea id="logInput" placeholder="ألصق سطور السجلات هنا..."></textarea>
+            <div class="actions-row">
+              <button class="btn btn-primary" type="submit">تحليل السجلات</button>
+              <button class="btn btn-sm" type="button" onclick="loadSampleLogs()">تحميل مثال هجوم حقيقي</button>
+            </div>
+          </form>
+          <div id="logOutput" class="tool-output" style="display:none"></div>
+        </div>
+
+        <div class="card">
+          <h3>3) محلل التوكنز (JWT Security Inspector)</h3>
+          <p class="muted">يفك ترميز JWT ويكتشف ثغرات <code>alg=none</code>، غياب <code>exp</code>، وتسريب الحقول الحساسة.</p>
+          <form onsubmit="runJwtCheck(event)">
+            <textarea id="jwtInput" placeholder="ألصق رمز JWT هنا (eyJ...)"></textarea>
+            <button class="btn btn-primary" type="submit">فحص التوكن</button>
+          </form>
+          <div id="jwtOutput" class="tool-output" style="display:none"></div>
+        </div>
+
+        <div class="card">
+          <h3>4) مختبر قوة كلمات المرور والتجزئة (Entropy &amp; Hashing Lab)</h3>
+          <p class="muted">يحسب الإنتروبيا الحقيقية (Entropy Bits) ويعرض تجزئة SHA-256 مع إرشادات Argon2id/bcrypt.</p>
+          <form onsubmit="runPwdCheck(event)">
+            <input id="pwdInput" type="text" placeholder="أدخل كلمة مرور تجريبية لاختبارها (لا تستخدم كلمتك الحقيقية)" required />
+            <button class="btn btn-primary" type="submit">تحليل القوة</button>
+          </form>
+          <div id="pwdOutput" class="tool-output" style="display:none"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 3: Study Roadmap -->
     <section id="tab-roadmap" class="panel">
       <div class="grid-2">
         <div id="modulesList"></div>
-        <div>
+        <div id="ownerModuleFormWrap" style="display:none">
           <div class="card">
-            <h3>إضافة مقرر / وحدة جديدة لخطتك</h3>
+            <h3>إضافة مقرر / وحدة جديدة للمنهج (المالك)</h3>
             <form onsubmit="createModule(event)">
               <input id="modTitle" type="text" placeholder="اسم الوحدة أو المقرر" required />
               <input id="modCategory" type="text" placeholder="التصنيف (مثل: Web Security, Network, SOC)" value="Foundations" required />
               <input id="modDesc" type="text" placeholder="وصف مختصر" />
               <textarea id="modContent" placeholder="المحاور والمحتوى التعليمي..."></textarea>
-              <button class="btn btn-primary" type="submit">إضافة للخطة</button>
+              <button class="btn btn-primary" type="submit">إضافة للمنهج</button>
             </form>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Tab 3: CTF & Labs -->
+    <!-- Tab 4: CTF & Labs -->
     <section id="tab-labs" class="panel">
       <div class="grid-2">
         <div id="labsList"></div>
-        <div>
+        <div id="ownerLabFormWrap" style="display:none">
           <div class="card">
-            <h3>إضافة مختبر أو تحدي CTF</h3>
+            <h3>إضافة مختبر أو تحدي CTF (المالك)</h3>
             <form onsubmit="createLab(event)">
               <input id="labTitle" type="text" placeholder="عنوان المختبر أو التحدي" required />
               <select id="labCat">
@@ -335,7 +372,7 @@
       </div>
     </section>
 
-    <!-- Tab 4: Private Notes & Files -->
+    <!-- Tab 5: Private Notes & Files -->
     <section id="tab-vault" class="panel">
       <div class="grid-2">
         <div>
@@ -369,13 +406,40 @@
         </div>
       </div>
     </section>
+
+    <!-- Tab 6: Owner-Only Subscription Manager -->
+    <section id="tab-subscriptions" class="panel">
+      <div class="grid-2">
+        <div>
+          <div class="card">
+            <h3>المشتركون في تخصص الأمن السيبراني</h3>
+            <div id="subsList"></div>
+          </div>
+        </div>
+        <div>
+          <div class="card">
+            <h3>تفعيل اشتراك خاص لمستخدم</h3>
+            <form onsubmit="grantSub(event)">
+              <input id="subUsername" type="text" placeholder="اسم المستخدم (username)" required />
+              <select id="subPlan">
+                <option value="pro">Pro (مسار متكامل + أدوات حقيقية)</option>
+                <option value="academy">Academy (خطة تدريب وتخرج)</option>
+                <option value="enterprise">Enterprise</option>
+              </select>
+              <input id="subExpires" type="text" placeholder="تاريخ الانتهاء ISO (اختياري، مثل 2027-06-01)" />
+              <input id="subNotes" type="text" placeholder="ملاحظة (اختياري)" />
+              <button class="btn btn-primary" type="submit">تفعيل الاشتراك</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <script>
+    let IS_OWNER = false;
     const tabs = document.querySelectorAll('.tab-btn');
-    tabs.forEach(btn => {
-      btn.addEventListener('click', () => activateTab(btn.dataset.tab));
-    });
+    tabs.forEach(btn => btn.addEventListener('click', () => activateTab(btn.dataset.tab)));
 
     function activateTab(name) {
       tabs.forEach(b => b.classList.toggle('active', b.dataset.tab === name));
@@ -384,9 +448,14 @@
 
     async function api(url, opts = {}) {
       const res = await fetch(url, { credentials: 'same-origin', ...opts });
-      if (res.status === 401 || res.status === 403) {
-        window.location.href = '/admin-login?next=/cybersecurity';
+      if (res.status === 401) {
+        window.location.href = '/login?next=/cybersecurity';
         throw new Error('Unauthorized');
+      }
+      if (res.status === 403) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.detail || 'تخصص الأمن السيبراني يتطلب اشتراكاً خاصاً مفعّلاً.');
+        throw new Error(err.detail || 'Forbidden');
       }
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -401,7 +470,16 @@
 
     async function loadOverview() {
       const data = await api('/api/cyber/overview');
+      IS_OWNER = Boolean(data.is_owner);
       document.getElementById('ownerEmail').textContent = data.owner || '';
+      const sub = data.subscription || {};
+      document.getElementById('subBadge').textContent = IS_OWNER ? 'المالك (صلاحية كاملة)' : `اشتراك خاص: ${sub.plan || 'pro'}`;
+
+      document.getElementById('adminLink').style.display = IS_OWNER ? '' : 'none';
+      document.getElementById('subsTabBtn').style.display = IS_OWNER ? '' : 'none';
+      document.getElementById('ownerModuleFormWrap').style.display = IS_OWNER ? '' : 'none';
+      document.getElementById('ownerLabFormWrap').style.display = IS_OWNER ? '' : 'none';
+
       const st = data.stats;
       document.getElementById('kpiProgress').textContent = st.overall_progress + '%';
       document.getElementById('kpiModules').textContent = `${st.modules_completed} / ${st.modules_total}`;
@@ -412,6 +490,51 @@
       renderLabs(data.labs);
       renderNotes(data.notes);
       renderKnowledge(data.knowledge);
+      if (IS_OWNER) await loadSubscriptions();
+    }
+
+    async function loadSubscriptions() {
+      const data = await api('/api/cyber/subscriptions');
+      const box = document.getElementById('subsList');
+      if (!data.subscriptions.length) {
+        box.innerHTML = '<p class="muted">لا يوجد مشتركون مضافون بعد.</p>';
+        return;
+      }
+      box.innerHTML = data.subscriptions.map(s => `
+        <div class="card" style="margin-bottom:10px">
+          <div style="display:flex; justify-content:space-between; align-items:center">
+            <div>
+              <strong>${esc(s.username)}</strong>
+              <span class="pill ${s.status === 'active' ? 'done' : 'crit'}">${esc(s.status)}</span>
+              <span class="pill">${esc(s.plan)}</span>
+            </div>
+            ${s.status === 'active' ? `<button class="btn btn-sm btn-danger" onclick="revokeSub('${esc(s.username)}')">إيقاف</button>` : ''}
+          </div>
+          <div class="muted" style="margin-top:6px">
+            ${s.expires_at ? 'ينتهي: ' + esc(s.expires_at) : 'اشتراك مفتوح'} ${s.notes ? '· ' + esc(s.notes) : ''}
+          </div>
+        </div>`).join('');
+    }
+
+    async function grantSub(e) {
+      e.preventDefault();
+      await api('/api/cyber/subscriptions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: document.getElementById('subUsername').value,
+          plan: document.getElementById('subPlan').value,
+          expires_at: document.getElementById('subExpires').value,
+          notes: document.getElementById('subNotes').value,
+        })
+      });
+      e.target.reset();
+      await loadSubscriptions();
+    }
+
+    async function revokeSub(username) {
+      await api(`/api/cyber/subscriptions/${encodeURIComponent(username)}`, { method: 'DELETE' });
+      await loadSubscriptions();
     }
 
     function renderModules(modules) {
@@ -432,7 +555,7 @@
             <div class="actions-row">
               <button class="btn btn-sm" onclick="updateModule(${m.id}, 'in_progress', 50)">قيد الدراسة (50%)</button>
               <button class="btn btn-sm" onclick="updateModule(${m.id}, 'completed', 100)">إكمال (100%)</button>
-              <button class="btn btn-sm" onclick="askPreset('اشرح لي محور: ${esc(m.title).replace(/'/g, '')}')">اسأل المرشد</button>
+              <button class="btn btn-sm" onclick="askPreset('اشرح لي عملياً ودفاعياً محور: ${esc(m.title).replace(/'/g, '')}')">اسأل المرشد</button>
             </div>
           </div>`;
       }).join('');
@@ -457,7 +580,7 @@
             <div class="actions-row">
               <button class="btn btn-sm" onclick="updateLab(${l.id}, 'in_progress')">بدء العمل</button>
               <button class="btn btn-sm btn-primary" onclick="updateLab(${l.id}, 'solved')">تحديد كمكتمل + حفظ الحل</button>
-              <button class="btn btn-sm" onclick="askPreset('ساعدني بتلميح تعليمي لمختبر: ${esc(l.title).replace(/'/g, '')}')">اطلب مساعدة المرشد</button>
+              <button class="btn btn-sm" onclick="askPreset('اشرح لي خطوات الحل الدفاعية والتعليمية لمختبر: ${esc(l.title).replace(/'/g, '')}')">مساعدة المرشد</button>
             </div>
           </div>`;
       }).join('');
@@ -465,10 +588,7 @@
 
     function renderNotes(notes) {
       const box = document.getElementById('notesList');
-      if (!notes.length) {
-        box.innerHTML = '<div class="card muted">لا توجد ملاحظات خاصة بعد.</div>';
-        return;
-      }
+      if (!notes.length) { box.innerHTML = '<div class="card muted">لا توجد ملاحظات خاصة بعد.</div>'; return; }
       box.innerHTML = notes.map(n => `
         <div class="card">
           <div style="display:flex; justify-content:space-between; align-items:center">
@@ -482,10 +602,7 @@
 
     function renderKnowledge(items) {
       const box = document.getElementById('knowledgeList');
-      if (!items.length) {
-        box.innerHTML = '<div class="card muted">لم ترفع ملفات أو مراجع خاصة بعد.</div>';
-        return;
-      }
+      if (!items.length) { box.innerHTML = '<div class="card muted">لم ترفع ملفات أو مراجع خاصة بعد.</div>'; return; }
       box.innerHTML = items.map(k => `
         <div class="card">
           <div style="display:flex; justify-content:space-between; align-items:center">
@@ -497,26 +614,103 @@
         </div>`).join('');
     }
 
+    async function runHeadersAudit(e) {
+      e.preventDefault();
+      const out = document.getElementById('hdrOutput');
+      out.style.display = 'block';
+      out.textContent = 'جاري الفحص...';
+      try {
+        const res = await api('/api/cyber/tools/headers', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            url: document.getElementById('hdrUrl').value,
+            raw_headers: document.getElementById('hdrRaw').value,
+          })
+        });
+        let txt = `الهدف: ${res.target} | التقييم: ${res.grade} (${res.score}/100)\n`;
+        if (res.http_status) txt += `حالة HTTP: ${res.http_status}\n`;
+        txt += `\n✅ الترويسات الموجودة (${res.present.length}):\n` + res.present.map(p => `• ${p.header}: ${p.value}`).join('\n');
+        txt += `\n\n❌ الترويسات المفقودة (${res.missing.length}):\n` + res.missing.map(m => `• ${m.header}\n  الخطر: ${m.risk}\n  الحل: ${m.fix}`).join('\n');
+        if (res.warnings.length) txt += `\n\n⚠️ تحذيرات:\n` + res.warnings.map(w => `• ${w}`).join('\n');
+        out.textContent = txt;
+      } catch (err) { out.textContent = 'خطأ: ' + err.message; }
+    }
+
+    function loadSampleLogs() {
+      document.getElementById('logInput').value =
+        '203.0.113.45 - - [30/Dec/2026:12:01:02 +0000] "GET /products?id=1 UNION SELECT username,password FROM users HTTP/1.1" 500 512 "-" "sqlmap/1.7"\n' +
+        '203.0.113.45 - - [30/Dec/2026:12:01:05 +0000] "GET /search?q=<script>alert(1)</script> HTTP/1.1" 200 1024\n' +
+        '198.51.100.22 - - [30/Dec/2026:12:02:10 +0000] "GET /../../etc/passwd HTTP/1.1" 403 210\n' +
+        '198.51.100.22 sshd[4412]: Failed password for invalid user admin from 198.51.100.22 port 55210 ssh2';
+    }
+
+    async function runLogsAnalysis(e) {
+      e.preventDefault();
+      const out = document.getElementById('logOutput');
+      out.style.display = 'block';
+      out.textContent = 'جاري تحليل السجلات...';
+      try {
+        const res = await api('/api/cyber/tools/logs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ log_text: document.getElementById('logInput').value })
+        });
+        let txt = `السطور المفحوصة: ${res.lines_analyzed} | إجمالي التنبيهات: ${res.total_alerts}\n`;
+        txt += `\n📊 ملخص الهجمات:\n` + Object.entries(res.attack_summary).map(([k, v]) => `• ${k}: ${v}`).join('\n');
+        if (res.mitre_techniques.length) txt += `\n\n🎯 تقنيات MITRE ATT&CK:\n` + res.mitre_techniques.map(t => `• ${t}`).join('\n');
+        if (res.top_attacker_ips.length) txt += `\n\n🌐 أبرز عناوين IP:\n` + res.top_attacker_ips.map(i => `• ${i.ip} (${i.hits} تنبيه)`).join('\n');
+        if (res.suggested_firewall_rules.length) txt += `\n\n🛡️ أوامر حظر مقترحة (UFW):\n` + res.suggested_firewall_rules.join('\n');
+        if (res.remediations.length) txt += `\n\n🔧 خطوات المعالجة:\n` + res.remediations.map(r => `• ${r}`).join('\n');
+        out.textContent = txt;
+      } catch (err) { out.textContent = 'خطأ: ' + err.message; }
+    }
+
+    async function runJwtCheck(e) {
+      e.preventDefault();
+      const out = document.getElementById('jwtOutput');
+      out.style.display = 'block';
+      try {
+        const res = await api('/api/cyber/tools/jwt', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: document.getElementById('jwtInput').value })
+        });
+        let txt = `Header: ${JSON.stringify(res.header)}\nPayload: ${JSON.stringify(res.payload, null, 2)}\n`;
+        txt += `\nالملاحظات الأمنية:\n` + (res.issues.length ? res.issues.map(i => `• [${i.severity}] ${i.issue}`).join('\n') : '• لم تُرصد ثغرات واضحة في البنية.');
+        txt += `\n\n💡 ${res.secure_note}`;
+        out.textContent = txt;
+      } catch (err) { out.textContent = 'خطأ: ' + err.message; }
+    }
+
+    async function runPwdCheck(e) {
+      e.preventDefault();
+      const out = document.getElementById('pwdOutput');
+      out.style.display = 'block';
+      try {
+        const res = await api('/api/cyber/tools/password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: document.getElementById('pwdInput').value })
+        });
+        out.textContent =
+          `القوة: ${res.strength} | الإنتروبيا: ${res.entropy_bits} bits | الطول: ${res.length}\n` +
+          `الفئات: ${res.classes.join('، ')}\n` +
+          (res.warnings.length ? `تحذيرات: ${res.warnings.join(' ')}\n` : '') +
+          `SHA-256 (للعرض التعليمي): ${res.sha256_demo}\n\n💡 ${res.guidance}`;
+      } catch (err) { out.textContent = 'خطأ: ' + err.message; }
+    }
+
     async function updateModule(id, status, progress) {
-      await api(`/api/cyber/modules/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status, progress })
-      });
+      await api(`/api/cyber/modules/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status, progress }) });
       await loadOverview();
     }
 
     async function createModule(e) {
       e.preventDefault();
       await api('/api/cyber/modules', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: document.getElementById('modTitle').value,
-          category: document.getElementById('modCategory').value,
-          description: document.getElementById('modDesc').value,
-          content: document.getElementById('modContent').value,
-        })
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: document.getElementById('modTitle').value, category: document.getElementById('modCategory').value, description: document.getElementById('modDesc').value, content: document.getElementById('modContent').value })
       });
       e.target.reset();
       await loadOverview();
@@ -524,26 +718,15 @@
 
     async function updateLab(id, status) {
       const writeup = document.getElementById(`writeup-${id}`)?.value ?? '';
-      await api(`/api/cyber/labs/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status, writeup })
-      });
+      await api(`/api/cyber/labs/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status, writeup }) });
       await loadOverview();
     }
 
     async function createLab(e) {
       e.preventDefault();
       await api('/api/cyber/labs', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: document.getElementById('labTitle').value,
-          category: document.getElementById('labCat').value,
-          difficulty: document.getElementById('labDiff').value,
-          objective: document.getElementById('labObj').value,
-          target_hint: document.getElementById('labHint').value,
-        })
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: document.getElementById('labTitle').value, category: document.getElementById('labCat').value, difficulty: document.getElementById('labDiff').value, objective: document.getElementById('labObj').value, target_hint: document.getElementById('labHint').value })
       });
       e.target.reset();
       await loadOverview();
@@ -552,33 +735,20 @@
     async function createNote(e) {
       e.preventDefault();
       await api('/api/cyber/notes', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: document.getElementById('noteTitle').value,
-          tag: document.getElementById('noteTag').value,
-          content: document.getElementById('noteContent').value,
-        })
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: document.getElementById('noteTitle').value, tag: document.getElementById('noteTag').value, content: document.getElementById('noteContent').value })
       });
       e.target.reset();
       await loadOverview();
     }
 
-    async function deleteNote(id) {
-      await api(`/api/cyber/notes/${id}`, { method: 'DELETE' });
-      await loadOverview();
-    }
+    async function deleteNote(id) { await api(`/api/cyber/notes/${id}`, { method: 'DELETE' }); await loadOverview(); }
 
     async function addQuickKnowledge(e) {
       e.preventDefault();
       await api('/api/cyber/knowledge', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: document.getElementById('qkTitle').value,
-          content: document.getElementById('qkContent').value,
-          source_type: 'note',
-        })
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: document.getElementById('qkTitle').value, content: document.getElementById('qkContent').value, source_type: 'note' })
       });
       e.target.reset();
       await loadOverview();
@@ -594,10 +764,7 @@
       await loadOverview();
     }
 
-    async function deleteKnowledge(id) {
-      await api(`/api/cyber/knowledge/${id}`, { method: 'DELETE' });
-      await loadOverview();
-    }
+    async function deleteKnowledge(id) { await api(`/api/cyber/knowledge/${id}`, { method: 'DELETE' }); await loadOverview(); }
 
     function appendMsg(role, text) {
       const box = document.getElementById('chatMessages');
@@ -613,7 +780,7 @@
       const box = document.getElementById('chatMessages');
       box.innerHTML = '';
       if (!data.messages.length) {
-        appendMsg('assistant', 'أهلاً بك في مساحتك الخاصة للأمن السيبراني! اسألني عن أي ثغرة، مختبر CTF، تحليل شبكات، أو اطلب مراجعة خطتك الدراسية.');
+        appendMsg('assistant', 'أهلاً بك في أكاديمية الأمن السيبراني! اسألني عن أي هجوم، ثغرة CVE، تحليل سجلات، أو جرّب أدوات الفحص الحقيقية في تبويب "مختبر العمليات الحقيقية".');
         return;
       }
       data.messages.forEach(m => appendMsg(m.role, m.content));
@@ -641,14 +808,15 @@
           body: JSON.stringify({
             message: msg,
             ai_mode: document.getElementById('aiMode').value,
+            use_live_sources: document.getElementById('useLiveSources').checked,
           })
         });
         appendMsg('assistant', res.reply);
         const srcEl = document.getElementById('lastSources');
         if (res.sources && res.sources.length) {
-          srcEl.innerHTML = '<strong>المصادر الخاصة المستخدمة:</strong><br>' + res.sources.map(s => `• ${esc(s.title)}`).join('<br>');
+          srcEl.innerHTML = '<strong>المصادر المستخدمة:</strong><br>' + res.sources.map(s => `• ${esc(s.title)}`).join('<br>');
         } else {
-          srcEl.textContent = 'لم يتم استخدام مراجع خاصة إضافية في هذه الإجابة.';
+          srcEl.textContent = 'لم يتم استخدام مصادر إضافية في هذه الإجابة.';
         }
       } catch (err) {
         appendMsg('assistant', 'حدث خطأ: ' + err.message);

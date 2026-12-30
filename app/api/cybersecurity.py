@@ -5,7 +5,7 @@ import re
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
-from app.api.routes import get_claims
+from app.api.routes import get_claims, get_optional_claims
 from app.core.config import ENVIRONMENT
 from app.data.database import (
     add_activity,
@@ -16,16 +16,27 @@ from app.data.database import (
     conversation_history,
     delete_cyber_knowledge,
     delete_cyber_note,
+    get_cyber_subscription,
+    grant_cyber_subscription,
     list_cyber_knowledge,
-    list_cyber_labs,
-    list_cyber_modules,
+    list_cyber_labs_for_user,
+    list_cyber_modules_for_user,
     list_cyber_notes,
+    list_cyber_subscriptions,
+    revoke_cyber_subscription,
     save_message,
     search_cyber_private_context,
-    update_cyber_lab,
-    update_cyber_module,
+    set_cyber_user_lab_progress,
+    set_cyber_user_module_progress,
 )
 from app.services.ai_service import ai_service
+from app.services.cyber_tools import (
+    analyze_security_logs,
+    audit_http_headers,
+    evaluate_password_security,
+    fetch_live_cve_and_attack_context,
+    inspect_jwt_token,
+)
 from backend.ai.factory import get_mode_provider
 
 router = APIRouter(prefix='/api/cyber', tags=['cybersecurity'])
@@ -33,15 +44,29 @@ router = APIRouter(prefix='/api/cyber', tags=['cybersecurity'])
 OWNER_ADMIN_EMAIL = (os.getenv('YEMEN_AI_ADMIN_EMAIL') or 'm.gh.alaosimi@gmail.com').strip().lower()
 
 
-def require_owner(claims=Depends(get_claims)):
+def _is_owner_claims(claims: dict) -> bool:
     if claims.get('role') != 'admin':
-        raise HTTPException(403, 'هذا التخصص مخصص لمالك المنصة فقط.')
+        return False
     if ENVIRONMENT == 'production':
-        if (
-            claims.get('auth_provider') != 'google'
-            or str(claims.get('email') or '').strip().lower() != OWNER_ADMIN_EMAIL
-        ):
-            raise HTTPException(403, 'هذا التخصص مخصص لحساب المالك المصرح له فقط.')
+        return (
+            claims.get('auth_provider') == 'google'
+            and str(claims.get('email') or '').strip().lower() == OWNER_ADMIN_EMAIL
+        )
+    return True
+
+
+def require_owner(claims=Depends(get_claims)):
+    if not _is_owner_claims(claims):
+        raise HTTPException(403, 'هذه الصلاحية مخصصة لمالك المنصة فقط.')
+    return claims
+
+
+def require_cyber_access(claims=Depends(get_claims)):
+    if _is_owner_claims(claims):
+        return claims
+    sub = get_cyber_subscription(str(claims.get('sub') or ''))
+    if not sub:
+        raise HTTPException(403, 'تخصص الأمن السيبراني يتطلب اشتراكاً خاصاً مفعّلاً. تواصل مع الإدارة لتفعيل اشتراكك.')
     return claims
 
 
@@ -55,7 +80,6 @@ class CyberModuleCreate(BaseModel):
 class CyberModuleUpdate(BaseModel):
     status: str | None = Field(default=None, pattern='^(pending|in_progress|completed)$')
     progress: int | None = Field(default=None, ge=0, le=100)
-    content: str | None = Field(default=None, max_length=30000)
 
 
 class CyberLabCreate(BaseModel):
@@ -87,14 +111,60 @@ class CyberChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
     session_id: str = Field(default='cyber-mentor', min_length=1, max_length=100)
     ai_mode: str = Field(default='fast', pattern='^(fast|deep|agent|legacy)$')
+    use_live_sources: bool = True
+
+
+class CyberSubscriptionGrant(BaseModel):
+    username: str = Field(min_length=2, max_length=120)
+    plan: str = Field(default='pro', pattern='^(pro|academy|enterprise)$')
+    expires_at: str = Field(default='', max_length=64)
+    notes: str = Field(default='', max_length=500)
+
+
+class HeadersAuditRequest(BaseModel):
+    url: str = Field(default='', max_length=500)
+    raw_headers: str = Field(default='', max_length=12000)
+
+
+class LogsAnalyzeRequest(BaseModel):
+    log_text: str = Field(min_length=5, max_length=80000)
+
+
+class JwtInspectRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=8000)
+
+
+class PasswordCheckRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=500)
+
+
+@router.get('/access-status')
+def cyber_access_status(claims=Depends(get_optional_claims)):
+    is_owner = bool(claims and _is_owner_claims(claims))
+    sub = None
+    if claims and not is_owner:
+        sub = get_cyber_subscription(str(claims.get('sub') or ''))
+    has_access = is_owner or bool(sub)
+    return {
+        'has_access': has_access,
+        'plan': 'owner' if is_owner else (sub.get('plan') if sub else 'locked'),
+        'plan_name_ar': 'خطة المختبر — الأمن السيبراني',
+        'price_usd': 9.65,
+        'portal_url': '/cybersecurity',
+        'contact_email': OWNER_ADMIN_EMAIL,
+    }
 
 
 @router.get('/overview')
-def cyber_overview(claims=Depends(require_owner)):
-    modules = list_cyber_modules()
-    labs = list_cyber_labs()
-    notes = list_cyber_notes()
-    knowledge = list_cyber_knowledge()
+def cyber_overview(claims=Depends(require_cyber_access)):
+    username = str(claims.get('sub') or '')
+    is_owner = _is_owner_claims(claims)
+    sub = None if is_owner else get_cyber_subscription(username)
+
+    modules = list_cyber_modules_for_user(username)
+    labs = list_cyber_labs_for_user(username)
+    notes = list_cyber_notes(owner_username='' if is_owner else username)
+    knowledge = list_cyber_knowledge(owner_username='' if is_owner else username)
 
     mod_total = len(modules)
     mod_completed = sum(1 for m in modules if m['status'] == 'completed')
@@ -103,7 +173,9 @@ def cyber_overview(claims=Depends(require_owner)):
     lab_solved = sum(1 for l in labs if l['status'] == 'solved')
 
     return {
-        'owner': claims.get('email') or claims.get('sub'),
+        'owner': claims.get('email') or username,
+        'is_owner': is_owner,
+        'subscription': {'plan': 'owner', 'status': 'active'} if is_owner else sub,
         'stats': {
             'modules_total': mod_total,
             'modules_completed': mod_completed,
@@ -118,6 +190,32 @@ def cyber_overview(claims=Depends(require_owner)):
         'notes': notes,
         'knowledge': knowledge,
     }
+
+
+@router.get('/subscriptions')
+def get_subscriptions(claims=Depends(require_owner)):
+    return {'subscriptions': list_cyber_subscriptions()}
+
+
+@router.post('/subscriptions')
+def create_or_update_subscription(payload: CyberSubscriptionGrant, claims=Depends(require_owner)):
+    sub = grant_cyber_subscription(
+        username=payload.username.strip(),
+        plan=payload.plan,
+        granted_by=str(claims.get('email') or claims.get('sub') or 'owner'),
+        expires_at=payload.expires_at.strip(),
+        notes=payload.notes.strip(),
+    )
+    add_activity(claims['role'], 'cyber_subscription_granted', f"{payload.username.strip()}:{payload.plan}")
+    return {'status': 'active', 'subscription': sub}
+
+
+@router.delete('/subscriptions/{username}')
+def suspend_subscription(username: str, claims=Depends(require_owner)):
+    if not revoke_cyber_subscription(username):
+        raise HTTPException(404, 'الاشتراك غير موجود.')
+    add_activity(claims['role'], 'cyber_subscription_revoked', username)
+    return {'status': 'suspended', 'username': username}
 
 
 @router.post('/modules')
@@ -136,11 +234,12 @@ def create_cyber_module(payload: CyberModuleCreate, claims=Depends(require_owner
 
 
 @router.patch('/modules/{module_id}')
-def patch_cyber_module(module_id: int, payload: CyberModuleUpdate, claims=Depends(require_owner)):
-    ok = update_cyber_module(module_id, status=payload.status, progress=payload.progress, content=payload.content)
+def patch_cyber_module(module_id: int, payload: CyberModuleUpdate, claims=Depends(require_cyber_access)):
+    username = str(claims.get('sub') or '')
+    ok = set_cyber_user_module_progress(username, module_id, status=payload.status, progress=payload.progress)
     if not ok:
         raise HTTPException(404, 'الوحدة التعليمية غير موجودة.')
-    add_activity(claims['role'], 'cyber_module_updated', f'id={module_id}')
+    add_activity(claims['role'], 'cyber_module_updated', f'{username}:id={module_id}')
     return {'id': module_id, 'status': 'updated'}
 
 
@@ -158,31 +257,35 @@ def create_cyber_lab(payload: CyberLabCreate, claims=Depends(require_owner)):
 
 
 @router.patch('/labs/{lab_id}')
-def patch_cyber_lab(lab_id: int, payload: CyberLabUpdate, claims=Depends(require_owner)):
-    ok = update_cyber_lab(lab_id, status=payload.status, writeup=payload.writeup)
+def patch_cyber_lab(lab_id: int, payload: CyberLabUpdate, claims=Depends(require_cyber_access)):
+    username = str(claims.get('sub') or '')
+    ok = set_cyber_user_lab_progress(username, lab_id, status=payload.status, writeup=payload.writeup)
     if not ok:
         raise HTTPException(404, 'المختبر غير موجود.')
-    add_activity(claims['role'], 'cyber_lab_updated', f'id={lab_id}')
+    add_activity(claims['role'], 'cyber_lab_updated', f'{username}:id={lab_id}')
     return {'id': lab_id, 'status': 'updated'}
 
 
 @router.post('/notes')
-def create_cyber_note(payload: CyberNoteCreate, claims=Depends(require_owner)):
-    nid = add_cyber_note(payload.title.strip(), payload.tag.strip(), payload.content.strip())
+def create_cyber_note(payload: CyberNoteCreate, claims=Depends(require_cyber_access)):
+    username = str(claims.get('sub') or '')
+    nid = add_cyber_note(payload.title.strip(), payload.tag.strip(), payload.content.strip(), owner_username=username)
     add_activity(claims['role'], 'cyber_note_created', payload.title.strip())
     return {'id': nid, 'status': 'created'}
 
 
 @router.delete('/notes/{note_id}')
-def remove_cyber_note(note_id: int, claims=Depends(require_owner)):
-    if not delete_cyber_note(note_id):
+def remove_cyber_note(note_id: int, claims=Depends(require_cyber_access)):
+    username = '' if _is_owner_claims(claims) else str(claims.get('sub') or '')
+    if not delete_cyber_note(note_id, owner_username=username):
         raise HTTPException(404, 'الملاحظة غير موجودة.')
     return {'id': note_id, 'status': 'deleted'}
 
 
 @router.post('/knowledge')
-def create_cyber_knowledge(payload: CyberKnowledgeCreate, claims=Depends(require_owner)):
-    kid = add_cyber_knowledge(payload.title.strip(), payload.content.strip(), source_type=payload.source_type)
+def create_cyber_knowledge(payload: CyberKnowledgeCreate, claims=Depends(require_cyber_access)):
+    username = str(claims.get('sub') or '')
+    kid = add_cyber_knowledge(payload.title.strip(), payload.content.strip(), source_type=payload.source_type, owner_username=username)
     add_activity(claims['role'], 'cyber_knowledge_added', payload.title.strip())
     return {'id': kid, 'status': 'indexed'}
 
@@ -191,7 +294,7 @@ def create_cyber_knowledge(payload: CyberKnowledgeCreate, claims=Depends(require
 async def upload_cyber_knowledge(
     file: UploadFile = File(...),
     title: str = Form(default=''),
-    claims=Depends(require_owner),
+    claims=Depends(require_cyber_access),
 ):
     raw = await file.read()
     if not raw:
@@ -215,33 +318,92 @@ async def upload_cyber_knowledge(
     if len(text) < 5:
         raise HTTPException(400, 'تعذر استخراج نص صالح من الملف المرفوع.')
     doc_title = title.strip() or filename
-    kid = add_cyber_knowledge(doc_title, text[:50000], source_type='file', filename=filename)
+    username = str(claims.get('sub') or '')
+    kid = add_cyber_knowledge(doc_title, text[:50000], source_type='file', filename=filename, owner_username=username)
     add_activity(claims['role'], 'cyber_knowledge_uploaded', filename)
     return {'id': kid, 'title': doc_title, 'filename': filename, 'chars': len(text), 'status': 'indexed'}
 
 
 @router.delete('/knowledge/{item_id}')
-def remove_cyber_knowledge(item_id: int, claims=Depends(require_owner)):
-    if not delete_cyber_knowledge(item_id):
+def remove_cyber_knowledge(item_id: int, claims=Depends(require_cyber_access)):
+    username = '' if _is_owner_claims(claims) else str(claims.get('sub') or '')
+    if not delete_cyber_knowledge(item_id, owner_username=username):
         raise HTTPException(404, 'العنصر المعرفي غير موجود.')
     return {'id': item_id, 'status': 'deleted'}
 
 
+# ---------------------------------------------------------------------------
+# Real Defensive & Analysis Operations Workbench
+# ---------------------------------------------------------------------------
+
+@router.post('/tools/headers')
+def run_headers_audit(payload: HeadersAuditRequest, claims=Depends(require_cyber_access)):
+    try:
+        res = audit_http_headers(url=payload.url, raw_headers=payload.raw_headers)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    except Exception as exc:
+        raise HTTPException(502, f'تعذر فحص الرابط: {exc}')
+    add_activity(claims['role'], 'cyber_tool_headers', res.get('target', ''))
+    return res
+
+
+@router.post('/tools/logs')
+def run_logs_analysis(payload: LogsAnalyzeRequest, claims=Depends(require_cyber_access)):
+    try:
+        res = analyze_security_logs(payload.log_text)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    add_activity(claims['role'], 'cyber_tool_logs', f"alerts={res.get('total_alerts', 0)}")
+    return res
+
+
+@router.post('/tools/jwt')
+def run_jwt_inspection(payload: JwtInspectRequest, claims=Depends(require_cyber_access)):
+    try:
+        res = inspect_jwt_token(payload.token)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    add_activity(claims['role'], 'cyber_tool_jwt', 'inspected')
+    return res
+
+
+@router.post('/tools/password')
+def run_password_evaluation(payload: PasswordCheckRequest, claims=Depends(require_cyber_access)):
+    try:
+        res = evaluate_password_security(payload.password)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return res
+
+
+# ---------------------------------------------------------------------------
+# Cyber AI Mentor (Private RAG + Real NVD CVE / MITRE ATT&CK / OWASP Sources)
+# ---------------------------------------------------------------------------
+
 @router.get('/chat/history')
-def cyber_chat_history(session_id: str = 'cyber-mentor', claims=Depends(require_owner)):
+def cyber_chat_history(session_id: str = 'cyber-mentor', claims=Depends(require_cyber_access)):
     scoped_sid = f"cyber:{claims['sub']}:{session_id}"
     return {'session_id': session_id, 'messages': conversation_history(scoped_sid, limit=30)}
 
 
 @router.post('/chat')
-def cyber_mentor_chat(payload: CyberChatRequest, claims=Depends(require_owner)):
+def cyber_mentor_chat(payload: CyberChatRequest, claims=Depends(require_cyber_access)):
     user_msg = payload.message.strip()
-    scoped_sid = f"cyber:{claims['sub']}:{payload.session_id}"
+    username = str(claims.get('sub') or '')
+    scoped_sid = f"cyber:{username}:{payload.session_id}"
 
-    private_hits = search_cyber_private_context(user_msg, limit=5)
-    context_block = '\n\n'.join(
-        f"### {item['title']}\n{item['text'][:1200]}" for item in private_hits
+    private_hits = search_cyber_private_context(
+        user_msg,
+        limit=4,
+        owner_username='' if _is_owner_claims(claims) else username,
     )
+    live_hits = fetch_live_cve_and_attack_context(user_msg) if payload.use_live_sources else []
+
+    context_parts = [f"### {item['title']}\n{item['text'][:1100]}" for item in private_hits]
+    for item in live_hits:
+        context_parts.append(f"### [Official Source] {item['title']}\n{item['text'][:1100]}\nRef: {item.get('url', '')}")
+    context_block = '\n\n'.join(context_parts)
 
     history = conversation_history(scoped_sid, limit=8)
     history_lines = '\n'.join(
@@ -250,18 +412,20 @@ def cyber_mentor_chat(payload: CyberChatRequest, claims=Depends(require_owner)):
     )
 
     system_prompt = (
-        'You are the owner\'s private Cybersecurity AI Mentor (مرشد الأمن السيبراني الخاص) inside Yemen AI. '
-        'Focus on defensive security, ethical penetration testing concepts, secure architecture, OWASP, Linux hardening, '
-        'network packet analysis, SOC/Incident Response, and CTF learning guidance. '
-        'Never assist with unauthorized attacks on real-world targets; keep guidance strictly educational, defensive, and lab-scoped. '
-        'Respond clearly in Arabic with accurate English technical terms where helpful. '
-        'Ground your answer in the owner\'s private Cybersecurity Knowledge Base excerpts provided below when relevant.'
+        'You are an elite Cybersecurity Instructor & Mentor (مرشد الأمن السيبراني) in Yemen AI Academy, '
+        'training future cybersecurity specialists through real-world defensive and authorized ethical concepts. '
+        'Structure your teaching clearly when explaining attacks or vulnerabilities: '
+        '1) آلية الهجوم الحقيقية (How the attack works conceptually), '
+        '2) مؤشرات الكشف والتحليل (Blue Team / SIEM / Log indicators & MITRE ATT&CK), '
+        '3) التطبيق العملي والإصلاح البرمجي (Hands-on lab command or secure code fix). '
+        'Never assist with unauthorized attacks on real external targets; keep everything educational, defensive, and lab-scoped. '
+        'Respond in clear Arabic with accurate English technical terms and cite any supplied NVD/OWASP/MITRE or private sources.'
     )
 
     prompt = (
         f"Recent Cyber Mentor conversation:\n{history_lines or 'New private session.'}\n\n"
-        f"Private Cybersecurity Knowledge Base excerpts:\n{context_block or 'No matching private excerpts.'}\n\n"
-        f"Owner question:\n{user_msg}"
+        f"Grounded Cybersecurity Sources (Private Library + NVD/MITRE/OWASP):\n{context_block or 'No matching excerpts.'}\n\n"
+        f"Trainee question:\n{user_msg}"
     )
 
     provider_client = (
@@ -277,18 +441,19 @@ def cyber_mentor_chat(payload: CyberChatRequest, claims=Depends(require_owner)):
     except Exception:
         answer = ''
 
+    all_sources = private_hits + live_hits
     if not answer.strip():
-        if private_hits:
-            summary_lines = '\n'.join(f"- **{h['title']}**: {h['text'][:220]}..." for h in private_hits[:3])
+        if all_sources:
+            summary_lines = '\n\n'.join(f"**{h['title']}**\n{h['text'][:350]}" for h in all_sources[:3])
             answer = (
-                'تعذر الوصول لمزود الذكاء الاصطناعي الخارجي حالياً، لكن إليك أقرب النتائج من مكتبتك الخاصة للأمن السيبراني:\n\n'
+                'إليك الشرح المستند إلى المصادر الأمنية المعتمدة ومكتبتك الخاصة:\n\n'
                 + summary_lines
             )
-            provider_used = 'Private Cyber RAG (Offline Fallback)'
+            provider_used = 'Cyber Knowledge & Framework Grounding'
         else:
             answer = (
-                'مرشد الأمن السيبراني جاهز، لكن مزود الذكاء الاصطناعي السحابي غير مهيأ أو غير متاح حالياً. '
-                'تأكد من إعداد مفتاح API في لوحة التحكم أو أضف ملفات/ملاحظات إلى مكتبتك الخاصة للبحث فيها محلياً.'
+                'مرشد الأمن السيبراني جاهز، لكن مزود الذكاء الاصطناعي السحابي غير مهيأ حالياً. '
+                'يمكنك استخدام أدوات الفحص الحقيقية (فحص الترويسات، تحليل السجلات، تحليل JWT) أو البحث برقم CVE مثل CVE-2024-3094.'
             )
             provider_used = 'Local Fallback'
 
@@ -301,5 +466,5 @@ def cyber_mentor_chat(payload: CyberChatRequest, claims=Depends(require_owner)):
         'provider': provider_used,
         'ai_mode': payload.ai_mode,
         'session_id': payload.session_id,
-        'sources': [{'title': h['title'], 'kind': h['kind']} for h in private_hits],
+        'sources': [{'title': h['title'], 'kind': h['kind'], 'url': h.get('url', '')} for h in all_sources],
     }

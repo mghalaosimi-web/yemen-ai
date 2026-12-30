@@ -110,6 +110,7 @@ def initialize_database():
       );
       CREATE TABLE IF NOT EXISTS cyber_notes(
           id INTEGER PRIMARY KEY AUTOINCREMENT,
+          owner_username TEXT NOT NULL DEFAULT '',
           title TEXT NOT NULL,
           tag TEXT NOT NULL DEFAULT 'General',
           content TEXT NOT NULL,
@@ -118,11 +119,34 @@ def initialize_database():
       );
       CREATE TABLE IF NOT EXISTS cyber_knowledge(
           id INTEGER PRIMARY KEY AUTOINCREMENT,
+          owner_username TEXT NOT NULL DEFAULT '',
           title TEXT NOT NULL,
           source_type TEXT NOT NULL DEFAULT 'note',
           filename TEXT DEFAULT '',
           content TEXT NOT NULL,
           created_at TEXT DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS cyber_subscriptions(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          username TEXT UNIQUE NOT NULL,
+          plan TEXT NOT NULL DEFAULT 'pro',
+          status TEXT NOT NULL DEFAULT 'active',
+          granted_by TEXT DEFAULT '',
+          expires_at TEXT DEFAULT '',
+          notes TEXT DEFAULT '',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+          updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS cyber_user_progress(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          username TEXT NOT NULL,
+          item_type TEXT NOT NULL,
+          item_id INTEGER NOT NULL,
+          status TEXT NOT NULL DEFAULT 'pending',
+          progress INTEGER NOT NULL DEFAULT 0,
+          writeup TEXT DEFAULT '',
+          updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE(username, item_type, item_id)
       );
 
       CREATE INDEX IF NOT EXISTS idx_pf_domain ON personal_facts(domain);
@@ -134,6 +158,13 @@ def initialize_database():
       CREATE INDEX IF NOT EXISTS idx_notif_owner ON notifications(owner_username, is_read, created_at);
       CREATE INDEX IF NOT EXISTS idx_notif_role ON notifications(target_role, is_read, created_at);
       ''')
+      for _tbl in ('cyber_notes', 'cyber_knowledge'):
+          _cols = {
+              row['name'] if isinstance(row, (sqlite3.Row, dict)) else row[1]
+              for row in c.execute(f'PRAGMA table_info({_tbl})').fetchall()
+          }
+          if 'owner_username' not in _cols:
+              c.execute(f"ALTER TABLE {_tbl} ADD COLUMN owner_username TEXT NOT NULL DEFAULT ''")
       existing_api_key_cols = {
           row['name'] if isinstance(row, (sqlite3.Row, dict)) else row[1]
           for row in c.execute('PRAGMA table_info(api_keys)').fetchall()
@@ -750,52 +781,234 @@ def update_cyber_lab(lab_id: int, status: str | None = None, writeup: str | None
         return True
 
 
-def list_cyber_notes() -> list[dict]:
+def list_cyber_notes(owner_username: str = '') -> list[dict]:
+    with connect() as c:
+        if owner_username:
+            rows = c.execute(
+                "SELECT id, owner_username, title, tag, content, created_at, updated_at FROM cyber_notes WHERE owner_username = ? OR owner_username = '' ORDER BY id DESC",
+                (owner_username,),
+            ).fetchall()
+        else:
+            rows = c.execute(
+                'SELECT id, owner_username, title, tag, content, created_at, updated_at FROM cyber_notes ORDER BY id DESC'
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def add_cyber_note(title: str, tag: str, content: str, owner_username: str = '') -> int:
+    with connect() as c:
+        return c.execute(
+            'INSERT INTO cyber_notes(owner_username, title, tag, content) VALUES (?, ?, ?, ?)',
+            (owner_username, title, tag, content),
+        ).lastrowid
+
+
+def delete_cyber_note(note_id: int, owner_username: str = '') -> bool:
+    with connect() as c:
+        if owner_username:
+            cur = c.execute(
+                "DELETE FROM cyber_notes WHERE id = ? AND (owner_username = ? OR owner_username = '')",
+                (note_id, owner_username),
+            )
+        else:
+            cur = c.execute('DELETE FROM cyber_notes WHERE id = ?', (note_id,))
+        return cur.rowcount > 0
+
+
+def list_cyber_knowledge(owner_username: str = '') -> list[dict]:
+    with connect() as c:
+        if owner_username:
+            rows = c.execute(
+                "SELECT id, owner_username, title, source_type, filename, content, created_at FROM cyber_knowledge WHERE owner_username = ? OR owner_username = '' ORDER BY id DESC",
+                (owner_username,),
+            ).fetchall()
+        else:
+            rows = c.execute(
+                'SELECT id, owner_username, title, source_type, filename, content, created_at FROM cyber_knowledge ORDER BY id DESC'
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def add_cyber_knowledge(title: str, content: str, source_type: str = 'note', filename: str = '', owner_username: str = '') -> int:
+    with connect() as c:
+        return c.execute(
+            'INSERT INTO cyber_knowledge(owner_username, title, source_type, filename, content) VALUES (?, ?, ?, ?, ?)',
+            (owner_username, title, source_type, filename, content),
+        ).lastrowid
+
+
+def delete_cyber_knowledge(item_id: int, owner_username: str = '') -> bool:
+    with connect() as c:
+        if owner_username:
+            cur = c.execute(
+                "DELETE FROM cyber_knowledge WHERE id = ? AND (owner_username = ? OR owner_username = '')",
+                (item_id, owner_username),
+            )
+        else:
+            cur = c.execute('DELETE FROM cyber_knowledge WHERE id = ?', (item_id,))
+        return cur.rowcount > 0
+
+
+def get_cyber_subscription(username: str) -> dict | None:
+    uname = (username or '').strip().lower()
+    if not uname:
+        return None
+    with connect() as c:
+        row = c.execute(
+            'SELECT id, username, plan, status, granted_by, expires_at, notes, created_at, updated_at FROM cyber_subscriptions WHERE lower(username) = ?',
+            (uname,),
+        ).fetchone()
+        if not row:
+            return None
+        sub = dict(row)
+        if sub.get('status') != 'active':
+            return None
+        exp = (sub.get('expires_at') or '').strip()
+        if exp:
+            from datetime import datetime, timezone
+            try:
+                exp_dt = datetime.fromisoformat(exp.replace('Z', '+00:00'))
+                if exp_dt.tzinfo is None:
+                    exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+                if exp_dt < datetime.now(timezone.utc):
+                    return None
+            except ValueError:
+                pass
+        return sub
+
+
+def list_cyber_subscriptions() -> list[dict]:
     with connect() as c:
         rows = c.execute(
-            'SELECT id, title, tag, content, created_at, updated_at FROM cyber_notes ORDER BY id DESC'
+            'SELECT id, username, plan, status, granted_by, expires_at, notes, created_at, updated_at FROM cyber_subscriptions ORDER BY id DESC'
         ).fetchall()
         return [dict(r) for r in rows]
 
 
-def add_cyber_note(title: str, tag: str, content: str) -> int:
+def grant_cyber_subscription(username: str, plan: str = 'pro', granted_by: str = 'owner', expires_at: str = '', notes: str = '') -> dict:
+    uname = (username or '').strip()
     with connect() as c:
-        return c.execute(
-            'INSERT INTO cyber_notes(title, tag, content) VALUES (?, ?, ?)',
-            (title, tag, content),
-        ).lastrowid
+        c.execute(
+            '''
+            INSERT INTO cyber_subscriptions(username, plan, status, granted_by, expires_at, notes)
+            VALUES (?, ?, 'active', ?, ?, ?)
+            ON CONFLICT(username) DO UPDATE SET
+                plan = excluded.plan,
+                status = 'active',
+                granted_by = excluded.granted_by,
+                expires_at = excluded.expires_at,
+                notes = excluded.notes,
+                updated_at = CURRENT_TIMESTAMP
+            ''',
+            (uname, plan, granted_by, expires_at, notes),
+        )
+        row = c.execute(
+            'SELECT id, username, plan, status, granted_by, expires_at, notes, created_at, updated_at FROM cyber_subscriptions WHERE username = ?',
+            (uname,),
+        ).fetchone()
+        return dict(row)
 
 
-def delete_cyber_note(note_id: int) -> bool:
+def revoke_cyber_subscription(username: str) -> bool:
+    uname = (username or '').strip().lower()
     with connect() as c:
-        cur = c.execute('DELETE FROM cyber_notes WHERE id = ?', (note_id,))
+        cur = c.execute(
+            "UPDATE cyber_subscriptions SET status = 'suspended', updated_at = CURRENT_TIMESTAMP WHERE lower(username) = ?",
+            (uname,),
+        )
         return cur.rowcount > 0
 
 
-def list_cyber_knowledge() -> list[dict]:
+def list_cyber_modules_for_user(username: str) -> list[dict]:
+    modules = list_cyber_modules()
     with connect() as c:
         rows = c.execute(
-            'SELECT id, title, source_type, filename, content, created_at FROM cyber_knowledge ORDER BY id DESC'
+            "SELECT item_id, status, progress FROM cyber_user_progress WHERE lower(username) = ? AND item_type = 'module'",
+            (username.lower(),),
         ).fetchall()
-        return [dict(r) for r in rows]
+    by_id = {r['item_id']: dict(r) for r in rows}
+    for m in modules:
+        ov = by_id.get(m['id'])
+        if ov:
+            m['status'] = ov['status']
+            m['progress'] = ov['progress']
+    return modules
 
 
-def add_cyber_knowledge(title: str, content: str, source_type: str = 'note', filename: str = '') -> int:
+def set_cyber_user_module_progress(username: str, module_id: int, status: str | None = None, progress: int | None = None) -> bool:
     with connect() as c:
-        return c.execute(
-            'INSERT INTO cyber_knowledge(title, source_type, filename, content) VALUES (?, ?, ?, ?)',
-            (title, source_type, filename, content),
-        ).lastrowid
+        exists = c.execute('SELECT id FROM cyber_modules WHERE id = ?', (module_id,)).fetchone()
+        if not exists:
+            return False
+        cur_row = c.execute(
+            "SELECT status, progress FROM cyber_user_progress WHERE lower(username) = ? AND item_type = 'module' AND item_id = ?",
+            (username.lower(), module_id),
+        ).fetchone()
+        cur_status = cur_row['status'] if cur_row else 'pending'
+        cur_prog = cur_row['progress'] if cur_row else 0
+        new_status = status if status is not None else cur_status
+        new_prog = max(0, min(100, int(progress))) if progress is not None else cur_prog
+        if status == 'completed' and progress is None:
+            new_prog = 100
+        elif status == 'pending' and progress is None:
+            new_prog = 0
+        c.execute(
+            '''
+            INSERT INTO cyber_user_progress(username, item_type, item_id, status, progress)
+            VALUES (?, 'module', ?, ?, ?)
+            ON CONFLICT(username, item_type, item_id) DO UPDATE SET
+                status = excluded.status,
+                progress = excluded.progress,
+                updated_at = CURRENT_TIMESTAMP
+            ''',
+            (username.lower(), module_id, new_status, new_prog),
+        )
+        return True
 
 
-def delete_cyber_knowledge(item_id: int) -> bool:
+def list_cyber_labs_for_user(username: str) -> list[dict]:
+    labs = list_cyber_labs()
     with connect() as c:
-        cur = c.execute('DELETE FROM cyber_knowledge WHERE id = ?', (item_id,))
-        return cur.rowcount > 0
+        rows = c.execute(
+            "SELECT item_id, status, writeup FROM cyber_user_progress WHERE lower(username) = ? AND item_type = 'lab'",
+            (username.lower(),),
+        ).fetchall()
+    by_id = {r['item_id']: dict(r) for r in rows}
+    for lab in labs:
+        ov = by_id.get(lab['id'])
+        if ov:
+            lab['status'] = ov['status']
+            lab['writeup'] = ov['writeup']
+    return labs
 
 
-def search_cyber_private_context(query: str, limit: int = 5) -> list[dict]:
-    """Retrieve matching items exclusively from the owner's private cybersecurity tables."""
+def set_cyber_user_lab_progress(username: str, lab_id: int, status: str | None = None, writeup: str | None = None) -> bool:
+    with connect() as c:
+        exists = c.execute('SELECT id FROM cyber_labs WHERE id = ?', (lab_id,)).fetchone()
+        if not exists:
+            return False
+        cur_row = c.execute(
+            "SELECT status, writeup FROM cyber_user_progress WHERE lower(username) = ? AND item_type = 'lab' AND item_id = ?",
+            (username.lower(), lab_id),
+        ).fetchone()
+        new_status = status if status is not None else (cur_row['status'] if cur_row else 'todo')
+        new_writeup = writeup if writeup is not None else (cur_row['writeup'] if cur_row else '')
+        c.execute(
+            '''
+            INSERT INTO cyber_user_progress(username, item_type, item_id, status, writeup)
+            VALUES (?, 'lab', ?, ?, ?)
+            ON CONFLICT(username, item_type, item_id) DO UPDATE SET
+                status = excluded.status,
+                writeup = excluded.writeup,
+                updated_at = CURRENT_TIMESTAMP
+            ''',
+            (username.lower(), lab_id, new_status, new_writeup),
+        )
+        return True
+
+
+def search_cyber_private_context(query: str, limit: int = 5, owner_username: str = '') -> list[dict]:
+    """Retrieve matching items from curriculum + the subscriber's private notes/knowledge/writeups."""
     ensure_cyber_seed_data()
     terms = [t.strip().lower() for t in (query or '').split() if len(t.strip()) >= 2]
     candidates: list[dict] = []
@@ -803,16 +1016,29 @@ def search_cyber_private_context(query: str, limit: int = 5) -> list[dict]:
         for r in c.execute('SELECT title, category, description, content, status FROM cyber_modules').fetchall():
             candidates.append({
                 'kind': 'module',
-                'title': f"[{r['category']}] {r['title']} ({r['status']})",
+                'title': f"[{r['category']}] {r['title']}",
                 'text': f"{r['description']}\n{r['content']}".strip(),
             })
-        for r in c.execute('SELECT title, source_type, filename, content FROM cyber_knowledge').fetchall():
+        if owner_username:
+            k_rows = c.execute(
+                "SELECT title, source_type, filename, content FROM cyber_knowledge WHERE owner_username = ? OR owner_username = ''",
+                (owner_username,),
+            ).fetchall()
+            n_rows = c.execute(
+                "SELECT title, tag, content FROM cyber_notes WHERE owner_username = ? OR owner_username = ''",
+                (owner_username,),
+            ).fetchall()
+        else:
+            k_rows = c.execute('SELECT title, source_type, filename, content FROM cyber_knowledge').fetchall()
+            n_rows = c.execute('SELECT title, tag, content FROM cyber_notes').fetchall()
+
+        for r in k_rows:
             candidates.append({
                 'kind': 'knowledge',
                 'title': f"[{r['source_type']}] {r['title']}" + (f" ({r['filename']})" if r['filename'] else ''),
                 'text': r['content'],
             })
-        for r in c.execute('SELECT title, tag, content FROM cyber_notes').fetchall():
+        for r in n_rows:
             candidates.append({
                 'kind': 'note',
                 'title': f"[Note:{r['tag']}] {r['title']}",
@@ -832,5 +1058,6 @@ def search_cyber_private_context(query: str, limit: int = 5) -> list[dict]:
             scored.append((score, item))
     scored.sort(key=lambda x: x[0], reverse=True)
     return [item for _, item in scored[:limit]]
+
 
 

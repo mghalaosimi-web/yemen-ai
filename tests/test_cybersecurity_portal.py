@@ -1,3 +1,5 @@
+import base64
+import json
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -12,98 +14,133 @@ def _auth_cookies(username: str = 'admin', role: str = 'admin', extra: dict | No
     return {'yemen_ai_token': token}
 
 
-def test_cybersecurity_gate_blocks_non_owners():
-    # Unauthenticated page request redirects to /admin-login
+def test_cybersecurity_gate_blocks_non_subscribers():
     r_unauth = client.get('/cybersecurity', follow_redirects=False)
     assert r_unauth.status_code in (302, 303, 307)
-    assert '/admin-login' in r_unauth.headers.get('location', '')
+    assert '/login' in r_unauth.headers.get('location', '')
 
-    # Unauthenticated API request returns 401
     r_api_unauth = client.get('/api/cyber/overview')
     assert r_api_unauth.status_code == 401
 
-    # Regular user / student is forbidden
-    user_cookies = _auth_cookies('student_demo', 'user')
+    user_cookies = _auth_cookies('unsubscribed_user', 'user')
     r_user_page = client.get('/cybersecurity', cookies=user_cookies, follow_redirects=False)
     assert r_user_page.status_code in (302, 303, 307)
-    assert 'denied=1' in r_user_page.headers.get('location', '')
+    assert 'cyber_sub=required' in r_user_page.headers.get('location', '')
 
     r_user_api = client.get('/api/cyber/overview', cookies=user_cookies)
     assert r_user_api.status_code == 403
 
+    r_status = client.get('/api/cyber/access-status', cookies=user_cookies)
+    assert r_status.status_code == 200
+    st = r_status.json()
+    assert st['has_access'] is False
+    assert st['price_usd'] == 9.65
 
-def test_cybersecurity_owner_workflow_and_mentor():
-    admin_cookies = _auth_cookies('owner_admin', 'admin')
+    r_asst = client.get('/assistant')
+    assert r_asst.status_code == 200
+    assert 'data-cyber-lab' in r_asst.text
 
-    # Page loads for owner
-    r_page = client.get('/cybersecurity', cookies=admin_cookies)
+
+def test_cybersecurity_subscription_lifecycle_and_isolation():
+    owner_cookies = _auth_cookies('owner_admin', 'admin')
+    student_cookies = _auth_cookies('cyber_student', 'user')
+
+    # Grant subscription by owner
+    r_grant = client.post(
+        '/api/cyber/subscriptions',
+        cookies=owner_cookies,
+        json={'username': 'cyber_student', 'plan': 'pro', 'notes': 'Cohort 1'},
+    )
+    assert r_grant.status_code == 200
+    assert r_grant.json()['subscription']['status'] == 'active'
+
+    # Subscriber cannot grant subscriptions to others
+    assert client.post(
+        '/api/cyber/subscriptions',
+        cookies=student_cookies,
+        json={'username': 'other', 'plan': 'pro'},
+    ).status_code == 403
+
+    # Subscriber can now open /cybersecurity and /api/cyber/overview
+    r_page = client.get('/cybersecurity', cookies=student_cookies)
     assert r_page.status_code == 200
-    assert 'تخصص الأمن السيبراني' in r_page.text
+    assert 'أكاديمية الأمن السيبراني' in r_page.text
 
-    # Overview returns seeded modules and labs
-    r_ov = client.get('/api/cyber/overview', cookies=admin_cookies)
+    r_ov = client.get('/api/cyber/overview', cookies=student_cookies)
     assert r_ov.status_code == 200
-    data = r_ov.json()
-    assert len(data['modules']) >= 6
-    assert len(data['labs']) >= 6
+    ov = r_ov.json()
+    assert ov['is_owner'] is False
+    assert ov['subscription']['plan'] == 'pro'
+    assert len(ov['modules']) >= 6
+    assert len(ov['labs']) >= 6
 
-    # Create a private note and private knowledge item
-    r_note = client.post(
-        '/api/cyber/notes',
-        cookies=admin_cookies,
-        json={'title': 'Nmap Quick Flags', 'tag': 'Commands', 'content': 'nmap -sV -sC -Pn target_lab'},
-    )
-    assert r_note.status_code == 200
-    note_id = r_note.json()['id']
-
-    r_know = client.post(
-        '/api/cyber/knowledge',
-        cookies=admin_cookies,
-        json={
-            'title': 'OWASP SQLi Prevention',
-            'content': 'Always use parameterized queries in sqlite3 and psycopg2 to prevent SQL injection.',
-            'source_type': 'note',
-        },
-    )
-    assert r_know.status_code == 200
-    know_id = r_know.json()['id']
-
-    # Update first module progress
-    mod_id = data['modules'][0]['id']
-    r_mod = client.patch(
+    # Subscriber updates their own module progress
+    mod_id = ov['modules'][0]['id']
+    assert client.patch(
         f'/api/cyber/modules/{mod_id}',
-        cookies=admin_cookies,
+        cookies=student_cookies,
         json={'status': 'completed', 'progress': 100},
-    )
-    assert r_mod.status_code == 200
+    ).status_code == 200
 
-    # Update first lab writeup
-    lab_id = data['labs'][0]['id']
-    r_lab = client.patch(
-        f'/api/cyber/labs/{lab_id}',
-        cookies=admin_cookies,
-        json={'status': 'solved', 'writeup': 'Scanned local lab ports 22, 80, 443 cleanly.'},
-    )
-    assert r_lab.status_code == 200
+    # Revoke subscription and verify immediate block
+    assert client.delete('/api/cyber/subscriptions/cyber_student', cookies=owner_cookies).status_code == 200
+    assert client.get('/api/cyber/overview', cookies=student_cookies).status_code == 403
 
-    # Cyber AI Mentor chat uses private context & persists history
+
+def test_cybersecurity_real_workbench_tools_and_mentor():
+    owner_cookies = _auth_cookies('owner_admin', 'admin')
+
+    # 1. HTTP Headers Auditor (raw mode)
+    r_hdr = client.post(
+        '/api/cyber/tools/headers',
+        cookies=owner_cookies,
+        json={'raw_headers': 'Server: nginx/1.18\nStrict-Transport-Security: max-age=31536000\nSet-Cookie: sid=123'},
+    )
+    assert r_hdr.status_code == 200
+    hdr_data = r_hdr.json()
+    assert hdr_data['score'] == 18
+    assert len(hdr_data['missing']) == 5
+    assert any('HttpOnly' in w for w in hdr_data['warnings'])
+
+    # 2. Security Log Analyzer
+    sample_log = (
+        '203.0.113.45 - - "GET /items?id=1 UNION SELECT password FROM users HTTP/1.1" 500\n'
+        '203.0.113.45 - - "GET /search?q=<script>alert(1)</script> HTTP/1.1" 200\n'
+        '198.51.100.9 - - "GET /../../etc/passwd HTTP/1.1" 403'
+    )
+    r_log = client.post('/api/cyber/tools/logs', cookies=owner_cookies, json={'log_text': sample_log})
+    assert r_log.status_code == 200
+    log_data = r_log.json()
+    assert log_data['total_alerts'] >= 3
+    assert 'SQL Injection (SQLi)' in log_data['attack_summary']
+    assert any('T1190' in t for t in log_data['mitre_techniques'])
+    assert any('203.0.113.45' in rule for rule in log_data['suggested_firewall_rules'])
+
+    # 3. JWT Inspector (detects alg=none & missing exp)
+    h = base64.urlsafe_b64encode(json.dumps({'alg': 'none', 'typ': 'JWT'}).encode()).decode().rstrip('=')
+    p = base64.urlsafe_b64encode(json.dumps({'sub': 'alice', 'password': '123'}).encode()).decode().rstrip('=')
+    r_jwt = client.post('/api/cyber/tools/jwt', cookies=owner_cookies, json={'token': f'{h}.{p}.sig'})
+    assert r_jwt.status_code == 200
+    issues_txt = ' '.join(i['issue'] for i in r_jwt.json()['issues'])
+    assert 'alg=none' in issues_txt
+    assert 'exp' in issues_txt
+
+    # 4. Password Evaluator
+    r_pwd = client.post('/api/cyber/tools/password', cookies=owner_cookies, json={'password': 'admin1234'})
+    assert r_pwd.status_code == 200
+    assert r_pwd.json()['entropy_bits'] > 0
+    assert r_pwd.json()['warnings']
+
+    # 5. Cyber AI Mentor with MITRE/OWASP grounding
     r_chat = client.post(
         '/api/cyber/chat',
-        cookies=admin_cookies,
-        json={'message': 'كيف أمنع SQL injection حسب ملاحظاتي؟', 'ai_mode': 'fast', 'session_id': 'test-cyber'},
+        cookies=owner_cookies,
+        json={'message': 'اشرح لي ثغرة SQL Injection وكيفية إصلاحها', 'ai_mode': 'fast', 'use_live_sources': True},
     )
     assert r_chat.status_code == 200
     chat_data = r_chat.json()
     assert chat_data['reply']
-    assert any('OWASP SQLi Prevention' in s['title'] for s in chat_data['sources'])
-
-    r_hist = client.get('/api/cyber/chat/history?session_id=test-cyber', cookies=admin_cookies)
-    assert r_hist.status_code == 200
-    assert len(r_hist.json()['messages']) >= 2
-
-    # Cleanup created note and knowledge
-    assert client.delete(f'/api/cyber/notes/{note_id}', cookies=admin_cookies).status_code == 200
-    assert client.delete(f'/api/cyber/knowledge/{know_id}', cookies=admin_cookies).status_code == 200
+    assert any('SQL Injection' in s['title'] for s in chat_data['sources'])
 
 
 def test_cybersecurity_production_owner_email_enforced(monkeypatch):

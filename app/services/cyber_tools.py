@@ -1,0 +1,413 @@
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import math
+import re
+from collections import Counter
+from datetime import datetime, timezone
+from typing import Any
+
+import httpx
+
+from backend.services.external_research import resolve_and_validate_public_url
+
+_SECURITY_HEADERS_SPEC = [
+    {
+        'key': 'strict-transport-security',
+        'name': 'Strict-Transport-Security (HSTS)',
+        'weight': 18,
+        'risk': 'يسمح بهجمات خفض البروتوكول (SSL Stripping) واعتراض الجلسات عبر HTTP.',
+        'fix': 'Strict-Transport-Security: max-age=31536000; includeSubDomains; preload',
+    },
+    {
+        'key': 'content-security-policy',
+        'name': 'Content-Security-Policy (CSP)',
+        'weight': 22,
+        'risk': 'يرفع خطر تنفيذ سكربتات خبيثة عبر ثغرات XSS وسرقة التوكنز.',
+        'fix': "Content-Security-Policy: default-src 'self'; script-src 'self'; object-src 'none'",
+    },
+    {
+        'key': 'x-frame-options',
+        'name': 'X-Frame-Options',
+        'weight': 15,
+        'risk': 'يعرّض الموقع لهجمات Clickjacking عبر تضمينه داخل iframe خبيث.',
+        'fix': 'X-Frame-Options: DENY',
+    },
+    {
+        'key': 'x-content-type-options',
+        'name': 'X-Content-Type-Options',
+        'weight': 15,
+        'risk': 'يسمح للمتصفح بتخمين نوع الملف (MIME Sniffing) وتنفيذ ملفات نصية كسكربتات.',
+        'fix': 'X-Content-Type-Options: nosniff',
+    },
+    {
+        'key': 'referrer-policy',
+        'name': 'Referrer-Policy',
+        'weight': 15,
+        'risk': 'قد يسرّب روابط حساسة أو رموز جلسة في ترويسة Referer عند الانتقال لمواقع خارجية.',
+        'fix': 'Referrer-Policy: strict-origin-when-cross-origin',
+    },
+    {
+        'key': 'permissions-policy',
+        'name': 'Permissions-Policy',
+        'weight': 15,
+        'risk': 'لا يقيّد وصول الصفحات أو الإطارات المضمنة للكاميرا والميكروفون والموقع.',
+        'fix': 'Permissions-Policy: camera=(), microphone=(), geolocation=()',
+    },
+]
+
+
+def _parse_raw_headers(raw: str) -> dict[str, str]:
+    headers: dict[str, str] = {}
+    for line in (raw or '').splitlines():
+        if ':' not in line:
+            continue
+        k, v = line.split(':', 1)
+        headers[k.strip().lower()] = v.strip()
+    return headers
+
+
+def audit_http_headers(url: str = '', raw_headers: str = '') -> dict[str, Any]:
+    target = (url or '').strip()
+    headers_map: dict[str, str] = {}
+    fetched_status = None
+    source_mode = 'raw_headers'
+
+    if target:
+        if not target.startswith(('http://', 'https://')):
+            target = 'https://' + target
+        ok, pinned_ip, err = resolve_and_validate_public_url(target)
+        if not ok:
+            raise ValueError(err or 'الرابط غير مسموح به أو يشير إلى عنوان داخلي.')
+        source_mode = 'live_url'
+        with httpx.Client(timeout=8.0, follow_redirects=False) as client:
+            resp = client.get(target, headers={'User-Agent': 'YemenAI-CyberAudit/1.0'})
+            fetched_status = resp.status_code
+            headers_map = {k.lower(): v for k, v in resp.headers.items()}
+    elif raw_headers.strip():
+        headers_map = _parse_raw_headers(raw_headers)
+    else:
+        raise ValueError('أدخل رابط موقع عام أو الصق ترويسات HTTP للفحص.')
+
+    present = []
+    missing = []
+    score = 0
+    for spec in _SECURITY_HEADERS_SPEC:
+        val = headers_map.get(spec['key'])
+        if val:
+            score += spec['weight']
+            present.append({'header': spec['name'], 'value': val})
+        else:
+            missing.append({
+                'header': spec['name'],
+                'risk': spec['risk'],
+                'fix': spec['fix'],
+            })
+
+    warnings = []
+    for leak in ('server', 'x-powered-by', 'x-aspnet-version'):
+        if leak in headers_map:
+            warnings.append(f'ترويسة {leak} تكشف تفاصيل الخادم: {headers_map[leak]} (يُفضل إخفاؤها).')
+
+    set_cookie = headers_map.get('set-cookie', '')
+    if set_cookie:
+        low_cookie = set_cookie.lower()
+        if 'httponly' not in low_cookie:
+            warnings.append('ملف تعريف الارتباط Set-Cookie يفتقد HttpOnly (خطر سرقة الجلسة عبر XSS).')
+        if 'secure' not in low_cookie:
+            warnings.append('ملف تعريف الارتباط Set-Cookie يفتقد Secure.')
+        if 'samesite' not in low_cookie:
+            warnings.append('ملف تعريف الارتباط Set-Cookie يفتقد SameSite (خطر CSRF).')
+
+    grade = 'A+' if score >= 95 else 'A' if score >= 85 else 'B' if score >= 70 else 'C' if score >= 50 else 'D' if score >= 30 else 'F'
+    return {
+        'source_mode': source_mode,
+        'target': target or 'Raw Headers',
+        'http_status': fetched_status,
+        'score': score,
+        'grade': grade,
+        'present': present,
+        'missing': missing,
+        'warnings': warnings,
+    }
+
+
+_ATTACK_PATTERNS = [
+    {
+        'type': 'SQL Injection (SQLi)',
+        'mitre': 'T1190 - Exploit Public-Facing Application',
+        'severity': 'critical',
+        'regex': re.compile(r"(?:union\s+select|or\s+1\s*=\s*1|'\s*or\s*'|--\s*$|sleep\s*\(|benchmark\s*\(|information_schema|xp_cmdshell)", re.I),
+        'remediation': 'استخدم Parameterized Queries / Prepared Statements وفعّل قاعدة WAF لحظر أنماط UNION/SLEEP.',
+    },
+    {
+        'type': 'Cross-Site Scripting (XSS)',
+        'mitre': 'T1190 - Exploit Public-Facing Application',
+        'severity': 'high',
+        'regex': re.compile(r'(?:<script|onerror\s*=|onload\s*=|javascript:|document\.cookie|<svg/onload)', re.I),
+        'remediation': 'طبّق Output Encoding حسب السياق وفعّل Content-Security-Policy (CSP) وHttpOnly للكوكيز.',
+    },
+    {
+        'type': 'Path Traversal / LFI',
+        'mitre': 'T1083 - File and Directory Discovery',
+        'severity': 'high',
+        'regex': re.compile(r'(?:\.\./|\.\.\\|/etc/passwd|/etc/shadow|win\.ini|boot\.ini)', re.I),
+        'remediation': 'تحقق من المسارات عبر allowlist باستخدام Path.resolve() وتأكد من بقائها داخل المجلد المسموح.',
+    },
+    {
+        'type': 'Command Injection',
+        'mitre': 'T1059 - Command and Scripting Interpreter',
+        'severity': 'critical',
+        'regex': re.compile(r'(?:;\s*(?:cat|ls|id|whoami|uname|curl|wget|bash|sh)\b|\|\s*(?:whoami|id|sh|bash)\b|\$\([^)]+\))', re.I),
+        'remediation': 'امنع تمرير مدخلات المستخدم إلى shell=True واستخدم استدعاءات مباشرة بقوائم معاملات آمنة.',
+    },
+    {
+        'type': 'Recon / Automated Scanner',
+        'mitre': 'T1595 - Active Scanning',
+        'severity': 'medium',
+        'regex': re.compile(r'(?:sqlmap|nikto|gobuster|dirb|wpscan|acunetix|/\.env|/\.git/config|/wp-login\.php|/phpmyadmin)', re.I),
+        'remediation': 'احجب الوصول للملفات المخفية (.env, .git) في Nginx وفعّل Rate Limiting للطلبات المشبوهة.',
+    },
+    {
+        'type': 'Authentication Failure / Brute Force Signal',
+        'mitre': 'T1110 - Brute Force',
+        'severity': 'medium',
+        'regex': re.compile(r'(?:failed password|invalid user|authentication failure|\s401\s|\s403\s)', re.I),
+        'remediation': 'فعّل Fail2ban أو قفل الحساب المؤقت مع Rate Limiting والمصادقة الثنائية (MFA).',
+    },
+]
+
+_IP_RE = re.compile(r'\b(?:\d{1,3}\.){3}\d{1,3}\b')
+
+
+def analyze_security_logs(log_text: str) -> dict[str, Any]:
+    lines = [ln.strip() for ln in (log_text or '').splitlines() if ln.strip()]
+    if not lines:
+        raise ValueError('ألصق سطور السجلات أولاً لتحليلها.')
+
+    findings = []
+    ip_counts: Counter[str] = Counter()
+    attack_counts: Counter[str] = Counter()
+    mitre_refs: set[str] = set()
+    remediations: list[str] = []
+
+    for idx, line in enumerate(lines[:1000], start=1):
+        ips = _IP_RE.findall(line)
+        for pat in _ATTACK_PATTERNS:
+            if pat['regex'].search(line):
+                attack_counts[pat['type']] += 1
+                mitre_refs.add(pat['mitre'])
+                if pat['remediation'] not in remediations:
+                    remediations.append(pat['remediation'])
+                for ip in ips:
+                    ip_counts[ip] += 1
+                if len(findings) < 40:
+                    findings.append({
+                        'line_no': idx,
+                        'type': pat['type'],
+                        'severity': pat['severity'],
+                        'mitre': pat['mitre'],
+                        'ips': ips[:3],
+                        'excerpt': line[:220],
+                    })
+
+    top_ips = [{'ip': ip, 'hits': cnt} for ip, cnt in ip_counts.most_common(10)]
+    firewall_rules = [f'sudo ufw deny from {item["ip"]} to any' for item in top_ips[:5]]
+
+    return {
+        'lines_analyzed': min(len(lines), 1000),
+        'total_alerts': sum(attack_counts.values()),
+        'attack_summary': dict(attack_counts),
+        'top_attacker_ips': top_ips,
+        'mitre_techniques': sorted(mitre_refs),
+        'findings': findings,
+        'remediations': remediations,
+        'suggested_firewall_rules': firewall_rules,
+    }
+
+
+def _b64url_decode(segment: str) -> bytes:
+    pad = '=' * ((4 - len(segment) % 4) % 4)
+    return base64.urlsafe_b64decode(segment + pad)
+
+
+def inspect_jwt_token(token: str) -> dict[str, Any]:
+    raw = (token or '').strip()
+    parts = raw.split('.')
+    if len(parts) != 3:
+        raise ValueError('صيغة JWT غير صالحة (يجب أن تتكون من 3 أجزاء مفصولة بنقطة).')
+
+    try:
+        header = json.loads(_b64url_decode(parts[0]).decode('utf-8'))
+        payload = json.loads(_b64url_decode(parts[1]).decode('utf-8'))
+    except Exception as exc:
+        raise ValueError(f'تعذر فك ترميز JWT: {exc}')
+
+    issues = []
+    alg = str(header.get('alg', '')).lower()
+    if not alg or alg == 'none':
+        issues.append({'severity': 'critical', 'issue': 'الخوارزمية alg=none أو مفقودة — تسمح بتزوير التوكن بالكامل!'})
+    elif alg in ('hs256', 'hs384', 'hs512'):
+        issues.append({'severity': 'info', 'issue': f'الخوارزمية {header.get("alg")} متماثلة: تأكد من أن طول المفتاح السري >= 32 بايت وعشوائي.'})
+
+    exp = payload.get('exp')
+    if exp is None:
+        issues.append({'severity': 'high', 'issue': 'التوكن لا يحتوي على حقل انتهاء الصلاحية (exp)، مما يجعله صالحاً للأبد.'})
+    else:
+        try:
+            exp_dt = datetime.fromtimestamp(float(exp), tz=timezone.utc)
+            if exp_dt < datetime.now(timezone.utc):
+                issues.append({'severity': 'medium', 'issue': f'التوكن منتهي الصلاحية منذ {exp_dt.isoformat()}.'})
+        except Exception:
+            issues.append({'severity': 'medium', 'issue': 'قيمة exp غير صالحة.'})
+
+    if 'iss' not in payload or 'aud' not in payload:
+        issues.append({'severity': 'low', 'issue': 'يُفضل التحقق من iss و aud لمنع إعادة استخدام التوكن بين خدمات مختلفة.'})
+
+    sensitive_keys = [k for k in payload.keys() if any(s in str(k).lower() for s in ('pass', 'secret', 'pin', 'ssn', 'cvv'))]
+    if sensitive_keys:
+        issues.append({'severity': 'high', 'issue': f'حقول حساسة داخل الـ Payload المكشوف (Base64 فقط وليس مشفراً): {", ".join(sensitive_keys)}'})
+
+    return {
+        'header': header,
+        'payload': payload,
+        'signature_present': bool(parts[2]),
+        'issues': issues,
+        'secure_note': 'تذكير تعليمي: محتوى JWT مرمّز بـ Base64URL وليس مشفراً؛ لا تضع فيه أسراراً وتحقق دائماً من التوقيع والـ alg في الخادم.',
+    }
+
+
+def evaluate_password_security(password: str) -> dict[str, Any]:
+    pwd = password or ''
+    if not pwd:
+        raise ValueError('أدخل كلمة مرور أو نصاً لاختباره.')
+    pool = 0
+    classes = []
+    if any(c.islower() for c in pwd):
+        pool += 26; classes.append('أحرف صغيرة')
+    if any(c.isupper() for c in pwd):
+        pool += 26; classes.append('أحرف كبيرة')
+    if any(c.isdigit() for c in pwd):
+        pool += 10; classes.append('أرقام')
+    if any(not c.isalnum() for c in pwd):
+        pool += 32; classes.append('رموز خاصة')
+
+    entropy_bits = round(len(pwd) * math.log2(max(pool, 1)), 2)
+    weak_patterns = []
+    low = pwd.lower()
+    if len(pwd) < 12:
+        weak_patterns.append('الطول أقل من 12 محرفاً.')
+    if any(seq in low for seq in ('1234', 'abcd', 'qwerty', 'password', 'admin')):
+        weak_patterns.append('تحتوي على نمط شائع يسهل تخمينه في قوائم الكلمات (Wordlists).')
+
+    strength = 'قوية جداً' if entropy_bits >= 70 and not weak_patterns else 'جيدة' if entropy_bits >= 50 else 'متوسطة' if entropy_bits >= 35 else 'ضعيفة'
+    sha256_hex = hashlib.sha256(pwd.encode('utf-8')).hexdigest()
+
+    return {
+        'length': len(pwd),
+        'classes': classes,
+        'entropy_bits': entropy_bits,
+        'strength': strength,
+        'warnings': weak_patterns,
+        'sha256_demo': sha256_hex,
+        'guidance': 'لا تخزّن كلمات المرور بـ SHA-256 أو MD5 لأنها سريعة جداً أمام هجمات GPU؛ استخدم Argon2id أو bcrypt مع Salt عشوائي.',
+    }
+
+
+_CYBER_FRAMEWORKS_KB = [
+    {
+        'keywords': ('sql', 'sqli', 'injection', 'حقن'),
+        'title': 'OWASP A03:2021 & MITRE T1190 — SQL Injection',
+        'text': (
+            'آلية الهجوم: دمج مدخلات المستخدم مباشرة في استعلام SQL يسمح بتغيير بنية الاستعلام.\n'
+            'الكشف (Blue Team): مراقبة أخطاء قواعد البيانات (500)، أنماط UNION/OR 1=1/SLEEP في سجلات الويب.\n'
+            'الإصلاح الحقيقي: استخدام Parameterized Queries (مثل cursor.execute("SELECT ... WHERE id = ?", (uid,))).'
+        ),
+    },
+    {
+        'keywords': ('xss', 'script', 'csp', 'cookie', 'سكربت'),
+        'title': 'OWASP A03:2021 — Cross-Site Scripting (XSS)',
+        'text': (
+            'آلية الهجوم: حقن JavaScript غير موثوق داخل الصفحة لتنفيذه في متصفح الضحية وسرقة الجلسات.\n'
+            'الحماية المتعددة الطبقات: 1) ترميز المخرجات (textContent بدل innerHTML) 2) تفعيل CSP صارم 3) وسم الكوكيز بـ HttpOnly وSameSite.'
+        ),
+    },
+    {
+        'keywords': ('nmap', 'port', 'scan', 'network', 'wireshark', 'شبكة', 'منافذ'),
+        'title': 'MITRE T1046 / T1595 — Network Service Scanning & Traffic Analysis',
+        'text': (
+            'الفحص الدفاعي المشروع: nmap -sV -sC -Pn <lab-ip> لاكتشاف الخدمات المفتوحة وتقليل سطح الهجوم.\n'
+            'الكشف في SOC: رصد SYN flood أو محاولات اتصال متتالية على عشرات المنافذ من نفس الـ IP في زمن قصير.'
+        ),
+    },
+    {
+        'keywords': ('jwt', 'auth', 'token', 'session', 'مصادقة', 'توكن'),
+        'title': 'OWASP A07:2021 — Identification & Authentication Failures (JWT)',
+        'text': (
+            'ثغرات شائعة: قبول alg=none، مفاتيح HMAC ضعيفة، غياب exp، أو إبطال غير مكتمل عند تسجيل الخروج.\n'
+            'الإصلاح: تثبيت قائمة الخوارزميات المسموحة (algorithms=["HS256"])، التحقق من exp/jti، وحفظ التوكن في HttpOnly Cookie.'
+        ),
+    },
+    {
+        'keywords': ('linux', 'suid', 'sudo', 'hardening', 'ssh', 'تحصين'),
+        'title': 'MITRE T1548 — Linux Privilege Escalation & Hardening',
+        'text': (
+            'فحص الصلاحيات: find / -perm -4000 2>/dev/null و sudo -l لمراجعة الثنائيات الخطرة.\n'
+            'التحصين: تعطيل PermitRootLogin في SSH، الاعتماد على مفاتيح Ed25519، تفعيل UFW وFail2ban، ومراقبة /var/log/auth.log.'
+        ),
+    },
+]
+
+_CVE_RE = re.compile(r'\bCVE-\d{4}-\d{4,7}\b', re.I)
+
+
+def fetch_live_cve_and_attack_context(query: str) -> list[dict[str, str]]:
+    """Fetch real CVE details from NVD API (when online) + structured MITRE/OWASP playbooks."""
+    q = (query or '').strip()
+    results: list[dict[str, str]] = []
+
+    cve_ids = _CVE_RE.findall(q)
+    if cve_ids:
+        cve_id = cve_ids[0].upper()
+        try:
+            with httpx.Client(timeout=5.0) as client:
+                r = client.get(
+                    'https://services.nvd.nist.gov/rest/json/cves/2.0',
+                    params={'cveId': cve_id},
+                    headers={'User-Agent': 'YemenAI-CyberMentor/1.0'},
+                )
+                if r.status_code == 200:
+                    vulns = r.json().get('vulnerabilities') or []
+                    if vulns:
+                        cve_obj = vulns[0].get('cve', {})
+                        descs = cve_obj.get('descriptions') or []
+                        desc_en = next((d.get('value') for d in descs if d.get('lang') == 'en'), '')
+                        metrics = cve_obj.get('metrics', {})
+                        cvss = ''
+                        for k in ('cvssMetricV31', 'cvssMetricV30', 'cvssMetricV2'):
+                            if metrics.get(k):
+                                m0 = metrics[k][0].get('cvssData', {})
+                                cvss = f"CVSS {m0.get('baseScore', '')} ({m0.get('baseSeverity', '')})"
+                                break
+                        results.append({
+                            'kind': 'nvd_cve',
+                            'title': f'NVD Live: {cve_id} {cvss}'.strip(),
+                            'text': desc_en[:1200],
+                            'url': f'https://nvd.nist.gov/vuln/detail/{cve_id}',
+                        })
+        except Exception:
+            pass
+
+    q_low = q.lower()
+    for item in _CYBER_FRAMEWORKS_KB:
+        if any(kw in q_low for kw in item['keywords']):
+            results.append({
+                'kind': 'framework',
+                'title': item['title'],
+                'text': item['text'],
+                'url': 'https://owasp.org/Top10/',
+            })
+
+    return results[:4]

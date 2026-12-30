@@ -205,13 +205,13 @@ PORTALS = {
     '/student': {'admin', 'developer', 'trainer', 'user'},
     '/knowledge': {'admin', 'developer', 'trainer'},
     '/administration': {'admin'},
-    '/cybersecurity': {'admin'},
+    '/cybersecurity': {'admin', 'developer', 'trainer', 'user'},
     '/operations': {'admin', 'developer'},
     # Protect direct requests to portal HTML files under the mounted static directory.
     '/static/02-student-portal.html': {'admin', 'developer', 'trainer', 'user'},
     '/static/04-training-knowledge.html': {'admin', 'developer', 'trainer'},
     '/static/05-administration.html': {'admin'},
-    '/static/cybersecurity.html': {'admin'},
+    '/static/cybersecurity.html': {'admin', 'developer', 'trainer', 'user'},
     '/static/06-developer-operations.html': {'admin', 'developer'},
     '/static/user.html': {'admin', 'developer', 'trainer', 'user'},
     '/static/training.html': {'admin', 'developer', 'trainer'},
@@ -220,7 +220,8 @@ PORTALS = {
 }
 
 
-ADMIN_PORTAL_PATHS = {'/administration', '/static/05-administration.html', '/cybersecurity', '/static/cybersecurity.html'}
+ADMIN_PORTAL_PATHS = {'/administration', '/static/05-administration.html'}
+CYBER_PORTAL_PATHS = {'/cybersecurity', '/static/cybersecurity.html'}
 OWNER_ADMIN_EMAIL = (os.getenv('YEMEN_AI_ADMIN_EMAIL') or 'm.gh.alaosimi@gmail.com').strip().lower()
 
 
@@ -242,6 +243,7 @@ async def portal_gate(request: Request, call_next):
     response = None
     if path in PORTALS:
         is_admin_portal = path in ADMIN_PORTAL_PATHS
+        is_cyber_portal = path in CYBER_PORTAL_PATHS
         login_base = '/admin-login' if is_admin_portal else '/login'
         token = request.cookies.get('yemen_ai_token')
         if not token:
@@ -252,9 +254,17 @@ async def portal_gate(request: Request, call_next):
             except Exception:
                 response = RedirectResponse(login_base + '?' + urlencode({'next': path}), status_code=303)
             else:
-                authorized = _is_authorized_admin_claims(claims) if is_admin_portal else (claims.get('role') in PORTALS[path])
+                if is_admin_portal:
+                    authorized = _is_authorized_admin_claims(claims)
+                elif is_cyber_portal:
+                    from app.data.database import get_cyber_subscription
+                    authorized = _is_authorized_admin_claims(claims) or bool(
+                        get_cyber_subscription(str(claims.get('sub') or ''))
+                    )
+                else:
+                    authorized = claims.get('role') in PORTALS[path]
                 if not authorized:
-                    response = RedirectResponse('/?denied=1', status_code=303)
+                    response = RedirectResponse('/?denied=1' + ('&cyber_sub=required' if is_cyber_portal else ''), status_code=303)
     if response is None:
         response = await call_next(request)
     response.headers.setdefault('X-Content-Type-Options', 'nosniff')

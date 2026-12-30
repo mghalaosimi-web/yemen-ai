@@ -1565,4 +1565,118 @@ let googleAuthAvailable = false;
       if (document.visibilityState === 'visible') checkForUpdates(false);
     }, 5 * 60 * 1000);
   })();
+
+  // 4th Agent Option: Cybersecurity Lab Plan ($9.65 — Locked for non-subscribers)
+  (function initCyberLabAgentOption() {
+    var cyberStatus = {
+      has_access: false,
+      price_usd: 9.65,
+      portal_url: '/cybersecurity',
+      contact_email: 'm.gh.alaosimi@gmail.com'
+    };
+
+    function showCyberSubscribeModal() {
+      var existing = document.getElementById('cyberLabSubModal');
+      if (existing) { existing.remove(); }
+      var isAr = typeof state === 'undefined' || state.lang !== 'en';
+      var overlay = document.createElement('div');
+      overlay.id = 'cyberLabSubModal';
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(4,9,20,0.78);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;';
+      overlay.innerHTML =
+        '<div style="max-width:460px;width:100%;background:#0e1729;color:#e6eefb;border:1px solid rgba(34,211,238,0.3);border-radius:16px;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,0.5);direction:' + (isAr ? 'rtl' : 'ltr') + ';font-family:inherit;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+            '<strong style="font-size:1.08rem;color:#22d3ee;">🔒 ' + (isAr ? 'خطة المختبر — الأمن السيبراني' : 'Cyber Lab Plan — Cybersecurity') + '</strong>' +
+            '<button type="button" id="closeCyberModalBtn" style="background:none;border:none;color:#93a7c6;font-size:1.25rem;cursor:pointer;">✕</button>' +
+          '</div>' +
+          '<div style="background:rgba(34,211,238,0.1);border:1px solid rgba(34,211,238,0.25);border-radius:12px;padding:12px 14px;margin-bottom:12px;">' +
+            '<div style="font-size:1.35rem;font-weight:700;color:#10b981;">$9.65 <span style="font-size:0.85rem;color:#93a7c6;font-weight:400;">' + (isAr ? 'رسوم الاشتراك في خطة المختبر' : 'Lab Plan Subscription Fee') + '</span></div>' +
+          '</div>' +
+          '<p style="font-size:0.9rem;line-height:1.65;color:#cbd5e1;margin:0 0 12px;">' +
+            (isAr
+              ? 'هذا الوكيل المتخصص مقفل حالياً ومخصص لمشتركي تخصص الأمن السيبراني. يشمل: المرشد السيبراني بمصادر NVD CVE وMITRE ATT&CK وOWASP، مختبر العمليات الحقيقية (فحص الترويسات، تحليل السجلات، فحص JWT)، وتحديات CTF لتخريج متخصصين.'
+              : 'This specialized Cybersecurity Lab agent is locked for subscribers. Includes: Cyber AI Mentor with NVD CVE / MITRE ATT&CK / OWASP, Real Security Workbench, and CTF Labs.') +
+          '</p>' +
+          '<div style="font-size:0.86rem;color:#93a7c6;margin-bottom:14px;">' +
+            (isAr ? 'للاشتراك وتفعيل حسابك تواصل معنا عبر البريد:' : 'To subscribe and activate your account, contact:') +
+            ' <strong style="color:#fff;">' + cyberStatus.contact_email + '</strong>' +
+          '</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            '<a href="mailto:' + encodeURIComponent(cyberStatus.contact_email) + '?subject=' + encodeURIComponent('اشتراك خطة المختبر - الأمن السيبراني ($9.65)') + '" style="flex:1;text-align:center;background:linear-gradient(135deg,#0891b2,#0284c7);color:#fff;padding:10px 14px;border-radius:10px;text-decoration:none;font-weight:600;font-size:0.9rem;">' +
+              (isAr ? 'تواصل للاشتراك الآن ↗' : 'Contact to Subscribe ↗') +
+            '</a>' +
+            '<button type="button" id="copyCyberEmailBtn" style="background:#132038;border:1px solid rgba(56,189,248,0.25);color:#e6eefb;padding:10px 14px;border-radius:10px;cursor:pointer;font-size:0.88rem;">' +
+              (isAr ? 'نسخ البريد' : 'Copy Email') +
+            '</button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(overlay);
+      overlay.addEventListener('click', function (ev) {
+        if (ev.target === overlay || ev.target.id === 'closeCyberModalBtn') overlay.remove();
+      });
+      var copyBtn = document.getElementById('copyCyberEmailBtn');
+      if (copyBtn) {
+        copyBtn.addEventListener('click', function () {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(cyberStatus.contact_email).then(function () {
+              if (typeof showToast === 'function') showToast(isAr ? 'تم نسخ بريد التواصل' : 'Email copied', 'info');
+            }).catch(function () {});
+          }
+        });
+      }
+    }
+
+    function appendCyberMenuOption() {
+      var menu = document.getElementById('composerAgentMenu');
+      if (!menu) return;
+      var old = menu.querySelector('[data-cyber-lab="1"]');
+      if (old) old.remove();
+      var isAr = typeof state === 'undefined' || state.lang !== 'en';
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'dropdown-item';
+      btn.setAttribute('data-cyber-lab', '1');
+      if (cyberStatus.has_access) {
+        btn.innerHTML =
+          '<div><div>🛡️ Yemen AI · Cyber Lab</div>' +
+          '<span class="dropdown-item-sub">' + (isAr ? 'خطة المختبر — الأمن السيبراني (مفتوح ↗)' : 'Cybersecurity Lab Plan (Unlocked ↗)') + '</span></div>';
+      } else {
+        btn.innerHTML =
+          '<div><div>🔒 Yemen AI · Cyber Lab</div>' +
+          '<span class="dropdown-item-sub">' + (isAr ? 'خطة المختبر ($9.65) · مقفل — تواصل للاشتراك' : 'Lab Plan ($9.65) · Locked — Contact to subscribe') + '</span></div>';
+      }
+      menu.appendChild(btn);
+    }
+
+    var menuEl = document.getElementById('composerAgentMenu');
+    if (menuEl) {
+      menuEl.addEventListener('click', function (ev) {
+        var cyberBtn = ev.target.closest('[data-cyber-lab="1"]');
+        if (!cyberBtn) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        menuEl.classList.remove('open');
+        if (cyberStatus.has_access) {
+          window.location.href = cyberStatus.portal_url || '/cybersecurity';
+        } else {
+          showCyberSubscribeModal();
+        }
+      }, true);
+    }
+
+    if (typeof renderAgentLabels === 'function') {
+      var origRenderAgentLabels = renderAgentLabels;
+      renderAgentLabels = function () {
+        origRenderAgentLabels.apply(this, arguments);
+        appendCyberMenuOption();
+      };
+    }
+    appendCyberMenuOption();
+
+    apiRequest('/api/cyber/access-status').then(function (st) {
+      if (st && typeof st.has_access === 'boolean') {
+        cyberStatus = st;
+        appendCyberMenuOption();
+      }
+    }).catch(function () {});
+  })();
 })();
