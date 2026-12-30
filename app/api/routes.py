@@ -731,20 +731,45 @@ async def upload_chat_document(file:UploadFile=File(...),claims=Depends(get_clai
             await run_in_threadpool(_validate_chat_document_upload, target, ext, file.content_type)
         except ValueError as exc:
             raise HTTPException(415, str(exc)) from exc
+        is_image_upload = ext in {'.png', '.jpg', '.jpeg', '.webp'}
         async with _document_ingest_semaphore:
-            result = await run_in_threadpool(
-                ai_service.intelligence.ingest,
-                str(target),
-                metadata_base={
-                    'source': safe,
-                    'document_id': doc_id,
-                    'owner': claims['sub'],
-                    'source_mode': 'strict',
-                },
-            )
-        if not result['chunks']: raise HTTPException(400,'لم يتم استخراج محتوى قابل للاستخدام من الملف')
+            try:
+                result = await run_in_threadpool(
+                    ai_service.intelligence.ingest,
+                    str(target),
+                    metadata_base={
+                        'source': safe,
+                        'document_id': doc_id,
+                        'owner': claims['sub'],
+                        'source_mode': 'strict',
+                    },
+                )
+            except Exception:
+                if not is_image_upload:
+                    raise
+                result = {'chunks': 0, 'items': []}
+        if not result['chunks']:
+            if is_image_upload:
+                ai_service.intelligence.rag.store.add(
+                    text=f'[صورة مرفقة قابلة للتعديل أو التحليل: {safe}]',
+                    metadata={
+                        'source': safe,
+                        'document_id': doc_id,
+                        'owner': claims['sub'],
+                        'source_mode': 'strict',
+                        'is_image': True,
+                    },
+                )
+                result = {'chunks': 1, 'items': []}
+            else:
+                raise HTTPException(400,'لم يتم استخراج محتوى قابل للاستخدام من الملف')
         add_activity(claims['role'],'chat_document_uploaded',safe)
-        return {'document_id':doc_id,'filename':safe,'chunks':result['chunks'],'strict_source':True,'pages':len(sorted({x.get('metadata',{}).get('page') for x in result.get('items',[]) if x.get('metadata',{}).get('page')})),'ocr_pages':len({x.get('metadata',{}).get('page') for x in result.get('items',[]) if x.get('metadata',{}).get('ocr')}),'message':'تمت قراءة المستند وبناء فهرس صفحات. الإجابات التالية ستلتزم بهذا المستند كمصدر.'}
+        msg = (
+            'تم رفع الصورة بنجاح؛ يمكنك الآن طلب تعديلها (مثلاً: عدّل الخلفية إلى...) أو طرح سؤال عنها.'
+            if is_image_upload
+            else 'تمت قراءة المستند وبناء فهرس صفحات. الإجابات التالية ستلتزم بهذا المستند كمصدر.'
+        )
+        return {'document_id':doc_id,'filename':safe,'is_image':is_image_upload,'chunks':result['chunks'],'strict_source':True,'pages':len(sorted({x.get('metadata',{}).get('page') for x in result.get('items',[]) if x.get('metadata',{}).get('page')})),'ocr_pages':len({x.get('metadata',{}).get('page') for x in result.get('items',[]) if x.get('metadata',{}).get('ocr')}),'message':msg}
     except HTTPException:
         ai_service.intelligence.rag.store.remove_where(lambda x:x.get('metadata',{}).get('document_id')==doc_id); target.unlink(missing_ok=True); raise
     except Exception as e:

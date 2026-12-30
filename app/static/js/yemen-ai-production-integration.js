@@ -6,7 +6,26 @@ let googleAuthAvailable = false;
  */
 (function installYemenAIProductionAdapter() {
   const apiRequest = async function (url, options) {
-    const response = await fetch(url, Object.assign({ credentials: 'same-origin' }, options || {}));
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timeoutMs = (options && options.timeoutMs) ? options.timeoutMs : 70000;
+    const timer = controller ? setTimeout(function () { controller.abort(); }, timeoutMs) : null;
+    let response;
+    try {
+      const fetchOpts = Object.assign({ credentials: 'same-origin' }, options || {});
+      if (controller && !fetchOpts.signal) fetchOpts.signal = controller.signal;
+      response = await fetch(url, fetchOpts);
+    } catch (netErr) {
+      if (netErr && netErr.name === 'AbortError') {
+        const tErr = new Error(typeof state !== 'undefined' && state.lang === 'ar'
+          ? 'انتهت مهلة معالجة الطلب (قد يكون الملف كبيراً جداً). جرّب ملفاً أصغر أو أعد المحاولة.'
+          : 'Request timed out while processing. Please try a smaller file or retry.');
+        tErr.status = 408;
+        throw tErr;
+      }
+      throw netErr;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
     let data = {};
     try { data = await response.json(); } catch (_) {}
     if (!response.ok) {
@@ -195,11 +214,15 @@ let googleAuthAvailable = false;
         patch(function (message) {
           message.activity.steps[0].status = 'completed';
           message.activity.steps.push({
-            title: state.lang === 'ar' ? 'فهرسة المحتوى' : 'Index content',
+            title: uploaded.is_image
+              ? (state.lang === 'ar' ? 'تجهيز الصورة' : 'Prepare image')
+              : (state.lang === 'ar' ? 'فهرسة المحتوى' : 'Index content'),
             status: 'completed',
-            detail: String(uploaded.chunks || 0) + (state.lang === 'ar' ? ' مقطع' : ' chunks')
+            detail: uploaded.is_image
+              ? (state.lang === 'ar' ? 'جاهزة للتعديل والتحليل' : 'Ready for edit/analysis')
+              : (String(uploaded.chunks || 0) + (state.lang === 'ar' ? ' مقطع' : ' chunks'))
           });
-          message.activity.summary = uploaded.message || (state.lang === 'ar' ? 'اكتمل تجهيز المستند' : 'Document is ready');
+          message.activity.summary = uploaded.message || (state.lang === 'ar' ? 'اكتمل تجهيز الملف' : 'File is ready');
         });
       }
 
