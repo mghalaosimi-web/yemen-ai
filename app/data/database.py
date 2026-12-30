@@ -84,6 +84,46 @@ def initialize_database():
           min_level TEXT NOT NULL DEFAULT 'info',
           updated_at TEXT DEFAULT CURRENT_TIMESTAMP
       );
+      CREATE TABLE IF NOT EXISTS cyber_modules(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          slug TEXT UNIQUE NOT NULL,
+          title TEXT NOT NULL,
+          category TEXT NOT NULL DEFAULT 'Foundations',
+          description TEXT DEFAULT '',
+          content TEXT DEFAULT '',
+          status TEXT NOT NULL DEFAULT 'pending',
+          progress INTEGER NOT NULL DEFAULT 0,
+          sort_order INTEGER NOT NULL DEFAULT 0,
+          updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS cyber_labs(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          title TEXT NOT NULL,
+          category TEXT NOT NULL DEFAULT 'Web',
+          difficulty TEXT NOT NULL DEFAULT 'beginner',
+          objective TEXT NOT NULL,
+          target_hint TEXT DEFAULT '',
+          status TEXT NOT NULL DEFAULT 'todo',
+          writeup TEXT DEFAULT '',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+          updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS cyber_notes(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          title TEXT NOT NULL,
+          tag TEXT NOT NULL DEFAULT 'General',
+          content TEXT NOT NULL,
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+          updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS cyber_knowledge(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          title TEXT NOT NULL,
+          source_type TEXT NOT NULL DEFAULT 'note',
+          filename TEXT DEFAULT '',
+          content TEXT NOT NULL,
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+      );
 
       CREATE INDEX IF NOT EXISTS idx_pf_domain ON personal_facts(domain);
       CREATE INDEX IF NOT EXISTS idx_pf_status ON personal_facts(status);
@@ -497,4 +537,300 @@ def cleanup_old_notifications(days: int = 30) -> int:
             (f'-{days_val} days',),
         )
         return cur.rowcount
+
+
+# ---------------------------------------------------------------------------
+# Private Cybersecurity Specialization (Owner-Only)
+# ---------------------------------------------------------------------------
+
+_DEFAULT_CYBER_MODULES = [
+    (
+        'network-security',
+        'أساسيات أمن الشبكات وتحليل الحزم (Network Security & Wireshark)',
+        'Networking',
+        'فهم طبقات TCP/IP، الجدران النارية، تحليل الترافيك عبر Wireshark، واكتشاف المسح والتطفل.',
+        'المحاور: OSI & TCP/IP، DNS/HTTP/TLS، فحص المنافذ بـ Nmap، قراءة ملفات PCAP، قواعد Firewall وIDS/IPS.',
+        'in_progress',
+        35,
+        1,
+    ),
+    (
+        'linux-hardening',
+        'أمن أنظمة Linux وإدارة الصلاحيات (Linux & Hardening)',
+        'Systems',
+        'إتقان سطر أوامر Linux، صلاحيات الملفات، العمليات، خدمات النظام، وتحصين الخوادم.',
+        'المحاور: chmod/chown/SUID، تحليل السجلات (/var/log)، تأمين SSH، إدارة systemd، وفحص العمليات المشبوهة.',
+        'pending',
+        0,
+        2,
+    ),
+    (
+        'web-owasp',
+        'أمن تطبيقات الويب واختبار الاختراق (OWASP Top 10)',
+        'Web Security',
+        'تحليل واكتشاف ثغرات الويب الشائعة وكيفية معالجتها برمجياً بأمان.',
+        'المحاور: SQL Injection، XSS، CSRF، SSRF، IDOR، كسر المصادقة وJWT، ورفع الملفات الآمن.',
+        'pending',
+        0,
+        3,
+    ),
+    (
+        'python-sec-automation',
+        'بايثون للأمن السيبراني والأتمتة (Security Automation)',
+        'Scripting',
+        'كتابة أدوات فحص الشبكات، تحليل السجلات، وأتمتة مهام التدقيق الأمني بلغة Python.',
+        'المحاور: sockets، requests، تحليل JSON/Logs، أتمتة فحص الشهادات والروابط، ومراجعة الكود.',
+        'pending',
+        0,
+        4,
+    ),
+    (
+        'soc-incident-response',
+        'عمليات الأمن السيبراني والاستجابة للحوادث (SOC & IR)',
+        'Defense',
+        'مراقبة التنبيهات، تتبع التهديدات، تحليل المؤشرات (IOCs)، وخطة الاستجابة للحوادث.',
+        'المحاور: SIEM، تحليل هجمات Brute Force وPhishing، الاحتواء والتعافي، وتوثيق تقارير الحوادث.',
+        'pending',
+        0,
+        5,
+    ),
+    (
+        'crypto-secure-arch',
+        'التشفير والهندسة البرمجية الآمنة (Cryptography & Secure Design)',
+        'Cryptography',
+        'التشفير المتماثل وغير المتماثل، التجزئة (Hashing)، التوقيع الرقمي، وتصميم الأنظمة الآمنة.',
+        'المحاور: AES/RSA/ECC، SHA-256 وArgon2/bcrypt، إدارة المفاتيح، TLS 1.3، ونمذجة التهديدات (Threat Modeling).',
+        'pending',
+        0,
+        6,
+    ),
+]
+
+_DEFAULT_CYBER_LABS = [
+    (
+        'مختبر فحص المنافذ والخدمات بـ Nmap',
+        'Network',
+        'beginner',
+        'تحديد المنافذ المفتوحة وإصدارات الخدمات في بيئة معملية محلية وتحليل سطح الهجوم.',
+        'استخدم nmap -sV -sC على بيئة مختبر محلية مثل Metasploitable أو حاوية Docker معزولة.',
+        'in_progress',
+        '',
+    ),
+    (
+        'تحدي حقن SQL واكتشاف الاستعلامات الضعيفة',
+        'Web',
+        'beginner',
+        'فهم كيف يحدث SQL Injection في استعلامات غير محمية وإصلاحه باستخدام Parameterized Queries.',
+        'قارن بين دمج النصوص في SQL وبين تمرير المعاملات (?, ?).',
+        'todo',
+        '',
+    ),
+    (
+        'تحليل حزم HTTP وTLS في Wireshark',
+        'Network',
+        'intermediate',
+        'استخراج طلبات HTTP وتحديد الجلسات المشبوهة من ملف PCAP تجريبي.',
+        'جرّب فلاتر العرض: http.request أو tls.handshake.',
+        'todo',
+        '',
+    ),
+    (
+        'مختبر صلاحيات Linux وملفات SUID',
+        'Linux',
+        'intermediate',
+        'البحث عن ملفات SUID غير الاعتيادية ومراجعة صلاحيات sudoers لتأمين النظام.',
+        'الأمر الشائع للفحص: find / -perm -4000 2>/dev/null',
+        'todo',
+        '',
+    ),
+    (
+        'مراجعة أمان JWT وملفات تعريف الارتباط',
+        'Web',
+        'intermediate',
+        'التحقق من خوارزمية التوقيع، مدة الصلاحية، وإعدادات HttpOnly وSameSite.',
+        'تحقق دائماً من رفض خوارزمية none والتحقق من exp وaud.',
+        'todo',
+        '',
+    ),
+    (
+        'تحليل سجلات الهجوم واكتشاف Brute Force',
+        'SOC',
+        'advanced',
+        'قراءة سجل auth.log أو access.log واستخراج عناوين IP المهاجمة واقتراح قاعدة حظر.',
+        'ابحث عن تكرار 401/403 أو Failed password لنفس الـ IP خلال نافذة زمنية قصيرة.',
+        'todo',
+        '',
+    ),
+]
+
+
+def ensure_cyber_seed_data() -> None:
+    with connect() as c:
+        mod_count = c.execute('SELECT COUNT(*) FROM cyber_modules').fetchone()[0]
+        if mod_count == 0:
+            c.executemany(
+                'INSERT INTO cyber_modules(slug, title, category, description, content, status, progress, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                _DEFAULT_CYBER_MODULES,
+            )
+        lab_count = c.execute('SELECT COUNT(*) FROM cyber_labs').fetchone()[0]
+        if lab_count == 0:
+            c.executemany(
+                'INSERT INTO cyber_labs(title, category, difficulty, objective, target_hint, status, writeup) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                _DEFAULT_CYBER_LABS,
+            )
+
+
+def list_cyber_modules() -> list[dict]:
+    ensure_cyber_seed_data()
+    with connect() as c:
+        rows = c.execute(
+            'SELECT id, slug, title, category, description, content, status, progress, sort_order, updated_at FROM cyber_modules ORDER BY sort_order ASC, id ASC'
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def add_cyber_module(slug: str, title: str, category: str, description: str, content: str, status: str = 'pending', progress: int = 0) -> int:
+    ensure_cyber_seed_data()
+    with connect() as c:
+        max_order = c.execute('SELECT COALESCE(MAX(sort_order), 0) FROM cyber_modules').fetchone()[0]
+        return c.execute(
+            'INSERT INTO cyber_modules(slug, title, category, description, content, status, progress, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            (slug, title, category, description, content, status, max(0, min(100, int(progress))), int(max_order) + 1),
+        ).lastrowid
+
+
+def update_cyber_module(module_id: int, status: str | None = None, progress: int | None = None, content: str | None = None) -> bool:
+    with connect() as c:
+        row = c.execute('SELECT id, status, progress, content FROM cyber_modules WHERE id = ?', (module_id,)).fetchone()
+        if not row:
+            return False
+        new_status = status if status is not None else row['status']
+        new_progress = max(0, min(100, int(progress))) if progress is not None else row['progress']
+        if status == 'completed' and progress is None:
+            new_progress = 100
+        elif status == 'pending' and progress is None:
+            new_progress = 0
+        new_content = content if content is not None else row['content']
+        c.execute(
+            'UPDATE cyber_modules SET status = ?, progress = ?, content = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+            (new_status, new_progress, new_content, module_id),
+        )
+        return True
+
+
+def list_cyber_labs() -> list[dict]:
+    ensure_cyber_seed_data()
+    with connect() as c:
+        rows = c.execute(
+            'SELECT id, title, category, difficulty, objective, target_hint, status, writeup, created_at, updated_at FROM cyber_labs ORDER BY id ASC'
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def add_cyber_lab(title: str, category: str, difficulty: str, objective: str, target_hint: str = '') -> int:
+    ensure_cyber_seed_data()
+    with connect() as c:
+        return c.execute(
+            'INSERT INTO cyber_labs(title, category, difficulty, objective, target_hint) VALUES (?, ?, ?, ?, ?)',
+            (title, category, difficulty, objective, target_hint),
+        ).lastrowid
+
+
+def update_cyber_lab(lab_id: int, status: str | None = None, writeup: str | None = None) -> bool:
+    with connect() as c:
+        row = c.execute('SELECT id, status, writeup FROM cyber_labs WHERE id = ?', (lab_id,)).fetchone()
+        if not row:
+            return False
+        new_status = status if status is not None else row['status']
+        new_writeup = writeup if writeup is not None else row['writeup']
+        c.execute(
+            'UPDATE cyber_labs SET status = ?, writeup = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+            (new_status, new_writeup, lab_id),
+        )
+        return True
+
+
+def list_cyber_notes() -> list[dict]:
+    with connect() as c:
+        rows = c.execute(
+            'SELECT id, title, tag, content, created_at, updated_at FROM cyber_notes ORDER BY id DESC'
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def add_cyber_note(title: str, tag: str, content: str) -> int:
+    with connect() as c:
+        return c.execute(
+            'INSERT INTO cyber_notes(title, tag, content) VALUES (?, ?, ?)',
+            (title, tag, content),
+        ).lastrowid
+
+
+def delete_cyber_note(note_id: int) -> bool:
+    with connect() as c:
+        cur = c.execute('DELETE FROM cyber_notes WHERE id = ?', (note_id,))
+        return cur.rowcount > 0
+
+
+def list_cyber_knowledge() -> list[dict]:
+    with connect() as c:
+        rows = c.execute(
+            'SELECT id, title, source_type, filename, content, created_at FROM cyber_knowledge ORDER BY id DESC'
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def add_cyber_knowledge(title: str, content: str, source_type: str = 'note', filename: str = '') -> int:
+    with connect() as c:
+        return c.execute(
+            'INSERT INTO cyber_knowledge(title, source_type, filename, content) VALUES (?, ?, ?, ?)',
+            (title, source_type, filename, content),
+        ).lastrowid
+
+
+def delete_cyber_knowledge(item_id: int) -> bool:
+    with connect() as c:
+        cur = c.execute('DELETE FROM cyber_knowledge WHERE id = ?', (item_id,))
+        return cur.rowcount > 0
+
+
+def search_cyber_private_context(query: str, limit: int = 5) -> list[dict]:
+    """Retrieve matching items exclusively from the owner's private cybersecurity tables."""
+    ensure_cyber_seed_data()
+    terms = [t.strip().lower() for t in (query or '').split() if len(t.strip()) >= 2]
+    candidates: list[dict] = []
+    with connect() as c:
+        for r in c.execute('SELECT title, category, description, content, status FROM cyber_modules').fetchall():
+            candidates.append({
+                'kind': 'module',
+                'title': f"[{r['category']}] {r['title']} ({r['status']})",
+                'text': f"{r['description']}\n{r['content']}".strip(),
+            })
+        for r in c.execute('SELECT title, source_type, filename, content FROM cyber_knowledge').fetchall():
+            candidates.append({
+                'kind': 'knowledge',
+                'title': f"[{r['source_type']}] {r['title']}" + (f" ({r['filename']})" if r['filename'] else ''),
+                'text': r['content'],
+            })
+        for r in c.execute('SELECT title, tag, content FROM cyber_notes').fetchall():
+            candidates.append({
+                'kind': 'note',
+                'title': f"[Note:{r['tag']}] {r['title']}",
+                'text': r['content'],
+            })
+        for r in c.execute("SELECT title, category, objective, writeup FROM cyber_labs WHERE writeup != ''").fetchall():
+            candidates.append({
+                'kind': 'lab_writeup',
+                'title': f"[Lab:{r['category']}] {r['title']}",
+                'text': f"{r['objective']}\n{r['writeup']}".strip(),
+            })
+    scored = []
+    for item in candidates:
+        hay = (item['title'] + '\n' + item['text']).lower()
+        score = sum(1 for t in terms if t in hay) if terms else 1
+        if score > 0 or not terms:
+            scored.append((score, item))
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return [item for _, item in scored[:limit]]
+
 

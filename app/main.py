@@ -13,6 +13,7 @@ from app.services.auth_service import hash_password, verify_password, decode_tok
 from app.api.routes import router
 from app.api.notifications import router as notifications_router
 from app.api.developer import router as developer_router
+from app.api.cybersecurity import router as cybersecurity_router
 from backend.api.intelligence import router as intelligence_router
 from backend.api.training import router as training_router, ensure_auto_training_started
 from backend.api.models import router as models_router
@@ -134,6 +135,7 @@ if CORS_ORIGINS:
 app.include_router(router)
 app.include_router(notifications_router)
 app.include_router(developer_router)
+app.include_router(cybersecurity_router)
 app.include_router(intelligence_router)
 app.include_router(training_router)
 app.include_router(models_router)
@@ -203,11 +205,13 @@ PORTALS = {
     '/student': {'admin', 'developer', 'trainer', 'user'},
     '/knowledge': {'admin', 'developer', 'trainer'},
     '/administration': {'admin'},
+    '/cybersecurity': {'admin'},
     '/operations': {'admin', 'developer'},
     # Protect direct requests to portal HTML files under the mounted static directory.
     '/static/02-student-portal.html': {'admin', 'developer', 'trainer', 'user'},
     '/static/04-training-knowledge.html': {'admin', 'developer', 'trainer'},
     '/static/05-administration.html': {'admin'},
+    '/static/cybersecurity.html': {'admin'},
     '/static/06-developer-operations.html': {'admin', 'developer'},
     '/static/user.html': {'admin', 'developer', 'trainer', 'user'},
     '/static/training.html': {'admin', 'developer', 'trainer'},
@@ -216,7 +220,7 @@ PORTALS = {
 }
 
 
-ADMIN_PORTAL_PATHS = {'/administration', '/static/05-administration.html'}
+ADMIN_PORTAL_PATHS = {'/administration', '/static/05-administration.html', '/cybersecurity', '/static/cybersecurity.html'}
 OWNER_ADMIN_EMAIL = (os.getenv('YEMEN_AI_ADMIN_EMAIL') or 'm.gh.alaosimi@gmail.com').strip().lower()
 
 
@@ -391,6 +395,10 @@ def knowledge_portal():
 @app.get('/administration')
 def administration_portal():
     return FileResponse(STATIC / '05-administration.html')
+
+@app.get('/cybersecurity')
+def cybersecurity_portal():
+    return FileResponse(STATIC / 'cybersecurity.html')
 
 @app.get('/operations')
 def operations_portal():
