@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>Yemen AI | بوابة دخول الإدارة الخاصة</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <style>
+    :root {
+      --bg: #080f1c;
+      --surface: #0f172a;
+      --card: #131f36;
+      --border: #233354;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --amber: #f59e0b;
+      --danger-bg: rgba(239, 68, 68, 0.14);
+      --danger-bd: rgba(239, 68, 68, 0.35);
+      --danger-tx: #fca5a5;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      background:
+        radial-gradient(circle at 50% 18%, rgba(245, 158, 11, 0.12), transparent 45%),
+        radial-gradient(circle at 20% 80%, rgba(30, 58, 138, 0.25), transparent 50%),
+        var(--bg);
+      color: var(--text);
+    }
+    .admin-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 30px 24px;
+      box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.65);
+    }
+    .brand-head {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+    .brand-icon {
+      width: 72px;
+      height: 72px;
+      border-radius: 18px;
+      display: block;
+      box-shadow: 0 10px 26px -10px rgba(245, 158, 11, 0.35);
+    }
+    .admin-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: rgba(245, 158, 11, 0.14);
+      color: var(--amber);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+    h1 {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .sub {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+    .err-box {
+      display: none;
+      margin-bottom: 16px;
+      padding: 11px 13px;
+      border-radius: 12px;
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-bd);
+      color: var(--danger-tx);
+      font-size: 12.5px;
+      line-height: 1.55;
+      text-align: center;
+    }
+    .err-box.show { display: block; }
+    .google-admin-btn {
+      width: 100%;
+      min-height: 48px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 0 18px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 14.5px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+      box-shadow: 0 10px 24px -14px rgba(255, 255, 255, 0.35);
+    }
+    .google-admin-btn:hover {
+      background: #f8fafc;
+      transform: translateY(-1px);
+    }
+    .google-admin-btn:active {
+      transform: scale(0.99);
+    }
+    .lock-note {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.55;
+      text-align: center;
+    }
+    .foot-link {
+      margin-top: 18px;
+      text-align: center;
+      font-size: 12.5px;
+    }
+    .foot-link a {
+      color: var(--muted);
+      text-decoration: none;
+    }
+    .foot-link a:hover { color: var(--text); text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <main class="admin-card">
+    <div class="brand-head">
+      <img class="brand-icon" src="/static/favicon.svg" alt="Yemen AI" />
+      <span class="admin-pill">بوابة الإدارة الحصرية · Owner Email Only</span>
+      <h1>بوابة دخول الإدارة</h1>
+      <p class="sub">دخول منفصل تماماً عن بوابة العامة، ومقتصر حصرياً على البريد الإلكتروني المعتمد لمالك منصة Yemen AI عبر Google.</p>
+    </div>
+
+    <div id="adminError" class="err-box" role="alert"></div>
+
+    <a id="adminGoogleLoginBtn" class="google-admin-btn" href="/api/auth/google/login?next=/administration">
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+        <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.13H1.03v3.14C3.05 21.19 7.21 24 12 24Z"/>
+        <path fill="#FBBC05" d="M5.03 14.04c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.18H1.03C.37 7.49 0 8.97 0 10.5c0 1.53.37 3.01 1.03 4.32l4-2.78Z"/>
+        <path fill="#EA4335" d="M12 4.75c1.79 0 3.4.62 4.67 1.82l3.5-3.5C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.81 1.03 6.82l4 2.78C6.01 6.94 8.76 4.75 12 4.75Z"/>
+      </svg>
+      <span>الدخول عبر البريد الإلكتروني (Google)</span>
+    </a>
+
+    <div class="lock-note">
+      لا يوجد أي دخول باسم مستخدم أو كلمة مرور في هذه البوابة؛ يُسمح فقط بالبريد الإلكتروني الرسمي للمالك.
+    </div>
+
+    <div class="foot-link">
+      <a href="/">العودة إلى بوابة المستخدمين العامة</a>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const errBox = document.getElementById('adminError');
+      const params = new URLSearchParams(location.search || '');
+      const err = (params.get('error') || params.get('google_error') || '').trim();
+      if (err === 'forbidden') {
+        errBox.textContent = 'هذا البريد الإلكتروني غير مصرح له بدخول الإدارة. يرجى الدخول بالبريد الرسمي للمالك فقط.';
+        errBox.classList.add('show');
+      } else if (err) {
+        errBox.textContent = 'تعذر إتمام التحقق عبر Google (' + err + '). حاول مرة أخرى بالبريد الرسمي للمالك.';
+        errBox.classList.add('show');
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -289,18 +289,25 @@ def get_user_by_id(user_id):
         r=c.execute('SELECT id,username,role,created_at FROM users WHERE id=?',(user_id,)).fetchone(); return dict(r) if r else None
 
 def get_or_create_google_user(google_sub, email, name='', password_hash_fn=None):
+    owner_email = (os.getenv('YEMEN_AI_ADMIN_EMAIL') or 'm.gh.alaosimi@gmail.com').strip().lower()
+    target_role = 'admin' if str(email or '').strip().lower() == owner_email else 'user'
     with connect() as c:
         link = c.execute('SELECT user_id FROM google_accounts WHERE google_sub=?', (google_sub,)).fetchone()
         if link:
             u = c.execute('SELECT id,username,role,created_at FROM users WHERE id=?', (link['user_id'],)).fetchone()
             if u:
+                if target_role == 'admin' and u['role'] != 'admin':
+                    c.execute("UPDATE users SET role='admin' WHERE id=?", (u['id'],))
+                    u = c.execute('SELECT id,username,role,created_at FROM users WHERE id=?', (u['id'],)).fetchone()
                 return dict(u)
         existing = c.execute('SELECT id,username,role,created_at FROM users WHERE username=?', (email,)).fetchone()
         if existing:
             user_id = existing['id']
+            if target_role == 'admin' and existing['role'] != 'admin':
+                c.execute("UPDATE users SET role='admin' WHERE id=?", (user_id,))
         else:
             pw_hash = password_hash_fn() if callable(password_hash_fn) else ''
-            cur = c.execute('INSERT INTO users(username,password_hash,role) VALUES (?,?,?)', (email, pw_hash, 'user'))
+            cur = c.execute('INSERT INTO users(username,password_hash,role) VALUES (?,?,?)', (email, pw_hash, target_role))
             user_id = cur.lastrowid
         c.execute(
             'INSERT INTO google_accounts(google_sub,user_id,email,name) VALUES (?,?,?,?) '

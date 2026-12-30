@@ -216,22 +216,40 @@ PORTALS = {
 }
 
 
+ADMIN_PORTAL_PATHS = {'/administration', '/static/05-administration.html'}
+OWNER_ADMIN_EMAIL = (os.getenv('YEMEN_AI_ADMIN_EMAIL') or 'm.gh.alaosimi@gmail.com').strip().lower()
+
+
+def _is_authorized_admin_claims(claims: dict) -> bool:
+    if claims.get('role') != 'admin':
+        return False
+    if ENVIRONMENT == 'production':
+        return (
+            claims.get('auth_provider') == 'google'
+            and str(claims.get('email') or '').strip().lower() == OWNER_ADMIN_EMAIL
+        )
+    return True
+
+
 @app.middleware('http')
 async def portal_gate(request: Request, call_next):
     req_id = _resolve_request_id(request)
     path = request.url.path
     response = None
     if path in PORTALS:
+        is_admin_portal = path in ADMIN_PORTAL_PATHS
+        login_base = '/admin-login' if is_admin_portal else '/login'
         token = request.cookies.get('yemen_ai_token')
         if not token:
-            response = RedirectResponse('/login?' + urlencode({'next': path}), status_code=303)
+            response = RedirectResponse(login_base + '?' + urlencode({'next': path}), status_code=303)
         else:
             try:
                 claims = decode_token(token)
             except Exception:
-                response = RedirectResponse('/login?' + urlencode({'next': path}), status_code=303)
+                response = RedirectResponse(login_base + '?' + urlencode({'next': path}), status_code=303)
             else:
-                if claims.get('role') not in PORTALS[path]:
+                authorized = _is_authorized_admin_claims(claims) if is_admin_portal else (claims.get('role') in PORTALS[path])
+                if not authorized:
                     response = RedirectResponse('/?denied=1', status_code=303)
     if response is None:
         response = await call_next(request)
@@ -323,6 +341,19 @@ def home(request: Request):
 @app.get('/login')
 def login_page(request: Request):
     return _auth_entry_response(request)
+
+
+@app.get('/admin-login')
+def admin_login_page(request: Request):
+    token = request.cookies.get('yemen_ai_token')
+    if token:
+        try:
+            claims = decode_token(token)
+            if _is_authorized_admin_claims(claims):
+                return RedirectResponse('/administration', status_code=303)
+        except Exception:
+            pass
+    return FileResponse(STATIC / 'admin-login.html', headers={'Cache-Control': 'no-store'})
 
 
 @app.get('/training')
