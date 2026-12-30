@@ -328,6 +328,11 @@ def google_auth_callback(request: Request, code: str = '', state: str = '', erro
     if not google_sub or not email or not profile.get('email_verified', False):
         return RedirectResponse('/login?' + urlencode({'google_error': 'unverified_email'}), status_code=303)
 
+    owner_email = (os.getenv('YEMEN_AI_ADMIN_EMAIL') or 'm.gh.alaosimi@gmail.com').strip().lower()
+    is_admin_target = safe_next in ('/administration', '/static/05-administration.html')
+    if is_admin_target and email != owner_email:
+        return RedirectResponse('/admin-login?' + urlencode({'error': 'forbidden'}), status_code=303)
+
     clear_deleted_account(email, google_sub)
     user = get_or_create_google_user(
         google_sub=google_sub,
@@ -343,9 +348,9 @@ def google_auth_callback(request: Request, code: str = '', state: str = '', erro
         user['role'],
         ttl_minutes=ttl,
         auth_provider='google',
-        google_sub=google_sub if user['role'] == 'user' else None,
-        email=email if user['role'] == 'user' else None,
-        display_name=name if user['role'] == 'user' else None,
+        google_sub=google_sub,
+        email=email,
+        display_name=name,
     )
     resp = RedirectResponse(safe_next, status_code=303)
     set_session_cookie(resp, token, ttl)

@@ -217,6 +217,18 @@ PORTALS = {
 
 
 ADMIN_PORTAL_PATHS = {'/administration', '/static/05-administration.html'}
+OWNER_ADMIN_EMAIL = (os.getenv('YEMEN_AI_ADMIN_EMAIL') or 'm.gh.alaosimi@gmail.com').strip().lower()
+
+
+def _is_authorized_admin_claims(claims: dict) -> bool:
+    if claims.get('role') != 'admin':
+        return False
+    if ENVIRONMENT == 'production':
+        return (
+            claims.get('auth_provider') == 'google'
+            and str(claims.get('email') or '').strip().lower() == OWNER_ADMIN_EMAIL
+        )
+    return True
 
 
 @app.middleware('http')
@@ -236,7 +248,8 @@ async def portal_gate(request: Request, call_next):
             except Exception:
                 response = RedirectResponse(login_base + '?' + urlencode({'next': path}), status_code=303)
             else:
-                if claims.get('role') not in PORTALS[path]:
+                authorized = _is_authorized_admin_claims(claims) if is_admin_portal else (claims.get('role') in PORTALS[path])
+                if not authorized:
                     if is_admin_portal:
                         response = RedirectResponse('/admin-login?' + urlencode({'error': 'forbidden', 'next': path}), status_code=303)
                     else:
@@ -339,7 +352,7 @@ def admin_login_page(request: Request):
     if token:
         try:
             claims = decode_token(token)
-            if claims.get('role') == 'admin':
+            if _is_authorized_admin_claims(claims):
                 return RedirectResponse('/administration', status_code=303)
         except Exception:
             pass
