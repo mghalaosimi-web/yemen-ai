@@ -64,3 +64,22 @@ def test_owner_google_email_receives_admin_role():
     assert owner['role'] == 'admin'
     assert other['role'] == 'user'
 
+
+def test_admin_overview_and_announcement_endpoints():
+    client.post('/api/auth/logout')
+    login('user')
+    assert client.get('/api/admin/overview').status_code == 403
+    assert client.post('/api/admin/announcement', json={'value': 'test'}).status_code == 403
+
+    client.post('/api/auth/logout')
+    login('admin')
+    ann = client.post('/api/admin/announcement', json={'value': 'مرحباً بكم في التحديث الجديد'})
+    assert ann.status_code == 200
+    assert ann.json()['announcement'] == 'مرحباً بكم في التحديث الجديد'
+
+    ov = client.get('/api/admin/overview')
+    assert ov.status_code == 200
+    body = ov.json()
+    assert 'counts' in body and len(body['activity_7d']) == 7
+    assert body['announcement'] == 'مرحباً بكم في التحديث الجديد'
+

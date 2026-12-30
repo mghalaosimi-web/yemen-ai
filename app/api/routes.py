@@ -531,6 +531,116 @@ def admin_access_logs_csv(event: str = 'all', claims=Depends(require('admin'))):
     )
 
 
+@router.get('/admin/overview')
+def admin_overview(claims=Depends(require('admin'))):
+    from datetime import datetime, timedelta, timezone
+    from app.data.database import connect, get_setting
+    counts = {
+        'users': 0,
+        'google_users': 0,
+        'conversations': 0,
+        'messages': 0,
+        'knowledge': 0,
+        'datasets': 0,
+        'memories': 0,
+        'graph_nodes': 0,
+        'graph_edges': 0,
+        'feedback_total': 0,
+        'feedback_avg_rating': 0.0,
+    }
+    activity_7d = []
+    recent_feedback = []
+    today = datetime.now(timezone.utc).date()
+    day_keys = [(today - timedelta(days=offset)).isoformat() for offset in range(6, -1, -1)]
+    day_map = {d: {'day': d, 'logins': 0, 'chats': 0, 'images': 0} for d in day_keys}
+
+    with connect() as c:
+        def _count(sql: str) -> int:
+            try:
+                row = c.execute(sql).fetchone()
+                return int(row[0] if row else 0)
+            except Exception:
+                return 0
+
+        counts['users'] = _count('SELECT COUNT(*) FROM users')
+        counts['google_users'] = _count('SELECT COUNT(*) FROM google_accounts')
+        counts['messages'] = _count('SELECT COUNT(*) FROM conversations')
+        counts['conversations'] = _count('SELECT COUNT(DISTINCT session_id) FROM conversations')
+        counts['knowledge'] = _count('SELECT COUNT(*) FROM knowledge')
+        counts['datasets'] = _count('SELECT COUNT(*) FROM datasets')
+        counts['memories'] = _count('SELECT COUNT(*) FROM memories')
+        counts['graph_nodes'] = _count('SELECT COUNT(*) FROM graph_nodes')
+        counts['graph_edges'] = _count('SELECT COUNT(*) FROM graph_edges')
+        counts['feedback_total'] = _count('SELECT COUNT(*) FROM answer_feedback')
+        try:
+            avg_row = c.execute('SELECT COALESCE(AVG(rating), 0) FROM answer_feedback').fetchone()
+            counts['feedback_avg_rating'] = round(float(avg_row[0] or 0.0), 2) if avg_row else 0.0
+        except Exception:
+            counts['feedback_avg_rating'] = 0.0
+
+        try:
+            rows = c.execute(
+                "SELECT substr(created_at, 1, 10) AS d, action, COUNT(*) AS n "
+                "FROM activities WHERE substr(created_at, 1, 10) >= ? "
+                "GROUP BY d, action",
+                (day_keys[0],),
+            ).fetchall()
+            for r in rows:
+                d = str(r['d'] or '')
+                if d not in day_map:
+                    continue
+                act = str(r['action'] or '').lower()
+                n = int(r['n'] or 0)
+                if act in ('login', 'google_login', 'register'):
+                    day_map[d]['logins'] += n
+                elif 'image' in act:
+                    day_map[d]['images'] += n
+                elif 'chat' in act or 'ai' in act or 'message' in act:
+                    day_map[d]['chats'] += n
+        except Exception:
+            pass
+
+        try:
+            conv_rows = c.execute(
+                "SELECT substr(created_at, 1, 10) AS d, COUNT(*) AS n "
+                "FROM conversations WHERE role='user' AND substr(created_at, 1, 10) >= ? "
+                "GROUP BY d",
+                (day_keys[0],),
+            ).fetchall()
+            for r in conv_rows:
+                d = str(r['d'] or '')
+                if d in day_map:
+                    day_map[d]['chats'] += int(r['n'] or 0)
+        except Exception:
+            pass
+
+        try:
+            fb_rows = c.execute(
+                "SELECT id, session_id, message, rating, notes, created_at "
+                "FROM answer_feedback ORDER BY id DESC LIMIT 8"
+            ).fetchall()
+            recent_feedback = [dict(r) for r in fb_rows]
+        except Exception:
+            recent_feedback = []
+
+    activity_7d = [day_map[d] for d in day_keys]
+    announcement = get_setting('platform_announcement', '')
+    return {
+        'counts': counts,
+        'activity_7d': activity_7d,
+        'recent_feedback': recent_feedback,
+        'announcement': announcement if isinstance(announcement, str) else '',
+    }
+
+
+@router.post('/admin/announcement')
+def admin_set_announcement(payload: SettingUpdate, claims=Depends(require('admin'))):
+    text = str(payload.value or '').strip()[:400]
+    set_setting('platform_announcement', text)
+    add_activity('admin', 'announcement_updated', text[:80] or 'cleared')
+    return {'status': 'ok', 'announcement': text}
+
+
 @router.post('/auth/logout')
 def logout(response:Response,authorization:str|None=Header(default=None),yemen_ai_token:str|None=Cookie(default=None)):
     raw_token = authorization[7:] if (authorization and authorization.startswith('Bearer ')) else yemen_ai_token
