@@ -212,6 +212,7 @@ class ConversationOrchestrator:
                 session_id=session_id,
                 document_id=attached_doc_id,
                 document_owner=attached_doc_owner,
+                user_role=user_role,
             )
         except Exception as exc:
             logger.warning("Image generation handler error (%s)", type(exc).__name__)

@@ -1013,9 +1013,16 @@ def ai_mode_availability():
 @router.post('/chat')
 def chat(payload:Chat,request:Request,response:Response,claims=Depends(get_optional_claims)):
     ip=_request_ip(request)
+    owner_email = (os.getenv('YEMEN_AI_ADMIN_EMAIL') or 'm.gh.alaosimi@gmail.com').strip().lower()
+    is_unlimited_owner = False
     if claims:
         owner=str(claims['sub']); role=str(claims['role']); daily_limit=30
         quota_key=f'user:{owner}:ip:{ip}'
+        is_unlimited_owner = (
+            role == 'admin'
+            or str(claims.get('email') or '').strip().lower() == owner_email
+            or owner.strip().lower() == owner_email
+        )
     else:
         guest_id=request.cookies.get('yemen_ai_guest','')
         if len(guest_id)!=32 or not all(ch in '0123456789abcdef' for ch in guest_id):
@@ -1023,16 +1030,21 @@ def chat(payload:Chat,request:Request,response:Response,claims=Depends(get_optio
             response.set_cookie('yemen_ai_guest',guest_id,httponly=True,samesite='lax',secure=COOKIE_SECURE,max_age=60*60*24*30)
         owner='guest_'+guest_id; role='user'; daily_limit=8; quota_key=f'guest:{guest_id}:ip:{ip}'
         if payload.document_id: raise HTTPException(401,'أنشئ حساباً مجانياً أولاً لاستخدام المستندات.')
-    _check_public_chat_limit(quota_key,daily_limit)
+    if not is_unlimited_owner:
+        _check_public_chat_limit(quota_key,daily_limit)
     session_id=f"{owner}:{payload.session_id}"
     if payload.document_id:
         owned=any(x.get('metadata',{}).get('document_id')==payload.document_id and x.get('metadata',{}).get('owner')==owner for x in ai_service.intelligence.rag.store.items)
         if not owned: raise HTTPException(404,'المستند غير موجود أو لا تملك صلاحية الوصول إليه')
-    result=ai_service.respond(payload.message,session_id,document_id=payload.document_id,document_owner=owner,user_role=role,retrieval_mode=payload.retrieval_mode,ai_mode=payload.ai_mode)
+    result=ai_service.respond(payload.message,session_id,document_id=payload.document_id,document_owner=owner,user_role='admin' if is_unlimited_owner else role,retrieval_mode=payload.retrieval_mode,ai_mode=payload.ai_mode)
     if result.get('status') == 'error':
         raise HTTPException(503, result.get('error_message') or 'تعذر تشغيل وضع الذكاء الاصطناعي المحدد حالياً.')
     add_activity('guest' if not claims else role,'chat',f'message_chars={len(payload.message)}')
-    return {**result,'usage':{'tier':'free','daily_limit':daily_limit,'message':'حد مجاني تجريبي؛ يعاد ضبطه يومياً.'}}
+    if is_unlimited_owner:
+        usage = {'tier': 'owner_unlimited', 'daily_limit': None, 'unlimited': True, 'message': 'حساب المالك: وصول مفتوح وغير محدود.'}
+    else:
+        usage = {'tier': 'free', 'daily_limit': daily_limit, 'message': 'حد مجاني تجريبي؛ يعاد ضبطه يومياً.'}
+    return {**result,'usage':usage}
 @router.post('/chat/feedback')
 def chat_feedback(payload:ChatFeedback,claims=Depends(get_claims)):
     sid=f"{claims['sub']}:{payload.session_id}"

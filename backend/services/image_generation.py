@@ -516,8 +516,9 @@ def handle_chat_image_generation(
     session_id: str | None = None,
     document_id: str | None = None,
     document_owner: str | None = None,
+    user_role: str = "user",
 ) -> dict[str, Any] | None:
-    """Handle AI image generation & editing in chat with a 3-image/user/day limit."""
+    """Handle AI image generation & editing in chat (unlimited for owner/admin; 3-image/user/day limit for others)."""
     uploaded_source = load_uploaded_chat_image(document_owner, document_id)
     prev_source = None if uploaded_source else _load_session_last_image(session_id)
     edit_source = uploaded_source or prev_source
@@ -546,7 +547,13 @@ def handle_chat_image_generation(
         answer = "\n".join(lines)
         return {"tool": "image_generation_unconfigured", "answer": answer, "evidence_text": answer}
 
-    if not _is_verified_user_key(user_key):
+    owner_email = (os.getenv("YEMEN_AI_ADMIN_EMAIL") or "m.gh.alaosimi@gmail.com").strip().lower()
+    is_unlimited_owner = (
+        str(user_role or "").strip().lower() == "admin"
+        or str(user_key or "").strip().lower() == owner_email
+    )
+
+    if not is_unlimited_owner and not _is_verified_user_key(user_key):
         lines = [
             "لتوليد أو تعديل الصور بالذكاء الاصطناعي (**3 صور مجاناً يومياً لكل حساب**)، سجّل الدخول بحسابك أو عبر جوجل أولاً "
             "لحماية الحصة اليومية المجانية. يمكنك كزائر طلب صور حقيقية مجانية مثل: *اعطيني صورة صنعاء*."
@@ -559,18 +566,20 @@ def handle_chat_image_generation(
         answer = "\n".join(lines)
         return {"tool": "image_generation_auth_required", "answer": answer, "evidence_text": answer}
 
-    allowed, used_after, limit, reserved_day = _reserve_quota(user_key)
-    if not allowed:
-        answer = (
-            f"وصلت إلى حدك اليومي لتوليد وتعديل الصور (**{limit} من {limit} صور اليوم**). "
-            "يتجدد الحد تلقائياً الساعة 12:00 منتصف الليل بتوقيت اليمن (Asia/Aden). "
-            "يمكنك في الأثناء طلب صور حقيقية مجانية مثل: *اعطيني صورة صنعاء*."
-            if is_arabic
-            else f"You have reached your daily AI image generation limit (**{limit}/{limit} images today**). "
-            "Your quota resets daily at midnight Asia/Aden (UTC+3). "
-            "Meanwhile, you can ask for free real photos like: *show me a photo of Sanaa*."
-        )
-        return {"tool": "image_generation_limit", "answer": answer, "evidence_text": answer}
+    used_after, limit, reserved_day = 0, 0, ""
+    if not is_unlimited_owner:
+        allowed, used_after, limit, reserved_day = _reserve_quota(user_key)
+        if not allowed:
+            answer = (
+                f"وصلت إلى حدك اليومي لتوليد وتعديل الصور (**{limit} من {limit} صور اليوم**). "
+                "يتجدد الحد تلقائياً الساعة 12:00 منتصف الليل بتوقيت اليمن (Asia/Aden). "
+                "يمكنك في الأثناء طلب صور حقيقية مجانية مثل: *اعطيني صورة صنعاء*."
+                if is_arabic
+                else f"You have reached your daily AI image generation limit (**{limit}/{limit} images today**). "
+                "Your quota resets daily at midnight Asia/Aden (UTC+3). "
+                "Meanwhile, you can ask for free real photos like: *show me a photo of Sanaa*."
+            )
+            return {"tool": "image_generation_limit", "answer": answer, "evidence_text": answer}
 
     try:
         if is_edit and edit_source:
@@ -583,7 +592,7 @@ def handle_chat_image_generation(
         else:
             generated = generate_cloudflare_image(prompt, provider_client=provider_client)
     except Exception as exc:
-        refunded = _safe_refund_quota(user_key, reserved_day)
+        refunded = True if is_unlimited_owner else _safe_refund_quota(user_key, reserved_day)
         logger.warning("Image %s failed (%s, refunded=%s)", "edit" if is_edit else "generation", type(exc).__name__, refunded)
         if refunded:
             answer = (
@@ -604,28 +613,38 @@ def handle_chat_image_generation(
         return {"tool": "image_generation_error", "answer": answer, "evidence_text": answer}
 
     _remember_session_image(session_id, generated["image_id"])
-    remaining = max(0, limit - used_after)
+    remaining = None if is_unlimited_owner else max(0, limit - used_after)
     safe_alt = prompt.replace("[", "").replace("]", "")[:120]
     url = generated["url"]
     if is_arabic:
         heading = "تم تعديل الصورة بنجاح!" if is_edit else "تم تصميم الصورة بنجاح!"
+        quota_line = (
+            "- **الحصة اليومية:** غير محدودة (حساب المالك)."
+            if is_unlimited_owner
+            else f"- **الحصة اليومية:** تم استخدام {used_after} من {limit} — **المتبقي لك اليوم: {remaining} صور**."
+        )
         answer = (
             f"{heading}\n\n"
             f"![{safe_alt}]({url})\n\n"
             f"- [فتح / تنزيل الصورة كاملة]({url})\n"
-            f"- **الحصة اليومية:** تم استخدام {used_after} من {limit} — **المتبقي لك اليوم: {remaining} صور**."
+            f"{quota_line}"
         )
     else:
         heading = "Your edited image is ready!" if is_edit else "Your image is ready!"
+        quota_line = (
+            "- **Daily quota:** Unlimited (Owner account)."
+            if is_unlimited_owner
+            else f"- **Daily quota:** {used_after}/{limit} used — **{remaining} left today**."
+        )
         answer = (
             f"{heading}\n\n"
             f"![{safe_alt}]({url})\n\n"
             f"- [Open / download full image]({url})\n"
-            f"- **Daily quota:** {used_after}/{limit} used — **{remaining} left today**."
+            f"{quota_line}"
         )
     return {
         "tool": "image_edit" if is_edit else "image_generation",
         "answer": answer,
         "evidence_text": answer,
-        "result": {**generated, "used_today": used_after, "daily_limit": limit, "remaining_today": remaining},
+        "result": {**generated, "used_today": used_after, "daily_limit": None if is_unlimited_owner else limit, "remaining_today": remaining},
     }

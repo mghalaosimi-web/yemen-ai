@@ -154,3 +154,13 @@ def test_cybersecurity_production_owner_email_enforced(monkeypatch):
 
     real_owner = _auth_cookies('owner', 'admin', {'auth_provider': 'google', 'email': 'm.gh.alaosimi@gmail.com'})
     assert client.get('/api/cyber/overview', cookies=real_owner).status_code == 200
+
+
+def test_owner_email_has_unlimited_access():
+    owner_cookies = _auth_cookies('m.gh.alaosimi@gmail.com', 'admin', {'auth_provider': 'google', 'email': 'm.gh.alaosimi@gmail.com'})
+    r = client.post('/api/chat', cookies=owner_cookies, json={'message': 'مرحباً', 'session_id': 'owner-unlimited'})
+    assert r.status_code == 200
+    usage = r.json().get('usage', {})
+    assert usage.get('tier') == 'owner_unlimited'
+    assert usage.get('unlimited') is True
+    assert usage.get('daily_limit') is None
