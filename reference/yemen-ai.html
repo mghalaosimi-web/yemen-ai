@@ -2110,6 +2110,14 @@
           <span id="topbarTitle" class="topbar-title">Yemen AI</span>
         </div>
         <div class="topbar-end">
+          <button id="yemenAppInstallBtn" class="app-update-btn" type="button" style="display:none;" title="تثبيت تطبيق Yemen AI" aria-label="تثبيت تطبيق Yemen AI">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span class="update-label">تثبيت</span>
+          </button>
           <button id="yemenAppUpdateBtn" class="app-update-btn" type="button" title="التحقق من تحديثات التطبيق" aria-label="التحقق من تحديثات التطبيق" aria-busy="false">
             <span class="update-dot" aria-hidden="true"></span>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -4660,6 +4668,79 @@
           clearSimTimers();
           stopVoiceEngine();
         });
+
+        // PWA install prompt & online/offline status
+        let deferredInstallPrompt = null;
+        const installBtn = $('yemenAppInstallBtn');
+        const isStandalonePwa = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+        const isIosSafari = /iphone|ipad|ipod/i.test(navigator.userAgent || '') && /safari/i.test(navigator.userAgent || '') && !/crios|fxios|edgios/i.test(navigator.userAgent || '');
+
+        if (installBtn && !isStandalonePwa) {
+          if (isIosSafari) {
+            installBtn.style.display = 'inline-flex';
+          }
+          window.addEventListener('beforeinstallprompt', function (e) {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            installBtn.style.display = 'inline-flex';
+          });
+          installBtn.addEventListener('click', function () {
+            if (deferredInstallPrompt) {
+              deferredInstallPrompt.prompt();
+              deferredInstallPrompt.userChoice.then(function (choice) {
+                if (choice && choice.outcome === 'accepted') {
+                  installBtn.style.display = 'none';
+                  showToast(state.lang === 'ar' ? 'جاري تثبيت تطبيق Yemen AI...' : 'Installing Yemen AI app...');
+                }
+                deferredInstallPrompt = null;
+              }).catch(function () {});
+            } else if (isIosSafari) {
+              showToast(state.lang === 'ar' ? 'اضغط زر المشاركة ثم اختر: إضافة إلى الشاشة الرئيسية' : 'Tap Share then Add to Home Screen');
+            }
+          });
+          window.addEventListener('appinstalled', function () {
+            deferredInstallPrompt = null;
+            installBtn.style.display = 'none';
+            showToast(state.lang === 'ar' ? 'تم تثبيت تطبيق Yemen AI بنجاح' : 'Yemen AI app installed');
+          });
+        }
+
+        window.addEventListener('offline', function () {
+          showToast(state.lang === 'ar' ? 'انقطع الاتصال بالإنترنت — وضع عدم الاتصال' : 'You are offline');
+        });
+        window.addEventListener('online', function () {
+          showToast(state.lang === 'ar' ? 'تمت استعادة الاتصال بالإنترنت' : 'Back online');
+        });
+      }
+
+      function handlePwaShortcutAction() {
+        try {
+          const params = new URLSearchParams(location.search || '');
+          const action = (params.get('action') || '').trim().toLowerCase();
+          if (!action) return;
+          if (action === 'new') {
+            startFresh();
+          } else if (action === 'image') {
+            startFresh();
+            state.mode = 'flash';
+            renderAgentLabels();
+            el.composerInput.value = state.lang === 'ar' ? 'صمّم صورة: ' : 'Generate an image: ';
+            if (typeof autoResizeComposer === 'function') autoResizeComposer();
+            updateSendBtnState();
+            el.composerInput.focus();
+          } else if (action === 'youtube') {
+            startFresh();
+            state.mode = 'search';
+            renderAgentLabels();
+            el.composerInput.value = state.lang === 'ar' ? 'ابحث في يوتيوب عن: ' : 'Search YouTube for: ';
+            if (typeof autoResizeComposer === 'function') autoResizeComposer();
+            updateSendBtnState();
+            el.composerInput.focus();
+          }
+          params.delete('action');
+          const cleanUrl = location.pathname + (params.toString() ? '?' + params.toString() : '') + location.hash;
+          history.replaceState(currentNavigationState(), '', cleanUrl);
+        } catch (e) {}
       }
 
       function init() {
@@ -4670,6 +4751,7 @@
         updateSendBtnState();
         navigationReady = true;
         try { history.replaceState(currentNavigationState(), '', location.href); } catch (e) {}
+        handlePwaShortcutAction();
       }
 
       if (document.readyState === 'loading') {

@@ -2,7 +2,7 @@
  * Only public, same-origin static assets are cached.
  * Authentication and all API traffic always stay network-only.
  */
-const CACHE_VERSION = 'yemen-ai-pwa-v2';
+const CACHE_VERSION = 'yemen-ai-pwa-v3';
 const STATIC_CACHE = CACHE_VERSION + '-static';
 const APP_SHELL_CACHE = CACHE_VERSION + '-shell';
 const STATIC_EXTENSIONS = /\.(?:css|js|mjs|svg|png|jpg|jpeg|webp|woff2?)$/i;
