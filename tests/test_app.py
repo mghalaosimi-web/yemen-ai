@@ -48,7 +48,7 @@ def test_admin_portal_uses_dedicated_login_gate():
     login('user')
     non_admin_resp = client.get('/administration', follow_redirects=False)
     assert non_admin_resp.status_code == 303
-    assert non_admin_resp.headers['location'].startswith('/admin-login?error=forbidden')
+    assert non_admin_resp.headers['location'].startswith('/?denied=1')
 
     client.post('/api/auth/logout')
     login('admin')

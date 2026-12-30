@@ -250,10 +250,7 @@ async def portal_gate(request: Request, call_next):
             else:
                 authorized = _is_authorized_admin_claims(claims) if is_admin_portal else (claims.get('role') in PORTALS[path])
                 if not authorized:
-                    if is_admin_portal:
-                        response = RedirectResponse('/admin-login?' + urlencode({'error': 'forbidden', 'next': path}), status_code=303)
-                    else:
-                        response = RedirectResponse('/?denied=1', status_code=303)
+                    response = RedirectResponse('/?denied=1', status_code=303)
     if response is None:
         response = await call_next(request)
     response.headers.setdefault('X-Content-Type-Options', 'nosniff')
