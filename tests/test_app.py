@@ -32,3 +32,26 @@ def test_static_portals_require_role():
     client.post('/api/auth/logout')
     login('admin')
     assert client.get('/static/05-administration.html').status_code == 200
+
+
+def test_admin_portal_uses_dedicated_login_gate():
+    client.post('/api/auth/logout')
+    gate = client.get('/admin-login')
+    assert gate.status_code == 200
+    assert 'adminLoginForm' in gate.text
+
+    unauth_resp = client.get('/administration', follow_redirects=False)
+    assert unauth_resp.status_code == 303
+    assert unauth_resp.headers['location'].startswith('/admin-login?')
+
+    login('user')
+    non_admin_resp = client.get('/administration', follow_redirects=False)
+    assert non_admin_resp.status_code == 303
+    assert non_admin_resp.headers['location'].startswith('/admin-login?error=forbidden')
+
+    client.post('/api/auth/logout')
+    login('admin')
+    already_admin = client.get('/admin-login', follow_redirects=False)
+    assert already_admin.status_code == 303
+    assert already_admin.headers['location'] == '/administration'
+

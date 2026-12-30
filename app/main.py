@@ -216,23 +216,31 @@ PORTALS = {
 }
 
 
+ADMIN_PORTAL_PATHS = {'/administration', '/static/05-administration.html'}
+
+
 @app.middleware('http')
 async def portal_gate(request: Request, call_next):
     req_id = _resolve_request_id(request)
     path = request.url.path
     response = None
     if path in PORTALS:
+        is_admin_portal = path in ADMIN_PORTAL_PATHS
+        login_base = '/admin-login' if is_admin_portal else '/login'
         token = request.cookies.get('yemen_ai_token')
         if not token:
-            response = RedirectResponse('/login?' + urlencode({'next': path}), status_code=303)
+            response = RedirectResponse(login_base + '?' + urlencode({'next': path}), status_code=303)
         else:
             try:
                 claims = decode_token(token)
             except Exception:
-                response = RedirectResponse('/login?' + urlencode({'next': path}), status_code=303)
+                response = RedirectResponse(login_base + '?' + urlencode({'next': path}), status_code=303)
             else:
                 if claims.get('role') not in PORTALS[path]:
-                    response = RedirectResponse('/?denied=1', status_code=303)
+                    if is_admin_portal:
+                        response = RedirectResponse('/admin-login?' + urlencode({'error': 'forbidden', 'next': path}), status_code=303)
+                    else:
+                        response = RedirectResponse('/?denied=1', status_code=303)
     if response is None:
         response = await call_next(request)
     response.headers.setdefault('X-Content-Type-Options', 'nosniff')
@@ -323,6 +331,19 @@ def home(request: Request):
 @app.get('/login')
 def login_page(request: Request):
     return _auth_entry_response(request)
+
+
+@app.get('/admin-login')
+def admin_login_page(request: Request):
+    token = request.cookies.get('yemen_ai_token')
+    if token:
+        try:
+            claims = decode_token(token)
+            if claims.get('role') == 'admin':
+                return RedirectResponse('/administration', status_code=303)
+        except Exception:
+            pass
+    return FileResponse(STATIC / 'admin-login.html', headers={'Cache-Control': 'no-store'})
 
 
 @app.get('/training')

@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>Yemen AI | بوابة دخول الإدارة الخاصة</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <style>
+    :root {
+      --bg: #080f1c;
+      --surface: #0f172a;
+      --card: #131f36;
+      --border: #233354;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --navy: #1e3a8a;
+      --amber: #f59e0b;
+      --danger-bg: rgba(239, 68, 68, 0.14);
+      --danger-bd: rgba(239, 68, 68, 0.35);
+      --danger-tx: #fca5a5;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      background:
+        radial-gradient(circle at 50% 18%, rgba(245, 158, 11, 0.12), transparent 45%),
+        radial-gradient(circle at 20% 80%, rgba(30, 58, 138, 0.25), transparent 50%),
+        var(--bg);
+      color: var(--text);
+    }
+    .admin-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 28px 24px;
+      box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.65);
+    }
+    .brand-head {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+    .brand-icon {
+      width: 68px;
+      height: 68px;
+      border-radius: 18px;
+      display: block;
+      box-shadow: 0 10px 26px -10px rgba(245, 158, 11, 0.35);
+    }
+    .admin-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: rgba(245, 158, 11, 0.14);
+      color: var(--amber);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+    h1 {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .sub {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    input {
+      width: 100%;
+      height: 44px;
+      padding: 0 13px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    input:focus {
+      border-color: var(--amber);
+    }
+    .err-box {
+      display: none;
+      margin-bottom: 14px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-bd);
+      color: var(--danger-tx);
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+    .err-box.show { display: block; }
+    .submit-btn {
+      width: 100%;
+      height: 46px;
+      border: 0;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #1e3a8a, #2563eb);
+      color: #fff;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.15s ease, transform 0.12s ease;
+    }
+    .submit-btn:hover { opacity: 0.94; }
+    .submit-btn:active { transform: scale(0.99); }
+    .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .foot-link {
+      margin-top: 18px;
+      text-align: center;
+      font-size: 12.5px;
+    }
+    .foot-link a {
+      color: var(--muted);
+      text-decoration: none;
+    }
+    .foot-link a:hover { color: var(--text); text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <main class="admin-card">
+    <div class="brand-head">
+      <img class="brand-icon" src="/static/favicon.svg" alt="Yemen AI" />
+      <span class="admin-pill">بوابة الإدارة المستقلة · Admin Gate</span>
+      <h1>تسجيل دخول الإدارة</h1>
+      <p class="sub">دخول خاص بمشرفي منصة Yemen AI فقط ومنفصل عن بوابة المستخدمين العامة.</p>
+    </div>
+
+    <div id="adminError" class="err-box" role="alert"></div>
+
+    <form id="adminLoginForm" autocomplete="on">
+      <div class="field">
+        <label for="adminUser">اسم المستخدم الإداري</label>
+        <input id="adminUser" name="username" type="text" autocomplete="username" required placeholder="mohammed" dir="ltr" />
+      </div>
+      <div class="field">
+        <label for="adminPass">كلمة المرور</label>
+        <input id="adminPass" name="password" type="password" autocomplete="current-password" required placeholder="••••••••••••" dir="ltr" />
+      </div>
+      <button id="adminSubmitBtn" class="submit-btn" type="submit">دخول إلى لوحة الإدارة</button>
+    </form>
+
+    <div class="foot-link">
+      <a href="/">العودة إلى بوابة المستخدمين العامة</a>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const form = document.getElementById('adminLoginForm');
+      const errBox = document.getElementById('adminError');
+      const submitBtn = document.getElementById('adminSubmitBtn');
+      const params = new URLSearchParams(location.search || '');
+      const rawNext = (params.get('next') || '').trim();
+      const targetUrl = (rawNext === '/administration' || rawNext === '/static/05-administration.html') ? rawNext : '/administration';
+
+      function showError(msg) {
+        errBox.textContent = msg;
+        errBox.classList.add('show');
+      }
+
+      if (params.get('error') === 'forbidden') {
+        showError('هذا الحساب لا يملك صلاحية الإدارة. سجل الدخول بحساب مدير معتمد.');
+      }
+
+      form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        errBox.classList.remove('show');
+        const username = document.getElementById('adminUser').value.trim();
+        const password = document.getElementById('adminPass').value;
+        if (!username || !password) {
+          showError('يرجى إدخال اسم المستخدم وكلمة المرور.');
+          return;
+        }
+        submitBtn.disabled = true;
+        try {
+          const res = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ username: username, password: password })
+          });
+          const data = await res.json().catch(function () { return {}; });
+          if (!res.ok) {
+            showError(data.detail || 'بيانات الدخول غير صحيحة.');
+            submitBtn.disabled = false;
+            return;
+          }
+          const role = (data.user && data.user.role) || '';
+          if (role !== 'admin') {
+            await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(function () {});
+            showError('هذا الحساب لا يملك صلاحية الإدارة — هذه البوابة مخصصة للمشرفين فقط.');
+            submitBtn.disabled = false;
+            return;
+          }
+          location.replace(targetUrl);
+        } catch (err) {
+          showError('تعذر الاتصال بالخادم. حاول مرة أخرى.');
+          submitBtn.disabled = false;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
