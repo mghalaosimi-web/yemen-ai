@@ -34,11 +34,14 @@ def test_pwa_raster_icons_have_the_required_dimensions() -> None:
 
 def test_pwa_icons_reuse_the_existing_yemen_ai_favicon_artwork() -> None:
     original = (APP / "static" / "favicon.svg").read_text(encoding="utf-8")
+    assert 'stop-color="#0F2958"' in original
+    assert 'fill="#F59E0B"' in original
+    assert "YEMEN" in original
     for size in ("192", "512"):
         icon = (PWA / "icons" / f"yemen-ai-{size}.svg").read_text(encoding="utf-8")
-        assert 'fill="#5b4ee5"' in original
-        assert 'fill="#5b4ee5"' in icon
-        assert 'viewBox="0 0 64 64"' in icon
+        assert 'stop-color="#0F2958"' in icon
+        assert 'fill="#F59E0B"' in icon
+        assert 'viewBox="0 0 240 240"' in icon
 
 
 def test_service_worker_never_caches_api_auth_or_non_get_requests() -> None:

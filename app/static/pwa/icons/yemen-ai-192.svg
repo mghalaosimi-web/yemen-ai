@@ -1,1 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#5b4ee5"/><path d="M20 18h9l3 10 3-10h9L36 46h-8z" fill="#fff"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 240 240" fill="none" aria-label="Yemen AI M.GH.AL">
+  <defs>
+    <linearGradient id="yaiBg" x1="0" y1="0" x2="240" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F2958"/>
+      <stop offset="100%" stop-color="#0B1220"/>
+    </linearGradient>
+    <radialGradient id="yaiGlow" cx="50%" cy="42%" r="48%">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#3B82F6" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#0B1220" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="240" height="240" rx="52" fill="url(#yaiBg)"/>
+  <rect width="240" height="240" rx="52" fill="url(#yaiGlow)"/>
+  <g transform="translate(16.60,18.48) scale(0.940)">
+    <path d="M56 124C36 121 25 103 33 85C28 67 42 46 62 46C70 30 92 22 110 29C128 22 150 30 158 46C178 46 192 67 187 85C195 103 184 121 164 124C160 137 146 144 132 142L122 158" stroke="#E8EEF8" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M56 124C61 136 74 142 88 140L104 156" stroke="#E8EEF8" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M110 29V48M76 42L84 52M144 42L136 52M35 88H52M185 88H168M58 112L74 104H90M162 112L148 104" stroke="#E8EEF8" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="84" cy="52" r="3.8" fill="#E8EEF8"/>
+    <circle cx="136" cy="52" r="3.8" fill="#E8EEF8"/>
+    <circle cx="52" cy="88" r="3.6" fill="#E8EEF8"/>
+    <circle cx="168" cy="88" r="3.6" fill="#E8EEF8"/>
+    <circle cx="90" cy="104" r="3.4" fill="#E8EEF8"/>
+    <circle cx="76" cy="126" r="3.4" fill="#E8EEF8"/>
+    <text x="110" y="83" text-anchor="middle" fill="#E8EEF8" font-family="Segoe UI, Arial, sans-serif" font-weight="900" font-size="31" letter-spacing="1.5">YEMEN</text>
+    <text x="136" y="124" text-anchor="middle" fill="#E8EEF8" font-family="Segoe UI, Arial, sans-serif" font-weight="900" font-size="30" letter-spacing="1">AI</text>
+    <path d="M104 89L108.2 98.8L118 103L108.2 107.2L104 117L99.8 107.2L90 103L99.8 98.8Z" fill="#F59E0B"/>
+    <path d="M104 156V168L72 174V184M114 156V170L148 174V184M122 158V178" stroke="#E8EEF8" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="72" cy="184" r="3.4" fill="#E8EEF8"/>
+    <circle cx="148" cy="184" r="3.4" fill="#E8EEF8"/>
+    <text x="110" y="202" text-anchor="middle" fill="#E8EEF8" font-family="Segoe UI, Arial, sans-serif" font-weight="800" font-size="22" letter-spacing="4">M·GH·AL</text>
+  </g>
+</svg>
