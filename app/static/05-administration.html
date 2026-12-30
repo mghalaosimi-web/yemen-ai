@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <script>try{var t=localStorage.getItem('yai_theme')||'light';document.documentElement.dataset.theme=t;var l=localStorage.getItem('yai_lang')||'ar';document.documentElement.lang=l;document.documentElement.dir=l==='en'?'ltr':'rtl';}catch(e){}</script>
-<title>Yemen AI | بوابة الإدارة 05</title>
+<title>Yemen AI | مركز قيادة الذكاء الاصطناعي والإدارة</title>
 <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
 <link rel="stylesheet" href="/static/css/tokens.css">
 <link rel="stylesheet" href="/static/css/shell.css">
 <link rel="stylesheet" href="/static/css/components.css">
 <link rel="stylesheet" href="/static/css/portal-fixes.css">
 <style>
-  .brand-mark{background:transparent;padding:0;overflow:hidden;border:0;flex:0 0 40px}
-  .brand-mark svg{display:block;width:40px;height:40px}
+  .brand-mark{background:transparent;padding:0;overflow:hidden;border:0;flex:0 0 40px;border-radius:10px}
+  .brand-mark img,.brand-mark svg{display:block;width:40px;height:40px;border-radius:10px}
   .btn-sm{min-height:34px;padding:5px 11px;font-size:12px}
   .role-badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:var(--radius-pill);font-size:11px;font-weight:700;background:var(--accent-soft);color:var(--accent-primary)}
   .role-badge.role-admin{background:var(--accent-amber-soft);color:var(--status-warn-text);border:1px solid var(--status-warn-border)}
@@ -32,6 +32,16 @@
   .list-row label input{flex:1;min-width:180px;height:36px;padding:0 10px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--bg-input);color:var(--text-primary);font-weight:400}
   .model-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .new-user-panel[hidden]{display:none}
+  .ai-providers-strip{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .provider-pill{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;background:var(--bg-surface);border:1px solid var(--border-subtle);color:var(--text-primary)}
+  .provider-pill .p-dot{width:8px;height:8px;border-radius:50%;background:#94a3b8}
+  .provider-pill.is-on{border-color:rgba(16,185,129,0.35);background:rgba(16,185,129,0.08)}
+  .provider-pill.is-on .p-dot{background:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,0.18)}
+  .provider-pill.is-off .p-dot{background:#ef4444}
+  .quick-control-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:12px}
+  .quick-ctrl-card{padding:14px;border-radius:var(--radius-sm);background:var(--bg-surface);border:1px solid var(--border-subtle);display:flex;flex-direction:column;justify-content:space-between;gap:10px}
+  .quick-ctrl-card h3{margin:0;font-size:13.5px;font-weight:700}
+  .quick-ctrl-card p{margin:0;font-size:12px;color:var(--text-muted);line-height:1.5}
 </style>
 </head>
 <body data-page="administration">
@@ -39,27 +49,21 @@
   <aside class="sidebar" id="sidebar" aria-label="التنقل الرئيسي">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40">
-          <rect width="40" height="40" rx="10" fill="#1E3A8A"/>
-          <path d="M9 13.5c3.5-1 7.2-.4 10.2 1.8V28c-3-1.9-6.6-2.4-10.2-1.5V13.5Z" fill="#FFFFFF"/>
-          <path d="M31 13.5c-3.5-1-7.2-.4-10.2 1.8V28c3-1.9 6.6-2.4 10.2-1.5V13.5Z" fill="#E5850A"/>
-          <path d="M19.8 15.2v13.2" stroke="#1E3A8A" stroke-width="1.2" stroke-linecap="round"/>
-          <circle cx="20" cy="10.2" r="2.2" fill="#E5850A"/>
-        </svg>
+        <img src="/static/favicon.svg" alt="Yemen AI" width="40" height="40">
       </span>
       <div>
         <strong>Yemen AI</strong>
-        <small>بوابة الإدارة 05</small>
+        <small>مركز قيادة الإدارة</small>
       </div>
     </div>
 
     <nav class="side-nav" aria-label="أقسام الإدارة">
-      <a class="active" href="#overview"><span class="nav-icon">◫</span>نظرة عامة</a>
+      <a class="active" href="#overview"><span class="nav-icon">◫</span>مركز القيادة والذكاء</a>
+      <a href="#access-log-section"><span class="nav-icon">⇄</span>سجل الدخول والخروج</a>
       <a href="#users-section"><span class="nav-icon">◎</span>المستخدمون والصلاحيات</a>
-      <a href="#datasets-section"><span class="nav-icon">▦</span>البيانات والتدريب</a>
-      <a href="#courses-section"><span class="nav-icon">▤</span>المقررات والدورات</a>
-      <a href="#knowledge-section"><span class="nav-icon">◈</span>قاعدة المعرفة</a>
       <a href="#model-section"><span class="nav-icon">✦</span>مزود الذكاء الاصطناعي</a>
+      <a href="#knowledge-section"><span class="nav-icon">◈</span>قاعدة المعرفة</a>
+      <a href="#datasets-section"><span class="nav-icon">▦</span>البيانات والتدريب</a>
       <a href="#settings-section"><span class="nav-icon">⚙</span>إعدادات المنصة</a>
       <a href="#activity-section"><span class="nav-icon">◷</span>سجل الأنشطة</a>
       <a href="#events-section"><span class="nav-icon">⌘</span>أحداث النظام</a>
@@ -82,10 +86,11 @@
     <header class="topbar">
       <button class="mobile-menu" id="menuToggle" type="button" aria-label="فتح القائمة" aria-expanded="false" aria-controls="sidebar">☰</button>
       <div class="top-title">
-        <strong>إدارة المستخدمين والصلاحيات</strong>
-        <small>Yemen AI / Platform Control Center</small>
+        <strong>مركز قيادة Yemen AI · الإدارة الكاملة</strong>
+        <small>Yemen AI / AI Platform Command Center</small>
       </div>
       <div class="top-actions">
+        <a class="btn-secondary btn-sm" href="/assistant">فتح المساعد ↗</a>
         <button class="btn-secondary btn-sm" id="refreshAdmin" type="button">↻ تحديث البيانات</button>
         <button class="icon-button notif-bell" id="notifBell" type="button" aria-label="الإشعارات" aria-expanded="false" aria-controls="notifDrawer">
           🔔<span class="notif-badge" id="notifBadge" aria-live="polite" hidden>0</span>
@@ -96,12 +101,12 @@
     </header>
 
     <nav class="tabs" aria-label="أقسام الإدارة">
-      <a href="#overview">نظرة عامة</a>
+      <a href="#overview">مركز القيادة</a>
+      <a href="#access-log-section">الدخول والخروج</a>
       <a href="#users-section">المستخدمون</a>
-      <a href="#datasets-section">البيانات</a>
-      <a href="#courses-section">المقررات</a>
+      <a href="#model-section">الذكاء الاصطناعي</a>
       <a href="#knowledge-section">المعرفة</a>
-      <a href="#model-section">النموذج</a>
+      <a href="#datasets-section">البيانات</a>
       <a href="#settings-section">الإعدادات</a>
     </nav>
 
@@ -109,9 +114,9 @@
       <section id="overview">
         <header class="page-heading">
           <div>
-            <span class="eyebrow">PLATFORM CONTROL CENTER</span>
-            <h1>الإدارة والتحكم المؤسسي</h1>
-            <p class="muted">إدارة الحسابات، مصفوفة الصلاحيات (RBAC)، المعرفة، التدريب، إعدادات النماذج، ومراقبة نشاط المنصة من مكان واحد.</p>
+            <span class="eyebrow">YEMEN AI COMMAND CENTER</span>
+            <h1>مركز قيادة الذكاء الاصطناعي والتحكم الكامل</h1>
+            <p class="muted">مراقبة حية للمزودين، التحكم بالنماذج والحصص، إدارة الحسابات، قاعدة المعرفة، وسجل الدخول والخروج من مكان واحد.</p>
           </div>
           <a class="btn-secondary btn-sm" href="/api/export/activities.csv">تصدير سجل الأنشطة CSV</a>
         </header>
@@ -133,6 +138,51 @@
             <small>آخر الأنشطة المحمّلة</small>
             <strong id="adminActivityCount">—</strong>
           </div>
+        </section>
+
+        <section id="aiCommandCenter" class="card" style="margin-top:16px" aria-label="حالة محركات الذكاء الاصطناعي والتحكم السريع">
+          <div class="card-head">
+            <div>
+              <h2>محركات الذكاء الاصطناعي والخدمات المتصلة</h2>
+              <p class="muted" id="aiVersionMeta" style="margin-top:4px;font-size:12.5px">جاري فحص حالة المزودين...</p>
+            </div>
+            <button class="btn-secondary btn-sm" id="refreshAiStatusBtn" type="button">↻ فحص المزودين</button>
+          </div>
+          <div id="aiProvidersStrip" class="ai-providers-strip"></div>
+
+          <div class="quick-control-grid">
+            <div class="quick-ctrl-card">
+              <div>
+                <h3>الحد اليومي لتوليد الصور</h3>
+                <p>التحكم بعدد الصور المجانية المسموحة لكل مستخدم يومياً.</p>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center">
+                <input id="quickDailyImgLimit" type="number" min="1" max="100" value="3" aria-label="الحد اليومي لتوليد الصور" style="width:76px;height:34px;padding:0 10px;border-radius:var(--radius-sm);border:1px solid var(--border-strong);background:var(--bg-input);color:var(--text-primary)">
+                <button class="btn-primary btn-sm" id="saveDailyImgLimitBtn" type="button">حفظ الحد</button>
+              </div>
+            </div>
+
+            <div class="quick-ctrl-card">
+              <div>
+                <h3>تحديث قاعدة المعرفة الأساسية</h3>
+                <p>إعادة استيراد وتحديث ملفات المعرفة وهوية المطور تلقائياً.</p>
+              </div>
+              <div>
+                <button class="btn-secondary btn-sm" id="reimportSeedBtn" type="button">↻ تحديث المعرفة (Seed)</button>
+              </div>
+            </div>
+
+            <div class="quick-ctrl-card">
+              <div>
+                <h3>التبديل السريع لوضع الذكاء</h3>
+                <p>تطبيق وضع التشغيل الهجين الموصى به (Hybrid) بضغطة واحدة.</p>
+              </div>
+              <div>
+                <button class="btn-secondary btn-sm" id="applyHybridModeBtn" type="button">⚡ تفعيل الوضع الهجين</button>
+              </div>
+            </div>
+          </div>
+          <p id="aiCommandNotice" class="muted" style="margin-top:10px;font-size:12px"></p>
         </section>
       </section>
 
@@ -559,8 +609,104 @@
   $('#accessLogFilter')?.addEventListener('change', loadAccessLogs);
   $('#accessLogSearch')?.addEventListener('input', renderAccessLogs);
   $('#refreshAccessLogBtn')?.addEventListener('click', loadAccessLogs);
-  $('#refreshAdmin')?.addEventListener('click', loadAccessLogs);
+  const loadAiCommandStatus = async () => {
+    const strip = $('#aiProvidersStrip');
+    const meta = $('#aiVersionMeta');
+    if (!strip) return;
+    try {
+      const [hRes, sRes] = await Promise.all([
+        fetch('/api/health', { credentials: 'same-origin' }),
+        fetch('/api/settings', { credentials: 'same-origin' })
+      ]);
+      if (hRes.ok) {
+        const h = await hRes.json();
+        const cap = h.capabilities || {};
+        const p = cap.providers_configured || {};
+        if (meta) {
+          meta.textContent = `الإصدار ${h.version || '—'} · الوضع الحالي: ${p.mode || 'hybrid'} · البناء: ${h.build_id || '—'}`;
+        }
+        const items = [
+          { label: 'Gemini', ok: Boolean(p.gemini) },
+          { label: 'OpenRouter', ok: Boolean(p.openrouter) },
+          { label: 'توليد الصور AI', ok: Boolean(p.image_generation) },
+          { label: 'YouTube API', ok: Boolean(p.youtube) },
+          { label: 'Turso DB', ok: Boolean(p.turso) },
+          { label: 'OCR & الرسوم', ok: Boolean(cap.ocr_ready && cap.charts_ready) }
+        ];
+        strip.replaceChildren();
+        items.forEach((it) => {
+          const pill = document.createElement('span');
+          pill.className = 'provider-pill ' + (it.ok ? 'is-on' : 'is-off');
+          const dot = document.createElement('span');
+          dot.className = 'p-dot';
+          dot.setAttribute('aria-hidden', 'true');
+          const txt = document.createElement('span');
+          txt.textContent = `${it.label}: ${it.ok ? 'متصل' : 'غير مفعل'}`;
+          pill.appendChild(dot);
+          pill.appendChild(txt);
+          strip.appendChild(pill);
+        });
+      }
+      if (sRes.ok) {
+        const rows = await sRes.json();
+        const limitRow = Array.isArray(rows) ? rows.find((r) => r.key === 'daily_image_limit') : null;
+        if (limitRow && $('#quickDailyImgLimit')) {
+          $('#quickDailyImgLimit').value = String(limitRow.value || 3);
+        }
+      }
+    } catch (_) {}
+  };
+
+  const setCommandNotice = (msg) => {
+    const n = $('#aiCommandNotice');
+    if (n) n.textContent = msg;
+  };
+
+  $('#saveDailyImgLimitBtn')?.addEventListener('click', async () => {
+    const val = Math.max(1, Math.min(100, Number($('#quickDailyImgLimit')?.value || 3)));
+    try {
+      const res = await fetch('/api/settings/daily_image_limit', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ value: val })
+      });
+      setCommandNotice(res.ok ? `تم حفظ الحد اليومي للصور: ${val} صور/يوم.` : 'تعذر حفظ الحد اليومي للصور.');
+    } catch (_) {
+      setCommandNotice('تعذر الاتصال بالخادم.');
+    }
+  });
+
+  $('#reimportSeedBtn')?.addEventListener('click', async () => {
+    setCommandNotice('جاري تحديث قاعدة المعرفة...');
+    try {
+      const res = await fetch('/api/seed/import?force=true', { method: 'POST', credentials: 'same-origin' });
+      setCommandNotice(res.ok ? 'تم تحديث قاعدة المعرفة وهوية المطور بنجاح.' : 'تعذر تحديث قاعدة المعرفة.');
+    } catch (_) {
+      setCommandNotice('تعذر الاتصال بالخادم.');
+    }
+  });
+
+  $('#applyHybridModeBtn')?.addEventListener('click', async () => {
+    setCommandNotice('جاري تفعيل الوضع الهجين...');
+    try {
+      const res = await fetch('/api/model', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ provider: 'hybrid' })
+      });
+      setCommandNotice(res.ok ? 'تم تفعيل الوضع الهجين (Hybrid) بنجاح.' : 'تعذر تفعيل الوضع الهجين.');
+      loadAiCommandStatus();
+    } catch (_) {
+      setCommandNotice('تعذر الاتصال بالخادم.');
+    }
+  });
+
+  $('#refreshAiStatusBtn')?.addEventListener('click', loadAiCommandStatus);
+  $('#refreshAdmin')?.addEventListener('click', () => { loadAccessLogs(); loadAiCommandStatus(); });
   loadAccessLogs();
+  loadAiCommandStatus();
 })();
 </script>
 </body>
