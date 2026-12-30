@@ -42,6 +42,18 @@
   .quick-ctrl-card{padding:14px;border-radius:var(--radius-sm);background:var(--bg-surface);border:1px solid var(--border-subtle);display:flex;flex-direction:column;justify-content:space-between;gap:10px}
   .quick-ctrl-card h3{margin:0;font-size:13.5px;font-weight:700}
   .quick-ctrl-card p{margin:0;font-size:12px;color:var(--text-muted);line-height:1.5}
+  .telemetry-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-top:14px}
+  .telemetry-box{padding:11px 13px;border-radius:var(--radius-sm);background:var(--bg-surface);border:1px solid var(--border-subtle)}
+  .telemetry-box small{display:block;font-size:11.5px;color:var(--text-muted)}
+  .telemetry-box strong{display:block;font-size:20px;font-weight:800;margin-top:4px}
+  .chart-box{margin-top:14px;padding:14px;border-radius:var(--radius-sm);background:var(--bg-surface);border:1px solid var(--border-subtle)}
+  .chart-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .chart-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;color:var(--text-muted)}
+  .chart-legend span{display:inline-flex;align-items:center;gap:5px}
+  .chart-legend i{width:9px;height:9px;border-radius:3px;display:inline-block}
+  .chart-svg-wrap{width:100%;overflow-x:auto}
+  .live-pulse-btn.is-live{border-color:rgba(16,185,129,0.45);color:#10b981}
+  .fb-stars{color:#f59e0b;font-weight:700;letter-spacing:1px}
 </style>
 </head>
 <body data-page="administration">
@@ -91,6 +103,7 @@
       </div>
       <div class="top-actions">
         <a class="btn-secondary btn-sm" href="/assistant">فتح المساعد ↗</a>
+        <button class="btn-secondary btn-sm live-pulse-btn" id="autoRefreshToggle" type="button" aria-pressed="false">● تحديث تلقائي: متوقف</button>
         <button class="btn-secondary btn-sm" id="refreshAdmin" type="button">↻ تحديث البيانات</button>
         <button class="icon-button notif-bell" id="notifBell" type="button" aria-label="الإشعارات" aria-expanded="false" aria-controls="notifDrawer">
           🔔<span class="notif-badge" id="notifBadge" aria-live="polite" hidden>0</span>
@@ -181,8 +194,51 @@
                 <button class="btn-secondary btn-sm" id="applyHybridModeBtn" type="button">⚡ تفعيل الوضع الهجين</button>
               </div>
             </div>
+
+            <div class="quick-ctrl-card">
+              <div>
+                <h3>إعلان المنصة للمستخدمين</h3>
+                <p>نشر شريط تنبيه أو رسالة ترحيبية رسمية عبر النظام.</p>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center">
+                <input id="platformAnnouncementInput" type="text" maxlength="400" aria-label="نص إعلان المنصة للمستخدمين" placeholder="اكتب إعلاناً أو اتركه فارغاً للمسح..." style="flex:1;min-width:120px;height:34px;padding:0 10px;border-radius:var(--radius-sm);border:1px solid var(--border-strong);background:var(--bg-input);color:var(--text-primary);font-size:12px">
+                <button class="btn-primary btn-sm" id="saveAnnouncementBtn" type="button">نشر</button>
+              </div>
+            </div>
           </div>
+
+          <div class="telemetry-grid" aria-label="إحصائيات الذكاء الاصطناعي التفصيلية">
+            <div class="telemetry-box"><small>إجمالي الرسائل</small><strong id="telMessages">—</strong></div>
+            <div class="telemetry-box"><small>حسابات Google</small><strong id="telGoogleUsers">—</strong></div>
+            <div class="telemetry-box"><small>عقد المعرفة (Graph)</small><strong id="telGraphNodes">—</strong></div>
+            <div class="telemetry-box"><small>ذاكرة السياق</small><strong id="telMemories">—</strong></div>
+            <div class="telemetry-box"><small>تقييمات الجودة</small><strong id="telFeedback">—</strong></div>
+            <div class="telemetry-box"><small>الجلسات المسجلة</small><strong id="telConversations">—</strong></div>
+          </div>
+
+          <div class="chart-box">
+            <div class="chart-head">
+              <strong style="font-size:13.5px">نشاط المنصة خلال آخر 7 أيام</strong>
+              <div class="chart-legend">
+                <span><i style="background:#3b82f6"></i>المحادثات</span>
+                <span><i style="background:#f59e0b"></i>تسجيلات الدخول</span>
+                <span><i style="background:#10b981"></i>الصور المولدة</span>
+              </div>
+            </div>
+            <div id="activity7dChart" class="chart-svg-wrap" role="img" aria-label="مخطط نشاط المنصة خلال آخر 7 أيام"></div>
+          </div>
+
           <p id="aiCommandNotice" class="muted" style="margin-top:10px;font-size:12px"></p>
+        </section>
+
+        <section id="feedback-section" class="card" style="margin-top:16px" aria-label="تقييمات جودة الذكاء الاصطناعي">
+          <div class="card-head">
+            <div>
+              <h2>مراقبة جودة الردود وتقييمات المستخدمين</h2>
+              <p class="muted" style="margin-top:4px;font-size:12.5px">أحدث التقييمات والملاحظات الواردة على إجابات المساعد.</p>
+            </div>
+          </div>
+          <div id="recentFeedbackList" class="list"></div>
         </section>
       </section>
 
@@ -703,10 +759,168 @@
     }
   });
 
-  $('#refreshAiStatusBtn')?.addEventListener('click', loadAiCommandStatus);
-  $('#refreshAdmin')?.addEventListener('click', () => { loadAccessLogs(); loadAiCommandStatus(); });
+  const render7dChart = (days) => {
+    const host = $('#activity7dChart');
+    if (!host) return;
+    host.replaceChildren();
+    const rows = Array.isArray(days) ? days : [];
+    if (!rows.length) {
+      host.textContent = 'لا توجد بيانات كافية بعد.';
+      return;
+    }
+    const maxVal = Math.max(1, ...rows.map((d) => Math.max(d.chats || 0, d.logins || 0, d.images || 0)));
+    const W = 640, H = 150, padL = 26, padR = 16, padT = 14, padB = 26;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.style.width = '100%';
+    svg.style.maxWidth = '100%';
+    svg.style.height = 'auto';
+    svg.style.display = 'block';
+
+    const baseline = document.createElementNS(ns, 'line');
+    baseline.setAttribute('x1', String(padL));
+    baseline.setAttribute('x2', String(W - padR));
+    baseline.setAttribute('y1', String(padT + plotH));
+    baseline.setAttribute('y2', String(padT + plotH));
+    baseline.setAttribute('stroke', 'currentColor');
+    baseline.setAttribute('stroke-opacity', '0.18');
+    svg.appendChild(baseline);
+
+    const groupW = plotW / rows.length;
+    const barW = Math.min(14, Math.max(7, (groupW - 18) / 3));
+    const colors = ['#3b82f6', '#f59e0b', '#10b981'];
+    const keys = ['chats', 'logins', 'images'];
+
+    rows.forEach((d, idx) => {
+      const gx = padL + idx * groupW + (groupW - barW * 3 - 6) / 2;
+      keys.forEach((k, kIdx) => {
+        const val = Number(d[k] || 0);
+        const h = Math.max(val > 0 ? 4 : 2, (val / maxVal) * plotH);
+        const rect = document.createElementNS(ns, 'rect');
+        rect.setAttribute('x', String(gx + kIdx * (barW + 3)));
+        rect.setAttribute('y', String(padT + plotH - h));
+        rect.setAttribute('width', String(barW));
+        rect.setAttribute('height', String(h));
+        rect.setAttribute('rx', '3');
+        rect.setAttribute('fill', colors[kIdx]);
+        rect.setAttribute('fill-opacity', val > 0 ? '0.92' : '0.22');
+        svg.appendChild(rect);
+      });
+      const label = document.createElementNS(ns, 'text');
+      label.setAttribute('x', String(padL + idx * groupW + groupW / 2));
+      label.setAttribute('y', String(H - 6));
+      label.setAttribute('text-anchor', 'middle');
+      label.setAttribute('fill', 'currentColor');
+      label.setAttribute('fill-opacity', '0.65');
+      label.setAttribute('font-size', '10.5');
+      label.textContent = String(d.day || '').slice(5);
+      svg.appendChild(label);
+    });
+
+    host.appendChild(svg);
+  };
+
+  const loadAdminOverview = async () => {
+    try {
+      const res = await fetch('/api/admin/overview', { credentials: 'same-origin' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const c = data.counts || {};
+      const setT = (sel, val) => { const el = $(sel); if (el) el.textContent = String(val ?? 0); };
+      setT('#telMessages', c.messages);
+      setT('#telGoogleUsers', c.google_users);
+      setT('#telGraphNodes', `${c.graph_nodes || 0} / ${c.graph_edges || 0}`);
+      setT('#telMemories', c.memories);
+      setT('#telFeedback', c.feedback_total ? `${c.feedback_avg_rating || 0} ★ (${c.feedback_total})` : '0');
+      setT('#telConversations', c.conversations);
+
+      const annInput = $('#platformAnnouncementInput');
+      if (annInput && document.activeElement !== annInput) {
+        annInput.value = data.announcement || '';
+      }
+
+      render7dChart(data.activity_7d);
+
+      const fbList = $('#recentFeedbackList');
+      if (fbList) {
+        fbList.replaceChildren();
+        const items = Array.isArray(data.recent_feedback) ? data.recent_feedback : [];
+        if (!items.length) {
+          const empty = document.createElement('p');
+          empty.className = 'muted';
+          empty.textContent = 'لا توجد تقييمات مسجلة بعد.';
+          fbList.appendChild(empty);
+        } else {
+          items.forEach((fb) => {
+            const row = document.createElement('div');
+            row.className = 'list-row';
+            const left = document.createElement('div');
+            left.style.flex = '1';
+            const title = document.createElement('strong');
+            title.textContent = (fb.message || '—').slice(0, 90);
+            const sub = document.createElement('small');
+            sub.className = 'muted';
+            sub.style.display = 'block';
+            sub.textContent = `${fb.notes ? fb.notes + ' · ' : ''}${fb.created_at || ''}`;
+            left.appendChild(title);
+            left.appendChild(sub);
+            const stars = document.createElement('span');
+            stars.className = 'fb-stars';
+            const r = Math.max(1, Math.min(5, Number(fb.rating || 0)));
+            stars.textContent = '★'.repeat(r) + '☆'.repeat(5 - r);
+            row.appendChild(left);
+            row.appendChild(stars);
+            fbList.appendChild(row);
+          });
+        }
+      }
+    } catch (_) {}
+  };
+
+  $('#saveAnnouncementBtn')?.addEventListener('click', async () => {
+    const val = ($('#platformAnnouncementInput')?.value || '').trim();
+    try {
+      const res = await fetch('/api/admin/announcement', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ value: val })
+      });
+      setCommandNotice(res.ok ? (val ? 'تم نشر إعلان المنصة بنجاح.' : 'تم مسح الإعلان.') : 'تعذر حفظ الإعلان.');
+    } catch (_) {
+      setCommandNotice('تعذر الاتصال بالخادم.');
+    }
+  });
+
+  let autoRefreshTimer = null;
+  const autoBtn = $('#autoRefreshToggle');
+  autoBtn?.addEventListener('click', () => {
+    if (autoRefreshTimer) {
+      clearInterval(autoRefreshTimer);
+      autoRefreshTimer = null;
+      autoBtn.classList.remove('is-live');
+      autoBtn.setAttribute('aria-pressed', 'false');
+      autoBtn.textContent = '● تحديث تلقائي: متوقف';
+    } else {
+      autoRefreshTimer = setInterval(() => {
+        loadAccessLogs();
+        loadAiCommandStatus();
+        loadAdminOverview();
+      }, 30000);
+      autoBtn.classList.add('is-live');
+      autoBtn.setAttribute('aria-pressed', 'true');
+      autoBtn.textContent = '● تحديث تلقائي: نشط (30ث)';
+    }
+  });
+
+  $('#refreshAiStatusBtn')?.addEventListener('click', () => { loadAiCommandStatus(); loadAdminOverview(); });
+  $('#refreshAdmin')?.addEventListener('click', () => { loadAccessLogs(); loadAiCommandStatus(); loadAdminOverview(); });
   loadAccessLogs();
   loadAiCommandStatus();
+  loadAdminOverview();
 })();
 </script>
 </body>
