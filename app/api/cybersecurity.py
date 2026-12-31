@@ -527,7 +527,13 @@ def run_cyber_execution_scenario(payload: CyberExecutionRun, claims=Depends(requ
     elif scenario.execution_mode == 'isolated_lab':
         # This product-owned target is fixed in both policy and worker code.
         # No request field can supply a URL, host, port, payload or target.
-        target_id = 'lab:juice-shop-01'
+        target_by_scenario = {
+            'juice_shop_guided_sqli': 'lab:juice-shop-01',
+            'webgoat_lab_readiness': 'lab:webgoat-01',
+        }
+        target_id = target_by_scenario.get(scenario.scenario_id)
+        if target_id is None:
+            raise HTTPException(404, 'لا يوجد هدف مختبر معتمد لهذا السيناريو.')
         grant = AuthorizationGrant(
             target_id=target_id,
             allowed_operations=frozenset({'active_lab_scenario'}),
