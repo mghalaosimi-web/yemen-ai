@@ -1,0 +1,167 @@
+"""Scenario-only offline executor. Never accepts shell strings or user code."""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import logging
+import os
+import resource
+import shutil
+import subprocess
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, Header, HTTPException
+from pydantic import BaseModel, Field
+
+logger = logging.getLogger("cyber_executor")
+CASE_ROOT = Path(__file__).resolve().parent / "cases"
+MAX_OUTPUT_CHARS = 16_000
+COMMAND_TIMEOUT_SECONDS = 45
+
+# Executables and argument vectors are product-owned constants. No shell=True,
+# user-controlled paths, command strings, or arbitrary executable names.
+SCENARIO_COMMANDS: dict[str, tuple[tuple[str, tuple[str, ...], str], ...]] = {
+    "python_sast_basics": (
+        ("Bandit", ("bandit", "-r", ".", "-f", "json", "--exit-zero"), "python_sast"),
+        ("Ruff", ("ruff", "check", ".", "--output-format", "json"), "python_sast"),
+    ),
+    "linux_permissions_basics": (
+        ("stat", ("stat", "-c", "%A %a %U:%G %n", "./training-file.txt"), "linux_permissions"),
+        ("find", ("find", ".", "-maxdepth", "1", "-type", "f", "-printf", "%M %u:%g %p\\n"), "linux_permissions"),
+    ),
+    "log_detection_bruteforce": (
+        ("grep", ("grep", "-Ein", "Failed password|authentication failure|invalid user", "./auth.log"), "log_detection"),
+    ),
+}
+
+app = FastAPI(title="Yemen AI Isolated Cyber Executor", docs_url=None, redoc_url=None, openapi_url=None)
+
+
+class JobRequest(BaseModel):
+    scenario_id: str = Field(min_length=1, max_length=80, pattern=r"^[a-z0-9_]+$")
+    actor_id: str = Field(min_length=1, max_length=160)
+
+
+def _authorize(authorization: Annotated[str | None, Header()] = None) -> None:
+    expected = os.getenv("CYBER_EXECUTOR_TOKEN", "")
+    supplied = authorization or ""
+    if not expected or not supplied.startswith("Bearer "):
+        raise HTTPException(status_code=503, detail="Executor authentication is not configured.")
+    if not hmac.compare_digest(supplied[7:], expected):
+        raise HTTPException(status_code=401, detail="Invalid executor credential.")
+
+
+def _limit_child_resources() -> None:
+    resource.setrlimit(resource.RLIMIT_CPU, (30, 30))
+    resource.setrlimit(resource.RLIMIT_AS, (384 * 1024 * 1024, 384 * 1024 * 1024))
+    resource.setrlimit(resource.RLIMIT_FSIZE, (4 * 1024 * 1024, 4 * 1024 * 1024))
+    resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))
+    if hasattr(resource, "RLIMIT_NPROC"):
+        resource.setrlimit(resource.RLIMIT_NPROC, (16, 16))
+
+
+def execute_scenario(scenario_id: str, actor_id: str) -> dict:
+    command_specs = SCENARIO_COMMANDS.get(scenario_id)
+    if command_specs is None:
+        raise ValueError("Scenario is not in the worker allowlist.")
+
+    job_id = uuid.uuid4().hex
+    started_at = datetime.now(timezone.utc).isoformat()
+    results = []
+    overall = "completed"
+
+    for tool_name, argv, case_dir in command_specs:
+        executable = shutil.which(argv[0])
+        if not executable:
+            overall = "worker_misconfigured"
+            results.append({
+                "tool": tool_name, "argv": list(argv), "exit_code": None,
+                "status": "missing_executable", "stdout": "", "stderr": f"{argv[0]} is not installed.",
+                "duration_ms": 0, "output_sha256": hashlib.sha256(b"").hexdigest(),
+            })
+            break
+
+        cwd = (CASE_ROOT / case_dir).resolve()
+        if CASE_ROOT not in cwd.parents or not cwd.is_dir():
+            overall = "worker_misconfigured"
+            break
+
+        started = time.monotonic()
+        try:
+            completed = subprocess.run(
+                [executable, *argv[1:]],
+                cwd=str(cwd),
+                env={"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/tmp", "LANG": "C.UTF-8"},
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                errors="replace",
+                timeout=COMMAND_TIMEOUT_SECONDS,
+                check=False,
+                shell=False,
+                close_fds=True,
+                preexec_fn=_limit_child_resources,
+            )
+            stdout = completed.stdout[:MAX_OUTPUT_CHARS]
+            stderr = completed.stderr[:MAX_OUTPUT_CHARS]
+            exit_code = completed.returncode
+            status = "completed"
+        except subprocess.TimeoutExpired as exc:
+            stdout = (exc.stdout or "")
+            stderr = (exc.stderr or "")
+            if isinstance(stdout, bytes):
+                stdout = stdout.decode("utf-8", "replace")
+            if isinstance(stderr, bytes):
+                stderr = stderr.decode("utf-8", "replace")
+            stdout, stderr = stdout[:MAX_OUTPUT_CHARS], stderr[:MAX_OUTPUT_CHARS]
+            exit_code, status, overall = None, "timed_out", "timed_out"
+
+        duration_ms = round((time.monotonic() - started) * 1000, 2)
+        digest = hashlib.sha256((stdout + "\\n" + stderr).encode("utf-8")).hexdigest()
+        results.append({
+            "tool": tool_name,
+            "argv": list(argv),
+            "exit_code": exit_code,
+            "status": status,
+            "stdout": stdout,
+            "stderr": stderr,
+            "duration_ms": duration_ms,
+            "output_sha256": digest,
+        })
+        if status != "completed":
+            break
+
+    completed_at = datetime.now(timezone.utc).isoformat()
+    evidence = json.dumps(results, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    result = {
+        "job_id": job_id,
+        "scenario_id": scenario_id,
+        "status": overall,
+        "started_at": started_at,
+        "completed_at": completed_at,
+        "commands": results,
+        "evidence_sha256": hashlib.sha256(evidence).hexdigest(),
+        "execution_note": "Real process output from the isolated worker; non-zero tool exit codes are preserved.",
+    }
+    logger.info(
+        "cyber_job actor=%s job=%s scenario=%s status=%s evidence_sha256=%s",
+        actor_id[:160], job_id, scenario_id, overall, result["evidence_sha256"],
+    )
+    return result
+
+
+@app.get("/health")
+def health() -> dict:
+    return {"status": "ok", "worker": "offline-scenario-executor"}
+
+
+@app.post("/v1/jobs", dependencies=[Depends(_authorize)])
+def create_job(payload: JobRequest) -> dict:
+    if payload.scenario_id not in SCENARIO_COMMANDS:
+        raise HTTPException(status_code=404, detail="Unknown offline scenario.")
+    return execute_scenario(payload.scenario_id, payload.actor_id)
