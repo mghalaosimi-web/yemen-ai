@@ -180,7 +180,7 @@ def execute_lab_scenario(scenario_id: str, actor_id: str) -> dict:
             capture_output=True,
             text=True,
             errors="replace",
-            timeout=75,
+            timeout=120,
             check=False,
             shell=False,
             close_fds=True,
