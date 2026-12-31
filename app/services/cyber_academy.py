@@ -87,11 +87,22 @@ _PATHS = {
                 "title": "Incident response and evidence preservation",
                 "title_ar": "الاستجابة للحوادث وحفظ الأدلة",
                 "objectives": ["Preserve original evidence", "Record UTC timestamps", "Document containment decisions"],
-                "practical_scenarios": ["soc_auth_timeline"],
+                "practical_scenarios": ["soc_auth_timeline", "soc_web_attack_triage"],
                 "questions": [
-                    {"id": "i1", "prompt": "What should happen before modifying evidence?", "choices": ["Record provenance and preserve a copy", "Overwrite the source", "Remove timestamps"], "answer": 0, "explanation": "Preserve original evidence and record acquisition context."},
-                    {"id": "i2", "prompt": "What does SHA-256 provide in an evidence report?", "choices": ["A tamper-detection digest", "A digital signature by itself", "Proof that the analyst is trusted"], "answer": 0, "explanation": "A digest helps detect changes but does not authenticate the creator."},
-                    {"id": "i3", "prompt": "When is containment appropriate?", "choices": ["After considering impact, scope and authority", "Automatically for every alert", "Before reviewing any evidence"], "answer": 0, "explanation": "Containment decisions should be evidence-based and authorized."},
+                    {"id": "i1", "prompt": "What should happen before modifying evidence?", "prompt_ar": "ما الإجراء الواجب قبل تعديل أي دليل رقمي؟", "choices": ["Record provenance and preserve a copy", "Overwrite the source", "Remove timestamps"], "choices_ar": ["توثيق المصدر وحفظ نسخة أصلية", "الكتابة فوق المصدر", "حذف الطوابع الزمنية"], "answer": 0, "explanation": "Preserve original evidence and record acquisition context."},
+                    {"id": "i2", "prompt": "What does SHA-256 provide in an evidence report?", "prompt_ar": "ماذا توفر بصمة SHA-256 في تقرير الأدلة؟", "choices": ["A tamper-detection digest", "A digital signature by itself", "Proof that the analyst is trusted"], "choices_ar": ["ملخصاً لكشف أي تعديل أو تلاعب", "توقيعاً رقمياً بحد ذاته", "إثباتاً لثقة المحلل"], "answer": 0, "explanation": "A digest helps detect changes but does not authenticate the creator."},
+                    {"id": "i3", "prompt": "When is containment appropriate?", "prompt_ar": "متى يكون الاحتواء مناسباً؟", "choices": ["After considering impact, scope and authority", "Automatically for every alert", "Before reviewing any evidence"], "choices_ar": ["بعد تقييم الأثر والنطاق والصلاحية", "تلقائياً لكل تنبيه", "قبل مراجعة أي دليل"], "answer": 0, "explanation": "Containment decisions should be evidence-based and authorized."},
+                ],
+            },
+            "web_attack_triage": {
+                "title": "Web attack log triage & MITRE mapping",
+                "title_ar": "فرز هجمات الويب وربطها بـ MITRE ATT&CK",
+                "objectives": ["Identify scanner probes and SQLi/LFI patterns", "Map web indicators to MITRE ATT&CK", "Triage HTTP status codes with context"],
+                "practical_scenarios": ["soc_web_attack_triage"],
+                "questions": [
+                    {"id": "wa1", "prompt": "Repeated 404 probes for /.env and /.git/config indicate:", "prompt_ar": "تكرار طلبات 404 لمسارات /.env و /.git/config يشير إلى:", "choices": ["Active reconnaissance / scanning (T1595)", "Normal browser caching", "A valid OAuth login"], "choices_ar": ["استطلاع وفحص نشط (T1595)", "تخزين مؤقت طبيعي", "تسجيل دخول OAuth"], "answer": 0, "explanation": "Automated scanners frequently probe hidden config files (MITRE T1595)."},
+                    {"id": "wa2", "prompt": "Why inspect HTTP 500 responses alongside UNION SELECT payloads?", "prompt_ar": "لماذا نفحص استجابات HTTP 500 مع حمولات UNION SELECT؟", "choices": ["To check whether the query caused an unhandled backend SQL error", "To disable TLS", "To delete access logs"], "choices_ar": ["للتحقق مما إذا كان الاستعلام تسبب في خطأ SQL بالخادم", "لتعطيل TLS", "لحذف سجلات الوصول"], "answer": 0, "explanation": "Correlating payload patterns with backend 500 errors helps prioritize SQLi triage."},
+                    {"id": "wa3", "prompt": "What is the primary defense against path traversal (../)?", "prompt_ar": "ما الدفاع الأساسي ضد ثغرة اجتياز المسار (../)؟", "choices": ["Canonicalize paths and enforce an allowlisted root directory", "Hide file extensions in CSS", "Allow any relative path"], "choices_ar": ["تطبيع المسارات والتحقق من بقائها داخل المجلد المسموح", "إخفاء الامتدادات في CSS", "السماح بأي مسار نسبي"], "answer": 0, "explanation": "Resolve paths and verify they remain inside the intended base directory."},
                 ],
             },
         },
@@ -106,22 +117,22 @@ _PATHS = {
                 "title": "OWASP WebGoat lab orientation",
                 "title_ar": "التعريف بمختبر OWASP WebGoat",
                 "objectives": ["Understand the intentionally vulnerable training target", "Keep the lab private", "Separate lessons from production systems"],
-                "practical_scenarios": ["webgoat_lab_readiness"],
+                "practical_scenarios": ["webgoat_lab_readiness", "webgoat_lesson_catalog_probe"],
                 "questions": [
-                    {"id": "w1", "prompt": "What is WebGoat designed for?", "choices": ["A deliberately vulnerable training application", "A production firewall", "A package manager"], "answer": 0, "explanation": "WebGoat is an intentionally vulnerable application for safe security learning."},
-                    {"id": "w2", "prompt": "How should a training target be exposed?", "choices": ["Publicly without authentication", "Only within a controlled lab or loopback-bound development setup", "Through an unrestricted internet tunnel"], "answer": 1, "explanation": "Keep vulnerable training services isolated and inaccessible from the public internet."},
-                    {"id": "w3", "prompt": "The current WebGoat worker scenario performs:", "choices": ["A readiness check only", "A full exploit chain", "Credential theft"], "answer": 0, "explanation": "The implemented probe checks service readiness; lesson-specific exercises are a separate future gate."},
+                    {"id": "w1", "prompt": "What is WebGoat designed for?", "prompt_ar": "لماذا صُمم تطبيق WebGoat؟", "choices": ["A deliberately vulnerable training application", "A production firewall", "A package manager"], "choices_ar": ["تطبيق تدريبي مصمم عمداً بثغرات للتعلم الآمن", "جدار حماية إنتاجي", "مدير حزم"], "answer": 0, "explanation": "WebGoat is an intentionally vulnerable application for safe security learning."},
+                    {"id": "w2", "prompt": "How should a training target be exposed?", "prompt_ar": "كيف يجب تشغيل هدف التدريب؟", "choices": ["Publicly without authentication", "Only within a controlled lab or loopback-bound development setup", "Through an unrestricted internet tunnel"], "choices_ar": ["بشكل عام دون مصادقة", "فقط داخل مختبر معزول أو بيئة محلية مقيدة", "عبر نفق إنترنت مفتوح"], "answer": 1, "explanation": "Keep vulnerable training services isolated and inaccessible from the public internet."},
+                    {"id": "w3", "prompt": "The current WebGoat worker scenario performs:", "prompt_ar": "ما الذي ينفذه سيناريو WebGoat الحالي؟", "choices": ["A readiness and endpoint availability check only", "A full exploit chain", "Credential theft"], "choices_ar": ["فحص الجاهزية وتوفر المسارات فقط", "سلسلة استغلال كاملة", "سرقة بيانات اعتماد"], "answer": 0, "explanation": "The implemented probes check service and login endpoint readiness safely."},
                 ],
             },
             "sqli_lab": {
                 "title": "Guided SQL injection lab",
                 "title_ar": "مختبر حقن SQL الموجّه",
                 "objectives": ["Understand input handling flaws", "Observe authentication behavior", "Explain parameterized query remediation"],
-                "practical_scenarios": ["juice_shop_guided_sqli"],
+                "practical_scenarios": ["juice_shop_guided_sqli", "juice_shop_rest_security_audit"],
                 "questions": [
-                    {"id": "q1", "prompt": "What is the primary defense against SQL injection?", "choices": ["Parameterized queries", "String concatenation", "Hiding error messages only"], "answer": 0, "explanation": "Bind values as parameters; do not concatenate untrusted input into SQL."},
-                    {"id": "q2", "prompt": "Where may the guided exercise run?", "choices": ["Any public website", "Only the fixed disposable training container", "Any user-supplied IP"], "answer": 1, "explanation": "Active practice is restricted to the product-owned isolated lab."},
-                    {"id": "q3", "prompt": "A successful lab result should be verified by:", "choices": ["HTTP 200 alone", "Expected training identity and redacted evidence", "A non-empty response body"], "answer": 1, "explanation": "The exercise checks the expected training identity, not status code alone."},
+                    {"id": "q1", "prompt": "What is the primary defense against SQL injection?", "prompt_ar": "ما الدفاع الأساسي ضد حقن SQL؟", "choices": ["Parameterized queries", "String concatenation", "Hiding error messages only"], "choices_ar": ["الاستعلامات المعلمة (Parameterized queries)", "دمج النصوص", "إخفاء رسائل الخطأ فقط"], "answer": 0, "explanation": "Bind values as parameters; do not concatenate untrusted input into SQL."},
+                    {"id": "q2", "prompt": "Where may the guided exercise run?", "prompt_ar": "أين يُسمح بتشغيل التمرين الموجّه؟", "choices": ["Any public website", "Only the fixed disposable training container", "Any user-supplied IP"], "choices_ar": ["أي موقع عام", "فقط حاوية التدريب المعزولة الثابتة", "أي عنوان IP يدخله المستخدم"], "answer": 1, "explanation": "Active practice is restricted to the product-owned isolated lab."},
+                    {"id": "q3", "prompt": "A successful lab result should be verified by:", "prompt_ar": "كيف يجب التحقق من نجاح نتيجة المختبر؟", "choices": ["HTTP 200 alone", "Expected training identity and redacted evidence", "A non-empty response body"], "choices_ar": ["رمز HTTP 200 فقط", "الهوية التدريبية المتوقعة والأدلة المنقحة", "أي محتوى غير فارغ"], "answer": 1, "explanation": "The exercise checks the expected training identity, not status code alone."},
                 ],
             },
         },
@@ -142,7 +153,13 @@ def list_path_catalog() -> list[dict]:
                 "practical_scenarios": list(module["practical_scenarios"]),
                 "question_count": len(module["questions"]),
                 "questions": [
-                    {"question_id": q["id"], "prompt": q["prompt"], "choices": list(q["choices"])}
+                    {
+                        "question_id": q["id"],
+                        "prompt": q["prompt"],
+                        "prompt_ar": q.get("prompt_ar", q["prompt"]),
+                        "choices": list(q["choices"]),
+                        "choices_ar": list(q.get("choices_ar", q["choices"])),
+                    }
                     for q in module["questions"]
                 ],
             })
@@ -163,10 +180,16 @@ def grade_assessment(path_id: str, module_id: str, answers: dict[str, int]) -> d
         raise KeyError("Unknown academy path or module.")
     module = path["modules"][module_id]
     questions = module["questions"]
-    question_ids = {question["id"] for question in questions}
-    if set(answers) - question_ids:
+    questions_by_id = {q["id"]: q for q in questions}
+    if set(answers) - set(questions_by_id):
         raise ValueError("The submission contains unknown question identifiers.")
-    if any(isinstance(value, bool) or not isinstance(value, int) or value < 0 or value >= len(question["choices"]) for value in answers.values()):
+    if any(
+        isinstance(value, bool)
+        or not isinstance(value, int)
+        or value < 0
+        or value >= len(questions_by_id[qid]["choices"])
+        for qid, value in answers.items()
+    ):
         raise ValueError("Each answer must be a valid choice index.")
     correct = 0
     feedback = []

@@ -78,7 +78,7 @@ def test_active_scenario_rejects_arbitrary_scenario_and_wrong_target():
     denied = evaluate_execution_policy(request, now=NOW, grant=_grant())
     assert denied.reason_code == "SCENARIO_NOT_ALLOWLISTED"
 
-    valid_scenario = ExecutionRequest(**{**request.__dict__, "scenario_id": "juice_shop_guided_xss"})
+    valid_scenario = ExecutionRequest(**{**request.__dict__, "scenario_id": "juice_shop_guided_sqli"})
     mismatch = evaluate_execution_policy(valid_scenario, now=NOW, grant=_grant("lab:other"))
     assert mismatch.reason_code == "TARGET_SCOPE_MISMATCH"
 

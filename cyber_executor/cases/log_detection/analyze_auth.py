@@ -9,11 +9,11 @@ from pathlib import Path
 
 LOG_PATH = Path(__file__).with_name("auth.log")
 FAILURE_PATTERNS = (
-    re.compile(r"Failed password for (?:invalid user )?(?P<user>\\S+) from (?P<ip>\\d{1,3}(?:\\.\\d{1,3}){3})"),
-    re.compile(r"authentication failure; user=(?P<user>\\S+) rhost=(?P<ip>\\d{1,3}(?:\\.\\d{1,3}){3})"),
+    re.compile(r"Failed password for (?:invalid user )?(?P<user>\S+) from (?P<ip>\d{1,3}(?:\.\d{1,3}){3})"),
+    re.compile(r"authentication failure; user=(?P<user>\S+) rhost=(?P<ip>\d{1,3}(?:\.\d{1,3}){3})"),
 )
-SUCCESS_PATTERN = re.compile(r"Accepted (?:publickey|password) for (?P<user>\\S+) from (?P<ip>\\d{1,3}(?:\\.\\d{1,3}){3})")
-TIMESTAMP_PATTERN = re.compile(r"^(?P<timestamp>(?:[A-Z][a-z]{2}\\s+\\d{1,2}\\s+\\d{2}:\\d{2}:\\d{2})|(?:\\d{4}-\\d{2}-\\d{2}[T ][^ ]+))")
+SUCCESS_PATTERN = re.compile(r"Accepted (?:publickey|password) for (?P<user>\S+) from (?P<ip>\d{1,3}(?:\.\d{1,3}){3})")
+TIMESTAMP_PATTERN = re.compile(r"^(?P<timestamp>(?:[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})|(?:\d{4}-\d{2}-\d{2}[T ][^ ]+))")
 FAILURE_THRESHOLD = 3
 DETECTION_RULES = (
     {
@@ -36,12 +36,12 @@ DETECTION_RULES = (
 
 
 def _event_id(line_number: int, line: str) -> str:
-    return hashlib.sha256(f"{line_number}:{line}".encode("utf-8")).hexdigest()[:20]
+    return hashlib.sha256(f"{line_number}:{line}".encode()).hexdigest()[:20]
 
 
 def _incident_id(rule_id: str, ip: str, event_ids: list[str]) -> str:
     material = "|".join([rule_id, ip, *event_ids])
-    return "INC-" + hashlib.sha256(material.encode("utf-8")).hexdigest()[:16].upper()
+    return "INC-" + hashlib.sha256(material.encode()).hexdigest()[:16].upper()
 
 
 def analyze_auth_log(text: str) -> dict:
