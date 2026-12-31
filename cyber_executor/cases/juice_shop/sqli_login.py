@@ -28,7 +28,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def main() -> int:
     opener = urllib.request.build_opener(NoRedirect)
     ready = False
-    deadline = time.monotonic() + 45
+    deadline = time.monotonic() + 90
     while time.monotonic() < deadline:
         try:
             with opener.open(f"{BASE_URL}/", timeout=1) as response:
