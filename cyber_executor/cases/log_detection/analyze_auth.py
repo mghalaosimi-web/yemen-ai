@@ -85,10 +85,13 @@ def analyze_auth_log(text: str) -> dict:
         if len(failed) < FAILURE_THRESHOLD:
             continue
 
-        related = sorted(failed + successful, key=lambda event: event['line'])
+        successful_after_failures = [
+            event for event in successful if event["line"] > failed[-1]["line"]
+        ]
+        related = sorted(failed + successful_after_failures, key=lambda event: event["line"])
         related_ids = [event["event_id"] for event in related]
         rules = [DETECTION_RULES[0]]
-        if successful:
+        if successful_after_failures:
             rules.append(DETECTION_RULES[1])
 
         for rule in rules:
@@ -98,12 +101,12 @@ def analyze_auth_log(text: str) -> dict:
                 "severity": rule["severity"],
                 "source_ip": ip,
                 "failed_attempts": len(failed),
-                "successful_attempts": len(successful),
+                "successful_attempts": len(successful_after_failures),
                 "usernames": sorted(record["users"]),
                 "evidence_lines": [event["line"] for event in related],
                 "related_event_ids": related_ids,
                 "mitre_attack": list(rule["mitre_attack"]),
-                "confidence": "medium" if not successful else "high",
+                "confidence": "high" if successful_after_failures else "medium",
                 "reason": rule["description"],
                 "caution": "A correlation is an investigation lead, not proof of compromise or malicious intent.",
             }
@@ -111,7 +114,7 @@ def analyze_auth_log(text: str) -> dict:
             incidents.append({
                 "incident_id": _incident_id(rule["rule_id"], ip, related_ids),
                 "rule_id": rule["rule_id"],
-                "title": "Repeated SSH authentication failures" if not successful else "Repeated failures followed by successful authentication",
+                "title": "Repeated SSH authentication failures" if not successful_after_failures else "Repeated failures followed by successful authentication",
                 "severity": rule["severity"],
                 "status": "open_for_review",
                 "source_ip": ip,
