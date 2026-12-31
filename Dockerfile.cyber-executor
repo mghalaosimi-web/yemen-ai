@@ -4,7 +4,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1
 
-RUN apt-get update && apt-get install -y --no-install-recommends coreutils findutils grep \\\n    && rm -rf /var/lib/apt/lists/*\nRUN pip install --no-cache-dir "bandit==1.8.6" "ruff==0.11.13" "fastapi==0.115.12" "uvicorn[standard]==0.34.2"
+RUN apt-get update && apt-get install -y --no-install-recommends coreutils findutils grep \
+    && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir "bandit==1.8.6" "ruff==0.11.13" "fastapi==0.115.12" "uvicorn[standard]==0.34.2"
 
 WORKDIR /opt/cyber-executor
 COPY cyber_executor ./cyber_executor
