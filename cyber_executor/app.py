@@ -155,6 +155,7 @@ def execute_scenario(scenario_id: str, actor_id: str) -> dict:
         "job_id": job_id,
         "scenario_id": scenario_id,
         "status": overall,
+        "execution_ok": overall == "completed",
         "started_at": started_at,
         "completed_at": completed_at,
         "commands": results,
@@ -248,6 +249,7 @@ def execute_lab_scenario(scenario_id: str, actor_id: str) -> dict:
         "scenario_id": scenario_id,
         "target_id": profile["target_id"],
         "status": status,
+        "execution_ok": status == "completed" and exit_code == 0,
         "started_at": started_at,
         "completed_at": datetime.now(UTC).isoformat(),
         "commands": [{
