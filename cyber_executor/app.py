@@ -125,7 +125,7 @@ def execute_scenario(scenario_id: str, actor_id: str) -> dict:
         if status != "completed":
             break
 
-    completed_at = datetime.now(timezone.utc).isoformat()
+    completed_at = datetime.now(UTC).isoformat()
     evidence = json.dumps(results, sort_keys=True, ensure_ascii=False).encode("utf-8")
     result = {
         "job_id": job_id,
