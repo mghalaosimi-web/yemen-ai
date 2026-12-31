@@ -872,6 +872,7 @@
             <span class="pill">المحاولات: ${data.total_attempts}</span>
             <span class="pill done">الوحدات المكتملة: ${data.completed_modules.length}</span>
             <span class="pill prog">متوسط الدرجات: ${data.average_score_percent}%</span>
+            <span class="pill">الوحدات المكتملة: ${data.completed_modules.length}</span>
           </div>
           <p class="muted">تُحفظ محاولات التقييم لكل حساب على حدة. لا تُحتسب الوحدة مكتملة لمجرد فتحها؛ يلزم اجتياز تقييمها وتنفيذ السيناريو العملي المرتبط بها.</p>`;
       } catch (err) {
@@ -1087,6 +1088,7 @@
           'Job ID: ' + result.job_id,
           'Evidence SHA-256: ' + result.evidence_sha256,
           'Execution successful: ' + result.execution_ok,
+          'Integrity verified: ' + result.integrity_verified,
           'Evidence schema: ' + ((lastCyberEvidenceReport && lastCyberEvidenceReport.evidence_report.schema_version) || 'unavailable'),
           'Integrity: ' + ((lastCyberEvidenceReport && lastCyberEvidenceReport.evidence_report.integrity_note) || 'No evidence manifest returned'),
           'Execution note: ' + (result.execution_note || ''),
