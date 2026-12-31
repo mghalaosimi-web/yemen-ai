@@ -109,3 +109,10 @@ A command book may expose safe, concrete commands (for example `bandit -r ./samp
 - Do not add XSS, WebGoat, Nmap, Nuclei, or user-asset active testing until the SQLi lab passes end-to-end.
 - Next implementation priorities after that gate: durable redacted evidence records, bounded streaming/cancellation, verified lab teardown/reset, then the next isolated scenario.
 - No production Render deployment, merge, paid service, billing change or infrastructure change has been performed.
+
+### Additional offline SOC case — 2027-01-01
+- Added `soc_auth_timeline`: a structured authentication-event triage case over bundled synthetic SSH logs.
+- The worker now returns parsed event counts, a chronological evidence list, grouped source-IP findings, source line numbers, and explicit confidence/limitations.
+- Added a regression test for threshold correlation and the "not proof of compromise" caveat.
+- Added the scenario to the network-isolated Docker smoke test; CI must pass on the latest branch head before this case is considered verified.
+- This is a defensive offline scenario; the Juice Shop active-lab gate remains unchanged.
