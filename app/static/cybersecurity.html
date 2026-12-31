@@ -220,6 +220,7 @@
     <nav class="tabs" role="tablist">
       <button class="tab-btn active" data-tab="mentor">🤖 المرشد السيبراني</button>
       <button class="tab-btn" data-tab="workbench">🛠️ مختبر العمليات الحقيقية</button>
+      <button class="tab-btn" data-tab="execution">⚙️ الحالات والأوامر التنفيذية</button>
       <button class="tab-btn" data-tab="roadmap">📚 الخطة الدراسية</button>
       <button class="tab-btn" data-tab="labs">🧪 تحديات CTF</button>
       <button class="tab-btn" data-tab="vault">🗂️ ملاحظاتي ومكتبتي</button>
@@ -319,6 +320,20 @@
           </form>
           <div id="pwdOutput" class="tool-output" style="display:none"></div>
         </div>
+      </div>
+    </section>
+
+    <!-- Tab: Practical cases and real offline execution -->
+    <section id="tab-execution" class="panel">
+      <div class="card">
+        <h3>الحالات العملية وتنفيذ الأوامر الحقيقية</h3>
+        <p class="muted">اختر قضية تدريبية، راجع الأوامر ونطاقها، ثم وافق على التنفيذ. المخرجات أدناه تأتي من عمليات حقيقية داخل عامل منفصل ومعزول، وليست نتائج محاكاة نصية.</p>
+        <p class="muted"><strong>النطاق الحالي:</strong> حالات Offline فقط. لا يوجد حتى الآن Terminal عام أو فحص أهداف خارجية أو مختبر Juice Shop نشط. إذا لم يكن عامل التنفيذ مهيأً فلن ينفذ النظام أي أمر.</p>
+      </div>
+      <div id="executionScenarioList"><div class="card muted">جارٍ تحميل دليل الحالات...</div></div>
+      <div class="card" id="executionResultCard" style="display:none">
+        <h3>نتيجة التنفيذ الفعلية</h3>
+        <pre id="executionResult" style="white-space:pre-wrap;overflow:auto;max-height:560px;direction:ltr;text-align:left;font-size:0.82rem"></pre>
       </div>
     </section>
 
@@ -825,9 +840,77 @@
       }
     }
 
+
+    async function loadExecutionScenarios() {
+      const box = document.getElementById('executionScenarioList');
+      try {
+        const data = await api('/api/cyber/execution/scenarios');
+        box.innerHTML = data.scenarios.map(s => `
+          <article class="card">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <span class="pill">${esc(s.track)}</span>
+              <span class="pill">${esc(s.difficulty)}</span>
+              <span class="muted">v${esc(s.version)}</span>
+            </div>
+            <h3 style="margin-top:10px">${esc(s.title_ar)} — ${esc(s.title)}</h3>
+            <p class="muted">${esc(s.objective)}</p>
+            <p class="muted"><strong>السلامة:</strong> ${esc(s.safety)}</p>
+            <details>
+              <summary style="cursor:pointer">عرض الأوامر التي ستُنفذ</summary>
+              <pre style="white-space:pre-wrap;overflow:auto;direction:ltr;text-align:left">${esc(s.commands.join('\\n'))}</pre>
+            </details>
+            <button class="btn btn-primary" type="button" onclick="runCyberScenario('${esc(s.scenario_id)}')">مراجعة الموافقة وتشغيل الحالة</button>
+          </article>`).join('');
+      } catch (err) {
+        box.innerHTML = '<div class="card muted">تعذر تحميل الحالات: ' + esc(err.message) + '</div>';
+      }
+    }
+
+    async function runCyberScenario(scenarioId) {
+      const allowedIds = ['python_sast_basics', 'linux_permissions_basics', 'log_detection_bruteforce'];
+      if (!allowedIds.includes(scenarioId)) return;
+      const accepted = window.confirm('ستُشغّل أوامر ثابتة ومحددة مسبقاً داخل عامل Offline معزول. لن يتم فحص أي موقع أو تشغيل كود العينة. هل توافق على التنفيذ؟');
+      if (!accepted) return;
+      const card = document.getElementById('executionResultCard');
+      const output = document.getElementById('executionResult');
+      card.style.display = 'block';
+      output.textContent = 'جارٍ إرسال الحالة إلى عامل التنفيذ المعزول...';
+      try {
+        const response = await api('/api/cyber/execution/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ scenario_id: scenarioId, confirm: true })
+        });
+        const result = response.result || {};
+        const lines = [
+          'الحالة: ' + result.status,
+          'Scenario: ' + result.scenario_id,
+          'Job ID: ' + result.job_id,
+          'Evidence SHA-256: ' + result.evidence_sha256,
+          'Started: ' + result.started_at,
+          'Completed: ' + result.completed_at,
+          ''
+        ];
+        (result.commands || []).forEach(item => {
+          lines.push('=== ' + item.tool + ' ===');
+          lines.push('Command: ' + (item.argv || []).join(' '));
+          lines.push('Exit code: ' + item.exit_code + ' | Status: ' + item.status + ' | Duration: ' + item.duration_ms + ' ms');
+          if (item.stdout) lines.push('STDOUT:\\n' + item.stdout);
+          if (item.stderr) lines.push('STDERR:\\n' + item.stderr);
+          lines.push('Output SHA-256: ' + item.output_sha256);
+          lines.push('');
+        });
+        lines.push(result.execution_note || '');
+        output.textContent = lines.join('\\n');
+      } catch (err) {
+        output.textContent = 'لم تكتمل العملية: ' + err.message + '\\nلم تُعرض أي نتيجة افتراضية أو مصطنعة.';
+      }
+    }
+
     (async () => {
       await loadOverview();
       await loadChatHistory();
+      await loadExecutionScenarios();
     })();
   </script>
 </body>
