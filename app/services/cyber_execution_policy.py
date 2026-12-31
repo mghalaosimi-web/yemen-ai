@@ -15,13 +15,16 @@ Environment = Literal["offline_worker", "authorized_asset", "isolated_lab"]
 # These are product-owned scenario identifiers, not arbitrary shell commands.
 APPROVED_LAB_SCENARIOS: FrozenSet[str] = frozenset({
     "juice_shop_guided_sqli",
+    "juice_shop_rest_security_audit",
     "webgoat_lab_readiness",
+    "webgoat_lesson_catalog_probe",
 })
 
 APPROVED_OFFLINE_SCENARIOS: FrozenSet[str] = frozenset({
     "python_sast_basics",
     "python_sast_extended",
     "soc_auth_timeline",
+    "soc_web_attack_triage",
     "linux_permissions_basics",
     "log_detection_bruteforce",
 })

@@ -47,6 +47,9 @@ SCENARIO_COMMANDS: dict[str, tuple[tuple[str, tuple[str, ...], str], ...]] = {
     "soc_auth_timeline": (
         ("Python SOC triage", ("python", str(CASE_ROOT / "log_detection" / "analyze_auth.py")), "log_detection"),
     ),
+    "soc_web_attack_triage": (
+        ("Web access log triage", ("python", str(CASE_ROOT / "log_detection" / "analyze_web.py")), "log_detection"),
+    ),
 }
 
 app = FastAPI(title="Yemen AI Isolated Cyber Executor", docs_url=None, redoc_url=None, openapi_url=None)
@@ -197,12 +200,26 @@ LAB_SCENARIO_PROFILES = {
         "timeout": 120,
         "note": "Fixed SQLi training request to the private Juice Shop container; credentials and tokens are redacted.",
     },
+    "juice_shop_rest_security_audit": {
+        "script": CASE_ROOT / "juice_shop" / "rest_audit.py",
+        "target_id": "lab:juice-shop-01",
+        "tool": "fixed Juice Shop REST & header audit",
+        "timeout": 90,
+        "note": "Read-only security header and challenge count check against the private Juice Shop container.",
+    },
     "webgoat_lab_readiness": {
         "script": CASE_ROOT / "webgoat" / "readiness.py",
         "target_id": "lab:webgoat-01",
         "tool": "fixed WebGoat readiness probe",
         "timeout": 130,
         "note": "Readiness-only request to the private WebGoat container; no login or lesson payload was sent.",
+    },
+    "webgoat_lesson_catalog_probe": {
+        "script": CASE_ROOT / "webgoat" / "lesson_catalog.py",
+        "target_id": "lab:webgoat-01",
+        "tool": "fixed WebGoat lesson endpoint probe",
+        "timeout": 110,
+        "note": "Read-only WebGoat login and lesson endpoint availability probe.",
     },
 }
 LAB_SCENARIO_IDS = frozenset(LAB_SCENARIO_PROFILES)

@@ -47,7 +47,9 @@ def run_isolated_lab_scenario(*, scenario_id: str, actor_id: str) -> dict:
     """Submit only a product-owned scenario ID; callers cannot provide a target."""
     target_by_scenario = {
         "juice_shop_guided_sqli": "lab:juice-shop-01",
+        "juice_shop_rest_security_audit": "lab:juice-shop-01",
         "webgoat_lab_readiness": "lab:webgoat-01",
+        "webgoat_lesson_catalog_probe": "lab:webgoat-01",
     }
     expected_target = target_by_scenario.get(scenario_id)
     if expected_target is None:

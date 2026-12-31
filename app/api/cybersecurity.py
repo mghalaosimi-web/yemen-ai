@@ -11,9 +11,11 @@ from app.api.routes import get_claims, get_optional_claims
 from app.core.config import ENVIRONMENT
 from app.data.database import (
     add_activity,
+    create_cyber_incident,
     get_cyber_execution_report,
     has_successful_cyber_scenario,
     list_cyber_execution_reports,
+    list_cyber_incidents,
     add_cyber_knowledge,
     add_cyber_lab,
     add_cyber_module,
@@ -36,11 +38,17 @@ from app.data.database import (
     search_cyber_private_context,
     set_cyber_user_lab_progress,
     set_cyber_user_module_progress,
+    update_cyber_incident,
 )
 from app.services.ai_service import ai_service
+from app.services.cyber_agents import list_cyber_agents, route_cyber_agent
+from app.services.cyber_forensics import analyze_forensic_artifact
+from app.services.cyber_threat_intel import search_threat_intel
 from app.services.cyber_tools import (
+    analyze_python_sast_snippet,
     analyze_security_logs,
     audit_http_headers,
+    audit_requirements_manifest,
     evaluate_password_security,
     fetch_live_cve_and_attack_context,
     inspect_jwt_token,
@@ -124,6 +132,7 @@ class CyberChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
     session_id: str = Field(default='cyber-mentor', min_length=1, max_length=100)
     ai_mode: str = Field(default='fast', pattern='^(fast|deep|agent|legacy)$')
+    agent_role: str = Field(default='auto', pattern='^(auto|soc_analyst|appsec_sast|forensics_ir|threat_intel|lab_mentor)$')
     use_live_sources: bool = True
 
 
@@ -149,6 +158,36 @@ class JwtInspectRequest(BaseModel):
 
 class PasswordCheckRequest(BaseModel):
     password: str = Field(min_length=1, max_length=500)
+
+
+class SastScanRequest(BaseModel):
+    source: str = Field(min_length=1, max_length=60000)
+    filename: str = Field(default='snippet.py', min_length=1, max_length=120)
+
+
+class DependencyAuditRequest(BaseModel):
+    requirements_text: str = Field(min_length=1, max_length=40000)
+
+
+class ForensicsAnalyzeRequest(BaseModel):
+    content: str = Field(min_length=1, max_length=100000)
+    filename: str = Field(default='artifact.log', min_length=1, max_length=120)
+    case_label: str = Field(default='IR-TRIAGE', min_length=1, max_length=80)
+
+
+class CyberIncidentCreate(BaseModel):
+    incident_id: str = Field(default='', max_length=64)
+    title: str = Field(min_length=3, max_length=200)
+    severity: str = Field(default='medium', pattern='^(low|medium|high|critical)$')
+    source_ip: str = Field(default='', max_length=64)
+    mitre_techniques: list[str] = Field(default_factory=list, max_length=20)
+    evidence: dict = Field(default_factory=dict)
+    analyst_notes: str = Field(default='', max_length=4000)
+
+
+class CyberIncidentUpdate(BaseModel):
+    status: str | None = Field(default=None, pattern='^(open_for_review|investigating|contained|false_positive|resolved)$')
+    analyst_notes: str | None = Field(default=None, max_length=4000)
 
 
 @router.get('/access-status')
@@ -390,6 +429,103 @@ def run_password_evaluation(payload: PasswordCheckRequest, claims=Depends(requir
     return res
 
 
+@router.post('/tools/sast')
+def run_sast_snippet(payload: SastScanRequest, claims=Depends(require_cyber_access)):
+    try:
+        res = analyze_python_sast_snippet(payload.source, filename=payload.filename)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    add_activity(claims['role'], 'cyber_tool_sast', f"findings={res.get('findings_count', 0)}")
+    return res
+
+
+@router.post('/tools/dependencies')
+def run_dependency_audit(payload: DependencyAuditRequest, claims=Depends(require_cyber_access)):
+    try:
+        res = audit_requirements_manifest(payload.requirements_text)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    add_activity(claims['role'], 'cyber_tool_dependencies', f"packages={res.get('total_packages', 0)}")
+    return res
+
+
+@router.post('/tools/forensics')
+def run_forensics_analysis(payload: ForensicsAnalyzeRequest, claims=Depends(require_cyber_access)):
+    actor_id = str(claims.get('sub') or 'analyst')
+    try:
+        res = analyze_forensic_artifact(
+            payload.content,
+            filename=payload.filename,
+            case_label=payload.case_label,
+            actor_id=actor_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    add_activity(claims['role'], 'cyber_tool_forensics', f"iocs={res.get('ioc_total', 0)}")
+    return res
+
+
+@router.get('/threat-intel/lookup')
+def cyber_threat_intel_lookup(q: str = '', claims=Depends(require_cyber_access)):
+    try:
+        res = search_threat_intel(q)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    add_activity(claims['role'], 'cyber_threat_intel', q[:80])
+    return res
+
+
+@router.get('/incidents')
+def get_cyber_incidents(claims=Depends(require_cyber_access)):
+    actor_id = str(claims.get('sub') or '')
+    return {'incidents': list_cyber_incidents(actor_id)}
+
+
+@router.post('/incidents')
+def create_or_log_cyber_incident(payload: CyberIncidentCreate, claims=Depends(require_cyber_access)):
+    actor_id = str(claims.get('sub') or '')
+    now_iso = datetime.now(timezone.utc).isoformat()
+    incident_id = payload.incident_id.strip() or f'INC-{uuid.uuid4().hex[:12].upper()}'
+    try:
+        incident = create_cyber_incident(
+            incident_id=incident_id,
+            actor_id=actor_id,
+            title=payload.title.strip(),
+            severity=payload.severity,
+            source_ip=payload.source_ip.strip(),
+            mitre_techniques=payload.mitre_techniques,
+            evidence=payload.evidence,
+            analyst_notes=payload.analyst_notes.strip(),
+            now_iso=now_iso,
+        )
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    add_activity(claims['role'], 'cyber_incident_created', incident_id)
+    return {'incident': incident}
+
+
+@router.patch('/incidents/{incident_id}')
+def patch_cyber_incident(incident_id: str, payload: CyberIncidentUpdate, claims=Depends(require_cyber_access)):
+    actor_id = str(claims.get('sub') or '')
+    now_iso = datetime.now(timezone.utc).isoformat()
+    updated = update_cyber_incident(
+        actor_id=actor_id,
+        incident_id=incident_id.strip(),
+        status=payload.status,
+        analyst_notes=payload.analyst_notes.strip() if payload.analyst_notes is not None else None,
+        now_iso=now_iso,
+    )
+    if not updated:
+        raise HTTPException(404, 'الحادثة الأمنية غير موجودة.')
+    add_activity(claims['role'], 'cyber_incident_updated', incident_id)
+    return {'incident': updated}
+
+
+@router.get('/agents')
+def get_cyber_agents(claims=Depends(require_cyber_access)):
+    return {'agents': list_cyber_agents()}
+
+
 # ---------------------------------------------------------------------------
 # Cyber AI Mentor (Private RAG + Real NVD CVE / MITRE ATT&CK / OWASP Sources)
 # ---------------------------------------------------------------------------
@@ -424,20 +560,23 @@ def cyber_mentor_chat(payload: CyberChatRequest, claims=Depends(require_cyber_ac
         for m in history
     )
 
+    active_agent = route_cyber_agent(user_msg, payload.agent_role)
+
     system_prompt = (
-        'You are an elite Cybersecurity Instructor & Mentor (مرشد الأمن السيبراني) in Yemen AI Academy, '
+        f'You are {active_agent.name} ({active_agent.name_ar}) in Yemen AI Academy, '
         'training future cybersecurity specialists through real-world defensive and authorized ethical concepts. '
+        f'Specialist directive: {active_agent.system_directive} '
         'Structure your teaching clearly when explaining attacks or vulnerabilities: '
         '1) آلية الهجوم الحقيقية (How the attack works conceptually), '
         '2) مؤشرات الكشف والتحليل (Blue Team / SIEM / Log indicators & MITRE ATT&CK), '
         '3) التطبيق العملي والإصلاح البرمجي (Hands-on lab command or secure code fix). '
         'Never assist with unauthorized attacks on real external targets; keep everything educational, defensive, and lab-scoped. '
-        'Respond in clear Arabic with accurate English technical terms and cite any supplied NVD/OWASP/MITRE or private sources.'
+        'Respond in clear Arabic with accurate English technical terms and cite any supplied NVD/CISA KEV/OWASP/MITRE or private sources.'
     )
 
     prompt = (
         f"Recent Cyber Mentor conversation:\n{history_lines or 'New private session.'}\n\n"
-        f"Grounded Cybersecurity Sources (Private Library + NVD/MITRE/OWASP):\n{context_block or 'No matching excerpts.'}\n\n"
+        f"Grounded Cybersecurity Sources (Private Library + NVD/CISA KEV/MITRE/OWASP):\n{context_block or 'No matching excerpts.'}\n\n"
         f"Trainee question:\n{user_msg}"
     )
 
@@ -459,25 +598,31 @@ def cyber_mentor_chat(payload: CyberChatRequest, claims=Depends(require_cyber_ac
         if all_sources:
             summary_lines = '\n\n'.join(f"**{h['title']}**\n{h['text'][:350]}" for h in all_sources[:3])
             answer = (
-                'إليك الشرح المستند إلى المصادر الأمنية المعتمدة ومكتبتك الخاصة:\n\n'
+                f'[{active_agent.name_ar}] إليك الشرح المستند إلى المصادر الأمنية المعتمدة ومكتبتك الخاصة:\n\n'
                 + summary_lines
             )
             provider_used = 'Cyber Knowledge & Framework Grounding'
         else:
             answer = (
-                'مرشد الأمن السيبراني جاهز، لكن مزود الذكاء الاصطناعي السحابي غير مهيأ حالياً. '
-                'يمكنك استخدام أدوات الفحص الحقيقية (فحص الترويسات، تحليل السجلات، تحليل JWT) أو البحث برقم CVE مثل CVE-2024-3094.'
+                f'[{active_agent.name_ar}] مرشد الأمن السيبراني جاهز، لكن مزود الذكاء الاصطناعي السحابي غير مهيأ حالياً. '
+                'يمكنك استخدام أدوات الفحص الحقيقية (SAST، تحليل السجلات، التحليل الجنائي، فحص الترويسات، تحليل JWT) أو البحث برقم CVE مثل CVE-2024-3094.'
             )
             provider_used = 'Local Fallback'
 
     save_message(scoped_sid, 'user', user_msg)
     save_message(scoped_sid, 'assistant', answer)
-    add_activity(claims['role'], 'cyber_mentor_chat', f'mode={payload.ai_mode};chars={len(user_msg)}')
+    add_activity(claims['role'], 'cyber_mentor_chat', f'agent={active_agent.agent_id};mode={payload.ai_mode};chars={len(user_msg)}')
 
     return {
         'reply': answer,
         'provider': provider_used,
         'ai_mode': payload.ai_mode,
+        'agent': {
+            'agent_id': active_agent.agent_id,
+            'name': active_agent.name,
+            'name_ar': active_agent.name_ar,
+            'recommended_tools': list(active_agent.recommended_tools),
+        },
         'session_id': payload.session_id,
         'sources': [{'title': h['title'], 'kind': h['kind'], 'url': h.get('url', '')} for h in all_sources],
     }
@@ -634,7 +779,9 @@ def run_cyber_execution_scenario(payload: CyberExecutionRun, claims=Depends(requ
         # No request field can supply a URL, host, port, payload or target.
         target_by_scenario = {
             'juice_shop_guided_sqli': 'lab:juice-shop-01',
+            'juice_shop_rest_security_audit': 'lab:juice-shop-01',
             'webgoat_lab_readiness': 'lab:webgoat-01',
+            'webgoat_lesson_catalog_probe': 'lab:webgoat-01',
         }
         target_id = target_by_scenario.get(scenario.scenario_id)
         if target_id is None:

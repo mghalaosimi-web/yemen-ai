@@ -14,6 +14,11 @@ RULES = {
     "PYSEC005": ("medium", "Weak MD5/SHA1 digest", "Use SHA-256 or a modern password-hashing algorithm as appropriate."),
     "PYSEC006": ("high", "TLS certificate verification disabled", "Keep certificate verification enabled and configure a trusted CA."),
     "PYSEC007": ("high", "Possible hardcoded credential", "Load secrets from a secret manager or environment at runtime."),
+    "PYSEC008": ("critical", "Possible SQL injection via formatted query", "Use parameterized queries instead of f-strings or + concatenation in execute()."),
+    "PYSEC009": ("medium", "Insecure temporary file via tempfile.mktemp", "Use tempfile.NamedTemporaryFile or mkstemp instead of mktemp."),
+    "PYSEC010": ("medium", "Unsafe XML parser (XXE risk)", "Use defusedxml instead of xml.etree.ElementTree or xml.dom.minidom."),
+    "PYSEC011": ("low", "Use of assert statement", "Do not rely on assert for security or authorization checks; it is stripped with -O."),
+    "PYSEC012": ("medium", "Debug mode or wildcard bind enabled", "Disable debug=True and avoid binding 0.0.0.0 unintentionally in production."),
 }
 
 
@@ -54,6 +59,20 @@ def analyze_source(source: str, filename: str = "training.py") -> dict:
                 for keyword in node.keywords
             ):
                 rule_id = "PYSEC006"
+            elif called.endswith(".execute") and node.args and isinstance(node.args[0], (ast.JoinedStr, ast.BinOp)):
+                rule_id = "PYSEC008"
+            elif called == "tempfile.mktemp":
+                rule_id = "PYSEC009"
+            elif called in {"ET.fromstring", "ET.parse", "ElementTree.fromstring", "ElementTree.parse", "minidom.parseString"}:
+                rule_id = "PYSEC010"
+            elif any(
+                (keyword.arg == "debug" and isinstance(keyword.value, ast.Constant) and keyword.value.value is True)
+                or (keyword.arg == "host" and isinstance(keyword.value, ast.Constant) and keyword.value.value == "0.0.0.0")  # noqa: S104
+                for keyword in node.keywords
+            ):
+                rule_id = "PYSEC012"
+        elif isinstance(node, ast.Assert):
+            rule_id = "PYSEC011"
         elif isinstance(node, (ast.Assign, ast.AnnAssign)):
             targets = node.targets if isinstance(node, ast.Assign) else [node.target]
             value = node.value
