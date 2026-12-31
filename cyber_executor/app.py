@@ -38,6 +38,9 @@ SCENARIO_COMMANDS: dict[str, tuple[tuple[str, tuple[str, ...], str], ...]] = {
         ("grep", ("grep", "-Ein", "Failed password|authentication failure|invalid user", "./auth.log"), "log_detection"),
         ("Python SOC triage", ("python", str(CASE_ROOT / "log_detection" / "analyze_auth.py")), "log_detection"),
     ),
+    "soc_auth_timeline": (
+        ("Python SOC triage", ("python", str(CASE_ROOT / "log_detection" / "analyze_auth.py")), "log_detection"),
+    ),
 }
 
 app = FastAPI(title="Yemen AI Isolated Cyber Executor", docs_url=None, redoc_url=None, openapi_url=None)
