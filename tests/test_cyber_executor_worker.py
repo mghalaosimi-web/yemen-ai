@@ -225,6 +225,28 @@ def test_evidence_report_redacts_secrets_and_hashes_canonical_manifest():
     assert report["artifacts"][0]["output_sha256"] == "a" * 64
     assert "not a digital signature" in report["integrity_note"]
 
+    from cyber_executor.evidence import verify_evidence_bundle
+
+    command = {
+        "stdout": "safe output",
+        "stderr": "",
+        "output_sha256": __import__("hashlib").sha256(b"safe output\\n").hexdigest(),
+    }
+    verified_report = build_evidence_report(
+        job_id="job-verify",
+        scenario_id="soc_auth_timeline",
+        actor_id="user-1",
+        target_id=None,
+        status="completed",
+        started_at="2027-01-01T00:00:00+00:00",
+        completed_at="2027-01-01T00:00:01+00:00",
+        commands=[command],
+        execution_note="test",
+    )
+    assert verify_evidence_bundle(verified_report, [command]) is True
+    command["stdout"] = "tampered output"
+    assert verify_evidence_bundle(verified_report, [command]) is False
+
 
 def test_python_ast_scanner_reports_unsafe_patterns_without_execution():
     from cyber_executor.cases.python_sast.analyze_source import analyze_source
