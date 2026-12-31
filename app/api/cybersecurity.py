@@ -11,6 +11,9 @@ from app.api.routes import get_claims, get_optional_claims
 from app.core.config import ENVIRONMENT
 from app.data.database import (
     add_activity,
+    get_cyber_execution_report,
+    has_successful_cyber_scenario,
+    list_cyber_execution_reports,
     add_cyber_knowledge,
     add_cyber_lab,
     add_cyber_module,
@@ -29,6 +32,7 @@ from app.data.database import (
     revoke_cyber_subscription,
     save_message,
     save_cyber_academy_attempt,
+    save_cyber_execution_report,
     search_cyber_private_context,
     set_cyber_user_lab_progress,
     set_cyber_user_module_progress,
@@ -497,11 +501,17 @@ def cyber_academy_progress(claims=Depends(require_cyber_access)):
     attempts = list_cyber_academy_attempts(actor_id)
     passed = sum(1 for attempt in attempts if attempt['passed'])
     average = round(sum(attempt['score_percent'] for attempt in attempts) / len(attempts)) if attempts else 0
+    completed_modules = sorted({
+        f"{attempt['path_id']}:{attempt['module_id']}"
+        for attempt in attempts
+        if attempt['passed']
+    })
     return {
         'attempts': attempts,
         'total_attempts': len(attempts),
         'passed_attempts': passed,
         'average_score_percent': average,
+        'completed_modules': completed_modules,
     }
 
 
@@ -515,6 +525,21 @@ def cyber_academy_grade(payload: CyberAssessmentSubmission, claims=Depends(requi
         raise HTTPException(422, str(exc)) from exc
 
     actor_id = str(claims.get('sub') or '')
+    quiz_passed = bool(result['passed'])
+    missing_practical = [
+        scenario_id
+        for scenario_id in result['practical_scenarios']
+        if not has_successful_cyber_scenario(actor_id, scenario_id)
+    ]
+    result['quiz_passed'] = quiz_passed
+    result['practical_completed'] = not missing_practical
+    result['practical_missing'] = missing_practical
+    result['passed'] = quiz_passed and not missing_practical
+    result['module_completion_note'] = (
+        'Quiz and all required practical scenarios passed.'
+        if result['passed']
+        else 'Quiz score is recorded; run every required practical scenario before the module is marked complete.'
+    )
     save_cyber_academy_attempt(
         attempt_id=result['attempt_id'],
         actor_id=actor_id,
@@ -522,7 +547,7 @@ def cyber_academy_grade(payload: CyberAssessmentSubmission, claims=Depends(requi
         module_id=payload.module_id,
         score_percent=result['score_percent'],
         passed=result['passed'],
-        answers=payload.answers,
+        answers={'responses': payload.answers, 'practical_missing': missing_practical},
         feedback=result['feedback'],
         created_at=result['graded_at'],
     )
@@ -538,6 +563,23 @@ def cyber_academy_grade(payload: CyberAssessmentSubmission, claims=Depends(requi
 def cyber_execution_scenarios(claims=Depends(require_cyber_access)):
     """List reviewed case definitions; this endpoint does not execute commands."""
     return {'scenarios': list_scenarios()}
+
+
+@router.get('/execution/reports')
+def cyber_execution_report_list(claims=Depends(require_cyber_access)):
+    actor_id = str(claims.get('sub') or '')
+    return {'reports': list_cyber_execution_reports(actor_id)}
+
+
+@router.get('/execution/reports/{job_id}')
+def cyber_execution_report_detail(job_id: str, claims=Depends(require_cyber_access)):
+    if not re.fullmatch(r'[a-f0-9]{32}', job_id):
+        raise HTTPException(404, 'تقرير التنفيذ غير موجود.')
+    actor_id = str(claims.get('sub') or '')
+    report = get_cyber_execution_report(actor_id, job_id)
+    if report is None:
+        raise HTTPException(404, 'تقرير التنفيذ غير موجود.')
+    return report
 
 
 @router.post('/execution/run')
@@ -617,6 +659,11 @@ def run_cyber_execution_scenario(payload: CyberExecutionRun, claims=Depends(requ
             raise HTTPException(503, str(exc))
     else:
         raise HTTPException(404, 'نمط تنفيذ السيناريو غير مدعوم.')
+
+    try:
+        save_cyber_execution_report(actor_id=actor_id, result=result)
+    except (ValueError, KeyError) as exc:
+        raise HTTPException(502, 'عامل التنفيذ لم يُرجع تقرير أدلة صالحاً؛ لم تُسجل العملية كمكتملة.') from exc
 
     add_activity(
         claims.get('role', 'user'),
