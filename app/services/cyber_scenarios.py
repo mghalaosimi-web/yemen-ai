@@ -69,7 +69,7 @@ _SCENARIOS = (
         difficulty="intermediate",
         execution_mode="isolated_lab",
         objective="Send one fixed SQL injection training payload to the disposable OWASP Juice Shop login endpoint and inspect the redacted authentication result.",
-        commands=("POST http://juice-shop:3000/rest/user/login (fixed lab payload; token redacted)",),
+        commands=('POST http://juice-shop:3000/rest/user/login {"email":"' OR true--","password":"training-password-invalid"}',),
         safety="Only the private lab:juice-shop-01 container is reachable. No user URL, custom payload, public target, host port or Internet egress is accepted.",
     ),
 )
