@@ -150,3 +150,27 @@ def test_offline_lab_scenario_rejects_network_targets():
     decision = evaluate_execution_policy(request, now=NOW)
     assert decision.allowed is False
     assert decision.reason_code == "OFFLINE_SCENARIO_MUST_BE_LOCAL"
+
+
+def test_new_offline_and_webgoat_scenarios_are_policy_allowlisted():
+    for scenario_id in ("python_sast_extended", "soc_auth_timeline"):
+        request = ExecutionRequest(
+            actor_id="user-1",
+            job_id=f"job-{scenario_id}",
+            operation="offline_lab_scenario",
+            environment="offline_worker",
+            scenario_id=scenario_id,
+        )
+        assert evaluate_execution_policy(request, now=NOW).allowed is True
+
+    webgoat = ExecutionRequest(
+        actor_id="user-1",
+        job_id="job-webgoat",
+        operation="active_lab_scenario",
+        environment="isolated_lab",
+        target_id="lab:webgoat-01",
+        scenario_id="webgoat_lab_readiness",
+        explicit_approval=True,
+    )
+    grant = _grant(target="lab:webgoat-01")
+    assert evaluate_execution_policy(webgoat, now=NOW, grant=grant).allowed is True
