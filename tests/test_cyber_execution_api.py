@@ -1,0 +1,61 @@
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.services.auth_service import create_token
+
+
+client = TestClient(app)
+
+
+def _owner_cookies():
+    return {"yemen_ai_token": create_token("cyber_owner_test", "admin")}
+
+
+def test_execution_catalog_requires_cyber_access():
+    assert client.get("/api/cyber/execution/scenarios").status_code == 401
+    response = client.get("/api/cyber/execution/scenarios", cookies=_owner_cookies())
+    assert response.status_code == 200
+    scenarios = response.json()["scenarios"]
+    assert {item["scenario_id"] for item in scenarios} == {
+        "python_sast_basics",
+        "linux_permissions_basics",
+        "log_detection_bruteforce",
+    }
+    assert all(item["execution_mode"] == "offline_worker" for item in scenarios)
+
+
+def test_execution_requires_confirmation_and_fails_closed_without_worker(monkeypatch):
+    monkeypatch.delenv("CYBER_EXECUTOR_URL", raising=False)
+    monkeypatch.delenv("CYBER_EXECUTOR_TOKEN", raising=False)
+    cookies = _owner_cookies()
+
+    unconfirmed = client.post(
+        "/api/cyber/execution/run",
+        cookies=cookies,
+        json={"scenario_id": "python_sast_basics", "confirm": False},
+    )
+    assert unconfirmed.status_code == 400
+
+    unavailable = client.post(
+        "/api/cyber/execution/run",
+        cookies=cookies,
+        json={"scenario_id": "python_sast_basics", "confirm": True},
+    )
+    assert unavailable.status_code == 503
+    assert "no command was run" in unavailable.json()["detail"]
+
+
+def test_execution_api_rejects_unknown_or_active_scenarios():
+    cookies = _owner_cookies()
+    unknown = client.post(
+        "/api/cyber/execution/run",
+        cookies=cookies,
+        json={"scenario_id": "arbitrary_shell", "confirm": True},
+    )
+    assert unknown.status_code == 404
+    active = client.post(
+        "/api/cyber/execution/run",
+        cookies=cookies,
+        json={"scenario_id": "juice_shop_guided_sqli", "confirm": True},
+    )
+    assert active.status_code == 404
