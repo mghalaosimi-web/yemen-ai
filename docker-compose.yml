@@ -3,5 +3,45 @@ services:
     build: .
     ports:
       - "8000:8000"
+    environment:
+      CYBER_EXECUTOR_URL: http://cyber-executor:8080
+      CYBER_EXECUTOR_TOKEN: ${CYBER_EXECUTOR_TOKEN:?Set a long random CYBER_EXECUTOR_TOKEN before starting the stack}
     volumes:
       - ./data:/app/data
+    networks:
+      - default
+      - cyber_internal
+
+  # Separate, non-root worker. It has no Internet route, no host mounts,
+  # no Docker socket, and only executes immutable scenario profiles.
+  cyber-executor:
+    build:
+      context: .
+      dockerfile: Dockerfile.cyber-executor
+    environment:
+      CYBER_EXECUTOR_TOKEN: ${CYBER_EXECUTOR_TOKEN:?Set a long random CYBER_EXECUTOR_TOKEN before starting the stack}
+    expose:
+      - "8080"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 64
+    init: true
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)"]
+      interval: 20s
+      timeout: 3s
+      retries: 3
+    networks:
+      - cyber_internal
+
+networks:
+  cyber_internal:
+    internal: true
