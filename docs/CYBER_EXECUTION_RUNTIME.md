@@ -1,4 +1,4 @@
-# Cyber Execution Runtime — First Offline Release
+# Cyber Execution Runtime — First Isolated Execution Release
 
 ## Delivered scope
 
@@ -17,7 +17,7 @@ The deliberately vulnerable Python sample is scanned as text; it is never import
 1. Authenticated user requests the scenario catalog.
 2. User reviews the case, exact command profile and safety scope.
 3. User explicitly confirms the run.
-4. API evaluates the fail-closed offline policy.
+4. API evaluates the fail-closed offline or isolated-lab policy.
 5. API sends only a scenario ID and actor ID to the separately configured worker.
 6. Worker checks a bearer token and resolves the ID against its immutable allowlist.
 7. Worker launches fixed executable argument arrays with `shell=False`, a fixed read-only case directory, a minimal environment, process timeout and OS resource limits.
