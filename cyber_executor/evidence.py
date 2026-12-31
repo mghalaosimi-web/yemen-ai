@@ -98,6 +98,14 @@ def verify_evidence_bundle(report: dict, commands: list[dict] | None = None) -> 
     if not isinstance(artifacts, list) or len(artifacts) != len(commands):
         return False
     for artifact, command in zip(artifacts, commands):
-        if artifact.get("output_sha256") != command.get("output_sha256"):
+        expected_artifact = {
+            "tool": command.get("tool", "unknown"),
+            "status": command.get("status", "unknown"),
+            "exit_code": command.get("exit_code"),
+            "duration_ms": command.get("duration_ms", 0),
+            "output_sha256": command.get("output_sha256", ""),
+            "output_truncated": bool(command.get("output_truncated", False)),
+        }
+        if artifact != expected_artifact:
             return False
     return True
