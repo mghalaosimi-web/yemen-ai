@@ -37,6 +37,18 @@ _SCENARIOS = (
         safety="Bundled read-only training files; no submitted code is executed and the worker has no external network.",
     ),
     CyberScenario(
+        scenario_id="python_sast_extended",
+        version="1.0.0",
+        title="Extended Python security analysis",
+        title_ar="فحص Python المتقدم وتحليل الأنماط الخطرة",
+        track="ANALYZE",
+        difficulty="intermediate",
+        execution_mode="offline_worker",
+        objective="Combine Bandit, Ruff and AST-based checks for unsafe deserialization, shell execution, weak hashes, disabled TLS verification and hardcoded secrets.",
+        commands=("bandit -r . -f json --exit-zero", "ruff check . --output-format json", "python analyze_source.py"),
+        safety="Bundled training source is parsed/scanned only; no sample is imported or executed and the worker has no external network.",
+    ),
+    CyberScenario(
         scenario_id="linux_permissions_basics",
         version="1.0.0",
         title="Linux file permissions",
