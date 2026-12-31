@@ -90,7 +90,7 @@ def verify_evidence_bundle(report: dict, commands: list[dict] | None = None) -> 
         stderr = item.get("stderr", "")
         if not isinstance(stdout, str) or not isinstance(stderr, str):
             return False
-        expected = hashlib.sha256((stdout + "\\n" + stderr).encode("utf-8")).hexdigest()
+        expected = hashlib.sha256((stdout + "\n" + stderr).encode("utf-8")).hexdigest()
         if item.get("output_sha256") != expected:
             return False
 
