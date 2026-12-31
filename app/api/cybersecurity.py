@@ -21,12 +21,14 @@ from app.data.database import (
     get_cyber_subscription,
     grant_cyber_subscription,
     list_cyber_knowledge,
+    list_cyber_academy_attempts,
     list_cyber_labs_for_user,
     list_cyber_modules_for_user,
     list_cyber_notes,
     list_cyber_subscriptions,
     revoke_cyber_subscription,
     save_message,
+    save_cyber_academy_attempt,
     search_cyber_private_context,
     set_cyber_user_lab_progress,
     set_cyber_user_module_progress,
@@ -489,6 +491,20 @@ def cyber_academy_paths(claims=Depends(require_cyber_access)):
     return {'paths': list_path_catalog()}
 
 
+@router.get('/academy/progress')
+def cyber_academy_progress(claims=Depends(require_cyber_access)):
+    actor_id = str(claims.get('sub') or '')
+    attempts = list_cyber_academy_attempts(actor_id)
+    passed = sum(1 for attempt in attempts if attempt['passed'])
+    average = round(sum(attempt['score_percent'] for attempt in attempts) / len(attempts)) if attempts else 0
+    return {
+        'attempts': attempts,
+        'total_attempts': len(attempts),
+        'passed_attempts': passed,
+        'average_score_percent': average,
+    }
+
+
 @router.post('/academy/assessments/grade')
 def cyber_academy_grade(payload: CyberAssessmentSubmission, claims=Depends(require_cyber_access)):
     try:
@@ -499,6 +515,17 @@ def cyber_academy_grade(payload: CyberAssessmentSubmission, claims=Depends(requi
         raise HTTPException(422, str(exc)) from exc
 
     actor_id = str(claims.get('sub') or '')
+    save_cyber_academy_attempt(
+        attempt_id=result['attempt_id'],
+        actor_id=actor_id,
+        path_id=payload.path_id,
+        module_id=payload.module_id,
+        score_percent=result['score_percent'],
+        passed=result['passed'],
+        answers=payload.answers,
+        feedback=result['feedback'],
+        created_at=result['graded_at'],
+    )
     add_activity(
         'cyber-academy',
         'assessment_completed',
