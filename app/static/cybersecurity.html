@@ -867,12 +867,13 @@
     }
 
     async function runCyberScenario(scenarioId) {
-      const allowedIds = ['python_sast_basics', 'linux_permissions_basics', 'log_detection_bruteforce', 'juice_shop_guided_sqli'];
+      const allowedIds = ['python_sast_basics', 'linux_permissions_basics', 'log_detection_bruteforce', 'soc_auth_timeline', 'juice_shop_guided_sqli'];
       if (!allowedIds.includes(scenarioId)) return;
       const isActiveLab = scenarioId === 'juice_shop_guided_sqli';
+      const isSocCase = scenarioId === 'soc_auth_timeline';
       const scopeText = isActiveLab
         ? 'سيُرسل طلب SQL Injection تدريبي ثابت إلى مختبر OWASP Juice Shop محلي ومعزول فقط (lab:juice-shop-01). لا يمكن تحديد عنوان أو هدف أو حمولة أخرى، ولا يوجد اتصال بالإنترنت. هل توافق على هذا التشغيل؟'
-        : 'ستُشغّل أوامر ثابتة ومحددة مسبقاً داخل عامل Offline معزول. لن يتم فحص أي موقع أو تشغيل كود العينة. هل توافق على التنفيذ؟';
+        : (isSocCase ? 'ستُحلل سجلات SSH التدريبية الاصطناعية دون اتصال، وتُبنى قائمة أحداث وخط زمني ومؤشرات فرز أولي. لن يتم حظر أي عنوان أو تعديل أي حساب. هل توافق على التنفيذ؟' : 'ستُشغّل أوامر ثابتة ومحددة مسبقاً داخل عامل Offline معزول. لن يتم فحص أي موقع أو تشغيل كود العينة. هل توافق على التنفيذ؟');
       const accepted = window.confirm(scopeText);
       if (!accepted) return;
       const card = document.getElementById('executionResultCard');
