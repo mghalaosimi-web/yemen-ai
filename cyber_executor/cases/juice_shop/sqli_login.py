@@ -28,14 +28,15 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def main() -> int:
     opener = urllib.request.build_opener(NoRedirect)
     ready = False
-    for _ in range(60):
+    deadline = time.monotonic() + 45
+    while time.monotonic() < deadline:
         try:
-            with opener.open(f"{BASE_URL}/", timeout=2) as response:
+            with opener.open(f"{BASE_URL}/", timeout=1) as response:
                 ready = response.status == 200
             if ready:
                 break
         except (OSError, urllib.error.URLError):
-            time.sleep(1)
+            time.sleep(0.5)
     if not ready:
         print(json.dumps({"target": "lab:juice-shop-01", "status": "unavailable"}))
         return 3
