@@ -18,6 +18,7 @@ def test_execution_catalog_requires_cyber_access():
     scenarios = response.json()["scenarios"]
     assert {item["scenario_id"] for item in scenarios} == {
         "python_sast_basics",
+        "python_sast_extended",
         "linux_permissions_basics",
         "log_detection_bruteforce",
         "soc_auth_timeline",
