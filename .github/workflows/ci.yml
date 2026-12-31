@@ -12,6 +12,7 @@ on:
     branches: [main, "fix/ci-e2e-rag-verification-2026-12-27"]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   test:
