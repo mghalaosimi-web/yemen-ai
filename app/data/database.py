@@ -1101,6 +1101,16 @@ def save_cyber_academy_attempt(
                 created_at,
             ),
         )
+        c.execute(
+            """
+            DELETE FROM cyber_academy_attempts
+            WHERE actor_id = ? AND id NOT IN (
+                SELECT id FROM cyber_academy_attempts
+                WHERE actor_id = ? ORDER BY id DESC LIMIT 200
+            )
+            """,
+            (actor_id, actor_id),
+        )
 
 
 def list_cyber_academy_attempts(actor_id: str, limit: int = 50) -> list[dict]:
@@ -1161,6 +1171,16 @@ def save_cyber_execution_report(*, actor_id: str, result: dict) -> None:
                 json.dumps(payload, ensure_ascii=False, sort_keys=True),
                 str(result.get("completed_at") or report.get("completed_at") or ""),
             ),
+        )
+        c.execute(
+            """
+            DELETE FROM cyber_execution_reports
+            WHERE actor_id = ? AND id NOT IN (
+                SELECT id FROM cyber_execution_reports
+                WHERE actor_id = ? ORDER BY id DESC LIMIT 50
+            )
+            """,
+            (actor_id, actor_id),
         )
 
 
