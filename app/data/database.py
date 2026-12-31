@@ -29,6 +29,9 @@ def initialize_database():
       CREATE TABLE IF NOT EXISTS activities(id INTEGER PRIMARY KEY AUTOINCREMENT,portal TEXT NOT NULL,action TEXT NOT NULL,details TEXT DEFAULT '',created_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS cyber_academy_attempts(id INTEGER PRIMARY KEY AUTOINCREMENT,attempt_id TEXT NOT NULL UNIQUE,actor_id TEXT NOT NULL,path_id TEXT NOT NULL,module_id TEXT NOT NULL,score_percent INTEGER NOT NULL,passed INTEGER NOT NULL,answers_json TEXT NOT NULL,feedback_json TEXT NOT NULL,created_at TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS idx_cyber_academy_attempts_actor_created ON cyber_academy_attempts(actor_id, created_at DESC);
+      CREATE TABLE IF NOT EXISTS cyber_execution_reports(id INTEGER PRIMARY KEY AUTOINCREMENT,job_id TEXT NOT NULL UNIQUE,actor_id TEXT NOT NULL,scenario_id TEXT NOT NULL,target_id TEXT,status TEXT NOT NULL,execution_ok INTEGER NOT NULL,evidence_sha256 TEXT NOT NULL,report_json TEXT NOT NULL,created_at TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS idx_cyber_execution_reports_actor_created ON cyber_execution_reports(actor_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_cyber_execution_reports_actor_scenario ON cyber_execution_reports(actor_id, scenario_id, execution_ok);
       CREATE TABLE IF NOT EXISTS knowledge(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,content TEXT NOT NULL,source TEXT DEFAULT 'manual',created_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS conversations(id INTEGER PRIMARY KEY AUTOINCREMENT,session_id TEXT NOT NULL,role TEXT NOT NULL,content TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -1122,3 +1125,96 @@ def list_cyber_academy_attempts(actor_id: str, limit: int = 50) -> list[dict]:
         item["feedback"] = json.loads(item.pop("feedback_json"))
         results.append(item)
     return results
+
+
+def save_cyber_execution_report(*, actor_id: str, result: dict) -> None:
+    """Persist a bounded, redacted execution result and its evidence manifest."""
+    report = result.get("evidence_report")
+    if not isinstance(report, dict):
+        raise ValueError("A canonical evidence report is required.")
+    job_id = str(result.get("job_id") or "")
+    scenario_id = str(result.get("scenario_id") or "")
+    evidence_sha256 = str(report.get("evidence_sha256") or "")
+    if not job_id or not scenario_id or not evidence_sha256:
+        raise ValueError("Execution report identity and digest are required.")
+    payload = {
+        "evidence_report": report,
+        "commands": result.get("commands") or [],
+        "execution_note": result.get("execution_note") or "",
+    }
+    with connect() as c:
+        c.execute(
+            """
+            INSERT INTO cyber_execution_reports(
+                job_id, actor_id, scenario_id, target_id, status,
+                execution_ok, evidence_sha256, report_json, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                job_id,
+                actor_id,
+                scenario_id,
+                result.get("target_id"),
+                str(result.get("status") or "unknown"),
+                1 if result.get("execution_ok") else 0,
+                evidence_sha256,
+                json.dumps(payload, ensure_ascii=False, sort_keys=True),
+                str(result.get("completed_at") or report.get("completed_at") or ""),
+            ),
+        )
+
+
+def list_cyber_execution_reports(actor_id: str, limit: int = 30) -> list[dict]:
+    safe_limit = max(1, min(100, int(limit)))
+    with connect() as c:
+        rows = c.execute(
+            """
+            SELECT job_id, scenario_id, target_id, status, execution_ok,
+                   evidence_sha256, created_at
+            FROM cyber_execution_reports
+            WHERE actor_id = ?
+            ORDER BY created_at DESC, id DESC
+            LIMIT ?
+            """,
+            (actor_id, safe_limit),
+        ).fetchall()
+    return [
+        {
+            **dict(row),
+            "execution_ok": bool(row["execution_ok"]),
+        }
+        for row in rows
+    ]
+
+
+def get_cyber_execution_report(actor_id: str, job_id: str) -> dict | None:
+    with connect() as c:
+        row = c.execute(
+            """
+            SELECT job_id, scenario_id, target_id, status, execution_ok,
+                   evidence_sha256, report_json, created_at
+            FROM cyber_execution_reports
+            WHERE actor_id = ? AND job_id = ?
+            """,
+            (actor_id, job_id),
+        ).fetchone()
+    if not row:
+        return None
+    result = dict(row)
+    result["execution_ok"] = bool(result["execution_ok"])
+    payload = json.loads(result.pop("report_json"))
+    result.update(payload)
+    return result
+
+
+def has_successful_cyber_scenario(actor_id: str, scenario_id: str) -> bool:
+    with connect() as c:
+        row = c.execute(
+            """
+            SELECT 1 FROM cyber_execution_reports
+            WHERE actor_id = ? AND scenario_id = ? AND execution_ok = 1
+            LIMIT 1
+            """,
+            (actor_id, scenario_id),
+        ).fetchone()
+    return row is not None
