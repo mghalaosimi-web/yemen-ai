@@ -68,3 +68,12 @@ If the worker URL or token is absent, the API returns service unavailable and ex
 Start the local stack with the same Compose command above. The lab target is a disposable OWASP Juice Shop container with no published port, no persistent volume, and no Internet egress. The executor is the only service attached to its private network. The API creates a short-lived internal grant for the exact target ID `lab:juice-shop-01` and checks explicit per-run confirmation before forwarding the scenario ID. The worker independently checks its own scenario allowlist.
 
 The real integration test in CI starts the pinned Juice Shop image on an internal Docker network, mounts disposable writable data storage and writable runtime paths without replacing the image's seed data, runs the fixed SQLi probe from the executor image, and asserts that the exact seeded identity `admin@juice-sh.op` authenticates while the token remains redacted. HTTP 200 or a non-empty token alone is not considered success. A failed login is a failed lab assertion, not a successful demonstration.
+
+
+## SOC authentication triage scenario
+
+- Added `soc_auth_timeline` as an offline, synthetic-data case.
+- The worker runs a fixed Python analyzer against the bundled `auth.log`; it parses failed and successful SSH authentication events, groups them by source IP, and emits a structured timeline with source line numbers.
+- The illustrative rule `AUTH-BRUTEFORCE-001` flags three or more failures from one source. The report explicitly labels this as a triage signal, not proof of compromise.
+- The scenario performs no network requests, account lockout, IP blocking, or host changes.
+- CI executes the case inside the network-isolated worker container and checks for the expected rule ID and documentation-range source address.
