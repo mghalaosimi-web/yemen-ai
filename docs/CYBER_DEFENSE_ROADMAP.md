@@ -129,3 +129,9 @@ A command book may expose safe, concrete commands (for example `bandit -r ./samp
 - Added four academy paths, eight modules, deterministic quizzes, per-user attempt persistence, and practical completion gates backed by successful scenario evidence.
 - Added additive database tables only; no existing tables were dropped or altered. Execution report retention is bounded per actor.
 - Latest changes remain in the open Draft PR. Full CI and the SQLi/WebGoat Docker integration gates must pass on the current PR head before these capabilities are called verified. No merge or production deployment has occurred.
+
+
+### Implementation status clarification — 2027-01-01
+- Implemented: offline SAST (Bandit/Ruff/AST), dependency auditing in CI with hashed JSON artifacts, SOC correlation/incident candidates, per-user evidence reports, practical-gated academy paths, and WebGoat readiness-only integration.
+- Not yet implemented: general interactive terminal, WebGoat lesson execution, XSS lab actions, automatic snapshots/restore/expiry controls, digital signatures or external immutable evidence storage, and durable multi-step incident case management.
+- Active lab authorization currently allows only the two fixed targets in the security policy. Planned scenario IDs remain non-executable until separately implemented and tested.
