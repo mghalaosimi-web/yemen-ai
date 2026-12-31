@@ -135,3 +135,14 @@ A command book may expose safe, concrete commands (for example `bandit -r ./samp
 - Implemented: offline SAST (Bandit/Ruff/AST), dependency auditing in CI with hashed JSON artifacts, SOC correlation/incident candidates, per-user evidence reports, practical-gated academy paths, and WebGoat readiness-only integration.
 - Not yet implemented: general interactive terminal, WebGoat lesson execution, XSS lab actions, automatic snapshots/restore/expiry controls, digital signatures or external immutable evidence storage, and durable multi-step incident case management.
 - Active lab authorization currently allows only the two fixed targets in the security policy. Planned scenario IDs remain non-executable until separately implemented and tested.
+
+### Platform completion update — 2027-01-01 (Agents, Threat Intel, Forensics, SAST, SOC & Bilingual UI)
+- Fixed CI lint/syntax blockers (`cyber_academy.py` choice validation, `analyze_auth.py` raw regexes and Ruff `UP012`, `test_cyber_execution_policy.py` allowlisted scenario ID).
+- Added specialist security agent routing (`app/services/cyber_agents.py` & `GET /api/cyber/agents`) integrated into `/api/cyber/chat`.
+- Added unified Threat Intelligence (`app/services/cyber_threat_intel.py` & `GET /api/cyber/threat-intel/lookup`) covering NVD CVE 2.0, CISA KEV (with offline fallback), MITRE ATT&CK, and OWASP Top 10:2021.
+- Added Digital Forensics & IOC/Timeline/Chain-of-Custody analyzer (`app/services/cyber_forensics.py` & `POST /api/cyber/tools/forensics`) plus Markdown evidence export.
+- Expanded Python AST SAST rules (`PYSEC001`–`PYSEC012`) and added `POST /api/cyber/tools/sast` and `POST /api/cyber/tools/dependencies`.
+- Added per-user SOC Incident Case Management (`cyber_incidents` table + `GET/POST/PATCH /api/cyber/incidents`) and offline `soc_web_attack_triage` scenario.
+- Added read-only isolated lab probes `juice_shop_rest_security_audit` and `webgoat_lesson_catalog_probe`.
+- Added bilingual AR/EN UI toggle and workbench panels in `app/static/cybersecurity.html`, plus bilingual Arabic/English academy questions and new `web_attack_triage` module.
+

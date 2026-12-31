@@ -192,6 +192,7 @@
     </div>
     <div class="nav-links">
       <span id="ownerEmail" class="muted"></span>
+      <button class="btn btn-sm" id="langToggleBtn" type="button" onclick="toggleUiLanguage()">EN / عربي</button>
       <a class="btn btn-sm" id="adminLink" href="/administration" style="display:none">لوحة الإدارة</a>
       <a class="btn btn-sm" href="/assistant">المساعد العام</a>
     </div>
@@ -241,7 +242,15 @@
           <div class="chat-box">
             <div class="chat-messages" id="chatMessages"></div>
             <form class="chat-input-row" onsubmit="sendCyberChat(event)">
-              <select id="aiMode" style="width: 115px; margin-bottom: 0;">
+              <select id="agentRole" style="width: 155px; margin-bottom: 0;" title="الوكيل الأمني">
+                <option value="auto">توجيه تلقائي</option>
+                <option value="soc_analyst">وكيل SOC</option>
+                <option value="appsec_sast">وكيل SAST</option>
+                <option value="forensics_ir">وكيل الجنائي IR</option>
+                <option value="threat_intel">وكيل Threat Intel</option>
+                <option value="lab_mentor">وكيل المختبرات</option>
+              </select>
+              <select id="aiMode" style="width: 100px; margin-bottom: 0;">
                 <option value="fast">سريع</option>
                 <option value="deep">عميق</option>
                 <option value="agent">وكيل</option>
@@ -321,6 +330,69 @@
           </form>
           <div id="pwdOutput" class="tool-output" style="display:none"></div>
         </div>
+
+        <div class="card">
+          <h3>5) فاحص أمان كود Python الساكن (AST SAST Scanner)</h3>
+          <p class="muted">يفحص الكود عبر شجرة AST فقط دون استيراد أو تنفيذ، ويكتشف eval/exec، shell=True، حقن SQL، XXE، والأسرار المضمنة.</p>
+          <form onsubmit="runSastScan(event)">
+            <textarea id="sastInput" style="direction:ltr;text-align:left" placeholder="import subprocess&#10;subprocess.run('id', shell=True)"></textarea>
+            <button class="btn btn-primary" type="submit">فحص الكود (SAST)</button>
+          </form>
+          <div id="sastOutput" class="tool-output" style="display:none"></div>
+        </div>
+
+        <div class="card">
+          <h3>6) مدقق الاعتماديات (Dependency Manifest Auditor)</h3>
+          <p class="muted">يفحص ملف <code>requirements.txt</code> للتحقق من تثبيت الإصدارات (<code>==</code>) والحزم عالية المخاطر.</p>
+          <form onsubmit="runDepAudit(event)">
+            <textarea id="depInput" style="direction:ltr;text-align:left" placeholder="fastapi>=0.115&#10;pycrypto==2.6.1&#10;requests==2.32.3"></textarea>
+            <button class="btn btn-primary" type="submit">تدقيق الاعتماديات</button>
+          </form>
+          <div id="depOutput" class="tool-output" style="display:none"></div>
+        </div>
+
+        <div class="card">
+          <h3>7) محلل الأدلة الجنائية الرقمية (Forensics &amp; IOC Lab)</h3>
+          <p class="muted">يحسب بصمات SHA-256/SHA-512، يستخرج IOCs (IPs, URLs, CVEs, Hashes)، ويبني الخط الزمني وسلسلة الحفظ.</p>
+          <form onsubmit="runForensicsCheck(event)">
+            <input id="forensicsCase" type="text" placeholder="رمز القضية (مثال: IR-2026-01)" value="IR-TRIAGE" />
+            <textarea id="forensicsInput" placeholder="ألصق نص الأثر الرقمي أو السجل الجنائي هنا..."></textarea>
+            <button class="btn btn-primary" type="submit">تحليل الأثر الجنائي</button>
+          </form>
+          <div id="forensicsOutput" class="tool-output" style="display:none"></div>
+        </div>
+
+        <div class="card">
+          <h3>8) مستكشف استخبارات التهديدات (NVD CVE / CISA KEV / MITRE / OWASP)</h3>
+          <p class="muted">ابحث برقم CVE (مثل <code>CVE-2024-3094</code>) أو تقنية MITRE (مثل <code>T1190</code>) أو تصنيف OWASP (مثل <code>A03</code>).</p>
+          <form onsubmit="runThreatIntelLookup(event)">
+            <input id="intelQuery" type="text" placeholder="CVE-2024-3094 أو T1190 أو A03" required />
+            <button class="btn btn-primary" type="submit">بحث في المصادر الرسمية</button>
+          </form>
+          <div id="intelOutput" class="tool-output" style="display:none"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>9) إدارة حوادث مركز العمليات الأمنية (SOC Incident Case Manager)</h3>
+        <p class="muted">سجّل الحوادث المكتشفة وتابع حالتها وملاحظات التحقيق لكل حساب بشكل معزول.</p>
+        <form onsubmit="createSocIncident(event)" class="grid-even">
+          <div>
+            <input id="incTitle" type="text" placeholder="عنوان الحادثة (مثال: محاولات تخمين SSH متكررة)" required />
+            <select id="incSeverity">
+              <option value="medium">medium</option>
+              <option value="high">high</option>
+              <option value="critical">critical</option>
+              <option value="low">low</option>
+            </select>
+          </div>
+          <div>
+            <input id="incIp" type="text" placeholder="عنوان IP المصدر (اختياري، مثال 203.0.113.45)" />
+            <input id="incNotes" type="text" placeholder="ملاحظات المحلل الأولية" />
+          </div>
+          <div><button class="btn btn-primary" type="submit">فتح تذكرة حادثة جديدة</button></div>
+        </form>
+        <div id="socIncidentsList" class="muted" style="margin-top:12px">جارٍ تحميل الحوادث...</div>
       </div>
     </section>
 
@@ -340,6 +412,7 @@
         <h3>نتيجة التنفيذ الفعلية وتقرير الأدلة</h3>
         <div class="actions-row">
           <button class="btn btn-primary btn-sm" id="downloadEvidenceBtn" type="button" onclick="downloadCyberEvidenceReport()" disabled>تنزيل تقرير الأدلة JSON</button>
+          <button class="btn btn-sm" id="downloadEvidenceMdBtn" type="button" onclick="downloadCyberEvidenceMarkdown()" disabled>تنزيل تقرير الأدلة Markdown</button>
         </div>
         <pre id="executionResult" style="white-space:pre-wrap;overflow:auto;max-height:560px;direction:ltr;text-align:left;font-size:0.82rem"></pre>
       </div>
@@ -842,15 +915,17 @@
           body: JSON.stringify({
             message: msg,
             ai_mode: document.getElementById('aiMode').value,
+            agent_role: document.getElementById('agentRole')?.value || 'auto',
             use_live_sources: document.getElementById('useLiveSources').checked,
           })
         });
         appendMsg('assistant', res.reply);
         const srcEl = document.getElementById('lastSources');
+        const agentLine = res.agent ? `<strong>الوكيل النشط:</strong> ${esc(uiLang === 'en' ? res.agent.name : res.agent.name_ar)}<br>` : '';
         if (res.sources && res.sources.length) {
-          srcEl.innerHTML = '<strong>المصادر المستخدمة:</strong><br>' + res.sources.map(s => `• ${esc(s.title)}`).join('<br>');
+          srcEl.innerHTML = agentLine + '<strong>المصادر المستخدمة:</strong><br>' + res.sources.map(s => `• ${esc(s.title)}`).join('<br>');
         } else {
-          srcEl.textContent = 'لم يتم استخدام مصادر إضافية في هذه الإجابة.';
+          srcEl.innerHTML = agentLine + 'لم يتم استخدام مصادر إضافية في هذه الإجابة.';
         }
       } catch (err) {
         appendMsg('assistant', 'حدث خطأ: ' + err.message);
@@ -986,6 +1061,37 @@
       URL.revokeObjectURL(objectUrl);
     }
 
+    function downloadCyberEvidenceMarkdown() {
+      if (!lastCyberEvidenceReport) return;
+      const r = lastCyberEvidenceReport.evidence_report || {};
+      const lines = [
+        `# Yemen AI Cyber Defense Evidence Report`,
+        `- **Job ID:** \`${r.job_id || ''}\``,
+        `- **Scenario:** \`${r.scenario_id || ''}\``,
+        `- **Target:** \`${r.target_id || 'offline'}\``,
+        `- **Status:** \`${r.status || ''}\``,
+        `- **Started (UTC):** ${r.started_at || ''}`,
+        `- **Completed (UTC):** ${r.completed_at || ''}`,
+        `- **Evidence SHA-256:** \`${r.evidence_sha256 || ''}\``,
+        ``,
+        `## Commands Executed`,
+        ...(lastCyberEvidenceReport.commands || []).map(c =>
+          `### ${c.tool}\n- Command: \`${(c.argv || []).join(' ')}\`\n- Exit code: \`${c.exit_code}\` | Output SHA-256: \`${c.output_sha256}\`\n\n\`\`\`\n${c.stdout || ''}\n\`\`\``
+        ),
+        ``,
+        `> ${r.integrity_note || ''}`,
+      ];
+      const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'yemen-ai-cyber-evidence-' + (r.job_id || 'report') + '.md';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
     async function loadExecutionReportHistory() {
       const box = document.getElementById('executionReportHistory');
       try {
@@ -1020,6 +1126,7 @@
           execution_note: report.execution_note || '',
         };
         document.getElementById('downloadEvidenceBtn').disabled = false;
+        document.getElementById('downloadEvidenceMdBtn').disabled = false;
         output.textContent = JSON.stringify(report, null, 2);
       } catch (err) {
         output.textContent = 'تعذر تحميل التقرير: ' + err.message;
@@ -1052,20 +1159,26 @@
     }
 
     async function runCyberScenario(scenarioId) {
-      const allowedIds = ['python_sast_basics', 'python_sast_extended', 'linux_permissions_basics', 'log_detection_bruteforce', 'soc_auth_timeline', 'webgoat_lab_readiness', 'juice_shop_guided_sqli'];
+      const allowedIds = [
+        'python_sast_basics', 'python_sast_extended', 'linux_permissions_basics',
+        'log_detection_bruteforce', 'soc_auth_timeline', 'soc_web_attack_triage',
+        'webgoat_lab_readiness', 'webgoat_lesson_catalog_probe',
+        'juice_shop_guided_sqli', 'juice_shop_rest_security_audit'
+      ];
       if (!allowedIds.includes(scenarioId)) return;
-      const isActiveLab = scenarioId === 'juice_shop_guided_sqli';
-      const isWebGoatLab = scenarioId === 'webgoat_lab_readiness';
-      const isSocCase = scenarioId === 'soc_auth_timeline';
+      const isActiveLab = scenarioId.startsWith('juice_shop_');
+      const isWebGoatLab = scenarioId.startsWith('webgoat_');
+      const isSocCase = scenarioId.startsWith('soc_');
       const scopeText = isActiveLab
-        ? 'سيُرسل طلب SQL Injection تدريبي ثابت إلى مختبر OWASP Juice Shop محلي ومعزول فقط (lab:juice-shop-01). لا يمكن تحديد عنوان أو هدف أو حمولة أخرى، ولا يوجد اتصال بالإنترنت. هل توافق على هذا التشغيل؟'
-        : (isWebGoatLab ? 'سيُرسل طلب جاهزية HTTP ثابتاً إلى مختبر OWASP WebGoat الخاص (lab:webgoat-01) دون تسجيل دخول أو إرسال إجابات دروس أو حمولات اختبار. هل توافق على الفحص؟' : (isSocCase ? 'ستُحلل سجلات SSH التدريبية الاصطناعية دون اتصال، وتُبنى قائمة أحداث وخط زمني ومؤشرات فرز أولي. لن يتم حظر أي عنوان أو تعديل أي حساب. هل توافق على التنفيذ؟' : 'ستُشغّل أوامر ثابتة ومحددة مسبقاً داخل عامل Offline معزول. لن يتم فحص أي موقع أو تشغيل كود العينة. هل توافق على التنفيذ؟'));
+        ? 'سيُرسل طلب تدريبي ثابت إلى مختبر OWASP Juice Shop محلي ومعزول فقط (lab:juice-shop-01). لا يمكن تحديد عنوان أو هدف أو حمولة أخرى، ولا يوجد اتصال بالإنترنت. هل توافق على هذا التشغيل؟'
+        : (isWebGoatLab ? 'سيُرسل طلب جاهزية HTTP ثابتاً إلى مختبر OWASP WebGoat الخاص (lab:webgoat-01) دون تسجيل دخول أو إرسال إجابات دروس أو حمولات اختبار. هل توافق على الفحص؟' : (isSocCase ? 'ستُحلل السجلات التدريبية الاصطناعية دون اتصال، وتُبنى قائمة أحداث وخط زمني ومؤشرات فرز أولي. لن يتم حظر أي عنوان أو تعديل أي حساب. هل توافق على التنفيذ؟' : 'ستُشغّل أوامر ثابتة ومحددة مسبقاً داخل عامل Offline معزول. لن يتم فحص أي موقع أو تشغيل كود العينة. هل توافق على التنفيذ؟'));
       const accepted = window.confirm(scopeText);
       if (!accepted) return;
       const card = document.getElementById('executionResultCard');
       const output = document.getElementById('executionResult');
       lastCyberEvidenceReport = null;
       document.getElementById('downloadEvidenceBtn').disabled = true;
+      document.getElementById('downloadEvidenceMdBtn').disabled = true;
       card.style.display = 'block';
       output.textContent = 'جارٍ إرسال الحالة إلى عامل التنفيذ المعزول...';
       try {
@@ -1082,6 +1195,7 @@
         } : null;
         const downloadButton = document.getElementById('downloadEvidenceBtn');
         downloadButton.disabled = !lastCyberEvidenceReport;
+        document.getElementById('downloadEvidenceMdBtn').disabled = !lastCyberEvidenceReport;
         const lines = [
           'الحالة: ' + result.status,
           'Scenario: ' + result.scenario_id,
@@ -1112,8 +1226,157 @@
       } catch (err) {
         lastCyberEvidenceReport = null;
         document.getElementById('downloadEvidenceBtn').disabled = true;
+        document.getElementById('downloadEvidenceMdBtn').disabled = true;
         output.textContent = 'لم تكتمل العملية: ' + err.message + '\nلم تُعرض أي نتيجة افتراضية أو مصطنعة.';
       }
+    }
+
+    let uiLang = 'ar';
+    const _TAB_LABELS = {
+      ar: {
+        mentor: '🤖 المرشد السيبراني',
+        workbench: '🛠️ مختبر العمليات الحقيقية',
+        execution: '⚙️ الحالات والأوامر التنفيذية',
+        academy: '🎓 المسارات والتقييم العملي',
+        roadmap: '📚 الخطة الدراسية',
+        labs: '🧪 تحديات CTF',
+        vault: '🗂️ ملاحظاتي ومكتبتي',
+        subscriptions: '🔑 إدارة الاشتراكات',
+      },
+      en: {
+        mentor: '🤖 Cyber Mentor',
+        workbench: '🛠️ Operations Workbench',
+        execution: '⚙️ Execution & Evidence',
+        academy: '🎓 Academy & Quizzes',
+        roadmap: '📚 Study Roadmap',
+        labs: '🧪 CTF Challenges',
+        vault: '🗂️ Notes & Library',
+        subscriptions: '🔑 Subscriptions',
+      },
+    };
+
+    function toggleUiLanguage() {
+      uiLang = uiLang === 'ar' ? 'en' : 'ar';
+      document.documentElement.lang = uiLang;
+      document.documentElement.dir = uiLang === 'ar' ? 'rtl' : 'ltr';
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const key = btn.dataset.tab;
+        if (_TAB_LABELS[uiLang][key]) btn.textContent = _TAB_LABELS[uiLang][key];
+      });
+    }
+
+    async function runSastScan(e) {
+      e.preventDefault();
+      const out = document.getElementById('sastOutput');
+      out.style.display = 'block';
+      out.textContent = 'جارٍ الفحص الساكن...';
+      try {
+        const res = await api('/api/cyber/tools/sast', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ source: document.getElementById('sastInput').value, filename: 'snippet.py' }),
+        });
+        out.textContent = `Findings: ${res.findings_count}\n` + (res.findings.length
+          ? res.findings.map(f => `[${f.severity.toUpperCase()}] ${f.rule_id} (line ${f.line}): ${f.title}\n  Fix: ${f.remediation}`).join('\n')
+          : 'No AST security findings detected.');
+      } catch (err) { out.textContent = 'خطأ: ' + err.message; }
+    }
+
+    async function runDepAudit(e) {
+      e.preventDefault();
+      const out = document.getElementById('depOutput');
+      out.style.display = 'block';
+      out.textContent = 'جارٍ تدقيق الاعتماديات...';
+      try {
+        const res = await api('/api/cyber/tools/dependencies', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ requirements_text: document.getElementById('depInput').value }),
+        });
+        out.textContent = `Packages: ${res.total_packages} | Pinned: ${res.pinned_count} | Unpinned: ${res.unpinned_count}\n\n` +
+          (res.findings.length ? res.findings.map(f => `[${f.severity}] ${f.package} (line ${f.line}): ${f.issue}`).join('\n') : 'All packages are pinned cleanly.');
+      } catch (err) { out.textContent = 'خطأ: ' + err.message; }
+    }
+
+    async function runForensicsCheck(e) {
+      e.preventDefault();
+      const out = document.getElementById('forensicsOutput');
+      out.style.display = 'block';
+      out.textContent = 'جارٍ التحليل الجنائي...';
+      try {
+        const res = await api('/api/cyber/tools/forensics', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            case_label: document.getElementById('forensicsCase').value || 'IR-TRIAGE',
+            content: document.getElementById('forensicsInput').value,
+            filename: 'artifact.log',
+          }),
+        });
+        out.textContent = JSON.stringify(res, null, 2);
+      } catch (err) { out.textContent = 'خطأ: ' + err.message; }
+    }
+
+    async function runThreatIntelLookup(e) {
+      e.preventDefault();
+      const out = document.getElementById('intelOutput');
+      out.style.display = 'block';
+      out.textContent = 'جارٍ البحث في NVD / CISA KEV / MITRE / OWASP...';
+      try {
+        const q = encodeURIComponent(document.getElementById('intelQuery').value.trim());
+        const res = await api('/api/cyber/threat-intel/lookup?q=' + q);
+        out.textContent = JSON.stringify(res, null, 2);
+      } catch (err) { out.textContent = 'خطأ: ' + err.message; }
+    }
+
+    async function loadSocIncidents() {
+      const box = document.getElementById('socIncidentsList');
+      if (!box) return;
+      try {
+        const data = await api('/api/cyber/incidents');
+        if (!data.incidents.length) { box.textContent = 'لا توجد حوادث مسجلة بعد.'; return; }
+        box.innerHTML = data.incidents.map(inc => `
+          <div class="card">
+            <div class="actions-row">
+              <span class="pill crit">${esc(inc.severity)}</span>
+              <span class="pill">${esc(inc.status)}</span>
+              <code>${esc(inc.incident_id)}</code>
+              ${inc.source_ip ? `<span class="muted">IP: ${esc(inc.source_ip)}</span>` : ''}
+            </div>
+            <h4 style="margin:6px 0">${esc(inc.title)}</h4>
+            <p class="muted">${esc(inc.analyst_notes || '')}</p>
+            <div class="actions-row">
+              <button class="btn btn-sm" type="button" onclick="updateSocIncidentStatus('${esc(inc.incident_id)}','investigating')">قيد التحقيق</button>
+              <button class="btn btn-sm" type="button" onclick="updateSocIncidentStatus('${esc(inc.incident_id)}','contained')">تم الاحتواء</button>
+              <button class="btn btn-sm" type="button" onclick="updateSocIncidentStatus('${esc(inc.incident_id)}','resolved')">مغلق</button>
+            </div>
+          </div>`).join('');
+      } catch (err) { box.textContent = 'تعذر تحميل الحوادث: ' + err.message; }
+    }
+
+    async function createSocIncident(e) {
+      e.preventDefault();
+      await api('/api/cyber/incidents', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: document.getElementById('incTitle').value,
+          severity: document.getElementById('incSeverity').value,
+          source_ip: document.getElementById('incIp').value,
+          analyst_notes: document.getElementById('incNotes').value,
+        }),
+      });
+      e.target.reset();
+      await loadSocIncidents();
+    }
+
+    async function updateSocIncidentStatus(incidentId, status) {
+      await api('/api/cyber/incidents/' + encodeURIComponent(incidentId), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+      await loadSocIncidents();
     }
 
     (async () => {
@@ -1123,6 +1386,7 @@
       await loadAcademyPaths();
       await loadAcademyProgress();
       await loadExecutionReportHistory();
+      await loadSocIncidents();
     })();
   </script>
 </body>
