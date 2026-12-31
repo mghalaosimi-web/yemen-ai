@@ -20,3 +20,17 @@ A lab feature is accepted only with recorded evidence of a real command in the i
 
 ## Release gate
 All tests pass; no unresolved critical/high security findings; docs and rollback exist; production deployment remains separately approved.
+
+
+## Practical case and command acceptance tests
+
+For every published case, CI and/or the isolated lab integration suite must verify:
+- The case has a stable ID/version, objective, difficulty, prerequisites, scope, target profile, command profile, expected evidence, remediation and cleanup.
+- Commands are assembled as argument arrays from reviewed profiles; no shell interpolation, arbitrary executable, arbitrary URL/host, path traversal or command injection.
+- The displayed command exactly matches the invocation recorded by the executor (with secrets redacted).
+- A successful run displays real stdout/stderr, exit code, timestamps and tool version; a failed or unavailable runtime is never converted into simulated success.
+- The assigned target is the only reachable lab target; public, private-infrastructure, metadata and production destinations are denied by default.
+- Per-run approval, quota enforcement, cancellation, audit, teardown and reset are tested.
+- Retest evidence demonstrates whether the remediation changed the result.
+
+The first release candidate must demonstrate WEB-002 or another approved web lab case end-to-end against a disposable target, plus at least one offline case (CODE-001 or SOC-001). Unit tests or mocked executor responses alone do not satisfy this gate.
