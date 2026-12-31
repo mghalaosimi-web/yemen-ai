@@ -22,6 +22,7 @@ def test_execution_catalog_requires_cyber_access():
         "linux_permissions_basics",
         "log_detection_bruteforce",
         "soc_auth_timeline",
+        "webgoat_lab_readiness",
         "juice_shop_guided_sqli",
     }
     assert {item["execution_mode"] for item in scenarios} == {"offline_worker", "isolated_lab"}
