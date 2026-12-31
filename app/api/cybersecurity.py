@@ -488,7 +488,15 @@ def cyber_mentor_chat(payload: CyberChatRequest, claims=Depends(require_cyber_ac
 # ---------------------------------------------------------------------------
 
 class CyberExecutionRun(BaseModel):
-    scenario_id: str = Field(min_length=1, max_length=80, pattern='^[a-z0-9_]+
+    scenario_id: str = Field(min_length=1, max_length=80, pattern=r"^[a-z0-9_]+$")
+    confirm: bool = False
+
+
+class CyberAssessmentSubmission(BaseModel):
+    path_id: str = Field(min_length=1, max_length=80, pattern=r"^[a-z0-9_]+$")
+    module_id: str = Field(min_length=1, max_length=80, pattern=r"^[a-z0-9_]+$")
+    answers: dict[str, int] = Field(min_length=1, max_length=20)
+
 
 @router.get('/academy/paths')
 def cyber_academy_paths(claims=Depends(require_cyber_access)):
