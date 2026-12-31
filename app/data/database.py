@@ -27,6 +27,8 @@ def initialize_database():
       c.executescript('''
       CREATE TABLE IF NOT EXISTS datasets(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,description TEXT DEFAULT '',filename TEXT DEFAULT '',created_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS activities(id INTEGER PRIMARY KEY AUTOINCREMENT,portal TEXT NOT NULL,action TEXT NOT NULL,details TEXT DEFAULT '',created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+      CREATE TABLE IF NOT EXISTS cyber_academy_attempts(id INTEGER PRIMARY KEY AUTOINCREMENT,attempt_id TEXT NOT NULL UNIQUE,actor_id TEXT NOT NULL,path_id TEXT NOT NULL,module_id TEXT NOT NULL,score_percent INTEGER NOT NULL,passed INTEGER NOT NULL,answers_json TEXT NOT NULL,feedback_json TEXT NOT NULL,created_at TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS idx_cyber_academy_attempts_actor_created ON cyber_academy_attempts(actor_id, created_at DESC);
       CREATE TABLE IF NOT EXISTS knowledge(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,content TEXT NOT NULL,source TEXT DEFAULT 'manual',created_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS conversations(id INTEGER PRIMARY KEY AUTOINCREMENT,session_id TEXT NOT NULL,role TEXT NOT NULL,content TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -1061,3 +1063,62 @@ def search_cyber_private_context(query: str, limit: int = 5, owner_username: str
 
 
 
+
+
+def save_cyber_academy_attempt(
+    *,
+    attempt_id: str,
+    actor_id: str,
+    path_id: str,
+    module_id: str,
+    score_percent: int,
+    passed: bool,
+    answers: dict,
+    feedback: list[dict],
+    created_at: str,
+) -> None:
+    """Persist one learner's graded attempt without storing raw credentials or files."""
+    with connect() as c:
+        c.execute(
+            """
+            INSERT INTO cyber_academy_attempts(
+                attempt_id, actor_id, path_id, module_id, score_percent,
+                passed, answers_json, feedback_json, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                attempt_id,
+                actor_id,
+                path_id,
+                module_id,
+                max(0, min(100, int(score_percent))),
+                1 if passed else 0,
+                json.dumps(answers, sort_keys=True),
+                json.dumps(feedback, ensure_ascii=False, sort_keys=True),
+                created_at,
+            ),
+        )
+
+
+def list_cyber_academy_attempts(actor_id: str, limit: int = 50) -> list[dict]:
+    """Return only the requesting learner's academy attempts."""
+    safe_limit = max(1, min(100, int(limit)))
+    with connect() as c:
+        rows = c.execute(
+            """
+            SELECT attempt_id, path_id, module_id, score_percent, passed,
+                   feedback_json, created_at
+            FROM cyber_academy_attempts
+            WHERE actor_id = ?
+            ORDER BY created_at DESC, id DESC
+            LIMIT ?
+            """,
+            (actor_id, safe_limit),
+        ).fetchall()
+    results = []
+    for row in rows:
+        item = dict(row)
+        item["passed"] = bool(item["passed"])
+        item["feedback"] = json.loads(item.pop("feedback_json"))
+        results.append(item)
+    return results
