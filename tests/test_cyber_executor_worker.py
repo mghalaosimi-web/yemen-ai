@@ -136,3 +136,17 @@ def test_juice_shop_readiness_accepts_redirects_without_following_them():
 
     assert _response_indicates_ready(RedirectingOpener()) is True
     assert _response_indicates_ready(UnavailableOpener()) is False
+
+
+def test_juice_shop_probe_requires_expected_training_identity():
+    from cyber_executor.cases.juice_shop.sqli_login import _is_expected_training_success
+
+    assert _is_expected_training_success(200, {
+        "authentication": {"token": "secret", "umail": "admin@juice-sh.op"}
+    }) is True
+    assert _is_expected_training_success(200, {
+        "authentication": {"token": "secret", "umail": "other@juice-sh.op"}
+    }) is False
+    assert _is_expected_training_success(302, {
+        "authentication": {"token": "secret", "umail": "admin@juice-sh.op"}
+    }) is False
