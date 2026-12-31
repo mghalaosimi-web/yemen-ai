@@ -269,12 +269,14 @@ def test_webgoat_lab_probe_uses_only_the_fixed_private_target(monkeypatch):
 def test_soc_correlation_opens_incident_when_repeated_failures_are_followed_by_success():
     from cyber_executor.cases.log_detection.analyze_auth import analyze_auth_log
 
-    result = analyze_auth_log(
-        "Jan 02 10:00:01 host sshd[1]: Failed password for admin from 203.0.113.8 port 22 ssh2\\n"
-        "Jan 02 10:00:02 host sshd[2]: Failed password for admin from 203.0.113.8 port 22 ssh2\\n"
-        "Jan 02 10:00:03 host sshd[3]: Failed password for admin from 203.0.113.8 port 22 ssh2\\n"
-        "Jan 02 10:00:04 host sshd[4]: Accepted publickey for admin from 203.0.113.8 port 22 ssh2\\n"
+    sample = (
+        "Jan 02 10:00:01 host sshd[1]: Failed password for admin from 203.0.113.8 port 22 ssh2\n"
+        "Jan 02 10:00:02 host sshd[2]: Failed password for admin from 203.0.113.8 port 22 ssh2\n"
+        "Jan 02 10:00:03 host sshd[3]: Failed password for admin from 203.0.113.8 port 22 ssh2\n"
+        "Jan 02 10:00:04 host sshd[4]: Accepted publickey for admin from 203.0.113.8 port 22 ssh2\n"
     )
+    result = analyze_auth_log(sample)
+    replay = analyze_auth_log(sample)
     rule_ids = {finding["rule_id"] for finding in result["findings"]}
     assert rule_ids == {"AUTH-BRUTEFORCE-001", "AUTH-FAILURE-THEN-SUCCESS-002"}
     incident = next(item for item in result["incident_candidates"] if item["rule_id"] == "AUTH-FAILURE-THEN-SUCCESS-002")
@@ -282,4 +284,4 @@ def test_soc_correlation_opens_incident_when_repeated_failures_are_followed_by_s
     assert incident["automation_performed"] is False
     assert len(incident["related_event_ids"]) == 4
     assert result["timeline"][0]["timestamp_raw"] == "Jan 02 10:00:01"
-    assert result["timeline"][0]["event_id"] == result["timeline"][0]["event_id"]
+    assert result["timeline"][0]["event_id"] == replay["timeline"][0]["event_id"]
