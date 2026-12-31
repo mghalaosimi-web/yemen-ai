@@ -476,7 +476,7 @@ def cyber_mentor_chat(payload: CyberChatRequest, claims=Depends(require_cyber_ac
 
 
 # ---------------------------------------------------------------------------
-# Scenario-based real execution (offline worker only in this release)
+# Scenario-based offline and isolated-lab execution
 # ---------------------------------------------------------------------------
 
 class CyberExecutionRun(BaseModel):
