@@ -48,7 +48,7 @@ def _wait_health(base_url: str, proc: subprocess.Popen[str], timeout: float = 45
             output = proc.communicate(timeout=2)[0] or ""
             raise RuntimeError(
                 "Yemen AI test server exited before becoming healthy "
-                f"(exit={proc.returncode}). Startup output:\\n{output[-12000:]}"
+                f"(exit={proc.returncode}). Startup output:\n{output[-12000:]}"
             )
         try:
             with urllib.request.urlopen(f"{base_url}/api/health", timeout=2) as response:
@@ -67,7 +67,7 @@ def _wait_health(base_url: str, proc: subprocess.Popen[str], timeout: float = 45
         output = proc.communicate(timeout=5)[0] or ""
     raise RuntimeError(
         "Yemen AI test server did not become healthy "
-        f"({last_error}; exit={proc.returncode}). Startup output:\\n{output[-12000:]}"
+        f"({last_error}; exit={proc.returncode}). Startup output:\n{output[-12000:]}"
     )
 
 
