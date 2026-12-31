@@ -328,11 +328,14 @@
       <div class="card">
         <h3>الحالات العملية وتنفيذ الأوامر الحقيقية</h3>
         <p class="muted">اختر قضية تدريبية، راجع الأوامر ونطاقها، ثم وافق على التنفيذ. المخرجات أدناه تأتي من عمليات حقيقية داخل عامل منفصل ومعزول، وليست نتائج محاكاة نصية.</p>
-        <p class="muted"><strong>النطاق الحالي:</strong> حالات Offline فقط. لا يوجد حتى الآن Terminal عام أو فحص أهداف خارجية أو مختبر Juice Shop نشط. إذا لم يكن عامل التنفيذ مهيأً فلن ينفذ النظام أي أمر.</p>
+        <p class="muted"><strong>النطاق الحالي:</strong> حالات تحليل Offline، وفحص SAST، وفرز SOC، بالإضافة إلى تمرين SQLi واحد ثابت داخل مختبر Juice Shop خاص ومعزول. لا يوجد Terminal عام أو فحص أهداف خارجية. إذا لم يكن عامل التنفيذ مهيأً فلن ينفذ النظام أي أمر.</p>
       </div>
       <div id="executionScenarioList"><div class="card muted">جارٍ تحميل دليل الحالات...</div></div>
       <div class="card" id="executionResultCard" style="display:none">
-        <h3>نتيجة التنفيذ الفعلية</h3>
+        <h3>نتيجة التنفيذ الفعلية وتقرير الأدلة</h3>
+        <div class="actions-row">
+          <button class="btn btn-primary btn-sm" id="downloadEvidenceBtn" type="button" onclick="downloadCyberEvidenceReport()" disabled>تنزيل تقرير الأدلة JSON</button>
+        </div>
         <pre id="executionResult" style="white-space:pre-wrap;overflow:auto;max-height:560px;direction:ltr;text-align:left;font-size:0.82rem"></pre>
       </div>
     </section>
@@ -841,6 +844,21 @@
     }
 
 
+    let lastCyberEvidenceReport = null;
+
+    function downloadCyberEvidenceReport() {
+      if (!lastCyberEvidenceReport) return;
+      const blob = new Blob([JSON.stringify(lastCyberEvidenceReport, null, 2)], { type: 'application/json;charset=utf-8' });
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = objectUrl;
+      anchor.download = 'yemen-ai-cyber-evidence-' + (lastCyberEvidenceReport.job_id || 'report') + '.json';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(objectUrl);
+    }
+
     async function loadExecutionScenarios() {
       const box = document.getElementById('executionScenarioList');
       try {
@@ -887,12 +905,17 @@
           body: JSON.stringify({ scenario_id: scenarioId, confirm: true })
         });
         const result = response.result || {};
+        lastCyberEvidenceReport = result.evidence_report || null;
+        const downloadButton = document.getElementById('downloadEvidenceBtn');
+        downloadButton.disabled = !lastCyberEvidenceReport;
         const lines = [
           'الحالة: ' + result.status,
           'Scenario: ' + result.scenario_id,
           'Target: ' + (result.target_id || 'offline / no network target'),
           'Job ID: ' + result.job_id,
           'Evidence SHA-256: ' + result.evidence_sha256,
+          'Evidence schema: ' + ((lastCyberEvidenceReport && lastCyberEvidenceReport.schema_version) || 'unavailable'),
+          'Integrity: ' + ((lastCyberEvidenceReport && lastCyberEvidenceReport.integrity_note) || 'No evidence manifest returned'),
           'Execution note: ' + (result.execution_note || ''),
           'Started: ' + result.started_at,
           'Completed: ' + result.completed_at,
