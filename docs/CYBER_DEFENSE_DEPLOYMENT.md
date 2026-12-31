@@ -22,3 +22,4 @@ Start with offline scanners and local developer-run lab validation. Hosted labs 
 5. Deploy to staging only after approval.
 6. Verify observed behavior and rollback.
 7. Production release requires separate explicit approval.
+\n## Offline executor reference deployment\nThe reference Docker Compose topology includes a dedicated `cyber-executor` worker on an internal-only network, with a required shared bearer secret, no host mounts, no Docker socket, read-only root filesystem, non-root UID, dropped capabilities and resource limits. See [CYBER_EXECUTION_RUNTIME.md](CYBER_EXECUTION_RUNTIME.md). This topology is not deployed to Render. Do not expose port 8080 publicly. A production deployment requires a separate approved host/runtime, secret management, network policy and end-to-end isolation review.\n
