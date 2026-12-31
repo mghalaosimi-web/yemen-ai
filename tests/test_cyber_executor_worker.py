@@ -244,3 +244,23 @@ def test_python_ast_scanner_reports_unsafe_patterns_without_execution():
     rules = {finding["rule_id"] for finding in report["findings"]}
     assert {"PYSEC002", "PYSEC003", "PYSEC005", "PYSEC006", "PYSEC007"} <= rules
     assert report["execution"].startswith("source parsed as AST")
+
+
+def test_webgoat_lab_probe_uses_only_the_fixed_private_target(monkeypatch):
+    import subprocess
+
+    monkeypatch.setattr(
+        "cyber_executor.app.subprocess.run",
+        lambda argv, **kwargs: subprocess.CompletedProcess(
+            args=argv,
+            returncode=0,
+            stdout='{"target":"lab:webgoat-01","http_status":302,"ready":true}',
+            stderr="",
+        ),
+    )
+    result = __import__("cyber_executor.app", fromlist=["execute_lab_scenario"]).execute_lab_scenario(
+        "webgoat_lab_readiness", "test-user"
+    )
+    assert result["target_id"] == "lab:webgoat-01"
+    assert result["commands"][0]["exit_code"] == 0
+    assert result["evidence_report"]["target_id"] == "lab:webgoat-01"
