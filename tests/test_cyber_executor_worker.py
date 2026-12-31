@@ -150,3 +150,23 @@ def test_juice_shop_probe_requires_expected_training_identity():
     assert _is_expected_training_success(302, {
         "authentication": {"token": "secret", "umail": "admin@juice-sh.op"}
     }) is False
+
+
+def test_soc_auth_triage_builds_evidence_timeline_without_claiming_compromise():
+    from cyber_executor.cases.log_detection.analyze_auth import analyze_auth_log
+
+    result = analyze_auth_log(
+        "Jan 02 10:00:01 host sshd[1]: Failed password for invalid user guest from 203.0.113.45 port 22 ssh2\\n"
+        "Jan 02 10:00:02 host sshd[2]: Failed password for root from 203.0.113.45 port 23 ssh2\\n"
+        "Jan 02 10:00:03 host sshd[3]: authentication failure; user=admin rhost=203.0.113.45\\n"
+        "Jan 02 10:00:04 host sshd[4]: Accepted publickey for student from 198.51.100.20 port 24 ssh2\\n"
+    )
+
+    assert result["total_parsed_events"] == 4
+    assert result["failed_events"] == 3
+    assert result["successful_events"] == 1
+    assert result["findings"][0]["rule_id"] == "AUTH-BRUTEFORCE-001"
+    assert result["findings"][0]["source_ip"] == "203.0.113.45"
+    assert result["findings"][0]["evidence_lines"] == [1, 2, 3]
+    assert "not proof of compromise" in result["findings"][0]["caution"]
+    assert "No IP blocking" in result["limitations"][1]
