@@ -206,7 +206,7 @@ def test_execution_reports_are_persisted_and_scoped_to_the_authenticated_user(mo
     assert own_detail.json()["integrity_verified"] is True
 
     other_admin = {"yemen_ai_token": create_token("another_report_admin", "admin")}
-    foreign_detail = client.get("/api/cyber/execution/reports/" + "a" * 32, cookies=other_admin)
+    foreign_detail = client.get("/api/cyber/execution/reports/" + job_id, cookies=other_admin)
     assert foreign_detail.status_code == 404
 
 
