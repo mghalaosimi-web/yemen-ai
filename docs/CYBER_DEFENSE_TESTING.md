@@ -34,3 +34,4 @@ For every published case, CI and/or the isolated lab integration suite must veri
 - Retest evidence demonstrates whether the remediation changed the result.
 
 The first release candidate must demonstrate WEB-002 or another approved web lab case end-to-end against a disposable target, plus at least one offline case (CODE-001 or SOC-001). Unit tests or mocked executor responses alone do not satisfy this gate.
+\n## Isolated executor checks\nThe CI pipeline now compiles the worker, lints its code, builds its dedicated image and runs the bundled Python SAST scenario in a container with `--network none`, read-only root filesystem, tmpfs-only temporary storage, dropped capabilities, no-new-privileges and CPU/memory/process limits. The smoke test asserts that both Bandit and Ruff completed and emits the real evidence digest. This validates the local offline slice only; it does not prove production isolation or active-lab security.\n
