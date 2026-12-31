@@ -65,7 +65,7 @@ jobs:
             --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m \
             --memory=512m --cpus=1 --pids-limit=64 \
             --cap-drop=ALL --security-opt=no-new-privileges \
-            yemen-ai-cyber-executor-ci python -c "from cyber_executor.app import execute_scenario; r=execute_scenario('python_sast_basics','ci'); assert r['status']=='completed', r; assert len(r['commands'])==2, r; print('scenario='+r['scenario_id']+' evidence='+r['evidence_sha256']); print('\\n'.join(x['tool']+': exit='+str(x['exit_code']) for x in r['commands']))"
+            yemen-ai-cyber-executor-ci python -c "from cyber_executor.app import execute_scenario; cases=['python_sast_basics','linux_permissions_basics','log_detection_bruteforce']; results=[execute_scenario(case,'ci') for case in cases]; assert all(r['status']=='completed' for r in results), results; assert any('B307' in results[0]['commands'][0]['stdout'] for _ in [0]), results[0]; assert any('F401' in results[0]['commands'][1]['stdout'] for _ in [0]), results[0]; assert 'Failed password' in results[2]['commands'][0]['stdout'], results[2]; print('\\n'.join(r['scenario_id']+': '+r['evidence_sha256'] for r in results))"
       - name: Record Docker image size and layers
         run: docker image inspect --format='size_bytes={{.Size}} layers={{len .RootFS.Layers}}' yemen-ai-ci | tee docker-image-metrics.txt
       - name: Upload test evidence
