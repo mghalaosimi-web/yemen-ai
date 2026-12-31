@@ -37,3 +37,10 @@ Examples for offline/sample-workspace cases:
 
 These are command examples, not claims that they have already been run by the platform. Pin tool versions, validate paths against the mounted case workspace, cap output and redact secrets. Network tools (including ZAP, Nmap and Nuclei) must not accept arbitrary targets: the lab broker supplies the target and a pre-approved profile. Active scans remain disabled outside an isolated lab or a separately authorized scope.
 \n## Currently wired offline commands\nThe first isolated worker currently runs real fixed profiles for Bandit, Ruff, stat, find and grep against bundled training fixtures. The scenario registry exposes Python SAST, Linux permissions and synthetic authentication-log detection. These are wired through the authenticated API and the separate worker; they do not accept arbitrary user commands or execute uploaded code. See [CYBER_EXECUTION_RUNTIME.md](CYBER_EXECUTION_RUNTIME.md).\n
+
+## WebGoat integration — 2027-01-01
+- Added the official `webgoat/webgoat:v2026.5` image as an opt-in Docker Compose profile named `cyber-labs`.
+- Local browser ports are bound to loopback only (8080 for WebGoat, 9090 for WebWolf); the container is also attached to the internal-only lab network.
+- Added a fixed readiness-only worker scenario for `lab:webgoat-01`; it sends no login, lesson answer, or exploit payload.
+- CI starts the pinned image on a Docker internal network and checks readiness through the isolated worker. Lesson-specific active exercises remain gated until the lab lifecycle and CI checks are proven.
+- Official setup reference: https://owasp.org/projects/webgoat and https://hub.docker.com/r/webgoat/webgoat.
