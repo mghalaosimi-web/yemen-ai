@@ -149,10 +149,12 @@ def test_academy_attempts_are_persisted_and_scoped_to_the_authenticated_user():
 
 def test_execution_reports_are_persisted_and_scoped_to_the_authenticated_user(monkeypatch):
     import hashlib
+    import uuid
 
     from app.api import cybersecurity
     from cyber_executor.evidence import build_evidence_report
 
+    job_id = uuid.uuid4().hex
     commands = [{
         "tool": "SOC",
         "exit_code": 0,
@@ -164,7 +166,7 @@ def test_execution_reports_are_persisted_and_scoped_to_the_authenticated_user(mo
         "output_truncated": False,
     }]
     evidence = build_evidence_report(
-        job_id="a" * 32,
+        job_id=job_id,
         scenario_id="soc_auth_timeline",
         actor_id="cyber_owner_test",
         target_id=None,
@@ -175,7 +177,7 @@ def test_execution_reports_are_persisted_and_scoped_to_the_authenticated_user(mo
         execution_note="test",
     )
     worker_result = {
-        "job_id": "a" * 32,
+        "job_id": job_id,
         "scenario_id": "soc_auth_timeline",
         "status": "completed",
         "execution_ok": True,
@@ -196,9 +198,9 @@ def test_execution_reports_are_persisted_and_scoped_to_the_authenticated_user(mo
 
     own_list = client.get("/api/cyber/execution/reports", cookies=_owner_cookies())
     assert own_list.status_code == 200
-    assert any(item["job_id"] == "a" * 32 for item in own_list.json()["reports"])
+    assert any(item["job_id"] == job_id for item in own_list.json()["reports"])
 
-    own_detail = client.get("/api/cyber/execution/reports/" + "a" * 32, cookies=_owner_cookies())
+    own_detail = client.get("/api/cyber/execution/reports/" + job_id, cookies=_owner_cookies())
     assert own_detail.status_code == 200
     assert own_detail.json()["commands"][0]["stdout"] == "{}"
     assert own_detail.json()["integrity_verified"] is True
@@ -210,11 +212,13 @@ def test_execution_reports_are_persisted_and_scoped_to_the_authenticated_user(mo
 
 def test_academy_module_completes_only_after_required_practical_scenario(monkeypatch):
     import hashlib
+    import uuid
 
     from app.api import cybersecurity
     from cyber_executor.evidence import build_evidence_report
 
     cookies = {"yemen_ai_token": create_token("practical_student", "admin")}
+    job_id = uuid.uuid4().hex
     commands = [{
         "tool": "stat",
         "exit_code": 0,
@@ -226,7 +230,7 @@ def test_academy_module_completes_only_after_required_practical_scenario(monkeyp
         "output_truncated": False,
     }]
     evidence = build_evidence_report(
-        job_id="d" * 32,
+        job_id=job_id,
         scenario_id="linux_permissions_basics",
         actor_id="practical_student",
         target_id=None,
@@ -237,7 +241,7 @@ def test_academy_module_completes_only_after_required_practical_scenario(monkeyp
         execution_note="test",
     )
     worker_result = {
-        "job_id": "d" * 32,
+        "job_id": job_id,
         "scenario_id": "linux_permissions_basics",
         "status": "completed",
         "execution_ok": True,
