@@ -23,7 +23,7 @@ def run_offline_scenario(*, scenario_id: str, actor_id: str) -> dict:
             f"{base_url}/v1/jobs",
             json={"scenario_id": scenario_id, "actor_id": actor_id},
             headers={"Authorization": f"Bearer {token}"},
-            timeout=httpx.Timeout(90.0, connect=3.0),
+            timeout=httpx.Timeout(180.0, connect=3.0),
         )
         response.raise_for_status()
         payload = response.json()
@@ -58,7 +58,7 @@ def run_isolated_lab_scenario(*, scenario_id: str, actor_id: str) -> dict:
             f"{base_url}/v1/labs/jobs",
             json={"scenario_id": scenario_id, "actor_id": actor_id},
             headers={"Authorization": f"Bearer {token}"},
-            timeout=httpx.Timeout(90.0, connect=3.0),
+            timeout=httpx.Timeout(150.0, connect=3.0),
         )
         response.raise_for_status()
         payload = response.json()
