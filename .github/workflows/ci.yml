@@ -40,6 +40,8 @@ jobs:
       - name: Security lint (Ruff)
         run: ruff check --select S --ignore S110,S112 app backend scripts cyber_executor/app.py
       - name: Dependency vulnerability audit
+        env:
+          CYBER_AUDIT_OUTPUT_DIR: security-audit-evidence
         run: python scripts/pip_audit_gate.py
       - name: Run full pytest suite
         run: pytest -q --tb=short --junitxml=pytest-results.xml
@@ -110,4 +112,5 @@ jobs:
             pytest-results.xml
             rag-benchmark.txt
             docker-image-metrics.txt
+            security-audit-evidence/
           if-no-files-found: warn
