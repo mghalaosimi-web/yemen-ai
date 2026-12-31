@@ -197,3 +197,58 @@ def test_execution_reports_are_persisted_and_scoped_to_the_authenticated_user(mo
     other_admin = {"yemen_ai_token": create_token("another_report_admin", "admin")}
     foreign_detail = client.get("/api/cyber/execution/reports/" + "a" * 32, cookies=other_admin)
     assert foreign_detail.status_code == 404
+
+
+def test_academy_module_completes_only_after_required_practical_scenario(monkeypatch):
+    from app.api import cybersecurity
+
+    cookies = {"yemen_ai_token": create_token("practical_student", "admin")}
+    evidence = {
+        "schema": "yemen-ai.cyber-evidence",
+        "schema_version": "1.0",
+        "job_id": "d" * 32,
+        "scenario_id": "linux_permissions_basics",
+        "actor_id": "practical_student",
+        "target_id": None,
+        "status": "completed",
+        "started_at": "2027-01-01T00:00:00+00:00",
+        "completed_at": "2027-01-01T00:00:01+00:00",
+        "hash_algorithm": "SHA-256",
+        "artifacts": [],
+        "execution_note": "test",
+        "integrity_note": "not a digital signature",
+        "evidence_sha256": "e" * 64,
+    }
+    worker_result = {
+        "job_id": "d" * 32,
+        "scenario_id": "linux_permissions_basics",
+        "status": "completed",
+        "execution_ok": True,
+        "started_at": evidence["started_at"],
+        "completed_at": evidence["completed_at"],
+        "commands": [{"tool": "stat", "exit_code": 0, "stdout": "ok", "stderr": "", "output_sha256": "f" * 64}],
+        "evidence_sha256": "e" * 64,
+        "evidence_report": evidence,
+        "execution_note": "test",
+    }
+    monkeypatch.setattr(cybersecurity, "run_offline_scenario", lambda **kwargs: worker_result)
+    executed = client.post(
+        "/api/cyber/execution/run",
+        cookies=cookies,
+        json={"scenario_id": "linux_permissions_basics", "confirm": True},
+    )
+    assert executed.status_code == 200
+
+    graded = client.post(
+        "/api/cyber/academy/assessments/grade",
+        cookies=cookies,
+        json={
+            "path_id": "foundations",
+            "module_id": "linux_permissions",
+            "answers": {"f1": 0, "f2": 1, "f3": 1},
+        },
+    )
+    assert graded.status_code == 200
+    assert graded.json()["quiz_passed"] is True
+    assert graded.json()["practical_completed"] is True
+    assert graded.json()["passed"] is True
