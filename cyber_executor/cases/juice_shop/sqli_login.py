@@ -74,7 +74,12 @@ def main() -> int:
     authentication = body.get("authentication") if isinstance(body, dict) else None
     token = authentication.get("token") if isinstance(authentication, dict) else None
     user_email = authentication.get("umail") if isinstance(authentication, dict) else None
-    succeeded = status_code == 200 and isinstance(token, str) and bool(token)
+    succeeded = (
+        status_code == 200
+        and isinstance(token, str)
+        and bool(token)
+        and user_email == "admin@juice-sh.op"
+    )
     print(json.dumps({
         "target": "lab:juice-shop-01",
         "http_status": status_code,
