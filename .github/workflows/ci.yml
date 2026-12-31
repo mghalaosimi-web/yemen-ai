@@ -55,6 +55,15 @@ jobs:
         run: pytest -q e2e/test_portals_e2e.py --tb=short
       - name: Build Docker image
         run: docker build --pull -t yemen-ai-ci .
+      - name: Build isolated cyber executor image
+        run: docker build --pull -f Dockerfile.cyber-executor -t yemen-ai-cyber-executor-ci .
+      - name: Execute offline Python SAST scenario in a network-isolated container
+        run: |
+          docker run --rm --network none --read-only \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m \
+            --memory=512m --cpus=1 --pids-limit=64 \
+            --cap-drop=ALL --security-opt=no-new-privileges \
+            yemen-ai-cyber-executor-ci python -c "from cyber_executor.app import execute_scenario; r=execute_scenario('python_sast_basics','ci'); assert r['status']=='completed', r; assert len(r['commands'])==2, r; print('scenario='+r['scenario_id']+' evidence='+r['evidence_sha256']); print('\\n'.join(x['tool']+': exit='+str(x['exit_code']) for x in r['commands']))"
       - name: Record Docker image size and layers
         run: docker image inspect --format='size_bytes={{.Size}} layers={{len .RootFS.Layers}}' yemen-ai-ci | tee docker-image-metrics.txt
       - name: Upload test evidence
