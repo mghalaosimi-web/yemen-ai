@@ -35,7 +35,7 @@ export CYBER_EXECUTOR_TOKEN="$(openssl rand -hex 32)"
 docker compose up --build
 ```
 
-The API connects to `http://cyber-executor:8080` on an internal Docker network. The worker has no Internet route, no host mounts, no Docker socket, a read-only root filesystem, a non-root user, dropped Linux capabilities, no-new-privileges, and CPU/memory/process limits. The Juice Shop target is pinned to `bkimminich/juice-shop:v20.5.0`, has no published host port or persistent volume, runs on a separate internal-only network, and is resource-limited. Only the worker joins both internal networks; the API cannot address the vulnerable app directly.
+The API connects to `http://cyber-executor:8080` on an internal Docker network. The worker has no Internet route, no host mounts, no Docker socket, a read-only root filesystem, a non-root user, dropped Linux capabilities, no-new-privileges, and CPU/memory/process limits. The Juice Shop target is pinned to `bkimminich/juice-shop:v20.5.0`, has no published host port or persistent data volume, uses disposable anonymous storage for its SQLite database plus tmpfs for writable logs/FTP/temp paths, runs on an internal-only network, and is resource-limited. The image's seeded data is retained when Docker initializes the anonymous data volume. Only the worker joins both internal networks; the API cannot address the vulnerable app directly.
 
 To list cases, authenticate to Yemen AI and call:
 
@@ -67,4 +67,4 @@ If the worker URL or token is absent, the API returns service unavailable and ex
 
 Start the local stack with the same Compose command above. The lab target is a disposable OWASP Juice Shop container with no published port, no persistent volume, and no Internet egress. The executor is the only service attached to its private network. The API creates a short-lived internal grant for the exact target ID `lab:juice-shop-01` and checks explicit per-run confirmation before forwarding the scenario ID. The worker independently checks its own scenario allowlist.
 
-The real integration test in CI starts the pinned Juice Shop image on an internal Docker network, runs the fixed SQLi probe from the executor image, and asserts that the app returns a successful authentication result while the token remains redacted. A failed login is a failed lab assertion, not a successful demonstration.
+The real integration test in CI starts the pinned Juice Shop image on an internal Docker network, mounts disposable writable data storage and writable runtime paths without replacing the image's seed data, runs the fixed SQLi probe from the executor image, and asserts that the exact seeded identity `admin@juice-sh.op` authenticates while the token remains redacted. HTTP 200 or a non-empty token alone is not considered success. A failed login is a failed lab assertion, not a successful demonstration.
