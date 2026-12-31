@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from cyber_executor.app import app
+from cyber_executor.app import app, execute_scenario
 
 
 client = TestClient(app)
@@ -90,3 +90,31 @@ def test_lab_worker_uses_fixed_script_and_never_accepts_a_caller_target(monkeypa
     assert observed["kwargs"]["timeout"] == 75
     assert "target_url" not in observed["kwargs"]["env"]
     assert "attacker-controlled.invalid" not in payload["commands"][0]["stdout"]
+
+
+def test_offline_worker_sets_ruff_no_cache_to_a_boolean(monkeypatch):
+    import subprocess
+
+    observed_env = []
+
+    monkeypatch.setattr(
+        "cyber_executor.app.shutil.which",
+        lambda executable: f"/usr/bin/{executable}",
+    )
+
+    def fake_run(argv, **kwargs):
+        observed_env.append(kwargs["env"])
+        return subprocess.CompletedProcess(
+            args=argv,
+            returncode=0,
+            stdout="{}",
+            stderr="",
+        )
+
+    monkeypatch.setattr("cyber_executor.app.subprocess.run", fake_run)
+    result = execute_scenario("python_sast_basics", "test-user")
+
+    assert result["status"] == "completed"
+    assert len(observed_env) == 2
+    assert all(env["RUFF_NO_CACHE"] == "true" for env in observed_env)
+    assert all(env["HOME"] == "/nonexistent" for env in observed_env)
