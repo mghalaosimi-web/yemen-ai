@@ -221,6 +221,7 @@
       <button class="tab-btn active" data-tab="mentor">🤖 المرشد السيبراني</button>
       <button class="tab-btn" data-tab="workbench">🛠️ مختبر العمليات الحقيقية</button>
       <button class="tab-btn" data-tab="execution">⚙️ الحالات والأوامر التنفيذية</button>
+      <button class="tab-btn" data-tab="academy">🎓 المسارات والتقييم العملي</button>
       <button class="tab-btn" data-tab="roadmap">📚 الخطة الدراسية</button>
       <button class="tab-btn" data-tab="labs">🧪 تحديات CTF</button>
       <button class="tab-btn" data-tab="vault">🗂️ ملاحظاتي ومكتبتي</button>
@@ -338,6 +339,16 @@
         </div>
         <pre id="executionResult" style="white-space:pre-wrap;overflow:auto;max-height:560px;direction:ltr;text-align:left;font-size:0.82rem"></pre>
       </div>
+    </section>
+
+    <!-- Tab: Structured Academy paths and assessments -->
+    <section id="tab-academy" class="panel">
+      <div class="card">
+        <h3>المسارات التعليمية والتقييم العملي</h3>
+        <p class="muted">مسارات متدرجة من الأساسيات إلى SOC وأمن التطبيقات. كل وحدة تتضمن أهداف تعلم، سيناريو عملياً مرتبطاً بالمختبر، واختباراً معيارياً. اجتياز الاختبار لا يعني شهادة مهنية.</p>
+      </div>
+      <div id="academyPathsList"><div class="card muted">جارٍ تحميل المسارات...</div></div>
+      <div id="academyAssessmentPanel" class="card" style="display:none"></div>
     </section>
 
     <!-- Tab 3: Study Roadmap -->
@@ -844,6 +855,94 @@
     }
 
 
+    let academyPathsCache = [];
+
+    async function loadAcademyPaths() {
+      const box = document.getElementById('academyPathsList');
+      try {
+        const data = await api('/api/cyber/academy/paths');
+        academyPathsCache = data.paths || [];
+        box.innerHTML = academyPathsCache.map(path => `
+          <article class="card">
+            <div class="actions-row"><span class="pill">${esc(path.level)}</span><span class="muted">${esc(path.path_id)}</span></div>
+            <h3>${esc(path.title_ar)} — ${esc(path.title)}</h3>
+            <p class="muted">${esc(path.description)}</p>
+            <div class="grid-even">
+              ${path.modules.map(module => `
+                <div class="card">
+                  <h3>${esc(module.title_ar)} — ${esc(module.title)}</h3>
+                  <p class="muted">عدد أسئلة التقييم: ${module.question_count}</p>
+                  <p class="muted">السيناريوهات العملية: ${module.practical_scenarios.map(esc).join('، ')}</p>
+                  <ul>${module.objectives.map(item => `<li>${esc(item)}</li>`).join('')}</ul>
+                  <button class="btn btn-primary btn-sm" type="button" onclick="openAcademyAssessment('${esc(path.path_id)}','${esc(module.module_id)}')">دراسة الوحدة وبدء التقييم</button>
+                </div>`).join('')}
+            </div>
+          </article>`).join('');
+      } catch (err) {
+        box.innerHTML = '<div class="card muted">تعذر تحميل المسارات: ' + esc(err.message) + '</div>';
+      }
+    }
+
+    function openAcademyAssessment(pathId, moduleId) {
+      const path = academyPathsCache.find(item => item.path_id === pathId);
+      const module = path?.modules.find(item => item.module_id === moduleId);
+      if (!path || !module) return;
+      const panel = document.getElementById('academyAssessmentPanel');
+      panel.style.display = 'block';
+      panel.innerHTML = `
+        <h3>${esc(module.title_ar)} — التقييم العملي المعرفي</h3>
+        <p class="muted">راجع الأهداف وشغّل السيناريوهات المرتبطة بالوحدة من تبويب الحالات التنفيذية، ثم أجب عن الأسئلة. حد النجاح 67%.</p>
+        <p><strong>السيناريوهات المرتبطة:</strong> ${module.practical_scenarios.map(esc).join('، ')}</p>
+        <form onsubmit="submitAcademyAssessment(event,'${esc(pathId)}','${esc(moduleId)}')">
+          ${module.questions.map((question,index) => `
+            <fieldset class="card">
+              <legend><strong>${index+1}. ${esc(question.prompt)}</strong></legend>
+              ${question.choices.map((choice,choiceIndex) => `
+                <label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0">
+                  <input type="radio" name="academy-${esc(question.question_id)}" value="${choiceIndex}" required style="width:auto;margin:3px 0">
+                  <span>${esc(choice)}</span>
+                </label>`).join('')}
+            </fieldset>`).join('')}
+          <button class="btn btn-primary" type="submit">تصحيح التقييم وعرض الملاحظات</button>
+        </form>
+        <div id="academyAssessmentResult" class="tool-output" style="display:none"></div>`;
+      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    async function submitAcademyAssessment(event, pathId, moduleId) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const answers = {};
+      form.querySelectorAll('input[type="radio"]:checked').forEach(input => {
+        answers[input.name.replace('academy-', '')] = Number(input.value);
+      });
+      const output = document.getElementById('academyAssessmentResult');
+      output.style.display = 'block';
+      output.textContent = 'جارٍ تصحيح الإجابات...';
+      try {
+        const result = await api('/api/cyber/academy/assessments/grade', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path_id: pathId, module_id: moduleId, answers })
+        });
+        const lines = [
+          'النتيجة: ' + result.score_percent + '%',
+          'الإجابات الصحيحة: ' + result.correct_answers + ' / ' + result.total_questions,
+          'الحالة: ' + (result.passed ? 'اجتياز' : 'لم يتحقق حد الاجتياز'),
+          'Attempt ID: ' + result.attempt_id,
+          'وقت التصحيح UTC: ' + result.graded_at,
+          '',
+          ...result.feedback.map((item,index) => (index+1)+'. '+(item.correct?'صحيح':'غير صحيح')+' — '+item.explanation),
+          '',
+          'الخطوة العملية التالية: ' + result.practical_scenarios.join('، '),
+          result.assessment_note
+        ];
+        output.textContent = lines.join('\\n');
+      } catch (err) {
+        output.textContent = 'تعذر تصحيح التقييم: ' + err.message;
+      }
+    }
+
     let lastCyberEvidenceReport = null;
 
     function downloadCyberEvidenceReport() {
@@ -941,6 +1040,7 @@
       await loadOverview();
       await loadChatHistory();
       await loadExecutionScenarios();
+      await loadAcademyPaths();
     })();
   </script>
 </body>
