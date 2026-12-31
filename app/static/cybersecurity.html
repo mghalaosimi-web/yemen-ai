@@ -332,6 +332,10 @@
         <p class="muted"><strong>النطاق الحالي:</strong> حالات تحليل Offline، وفحص SAST، وفرز SOC، بالإضافة إلى تمرين SQLi واحد ثابت داخل مختبر Juice Shop خاص ومعزول. لا يوجد Terminal عام أو فحص أهداف خارجية. إذا لم يكن عامل التنفيذ مهيأً فلن ينفذ النظام أي أمر.</p>
       </div>
       <div id="executionScenarioList"><div class="card muted">جارٍ تحميل دليل الحالات...</div></div>
+      <div class="card">
+        <h3>سجل تقارير الأدلة السابقة</h3>
+        <div id="executionReportHistory" class="muted">جارٍ تحميل تقاريرك...</div>
+      </div>
       <div class="card" id="executionResultCard" style="display:none">
         <h3>نتيجة التنفيذ الفعلية وتقرير الأدلة</h3>
         <div class="actions-row">
@@ -946,7 +950,11 @@
         const lines = [
           'النتيجة: ' + result.score_percent + '%',
           'الإجابات الصحيحة: ' + result.correct_answers + ' / ' + result.total_questions,
-          'الحالة: ' + (result.passed ? 'اجتياز' : 'لم يتحقق حد الاجتياز'),
+          'نتيجة الاختبار: ' + (result.quiz_passed ? 'اجتياز' : 'لم يتحقق حد الاجتياز'),
+          'التطبيق العملي: ' + (result.practical_completed ? 'مكتمل' : 'غير مكتمل'),
+          'الوحدة: ' + (result.passed ? 'مكتملة' : 'غير مكتملة'),
+          'السيناريوهات المتبقية: ' + (result.practical_missing || []).join('، '),
+          result.module_completion_note,
           'Attempt ID: ' + result.attempt_id,
           'وقت التصحيح UTC: ' + result.graded_at,
           '',
@@ -955,7 +963,7 @@
           'الخطوة العملية التالية: ' + result.practical_scenarios.join('، '),
           result.assessment_note
         ];
-        output.textContent = lines.join('\\n');
+        output.textContent = lines.join('\n');
         await loadAcademyProgress();
       } catch (err) {
         output.textContent = 'تعذر تصحيح التقييم: ' + err.message;
@@ -966,15 +974,56 @@
 
     function downloadCyberEvidenceReport() {
       if (!lastCyberEvidenceReport) return;
+      const report = lastCyberEvidenceReport.evidence_report || {};
       const blob = new Blob([JSON.stringify(lastCyberEvidenceReport, null, 2)], { type: 'application/json;charset=utf-8' });
       const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = objectUrl;
-      anchor.download = 'yemen-ai-cyber-evidence-' + (lastCyberEvidenceReport.job_id || 'report') + '.json';
+      anchor.download = 'yemen-ai-cyber-evidence-' + (report.job_id || 'report') + '.json';
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
       URL.revokeObjectURL(objectUrl);
+    }
+
+    async function loadExecutionReportHistory() {
+      const box = document.getElementById('executionReportHistory');
+      try {
+        const data = await api('/api/cyber/execution/reports');
+        if (!data.reports.length) {
+          box.textContent = 'لا توجد تقارير تنفيذ محفوظة لهذا الحساب حتى الآن.';
+          return;
+        }
+        box.innerHTML = data.reports.map(report => `
+          <div class="actions-row" style="border-bottom:1px solid var(--border);padding:8px 0">
+            <span class="pill">${esc(report.scenario_id)}</span>
+            <span class="muted">${esc(report.created_at)} UTC</span>
+            <span class="muted">${report.execution_ok ? 'نتيجة ناجحة' : 'نتيجة تحتاج مراجعة'}</span>
+            <code>${esc(report.evidence_sha256.slice(0,16))}…</code>
+            <button class="btn btn-sm" type="button" onclick="viewCyberEvidenceReport('${esc(report.job_id)}')">فتح التقرير</button>
+          </div>`).join('');
+      } catch (err) {
+        box.textContent = 'تعذر تحميل سجل التقارير: ' + err.message;
+      }
+    }
+
+    async function viewCyberEvidenceReport(jobId) {
+      const card = document.getElementById('executionResultCard');
+      const output = document.getElementById('executionResult');
+      card.style.display = 'block';
+      output.textContent = 'جارٍ تحميل تقرير الأدلة...';
+      try {
+        const report = await api('/api/cyber/execution/reports/' + encodeURIComponent(jobId));
+        lastCyberEvidenceReport = {
+          evidence_report: report.evidence_report,
+          commands: report.commands || [],
+          execution_note: report.execution_note || '',
+        };
+        document.getElementById('downloadEvidenceBtn').disabled = false;
+        output.textContent = JSON.stringify(report, null, 2);
+      } catch (err) {
+        output.textContent = 'تعذر تحميل التقرير: ' + err.message;
+      }
     }
 
     async function loadExecutionScenarios() {
@@ -1024,7 +1073,11 @@
           body: JSON.stringify({ scenario_id: scenarioId, confirm: true })
         });
         const result = response.result || {};
-        lastCyberEvidenceReport = result.evidence_report || null;
+        lastCyberEvidenceReport = result.evidence_report ? {
+          evidence_report: result.evidence_report,
+          commands: result.commands || [],
+          execution_note: result.execution_note || '',
+        } : null;
         const downloadButton = document.getElementById('downloadEvidenceBtn');
         downloadButton.disabled = !lastCyberEvidenceReport;
         const lines = [
@@ -1033,8 +1086,9 @@
           'Target: ' + (result.target_id || 'offline / no network target'),
           'Job ID: ' + result.job_id,
           'Evidence SHA-256: ' + result.evidence_sha256,
-          'Evidence schema: ' + ((lastCyberEvidenceReport && lastCyberEvidenceReport.schema_version) || 'unavailable'),
-          'Integrity: ' + ((lastCyberEvidenceReport && lastCyberEvidenceReport.integrity_note) || 'No evidence manifest returned'),
+          'Execution successful: ' + result.execution_ok,
+          'Evidence schema: ' + ((lastCyberEvidenceReport && lastCyberEvidenceReport.evidence_report.schema_version) || 'unavailable'),
+          'Integrity: ' + ((lastCyberEvidenceReport && lastCyberEvidenceReport.evidence_report.integrity_note) || 'No evidence manifest returned'),
           'Execution note: ' + (result.execution_note || ''),
           'Started: ' + result.started_at,
           'Completed: ' + result.completed_at,
@@ -1051,6 +1105,7 @@
         });
         lines.push(result.execution_note || '');
         output.textContent = lines.join('\n');
+        await loadExecutionReportHistory();
       } catch (err) {
         output.textContent = 'لم تكتمل العملية: ' + err.message + '\nلم تُعرض أي نتيجة افتراضية أو مصطنعة.';
       }
@@ -1062,6 +1117,7 @@
       await loadExecutionScenarios();
       await loadAcademyPaths();
       await loadAcademyProgress();
+      await loadExecutionReportHistory();
     })();
   </script>
 </body>
