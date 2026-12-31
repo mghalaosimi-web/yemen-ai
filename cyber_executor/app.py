@@ -147,7 +147,7 @@ def execute_scenario(scenario_id: str, actor_id: str) -> dict:
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok", "worker": "offline-scenario-executor"}
+    return {"status": "ok", "worker": "isolated-scenario-executor"}
 
 
 @app.post("/v1/jobs", dependencies=[Depends(_authorize)])
