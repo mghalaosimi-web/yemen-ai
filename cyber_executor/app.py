@@ -10,7 +10,7 @@ import shutil
 import subprocess  # noqa: S404 - fixed executable/argument allowlist only
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -61,7 +61,7 @@ def execute_scenario(scenario_id: str, actor_id: str) -> dict:
         raise ValueError("Scenario is not in the worker allowlist.")
 
     job_id = uuid.uuid4().hex
-    started_at = datetime.now(timezone.utc).isoformat()
+    started_at = datetime.now(UTC).isoformat()
     results = []
     overall = "completed"
 
