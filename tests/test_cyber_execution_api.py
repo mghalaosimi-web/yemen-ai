@@ -72,3 +72,44 @@ def test_execution_api_rejects_unknown_and_fails_closed_for_unconfigured_active_
     )
     assert active_unavailable.status_code == 503
     assert "no command was run" in active_unavailable.json()["detail"]
+
+
+def test_academy_paths_require_cyber_access_and_hide_answer_keys():
+    assert client.get("/api/cyber/academy/paths").status_code == 401
+    response = client.get("/api/cyber/academy/paths", cookies=_owner_cookies())
+    assert response.status_code == 200
+    paths = response.json()["paths"]
+    assert len(paths) == 4
+    assert all(
+        "answer" not in question
+        for path in paths
+        for module in path["modules"]
+        for question in module["questions"]
+    )
+
+
+def test_academy_assessment_endpoint_grades_and_validates_submission():
+    cookies = _owner_cookies()
+    response = client.post(
+        "/api/cyber/academy/assessments/grade",
+        cookies=cookies,
+        json={
+            "path_id": "foundations",
+            "module_id": "linux_permissions",
+            "answers": {"f1": 0, "f2": 1, "f3": 1},
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["passed"] is True
+    assert response.json()["score_percent"] == 100
+
+    invalid = client.post(
+        "/api/cyber/academy/assessments/grade",
+        cookies=cookies,
+        json={
+            "path_id": "foundations",
+            "module_id": "linux_permissions",
+            "answers": {"not-a-question": 0},
+        },
+    )
+    assert invalid.status_code == 422
