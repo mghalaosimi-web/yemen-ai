@@ -148,24 +148,32 @@ def test_academy_attempts_are_persisted_and_scoped_to_the_authenticated_user():
 
 
 def test_execution_reports_are_persisted_and_scoped_to_the_authenticated_user(monkeypatch):
-    from app.api import cybersecurity
+    import hashlib
 
-    evidence = {
-        "schema": "yemen-ai.cyber-evidence",
-        "schema_version": "1.0",
-        "job_id": "a" * 32,
-        "scenario_id": "soc_auth_timeline",
-        "actor_id": "cyber_owner_test",
-        "target_id": None,
+    from app.api import cybersecurity
+    from cyber_executor.evidence import build_evidence_report
+
+    commands = [{
+        "tool": "SOC",
+        "exit_code": 0,
         "status": "completed",
-        "started_at": "2027-01-01T00:00:00+00:00",
-        "completed_at": "2027-01-01T00:00:01+00:00",
-        "hash_algorithm": "SHA-256",
-        "artifacts": [],
-        "execution_note": "test",
-        "integrity_note": "not a digital signature",
-        "evidence_sha256": "b" * 64,
-    }
+        "duration_ms": 5,
+        "stdout": "{}",
+        "stderr": "",
+        "output_sha256": hashlib.sha256(b"{}\\n").hexdigest(),
+        "output_truncated": False,
+    }]
+    evidence = build_evidence_report(
+        job_id="a" * 32,
+        scenario_id="soc_auth_timeline",
+        actor_id="cyber_owner_test",
+        target_id=None,
+        status="completed",
+        started_at="2027-01-01T00:00:00+00:00",
+        completed_at="2027-01-01T00:00:01+00:00",
+        commands=commands,
+        execution_note="test",
+    )
     worker_result = {
         "job_id": "a" * 32,
         "scenario_id": "soc_auth_timeline",
@@ -173,8 +181,8 @@ def test_execution_reports_are_persisted_and_scoped_to_the_authenticated_user(mo
         "execution_ok": True,
         "started_at": evidence["started_at"],
         "completed_at": evidence["completed_at"],
-        "commands": [{"tool": "SOC", "exit_code": 0, "stdout": "{}", "stderr": "", "output_sha256": "c" * 64}],
-        "evidence_sha256": "b" * 64,
+        "commands": commands,
+        "evidence_sha256": evidence["evidence_sha256"],
         "evidence_report": evidence,
         "execution_note": "test",
     }
@@ -193,6 +201,7 @@ def test_execution_reports_are_persisted_and_scoped_to_the_authenticated_user(mo
     own_detail = client.get("/api/cyber/execution/reports/" + "a" * 32, cookies=_owner_cookies())
     assert own_detail.status_code == 200
     assert own_detail.json()["commands"][0]["stdout"] == "{}"
+    assert own_detail.json()["integrity_verified"] is True
 
     other_admin = {"yemen_ai_token": create_token("another_report_admin", "admin")}
     foreign_detail = client.get("/api/cyber/execution/reports/" + "a" * 32, cookies=other_admin)
@@ -200,25 +209,33 @@ def test_execution_reports_are_persisted_and_scoped_to_the_authenticated_user(mo
 
 
 def test_academy_module_completes_only_after_required_practical_scenario(monkeypatch):
+    import hashlib
+
     from app.api import cybersecurity
+    from cyber_executor.evidence import build_evidence_report
 
     cookies = {"yemen_ai_token": create_token("practical_student", "admin")}
-    evidence = {
-        "schema": "yemen-ai.cyber-evidence",
-        "schema_version": "1.0",
-        "job_id": "d" * 32,
-        "scenario_id": "linux_permissions_basics",
-        "actor_id": "practical_student",
-        "target_id": None,
+    commands = [{
+        "tool": "stat",
+        "exit_code": 0,
         "status": "completed",
-        "started_at": "2027-01-01T00:00:00+00:00",
-        "completed_at": "2027-01-01T00:00:01+00:00",
-        "hash_algorithm": "SHA-256",
-        "artifacts": [],
-        "execution_note": "test",
-        "integrity_note": "not a digital signature",
-        "evidence_sha256": "e" * 64,
-    }
+        "duration_ms": 5,
+        "stdout": "ok",
+        "stderr": "",
+        "output_sha256": hashlib.sha256(b"ok\\n").hexdigest(),
+        "output_truncated": False,
+    }]
+    evidence = build_evidence_report(
+        job_id="d" * 32,
+        scenario_id="linux_permissions_basics",
+        actor_id="practical_student",
+        target_id=None,
+        status="completed",
+        started_at="2027-01-01T00:00:00+00:00",
+        completed_at="2027-01-01T00:00:01+00:00",
+        commands=commands,
+        execution_note="test",
+    )
     worker_result = {
         "job_id": "d" * 32,
         "scenario_id": "linux_permissions_basics",
@@ -226,8 +243,8 @@ def test_academy_module_completes_only_after_required_practical_scenario(monkeyp
         "execution_ok": True,
         "started_at": evidence["started_at"],
         "completed_at": evidence["completed_at"],
-        "commands": [{"tool": "stat", "exit_code": 0, "stdout": "ok", "stderr": "", "output_sha256": "f" * 64}],
-        "evidence_sha256": "e" * 64,
+        "commands": commands,
+        "evidence_sha256": evidence["evidence_sha256"],
         "evidence_report": evidence,
         "execution_note": "test",
     }
@@ -252,3 +269,5 @@ def test_academy_module_completes_only_after_required_practical_scenario(monkeyp
     assert graded.json()["quiz_passed"] is True
     assert graded.json()["practical_completed"] is True
     assert graded.json()["passed"] is True
+
+
