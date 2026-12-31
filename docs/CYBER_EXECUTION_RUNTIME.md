@@ -77,3 +77,32 @@ The real integration test in CI starts the pinned Juice Shop image on an interna
 - The illustrative rule `AUTH-BRUTEFORCE-001` flags three or more failures from one source. The report explicitly labels this as a triage signal, not proof of compromise.
 - The scenario performs no network requests, account lockout, IP blocking, or host changes.
 - CI executes the case inside the network-isolated worker container and checks for the expected rule ID and documentation-range source address.
+
+
+## Unified evidence reports and persistence
+
+Every worker result now carries a versioned `yemen-ai.cyber-evidence` manifest with job/scenario/actor/target identity, UTC start/end timestamps, status, per-command duration/exit code, output digests and a canonical SHA-256 manifest digest. Command output is bounded and common credential patterns are redacted before it is returned, hashed or stored.
+
+The API verifies both the manifest digest and each output digest before persistence. Reports are stored per authenticated actor, exposed through `GET /api/cyber/execution/reports` and `GET /api/cyber/execution/reports/{job_id}`, and downloadable from the execution UI as JSON with the command outputs. Access is scoped to the owning account. Retention is bounded to the newest 50 execution reports and 200 academy attempts per actor.
+
+**Integrity limitation:** SHA-256 detects changes to the stored manifest/output bundle when re-verified. It is not a digital signature, trusted timestamp authority, or independent proof of who created the evidence. Signing and external immutable evidence storage remain future hardening work.
+
+## Extended static analysis
+
+The extended Python SAST case combines Bandit, Ruff and a product-owned AST rule set for dynamic evaluation, shell execution, unsafe pickle/YAML deserialization, weak hashes, disabled TLS verification and hardcoded credentials. Training fixtures are parsed as source and are never imported or executed. The worker runs with no network route.
+
+The dependency gate continues to audit the maintained runtime/E2E, automation, geospatial and media requirement profiles using `pip-audit`. CI now emits one raw JSON report and one metadata file with a SHA-256 digest per profile, and uploads them as test evidence.
+
+## SOC correlation and incident candidates
+
+The synthetic SSH analyzer preserves raw timestamps, assigns deterministic event IDs, builds an event timeline, and correlates failures/successes by source address. It contains versioned rules `AUTH-BRUTEFORCE-001` and `AUTH-FAILURE-THEN-SUCCESS-002`, maps the findings to ATT&CK references, and creates review-only incident candidates with related event IDs and recommended investigation steps. No containment or account action is automated.
+
+## WebGoat lab status
+
+The optional Compose profile `cyber-labs` starts the pinned WebGoat image with loopback-only browser ports 8080/9090 and an internal lab network. The executor scenario `webgoat_lab_readiness` performs a fixed readiness check only. It does not authenticate, submit lesson answers, or send exploit payloads. Lesson-specific execution is not yet enabled.
+
+## Academy paths and practical gates
+
+Four structured paths are available: Foundations, Secure Software Development, SOC Analyst Operations and Web Application Security. Each module has objectives, three deterministic assessment questions and linked practical scenario IDs. Assessment answer keys are not returned by the catalog endpoint.
+
+A quiz score of at least 67% is required to pass the knowledge check; a module is marked complete only when every linked practical scenario has a successful per-user execution report. Attempts and progress are persisted per actor using additive SQLite/Turso-compatible tables. These are internal learning assessments, not professional certifications.
