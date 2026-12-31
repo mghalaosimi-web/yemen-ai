@@ -332,10 +332,10 @@ def test_soc_success_before_failure_burst_does_not_trigger_success_after_fail_ru
     from cyber_executor.cases.log_detection.analyze_auth import analyze_auth_log
 
     result = analyze_auth_log(
-        "Jan 02 10:00:00 host sshd[1]: Accepted publickey for admin from 203.0.113.9 port 22 ssh2\\n"
-        "Jan 02 10:00:01 host sshd[2]: Failed password for admin from 203.0.113.9 port 22 ssh2\\n"
-        "Jan 02 10:00:02 host sshd[3]: Failed password for admin from 203.0.113.9 port 22 ssh2\\n"
-        "Jan 02 10:00:03 host sshd[4]: Failed password for admin from 203.0.113.9 port 22 ssh2\\n"
+        "Jan 02 10:00:00 host sshd[1]: Accepted publickey for admin from 203.0.113.9 port 22 ssh2\n"
+        "Jan 02 10:00:01 host sshd[2]: Failed password for admin from 203.0.113.9 port 22 ssh2\n"
+        "Jan 02 10:00:02 host sshd[3]: Failed password for admin from 203.0.113.9 port 22 ssh2\n"
+        "Jan 02 10:00:03 host sshd[4]: Failed password for admin from 203.0.113.9 port 22 ssh2\n"
     )
     assert [finding["rule_id"] for finding in result["findings"]] == ["AUTH-BRUTEFORCE-001"]
     assert result["findings"][0]["successful_attempts"] == 0
