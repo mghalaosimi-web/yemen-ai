@@ -8,8 +8,8 @@ from typing import Any
 
 SCHEMA_VERSION = "1.0"
 _SECRET_PATTERNS = (
-    re.compile(r"(?i)(authorization\s*:\s*bearer\s+)[A-Za-z0-9._~+/-]+=*"),
-    re.compile(r"(?i)(\b(?:access[_-]?token|refresh[_-]?token|api[_-]?key|password|secret)\b\s*[:=]\s*)[^\s,;]+"),
+    re.compile(r"""(?i)(authorization["']?\s*:\s*["']?bearer\s+)[A-Za-z0-9._~+/-]+=*"""),
+    re.compile(r"""(?i)(\b(?:access[_-]?token|refresh[_-]?token|api[_-]?key|token|password|secret)\b["']?\s*[:=]\s*["']?)([^"'\s,;}]+)"""),
 )
 
 
