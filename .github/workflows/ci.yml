@@ -128,7 +128,7 @@ jobs:
             --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m \
             --memory=512m --cpus=1 --pids-limit=64 \
             --cap-drop=ALL --security-opt=no-new-privileges \
-            yemen-ai-cyber-executor-ci python -c "from cyber_executor.app import execute_lab_scenario; r=execute_lab_scenario('webgoat_lab_readiness','ci'); out=r['commands'][0]['stdout']; assert chr(34)+'ready'+chr(34)+': true' in out, r; print(r['scenario_id']+': '+r['evidence_sha256']+'\\n'+out)"
+            yemen-ai-cyber-executor-ci python -c "from cyber_executor.app import execute_lab_scenario; r=execute_lab_scenario('webgoat_lab_readiness','ci'); out=r['commands'][0]['stdout']; assert r['status']=='completed', r; assert r['target_id']=='lab:webgoat-01', r; assert r['commands'][0]['exit_code']==0, r; assert chr(34)+'ready'+chr(34)+': true' in out, r; print(r['scenario_id']+': '+r['evidence_sha256']+'\\n'+out)"
       - name: Record Docker image size and layers
         run: docker image inspect --format='size_bytes={{.Size}} layers={{len .RootFS.Layers}}' yemen-ai-ci | tee docker-image-metrics.txt
       - name: Upload test evidence
