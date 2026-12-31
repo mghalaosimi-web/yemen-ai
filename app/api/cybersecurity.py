@@ -665,11 +665,17 @@ def run_cyber_execution_scenario(payload: CyberExecutionRun, claims=Depends(requ
     else:
         raise HTTPException(404, 'نمط تنفيذ السيناريو غير مدعوم.')
 
+    evidence_report = result.get('evidence_report') or {}
     if (
-        result.get('evidence_sha256') != (result.get('evidence_report') or {}).get('evidence_sha256')
-        or not verify_evidence_bundle(result.get('evidence_report') or {}, result.get('commands') or [])
+        evidence_report.get('job_id') != result.get('job_id')
+        or evidence_report.get('scenario_id') != scenario.scenario_id
+        or evidence_report.get('actor_id') != actor_id
+        or evidence_report.get('target_id') != result.get('target_id')
+        or evidence_report.get('status') != result.get('status')
+        or result.get('evidence_sha256') != evidence_report.get('evidence_sha256')
+        or not verify_evidence_bundle(evidence_report, result.get('commands') or [])
     ):
-        raise HTTPException(502, 'فشل التحقق من بصمة تقرير الأدلة أو مخرجات الأدوات.')
+        raise HTTPException(502, 'فشل التحقق من هوية تقرير الأدلة أو بصمات المخرجات.')
 
     result['integrity_verified'] = True
     try:
