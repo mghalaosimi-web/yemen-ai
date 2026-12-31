@@ -35,3 +35,14 @@ For every published case, CI and/or the isolated lab integration suite must veri
 
 The first release candidate must demonstrate WEB-002 or another approved web lab case end-to-end against a disposable target, plus at least one offline case (CODE-001 or SOC-001). Unit tests or mocked executor responses alone do not satisfy this gate.
 \n## Isolated executor checks\nThe CI pipeline now compiles the worker, lints its code, builds its dedicated image and runs the bundled Python SAST scenario in a container with `--network none`, read-only root filesystem, tmpfs-only temporary storage, dropped capabilities, no-new-privileges and CPU/memory/process limits. The smoke test asserts that both Bandit and Ruff completed and emits the real evidence digest. This validates the local offline slice only; it does not prove production isolation or active-lab security.\n
+
+## Added regression and integration coverage
+
+- Corrected the SOC fixture to use actual line breaks; verifies 4 parsed events and three failed attempts.
+- Verifies repeated failures followed by a success create two correlated detection findings and an incident candidate with stable event IDs.
+- Verifies the extended AST scanner flags shell=True, pickle deserialization, weak MD5, disabled TLS verification and hardcoded token patterns without executing source.
+- Verifies evidence redaction, canonical manifest hashing and detection of modified command output.
+- Verifies WebGoat target binding and fixed readiness probe behavior.
+- Verifies academy catalog answer-key secrecy, quiz grading, authenticated API access, per-user attempt isolation and practical-scenario completion gates.
+- Verifies execution report persistence, manifest/output digest validation and per-user report access isolation.
+- CI additionally runs the extended SAST and SOC scenarios in a network-isolated Docker worker, and starts WebGoat on a separate internal-only network for a readiness check.
