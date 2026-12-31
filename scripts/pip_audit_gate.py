@@ -130,7 +130,7 @@ def audit_profile(
             "report_sha256": hashlib.sha256(report_path.read_bytes()).hexdigest(),
         }
         (output_dir / f"{slug}.metadata.json").write_text(
-            json.dumps(metadata, sort_keys=True, indent=2) + "\\n",
+            json.dumps(metadata, sort_keys=True, indent=2) + "\n",
             encoding="utf-8",
         )
     details = f"[{label}] {message}"
