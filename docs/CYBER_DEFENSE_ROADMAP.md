@@ -116,3 +116,16 @@ A command book may expose safe, concrete commands (for example `bandit -r ./samp
 - Added a regression test for threshold correlation and the "not proof of compromise" caveat.
 - Added the scenario to the network-isolated Docker smoke test; CI must pass on the latest branch head before this case is considered verified.
 - This is a defensive offline scenario; the Juice Shop active-lab gate remains unchanged.
+
+
+## Delivery update — 2027-01-01 (evidence, SOC, academy and WebGoat)
+
+- Corrected the SOC fixture line separators that caused the earlier full pytest failure. Added separate worker allowlist registration for the SOC timeline and extended Python SAST case.
+- Extended SOC analysis with deterministic event IDs, raw timestamps, rule versions, related-event correlation, ATT&CK references and review-only incident candidates.
+- Added extended offline Python SAST (Bandit + Ruff + AST rules) and included its expected rule IDs in the network-isolated Docker smoke test.
+- Added per-profile dependency audit JSON and metadata with SHA-256 digests to the CI evidence artifact.
+- Added a canonical evidence manifest, credential redaction, command-output hashes, manifest verification, UTC timestamps, per-user report persistence and owner-scoped report retrieval. SHA-256 is explicitly not represented as a digital signature.
+- Added an opt-in WebGoat container profile and a readiness-only probe on a private internal network. This is not yet a lesson execution engine.
+- Added four academy paths, eight modules, deterministic quizzes, per-user attempt persistence, and practical completion gates backed by successful scenario evidence.
+- Added additive database tables only; no existing tables were dropped or altered. Execution report retention is bounded per actor.
+- Latest changes remain in the open Draft PR. Full CI and the SQLi/WebGoat Docker integration gates must pass on the current PR head before these capabilities are called verified. No merge or production deployment has occurred.
