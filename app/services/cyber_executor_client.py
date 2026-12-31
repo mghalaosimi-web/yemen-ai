@@ -39,7 +39,12 @@ def run_offline_scenario(*, scenario_id: str, actor_id: str) -> dict:
 
 def run_isolated_lab_scenario(*, scenario_id: str, actor_id: str) -> dict:
     """Submit only a product-owned scenario ID; callers cannot provide a target."""
-    if scenario_id != "juice_shop_guided_sqli":
+    target_by_scenario = {
+        "juice_shop_guided_sqli": "lab:juice-shop-01",
+        "webgoat_lab_readiness": "lab:webgoat-01",
+    }
+    expected_target = target_by_scenario.get(scenario_id)
+    if expected_target is None:
         raise ValueError("The requested isolated lab scenario is not allowlisted.")
     base_url = os.getenv("CYBER_EXECUTOR_URL", "").strip().rstrip("/")
     token = os.getenv("CYBER_EXECUTOR_TOKEN", "").strip()
@@ -65,7 +70,7 @@ def run_isolated_lab_scenario(*, scenario_id: str, actor_id: str) -> dict:
     if (
         not isinstance(payload, dict)
         or payload.get("scenario_id") != scenario_id
-        or payload.get("target_id") != "lab:juice-shop-01"
+        or payload.get("target_id") != expected_target
         or payload.get("status") not in {"completed", "timed_out"}
     ):
         raise CyberExecutorUnavailable("The isolated lab returned an invalid or incomplete result.")
