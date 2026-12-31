@@ -87,7 +87,7 @@ def execute_scenario(scenario_id: str, actor_id: str) -> dict:
             completed = subprocess.run(  # noqa: S603 - fixed allowlisted argv, shell=False, fixed read-only cwd
                 [executable, *argv[1:]],
                 cwd=str(cwd),
-                env={"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/nonexistent", "RUFF_NO_CACHE": "1", "LANG": "C.UTF-8"},
+                env={"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/nonexistent", "RUFF_NO_CACHE": "true", "LANG": "C.UTF-8"},
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
