@@ -35,6 +35,13 @@ def main() -> int:
                 ready = response.status == 200
             if ready:
                 break
+        except urllib.error.HTTPError as exc:
+            # With redirects disabled, urllib surfaces 3xx responses as HTTPError.
+            # A 2xx or 3xx response still proves the service is accepting HTTP.
+            ready = 200 <= exc.code < 400
+            if ready:
+                break
+            time.sleep(0.5)
         except (OSError, urllib.error.URLError):
             time.sleep(0.5)
     if not ready:
