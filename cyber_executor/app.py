@@ -36,6 +36,7 @@ SCENARIO_COMMANDS: dict[str, tuple[tuple[str, tuple[str, ...], str], ...]] = {
     ),
     "log_detection_bruteforce": (
         ("grep", ("grep", "-Ein", "Failed password|authentication failure|invalid user", "./auth.log"), "log_detection"),
+        ("Python SOC triage", ("python", str(CASE_ROOT / "log_detection" / "analyze_auth.py")), "log_detection"),
     ),
 }
 
