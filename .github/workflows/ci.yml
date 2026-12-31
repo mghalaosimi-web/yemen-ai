@@ -101,6 +101,34 @@ jobs:
             --memory=512m --cpus=1 --pids-limit=64 \
             --cap-drop=ALL --security-opt=no-new-privileges \
             yemen-ai-cyber-executor-ci python -c "from cyber_executor.app import execute_lab_scenario; r=execute_lab_scenario('juice_shop_guided_sqli','ci'); out=r['commands'][0]['stdout']; assert r['status']=='completed', r; assert r['commands'][0]['exit_code']==0, r; assert '\"authentication_success\": true' in out, r; assert '\"returned_identity\": \"admin@juice-sh.op\"' in out, r; assert '\"token\": \"[REDACTED]\"' in out, r; print(r['scenario_id']+': '+r['evidence_sha256']+'\n'+out)"
+      - name: Verify isolated OWASP WebGoat lab readiness
+        run: |
+          set -euo pipefail
+          docker network create --internal webgoat-lab-test
+          cleanup() {
+            docker rm -f yemen-ai-webgoat >/dev/null 2>&1 || true
+            docker network rm webgoat-lab-test >/dev/null 2>&1 || true
+          }
+          on_error() {
+            rc=$?
+            echo "::group::WebGoat container diagnostics"
+            docker inspect yemen-ai-webgoat || true
+            docker logs --timestamps yemen-ai-webgoat 2>&1 || true
+            echo "::endgroup::"
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          trap on_error ERR
+          docker run -d --name yemen-ai-webgoat \
+            --network webgoat-lab-test --network-alias webgoat \
+            --memory=1024m --cpus=1 --pids-limit=128 \
+            --cap-drop=ALL --security-opt=no-new-privileges \
+            webgoat/webgoat:v2026.5
+          docker run --rm --network webgoat-lab-test --read-only \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m \
+            --memory=512m --cpus=1 --pids-limit=64 \
+            --cap-drop=ALL --security-opt=no-new-privileges \
+            yemen-ai-cyber-executor-ci python -c "from cyber_executor.app import execute_lab_scenario; r=execute_lab_scenario('webgoat_lab_readiness','ci'); out=r['commands'][0]['stdout']; assert r['status']=='completed', r; assert r['commands'][0]['exit_code']==0, r; assert '\\\"ready\\\": true' in out, r; print(r['scenario_id']+': '+r['evidence_sha256']+'\\n'+out)"
       - name: Record Docker image size and layers
         run: docker image inspect --format='size_bytes={{.Size}} layers={{len .RootFS.Layers}}' yemen-ai-ci | tee docker-image-metrics.txt
       - name: Upload test evidence
