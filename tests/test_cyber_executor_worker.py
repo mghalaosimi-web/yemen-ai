@@ -87,7 +87,7 @@ def test_lab_worker_uses_fixed_script_and_never_accepts_a_caller_target(monkeypa
     assert payload["target_id"] == "lab:juice-shop-01"
     assert observed["argv"][1].endswith("/juice_shop/sqli_login.py")
     assert observed["kwargs"]["shell"] is False
-    assert observed["kwargs"]["timeout"] == 75
+    assert observed["kwargs"]["timeout"] == 120
     assert "target_url" not in observed["kwargs"]["env"]
     assert "attacker-controlled.invalid" not in payload["commands"][0]["stdout"]
 
@@ -118,3 +118,21 @@ def test_offline_worker_sets_ruff_no_cache_to_a_boolean(monkeypatch):
     assert len(observed_env) == 2
     assert all(env["RUFF_NO_CACHE"] == "true" for env in observed_env)
     assert all(env["HOME"] == "/nonexistent" for env in observed_env)
+
+
+
+def test_juice_shop_readiness_accepts_redirects_without_following_them():
+    import urllib.error
+
+    from cyber_executor.cases.juice_shop.sqli_login import _response_indicates_ready
+
+    class RedirectingOpener:
+        def open(self, url, timeout):
+            raise urllib.error.HTTPError(url, 302, "Found", {}, None)
+
+    class UnavailableOpener:
+        def open(self, url, timeout):
+            raise urllib.error.HTTPError(url, 503, "Unavailable", {}, None)
+
+    assert _response_indicates_ready(RedirectingOpener()) is True
+    assert _response_indicates_ready(UnavailableOpener()) is False
