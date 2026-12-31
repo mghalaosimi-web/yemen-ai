@@ -63,12 +63,6 @@ services:
     pids_limit: 128
     init: true
     restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-      interval: 10s
-      timeout: 3s
-      retries: 12
-      start_period: 30s
     networks:
       - cyber_lab_internal
 
