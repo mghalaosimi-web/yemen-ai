@@ -156,10 +156,10 @@ def test_soc_auth_triage_builds_evidence_timeline_without_claiming_compromise():
     from cyber_executor.cases.log_detection.analyze_auth import analyze_auth_log
 
     result = analyze_auth_log(
-        "Jan 02 10:00:01 host sshd[1]: Failed password for invalid user guest from 203.0.113.45 port 22 ssh2\\n"
-        "Jan 02 10:00:02 host sshd[2]: Failed password for root from 203.0.113.45 port 23 ssh2\\n"
-        "Jan 02 10:00:03 host sshd[3]: authentication failure; user=admin rhost=203.0.113.45\\n"
-        "Jan 02 10:00:04 host sshd[4]: Accepted publickey for student from 198.51.100.20 port 24 ssh2\\n"
+        "Jan 02 10:00:01 host sshd[1]: Failed password for invalid user guest from 203.0.113.45 port 22 ssh2\n"
+        "Jan 02 10:00:02 host sshd[2]: Failed password for root from 203.0.113.45 port 23 ssh2\n"
+        "Jan 02 10:00:03 host sshd[3]: authentication failure; user=admin rhost=203.0.113.45\n"
+        "Jan 02 10:00:04 host sshd[4]: Accepted publickey for student from 198.51.100.20 port 24 ssh2\n"
     )
 
     assert result["total_parsed_events"] == 4
