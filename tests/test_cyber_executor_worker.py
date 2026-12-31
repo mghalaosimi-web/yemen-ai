@@ -224,3 +224,23 @@ def test_evidence_report_redacts_secrets_and_hashes_canonical_manifest():
     assert report["hash_algorithm"] == "SHA-256"
     assert report["artifacts"][0]["output_sha256"] == "a" * 64
     assert "not a digital signature" in report["integrity_note"]
+
+
+def test_python_ast_scanner_reports_unsafe_patterns_without_execution():
+    from cyber_executor.cases.python_sast.analyze_source import analyze_source
+
+    report = analyze_source(
+        "import subprocess\\n"
+        "import pickle\\n"
+        "import hashlib\\n"
+        "import requests\\n"
+        "API_TOKEN = 'training-secret'\\n"
+        "subprocess.run('echo x', shell=True)\\n"
+        "pickle.loads(blob)\\n"
+        "hashlib.md5(data)\\n"
+        "requests.get(url, verify=False)\\n",
+        "unit_fixture.py",
+    )
+    rules = {finding["rule_id"] for finding in report["findings"]}
+    assert {"PYSEC002", "PYSEC003", "PYSEC005", "PYSEC006", "PYSEC007"} <= rules
+    assert report["execution"].startswith("source parsed as AST")
