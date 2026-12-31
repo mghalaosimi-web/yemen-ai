@@ -2,3 +2,4 @@ Jan 02 10:00:01 lab sshd[101]: Failed password for invalid user guest from 203.0
 Jan 02 10:00:04 lab sshd[102]: Failed password for root from 203.0.113.45 port 40221 ssh2
 Jan 02 10:03:17 lab sshd[108]: Accepted publickey for student from 198.51.100.20 port 51000 ssh2
 Jan 02 10:04:21 lab sshd[110]: authentication failure; user=admin rhost=203.0.113.45
+Jan 02 10:05:02 lab sshd[111]: Accepted publickey for admin from 203.0.113.45 port 40222 ssh2
