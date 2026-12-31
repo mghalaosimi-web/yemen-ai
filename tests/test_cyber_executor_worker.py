@@ -48,3 +48,45 @@ def test_lab_worker_requires_auth_and_rejects_unknown_scenario(monkeypatch):
         json={"scenario_id": "arbitrary_target_scan", "actor_id": "test-user"},
     )
     assert unknown.status_code == 404
+
+
+def test_lab_worker_uses_fixed_script_and_never_accepts_a_caller_target(monkeypatch):
+    import json
+    import subprocess
+
+    monkeypatch.setenv("CYBER_EXECUTOR_TOKEN", "expected-secret")
+    observed = {}
+
+    def fake_run(argv, **kwargs):
+        observed["argv"] = argv
+        observed["kwargs"] = kwargs
+        return subprocess.CompletedProcess(
+            args=argv,
+            returncode=0,
+            stdout=json.dumps({
+                "target": "lab:juice-shop-01",
+                "http_status": 200,
+                "authentication_success": True,
+                "token": "[REDACTED]",
+            }),
+            stderr="",
+        )
+
+    monkeypatch.setattr("cyber_executor.app.subprocess.run", fake_run)
+    response = client.post(
+        "/v1/labs/jobs",
+        headers={"Authorization": "Bearer expected-secret"},
+        json={
+            "scenario_id": "juice_shop_guided_sqli",
+            "actor_id": "test-user",
+            "target_url": "https://attacker-controlled.invalid",
+        },
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["target_id"] == "lab:juice-shop-01"
+    assert observed["argv"][1].endswith("/juice_shop/sqli_login.py")
+    assert observed["kwargs"]["shell"] is False
+    assert observed["kwargs"]["timeout"] == 75
+    assert "target_url" not in observed["kwargs"]["env"]
+    assert "attacker-controlled.invalid" not in payload["commands"][0]["stdout"]
