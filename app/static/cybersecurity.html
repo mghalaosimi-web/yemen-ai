@@ -888,9 +888,11 @@
         const result = response.result || {};
         const lines = [
           'الحالة: ' + result.status,
-          'Scenario: ' + result.scenario_id,\n          'Target: ' + (result.target_id || 'offline / no network target'),
+          'Scenario: ' + result.scenario_id,
+          'Target: ' + (result.target_id || 'offline / no network target'),
           'Job ID: ' + result.job_id,
-          'Evidence SHA-256: ' + result.evidence_sha256,\n          'Execution note: ' + (result.execution_note || ''),
+          'Evidence SHA-256: ' + result.evidence_sha256,
+          'Execution note: ' + (result.execution_note || ''),
           'Started: ' + result.started_at,
           'Completed: ' + result.completed_at,
           ''
