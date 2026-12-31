@@ -21,3 +21,18 @@
 - Separate tool evidence from AI explanation.
 - Validate licensing and current free-tier/hosting terms before deployment.
 - Do not claim an integration is available until a real end-to-end test passes.
+
+
+## User-facing command books and practical workflows
+
+Tools must be exposed through reviewed, versioned command profiles with fixed arguments and bounded working directories. The user should see the command, its purpose, prerequisites, flags, expected evidence and cleanup instructions before execution. The server—not the LLM—selects the executable and constructs the final argument vector. Do not pass user/model text to a shell.
+
+Examples for offline/sample-workspace cases:
+- Python static analysis: `bandit -r ./sample-app -f json`
+- Python lint: `ruff check ./sample-app`
+- Dependency audit: `pip-audit -r ./sample-app/requirements.txt`
+- Linux permissions: `stat ./training-file`
+- Bounded training-tree inventory: `find ./training-root -maxdepth 2 -type f -printf '%M %u:%g %p\\n'`
+- Synthetic auth-log review: `grep -E 'Failed password|authentication failure' ./fixtures/auth.log`
+
+These are command examples, not claims that they have already been run by the platform. Pin tool versions, validate paths against the mounted case workspace, cap output and redact secrets. Network tools (including ZAP, Nmap and Nuclei) must not accept arbitrary targets: the lab broker supplies the target and a pre-approved profile. Active scans remain disabled outside an isolated lab or a separately authorized scope.
