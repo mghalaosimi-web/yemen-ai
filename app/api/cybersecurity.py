@@ -43,6 +43,7 @@ from backend.ai.factory import get_mode_provider
 from app.services.cyber_execution_policy import AuthorizationGrant, ExecutionRequest, evaluate_execution_policy
 from app.services.cyber_executor_client import CyberExecutorUnavailable, run_isolated_lab_scenario, run_offline_scenario
 from app.services.cyber_scenarios import get_scenario, list_scenarios
+from app.services.cyber_academy import grade_assessment, list_path_catalog
 
 router = APIRouter(prefix='/api/cyber', tags=['cybersecurity'])
 
@@ -480,8 +481,349 @@ def cyber_mentor_chat(payload: CyberChatRequest, claims=Depends(require_cyber_ac
 # ---------------------------------------------------------------------------
 
 class CyberExecutionRun(BaseModel):
-    scenario_id: str = Field(min_length=1, max_length=80, pattern='^[a-z0-9_]+$')
+    scenario_id: str = Field(min_length=1, max_length=80, pattern='^[a-z0-9_]+
+
+@router.get('/academy/paths')
+def cyber_academy_paths(claims=Depends(require_cyber_access)):
+    """Return reviewed learning paths without exposing assessment answer keys."""
+    return {'paths': list_path_catalog()}
+
+
+@router.post('/academy/assessments/grade')
+def cyber_academy_grade(payload: CyberAssessmentSubmission, claims=Depends(require_cyber_access)):
+    try:
+        result = grade_assessment(payload.path_id, payload.module_id, payload.answers)
+    except KeyError as exc:
+        raise HTTPException(404, 'المسار أو الوحدة التعليمية غير موجودة.') from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+    actor_id = str(claims.get('sub') or '')
+    add_activity(
+        'cyber-academy',
+        'assessment_completed',
+        f"actor={actor_id[:120]};attempt={result['attempt_id']};path={payload.path_id};module={payload.module_id};score={result['score_percent']};passed={result['passed']}",
+    )
+    return result
+
+
+@router.get('/execution/scenarios')
+def cyber_execution_scenarios(claims=Depends(require_cyber_access)):
+    """List reviewed case definitions; this endpoint does not execute commands."""
+    return {'scenarios': list_scenarios()}
+
+
+@router.post('/execution/run')
+def run_cyber_execution_scenario(payload: CyberExecutionRun, claims=Depends(require_cyber_access)):
+    if not payload.confirm:
+        raise HTTPException(400, 'أكد تشغيل السيناريو بعد مراجعة الأوامر ونطاق التنفيذ.')
+
+    scenario = get_scenario(payload.scenario_id)
+    if scenario is None:
+        raise HTTPException(404, 'السيناريو غير متاح للتنفيذ.')
+
+    actor_id = str(claims.get('sub') or '')
+    job_id = uuid.uuid4().hex
+    now = datetime.now(timezone.utc)
+
+    if scenario.execution_mode == 'offline_worker':
+        decision = evaluate_execution_policy(
+            ExecutionRequest(
+                actor_id=actor_id,
+                job_id=job_id,
+                operation='offline_lab_scenario',
+                environment='offline_worker',
+                scenario_id=scenario.scenario_id,
+                explicit_approval=True,
+            ),
+            now=now,
+        )
+        if not decision.allowed:
+            raise HTTPException(403, decision.message)
+        try:
+            result = run_offline_scenario(scenario_id=scenario.scenario_id, actor_id=actor_id)
+        except TimeoutError as exc:
+            raise HTTPException(504, str(exc))
+        except CyberExecutorUnavailable as exc:
+            raise HTTPException(503, str(exc))
+
+    elif scenario.execution_mode == 'isolated_lab':
+        # This product-owned target is fixed in both policy and worker code.
+        # No request field can supply a URL, host, port, payload or target.
+        target_by_scenario = {
+            'juice_shop_guided_sqli': 'lab:juice-shop-01',
+            'webgoat_lab_readiness': 'lab:webgoat-01',
+        }
+        target_id = target_by_scenario.get(scenario.scenario_id)
+        if target_id is None:
+            raise HTTPException(404, 'لا يوجد هدف مختبر معتمد لهذا السيناريو.')
+        grant = AuthorizationGrant(
+            target_id=target_id,
+            allowed_operations=frozenset({'active_lab_scenario'}),
+            starts_at=now - timedelta(seconds=1),
+            expires_at=now + timedelta(minutes=3),
+            grant_id=uuid.uuid4().hex,
+        )
+        decision = evaluate_execution_policy(
+            ExecutionRequest(
+                actor_id=actor_id,
+                job_id=job_id,
+                operation='active_lab_scenario',
+                environment='isolated_lab',
+                target_id=target_id,
+                scenario_id=scenario.scenario_id,
+                explicit_approval=True,
+            ),
+            now=now,
+            grant=grant,
+        )
+        if not decision.allowed:
+            raise HTTPException(403, decision.message)
+        try:
+            result = run_isolated_lab_scenario(
+                scenario_id=scenario.scenario_id,
+                actor_id=actor_id,
+            )
+        except TimeoutError as exc:
+            raise HTTPException(504, str(exc))
+        except CyberExecutorUnavailable as exc:
+            raise HTTPException(503, str(exc))
+    else:
+        raise HTTPException(404, 'نمط تنفيذ السيناريو غير مدعوم.')
+
+    add_activity(
+        claims.get('role', 'user'),
+        'cyber_execution_run',
+        f"{scenario.scenario_id};job={result.get('job_id', '')};target={result.get('target_id', 'offline')}",
+    )
+    return {
+        'scenario': scenario.public_dict(),
+        'policy': {
+            'allowed': decision.allowed,
+            'reason_code': decision.reason_code,
+            'max_wall_seconds': decision.max_wall_seconds,
+            'max_memory_mb': decision.max_memory_mb,
+            'max_cpu_millicores': decision.max_cpu_millicores,
+            'max_storage_mb': decision.max_storage_mb,
+            'grant_id': decision.grant_id,
+        },
+        'result': result,
+    }
+)
     confirm: bool = False
+
+class CyberAssessmentSubmission(BaseModel):
+    path_id: str = Field(min_length=1, max_length=80, pattern='^[a-z0-9_]+
+
+@router.get('/execution/scenarios')
+def cyber_execution_scenarios(claims=Depends(require_cyber_access)):
+    """List reviewed case definitions; this endpoint does not execute commands."""
+    return {'scenarios': list_scenarios()}
+
+
+@router.post('/execution/run')
+def run_cyber_execution_scenario(payload: CyberExecutionRun, claims=Depends(require_cyber_access)):
+    if not payload.confirm:
+        raise HTTPException(400, 'أكد تشغيل السيناريو بعد مراجعة الأوامر ونطاق التنفيذ.')
+
+    scenario = get_scenario(payload.scenario_id)
+    if scenario is None:
+        raise HTTPException(404, 'السيناريو غير متاح للتنفيذ.')
+
+    actor_id = str(claims.get('sub') or '')
+    job_id = uuid.uuid4().hex
+    now = datetime.now(timezone.utc)
+
+    if scenario.execution_mode == 'offline_worker':
+        decision = evaluate_execution_policy(
+            ExecutionRequest(
+                actor_id=actor_id,
+                job_id=job_id,
+                operation='offline_lab_scenario',
+                environment='offline_worker',
+                scenario_id=scenario.scenario_id,
+                explicit_approval=True,
+            ),
+            now=now,
+        )
+        if not decision.allowed:
+            raise HTTPException(403, decision.message)
+        try:
+            result = run_offline_scenario(scenario_id=scenario.scenario_id, actor_id=actor_id)
+        except TimeoutError as exc:
+            raise HTTPException(504, str(exc))
+        except CyberExecutorUnavailable as exc:
+            raise HTTPException(503, str(exc))
+
+    elif scenario.execution_mode == 'isolated_lab':
+        # This product-owned target is fixed in both policy and worker code.
+        # No request field can supply a URL, host, port, payload or target.
+        target_by_scenario = {
+            'juice_shop_guided_sqli': 'lab:juice-shop-01',
+            'webgoat_lab_readiness': 'lab:webgoat-01',
+        }
+        target_id = target_by_scenario.get(scenario.scenario_id)
+        if target_id is None:
+            raise HTTPException(404, 'لا يوجد هدف مختبر معتمد لهذا السيناريو.')
+        grant = AuthorizationGrant(
+            target_id=target_id,
+            allowed_operations=frozenset({'active_lab_scenario'}),
+            starts_at=now - timedelta(seconds=1),
+            expires_at=now + timedelta(minutes=3),
+            grant_id=uuid.uuid4().hex,
+        )
+        decision = evaluate_execution_policy(
+            ExecutionRequest(
+                actor_id=actor_id,
+                job_id=job_id,
+                operation='active_lab_scenario',
+                environment='isolated_lab',
+                target_id=target_id,
+                scenario_id=scenario.scenario_id,
+                explicit_approval=True,
+            ),
+            now=now,
+            grant=grant,
+        )
+        if not decision.allowed:
+            raise HTTPException(403, decision.message)
+        try:
+            result = run_isolated_lab_scenario(
+                scenario_id=scenario.scenario_id,
+                actor_id=actor_id,
+            )
+        except TimeoutError as exc:
+            raise HTTPException(504, str(exc))
+        except CyberExecutorUnavailable as exc:
+            raise HTTPException(503, str(exc))
+    else:
+        raise HTTPException(404, 'نمط تنفيذ السيناريو غير مدعوم.')
+
+    add_activity(
+        claims.get('role', 'user'),
+        'cyber_execution_run',
+        f"{scenario.scenario_id};job={result.get('job_id', '')};target={result.get('target_id', 'offline')}",
+    )
+    return {
+        'scenario': scenario.public_dict(),
+        'policy': {
+            'allowed': decision.allowed,
+            'reason_code': decision.reason_code,
+            'max_wall_seconds': decision.max_wall_seconds,
+            'max_memory_mb': decision.max_memory_mb,
+            'max_cpu_millicores': decision.max_cpu_millicores,
+            'max_storage_mb': decision.max_storage_mb,
+            'grant_id': decision.grant_id,
+        },
+        'result': result,
+    }
+)
+    module_id: str = Field(min_length=1, max_length=80, pattern='^[a-z0-9_]+
+
+@router.get('/execution/scenarios')
+def cyber_execution_scenarios(claims=Depends(require_cyber_access)):
+    """List reviewed case definitions; this endpoint does not execute commands."""
+    return {'scenarios': list_scenarios()}
+
+
+@router.post('/execution/run')
+def run_cyber_execution_scenario(payload: CyberExecutionRun, claims=Depends(require_cyber_access)):
+    if not payload.confirm:
+        raise HTTPException(400, 'أكد تشغيل السيناريو بعد مراجعة الأوامر ونطاق التنفيذ.')
+
+    scenario = get_scenario(payload.scenario_id)
+    if scenario is None:
+        raise HTTPException(404, 'السيناريو غير متاح للتنفيذ.')
+
+    actor_id = str(claims.get('sub') or '')
+    job_id = uuid.uuid4().hex
+    now = datetime.now(timezone.utc)
+
+    if scenario.execution_mode == 'offline_worker':
+        decision = evaluate_execution_policy(
+            ExecutionRequest(
+                actor_id=actor_id,
+                job_id=job_id,
+                operation='offline_lab_scenario',
+                environment='offline_worker',
+                scenario_id=scenario.scenario_id,
+                explicit_approval=True,
+            ),
+            now=now,
+        )
+        if not decision.allowed:
+            raise HTTPException(403, decision.message)
+        try:
+            result = run_offline_scenario(scenario_id=scenario.scenario_id, actor_id=actor_id)
+        except TimeoutError as exc:
+            raise HTTPException(504, str(exc))
+        except CyberExecutorUnavailable as exc:
+            raise HTTPException(503, str(exc))
+
+    elif scenario.execution_mode == 'isolated_lab':
+        # This product-owned target is fixed in both policy and worker code.
+        # No request field can supply a URL, host, port, payload or target.
+        target_by_scenario = {
+            'juice_shop_guided_sqli': 'lab:juice-shop-01',
+            'webgoat_lab_readiness': 'lab:webgoat-01',
+        }
+        target_id = target_by_scenario.get(scenario.scenario_id)
+        if target_id is None:
+            raise HTTPException(404, 'لا يوجد هدف مختبر معتمد لهذا السيناريو.')
+        grant = AuthorizationGrant(
+            target_id=target_id,
+            allowed_operations=frozenset({'active_lab_scenario'}),
+            starts_at=now - timedelta(seconds=1),
+            expires_at=now + timedelta(minutes=3),
+            grant_id=uuid.uuid4().hex,
+        )
+        decision = evaluate_execution_policy(
+            ExecutionRequest(
+                actor_id=actor_id,
+                job_id=job_id,
+                operation='active_lab_scenario',
+                environment='isolated_lab',
+                target_id=target_id,
+                scenario_id=scenario.scenario_id,
+                explicit_approval=True,
+            ),
+            now=now,
+            grant=grant,
+        )
+        if not decision.allowed:
+            raise HTTPException(403, decision.message)
+        try:
+            result = run_isolated_lab_scenario(
+                scenario_id=scenario.scenario_id,
+                actor_id=actor_id,
+            )
+        except TimeoutError as exc:
+            raise HTTPException(504, str(exc))
+        except CyberExecutorUnavailable as exc:
+            raise HTTPException(503, str(exc))
+    else:
+        raise HTTPException(404, 'نمط تنفيذ السيناريو غير مدعوم.')
+
+    add_activity(
+        claims.get('role', 'user'),
+        'cyber_execution_run',
+        f"{scenario.scenario_id};job={result.get('job_id', '')};target={result.get('target_id', 'offline')}",
+    )
+    return {
+        'scenario': scenario.public_dict(),
+        'policy': {
+            'allowed': decision.allowed,
+            'reason_code': decision.reason_code,
+            'max_wall_seconds': decision.max_wall_seconds,
+            'max_memory_mb': decision.max_memory_mb,
+            'max_cpu_millicores': decision.max_cpu_millicores,
+            'max_storage_mb': decision.max_storage_mb,
+            'grant_id': decision.grant_id,
+        },
+        'result': result,
+    }
+)
+    answers: dict[str, int] = Field(min_length=1, max_length=20)
 
 
 @router.get('/execution/scenarios')
