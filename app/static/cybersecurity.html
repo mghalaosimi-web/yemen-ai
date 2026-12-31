@@ -867,7 +867,7 @@
     }
 
     async function runCyberScenario(scenarioId) {
-      const allowedIds = ['python_sast_basics', 'linux_permissions_basics', 'log_detection_bruteforce', 'soc_auth_timeline', 'juice_shop_guided_sqli'];
+      const allowedIds = ['python_sast_basics', 'python_sast_extended', 'linux_permissions_basics', 'log_detection_bruteforce', 'soc_auth_timeline', 'juice_shop_guided_sqli'];
       if (!allowedIds.includes(scenarioId)) return;
       const isActiveLab = scenarioId === 'juice_shop_guided_sqli';
       const isSocCase = scenarioId === 'soc_auth_timeline';
