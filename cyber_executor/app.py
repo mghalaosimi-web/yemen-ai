@@ -7,8 +7,8 @@ import json
 import logging
 import os
 import shutil
-import subprocess
-import sys  # noqa: S404 - fixed executable/argument allowlist only
+import subprocess  # noqa: S404 - fixed executable/argument allowlist only
+import sys
 import time
 import uuid
 from datetime import UTC, datetime
