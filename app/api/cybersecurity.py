@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import os
 import re
+import uuid
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
@@ -38,6 +40,9 @@ from app.services.cyber_tools import (
     inspect_jwt_token,
 )
 from backend.ai.factory import get_mode_provider
+from app.services.cyber_execution_policy import ExecutionRequest, evaluate_execution_policy
+from app.services.cyber_executor_client import CyberExecutorUnavailable, run_offline_scenario
+from app.services.cyber_scenarios import get_scenario, list_scenarios
 
 router = APIRouter(prefix='/api/cyber', tags=['cybersecurity'])
 
@@ -467,4 +472,64 @@ def cyber_mentor_chat(payload: CyberChatRequest, claims=Depends(require_cyber_ac
         'ai_mode': payload.ai_mode,
         'session_id': payload.session_id,
         'sources': [{'title': h['title'], 'kind': h['kind'], 'url': h.get('url', '')} for h in all_sources],
+    }
+
+
+# ---------------------------------------------------------------------------
+# Scenario-based real execution (offline worker only in this release)
+# ---------------------------------------------------------------------------
+
+class CyberExecutionRun(BaseModel):
+    scenario_id: str = Field(min_length=1, max_length=80, pattern='^[a-z0-9_]+$')
+    confirm: bool = False
+
+
+@router.get('/execution/scenarios')
+def cyber_execution_scenarios(claims=Depends(require_cyber_access)):
+    """List reviewed case definitions; this endpoint does not execute commands."""
+    return {'scenarios': list_scenarios()}
+
+
+@router.post('/execution/run')
+def run_cyber_execution_scenario(payload: CyberExecutionRun, claims=Depends(require_cyber_access)):
+    if not payload.confirm:
+        raise HTTPException(400, 'أكد تشغيل السيناريو بعد مراجعة الأوامر ونطاق التنفيذ.')
+
+    scenario = get_scenario(payload.scenario_id)
+    if scenario is None or scenario.execution_mode != 'offline_worker':
+        raise HTTPException(404, 'السيناريو غير متاح للتنفيذ في هذه المرحلة.')
+
+    actor_id = str(claims.get('sub') or '')
+    job_id = uuid.uuid4().hex
+    decision = evaluate_execution_policy(
+        ExecutionRequest(
+            actor_id=actor_id,
+            job_id=job_id,
+            operation='offline_lab_scenario',
+            environment='offline_worker',
+            scenario_id=scenario.scenario_id,
+            explicit_approval=True,
+        ),
+        now=datetime.now(timezone.utc),
+    )
+    if not decision.allowed:
+        raise HTTPException(403, decision.message)
+
+    try:
+        result = run_offline_scenario(scenario_id=scenario.scenario_id, actor_id=actor_id)
+    except TimeoutError as exc:
+        raise HTTPException(504, str(exc))
+    except CyberExecutorUnavailable as exc:
+        raise HTTPException(503, str(exc))
+
+    add_activity(claims.get('role', 'user'), 'cyber_execution_run', f"{scenario.scenario_id};job={result.get('job_id', '')}")
+    return {
+        'scenario': scenario.public_dict(),
+        'policy': {
+            'allowed': decision.allowed,
+            'reason_code': decision.reason_code,
+            'max_wall_seconds': decision.max_wall_seconds,
+            'max_memory_mb': decision.max_memory_mb,
+        },
+        'result': result,
     }
