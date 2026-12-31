@@ -60,6 +60,18 @@ _SCENARIOS = (
         commands=("grep -Ein 'Failed password|authentication failure|invalid user' ./auth.log",),
         safety="Synthetic RFC 5737 documentation IP addresses only; no network interaction.",
     ),
+    CyberScenario(
+        scenario_id="juice_shop_guided_sqli",
+        version="1.0.0",
+        title="Guided SQL injection: login authentication",
+        title_ar="تطبيق حقن SQL: تجاوز تسجيل الدخول",
+        track="PRACTICE",
+        difficulty="intermediate",
+        execution_mode="isolated_lab",
+        objective="Send one fixed SQL injection training payload to the disposable OWASP Juice Shop login endpoint and inspect the redacted authentication result.",
+        commands=("POST http://juice-shop:3000/rest/user/login (fixed lab payload; token redacted)",),
+        safety="Only the private lab:juice-shop-01 container is reachable. No user URL, custom payload, public target, host port or Internet egress is accepted.",
+    ),
 )
 
 
