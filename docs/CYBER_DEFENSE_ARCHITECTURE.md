@@ -34,3 +34,4 @@ Every transition is recorded. Cancellation must terminate the workload and clean
 
 ## Deployment constraint
 The current Dockerfile and docker-compose.yml only define the Yemen AI web service and persistent app data. They do not define a hardened cyber-range. Do not deploy an execution worker beside the web service on the same trust boundary. Free web hosting must not be represented as sufficient for persistent VM/container labs.
+\n## First executable runtime slice\nThe initial offline execution path consists of an authenticated Cyber API, a scenario registry, a fail-closed policy check, and a separately containerized worker. The worker accepts scenario IDs only and runs fixed argument arrays with no shell. See [CYBER_EXECUTION_RUNTIME.md](CYBER_EXECUTION_RUNTIME.md) for the exact current scope and local deployment. This worker is not connected to the production Render service.\n
