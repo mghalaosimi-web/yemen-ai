@@ -31,11 +31,13 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt ruff pip-audit
       - name: Compile Python sources
-        run: python -m compileall -q app backend scripts tests e2e
+        run: python -m compileall -q app backend scripts tests e2e cyber_executor
+      - name: Lint Cyber Defense execution modules
+        run: ruff check --select E,F,W,UP --ignore E501 app/services/cyber_scenarios.py app/services/cyber_executor_client.py cyber_executor
       - name: Lint (Ruff)
         run: ruff check --select E,F,W,I,UP --ignore E501 app/api/notifications.py app/api/developer.py backend/services/notification_service.py scripts/backup_sqlite.py
       - name: Security lint (Ruff)
-        run: ruff check --select S --ignore S110,S112 app backend scripts
+        run: ruff check --select S --ignore S110,S112 app backend scripts cyber_executor
       - name: Dependency vulnerability audit
         run: python scripts/pip_audit_gate.py
       - name: Run full pytest suite
