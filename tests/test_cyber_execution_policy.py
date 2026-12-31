@@ -118,3 +118,35 @@ def test_resource_limits_are_clamped():
     assert decision.max_memory_mb == 2048
     assert decision.max_cpu_millicores == 2000
     assert decision.max_storage_mb == 2048
+
+
+def test_offline_lab_scenario_allows_only_catalogued_scenarios_without_target():
+    request = ExecutionRequest(
+        actor_id="user-1",
+        job_id="job-offline-1",
+        operation="offline_lab_scenario",
+        environment="offline_worker",
+        scenario_id="python_sast_basics",
+    )
+    decision = evaluate_execution_policy(request, now=NOW)
+    assert decision.allowed is True
+    assert decision.grant_id is None
+
+    unknown = ExecutionRequest(**{**request.__dict__, "scenario_id": "arbitrary-shell"})
+    denied = evaluate_execution_policy(unknown, now=NOW)
+    assert denied.allowed is False
+    assert denied.reason_code == "SCENARIO_NOT_ALLOWLISTED"
+
+
+def test_offline_lab_scenario_rejects_network_targets():
+    request = ExecutionRequest(
+        actor_id="user-1",
+        job_id="job-offline-2",
+        operation="offline_lab_scenario",
+        environment="offline_worker",
+        target_id="https://example.com",
+        scenario_id="python_sast_basics",
+    )
+    decision = evaluate_execution_policy(request, now=NOW)
+    assert decision.allowed is False
+    assert decision.reason_code == "OFFLINE_SCENARIO_MUST_BE_LOCAL"
