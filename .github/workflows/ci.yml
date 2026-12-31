@@ -75,7 +75,16 @@ jobs:
             docker rm -f yemen-ai-juice-shop >/dev/null 2>&1 || true
             docker network rm cyber-lab-test >/dev/null 2>&1 || true
           }
+          on_error() {
+            rc=$?
+            echo "::group::Juice Shop container diagnostics"
+            docker inspect yemen-ai-juice-shop || true
+            docker logs --timestamps yemen-ai-juice-shop 2>&1 || true
+            echo "::endgroup::"
+            exit "$rc"
+          }
           trap cleanup EXIT
+          trap on_error ERR
           docker run -d --name yemen-ai-juice-shop \
             --network cyber-lab-test --network-alias juice-shop \
             --memory=512m --cpus=1 --pids-limit=128 \
