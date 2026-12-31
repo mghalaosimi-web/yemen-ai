@@ -16,8 +16,10 @@ Environment = Literal["offline_worker", "authorized_asset", "isolated_lab"]
 APPROVED_LAB_SCENARIOS: FrozenSet[str] = frozenset({
     "juice_shop_guided_sqli",
     "juice_shop_rest_security_audit",
+    "juice_shop_guided_xss",
     "webgoat_lab_readiness",
     "webgoat_lesson_catalog_probe",
+    "webgoat_auth_lesson_probe",
 })
 
 APPROVED_OFFLINE_SCENARIOS: FrozenSet[str] = frozenset({

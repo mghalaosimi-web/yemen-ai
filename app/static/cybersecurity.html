@@ -302,6 +302,7 @@
           <h3>2) محلل السجلات واكتشاف الهجمات (SOC Log Analyzer)</h3>
           <p class="muted">يحلل سجلات Nginx/Apache/auth.log ويكتشف SQLi وXSS وPath Traversal وBrute Force مع أرقام MITRE ATT&amp;CK وقواعد الحظر.</p>
           <form onsubmit="runLogsAnalysis(event)">
+            <input type="file" accept=".log,.txt" onchange="loadToolFile(this, 'logInput')" />
             <textarea id="logInput" placeholder="ألصق سطور السجلات هنا..."></textarea>
             <div class="actions-row">
               <button class="btn btn-primary" type="submit">تحليل السجلات</button>
@@ -335,6 +336,7 @@
           <h3>5) فاحص أمان كود Python الساكن (AST SAST Scanner)</h3>
           <p class="muted">يفحص الكود عبر شجرة AST فقط دون استيراد أو تنفيذ، ويكتشف eval/exec، shell=True، حقن SQL، XXE، والأسرار المضمنة.</p>
           <form onsubmit="runSastScan(event)">
+            <input type="file" accept=".py" onchange="loadToolFile(this, 'sastInput')" />
             <textarea id="sastInput" style="direction:ltr;text-align:left" placeholder="import subprocess&#10;subprocess.run('id', shell=True)"></textarea>
             <button class="btn btn-primary" type="submit">فحص الكود (SAST)</button>
           </form>
@@ -345,6 +347,7 @@
           <h3>6) مدقق الاعتماديات (Dependency Manifest Auditor)</h3>
           <p class="muted">يفحص ملف <code>requirements.txt</code> للتحقق من تثبيت الإصدارات (<code>==</code>) والحزم عالية المخاطر.</p>
           <form onsubmit="runDepAudit(event)">
+            <input type="file" accept=".txt" onchange="loadToolFile(this, 'depInput')" />
             <textarea id="depInput" style="direction:ltr;text-align:left" placeholder="fastapi>=0.115&#10;pycrypto==2.6.1&#10;requests==2.32.3"></textarea>
             <button class="btn btn-primary" type="submit">تدقيق الاعتماديات</button>
           </form>
@@ -356,6 +359,7 @@
           <p class="muted">يحسب بصمات SHA-256/SHA-512، يستخرج IOCs (IPs, URLs, CVEs, Hashes)، ويبني الخط الزمني وسلسلة الحفظ.</p>
           <form onsubmit="runForensicsCheck(event)">
             <input id="forensicsCase" type="text" placeholder="رمز القضية (مثال: IR-2026-01)" value="IR-TRIAGE" />
+            <input type="file" accept=".log,.txt,.json,.csv" onchange="loadToolFile(this, 'forensicsInput')" />
             <textarea id="forensicsInput" placeholder="ألصق نص الأثر الرقمي أو السجل الجنائي هنا..."></textarea>
             <button class="btn btn-primary" type="submit">تحليل الأثر الجنائي</button>
           </form>
@@ -370,6 +374,18 @@
             <button class="btn btn-primary" type="submit">بحث في المصادر الرسمية</button>
           </form>
           <div id="intelOutput" class="tool-output" style="display:none"></div>
+        </div>
+
+        <div class="card">
+          <h3>10) فاحص أمان الحاويات والبنية التحتية (IaC / Docker Auditor)</h3>
+          <p class="muted">يفحص <code>Dockerfile</code> و<code>docker-compose.yml</code> وملفات البيئة لاكتشاف صلاحيات root و<code>privileged: true</code> والأسرار.</p>
+          <form onsubmit="runIacAudit(event)">
+            <input id="iacFilename" type="text" value="Dockerfile" placeholder="اسم الملف (Dockerfile / docker-compose.yml)" />
+            <input type="file" accept=".yml,.yaml,.env,.txt,Dockerfile" onchange="loadToolFile(this, 'iacInput', 'iacFilename')" />
+            <textarea id="iacInput" style="direction:ltr;text-align:left" placeholder="FROM python:latest&#10;USER root"></textarea>
+            <button class="btn btn-primary" type="submit">فحص ملف البنية التحتية</button>
+          </form>
+          <div id="iacOutput" class="tool-output" style="display:none"></div>
         </div>
       </div>
 
@@ -401,7 +417,8 @@
       <div class="card">
         <h3>الحالات العملية وتنفيذ الأوامر الحقيقية</h3>
         <p class="muted">اختر قضية تدريبية، راجع الأوامر ونطاقها، ثم وافق على التنفيذ. المخرجات أدناه تأتي من عمليات حقيقية داخل عامل منفصل ومعزول، وليست نتائج محاكاة نصية.</p>
-        <p class="muted"><strong>النطاق الحالي:</strong> حالات تحليل Offline، وفحص SAST، وفرز SOC، بالإضافة إلى تمرين SQLi واحد ثابت داخل مختبر Juice Shop خاص ومعزول. لا يوجد Terminal عام أو فحص أهداف خارجية. إذا لم يكن عامل التنفيذ مهيأً فلن ينفذ النظام أي أمر.</p>
+        <p class="muted"><strong>النطاق الحالي:</strong> حالات تحليل Offline، وفحص SAST، وفرز SOC، بالإضافة إلى تمارين معزولة داخل مختبرات OWASP Juice Shop وWebGoat الخاصة. لا يوجد Terminal عام أو فحص أهداف خارجية.</p>
+        <p class="muted" id="workerStatusBadge">حالة عامل التنفيذ المعزول: جارٍ التحقق...</p>
       </div>
       <div id="executionScenarioList"><div class="card muted">جارٍ تحميل دليل الحالات...</div></div>
       <div class="card">
@@ -1162,8 +1179,8 @@
       const allowedIds = [
         'python_sast_basics', 'python_sast_extended', 'linux_permissions_basics',
         'log_detection_bruteforce', 'soc_auth_timeline', 'soc_web_attack_triage',
-        'webgoat_lab_readiness', 'webgoat_lesson_catalog_probe',
-        'juice_shop_guided_sqli', 'juice_shop_rest_security_audit'
+        'webgoat_lab_readiness', 'webgoat_lesson_catalog_probe', 'webgoat_auth_lesson_probe',
+        'juice_shop_guided_sqli', 'juice_shop_rest_security_audit', 'juice_shop_guided_xss'
       ];
       if (!allowedIds.includes(scenarioId)) return;
       const isActiveLab = scenarioId.startsWith('juice_shop_');
@@ -1379,10 +1396,54 @@
       await loadSocIncidents();
     }
 
+    async function loadToolFile(inputEl, targetId, filenameId) {
+      const file = inputEl.files && inputEl.files[0];
+      if (!file) return;
+      const text = await file.text();
+      document.getElementById(targetId).value = text.slice(0, 60000);
+      if (filenameId && document.getElementById(filenameId)) {
+        document.getElementById(filenameId).value = file.name;
+      }
+    }
+
+    async function runIacAudit(e) {
+      e.preventDefault();
+      const out = document.getElementById('iacOutput');
+      out.style.display = 'block';
+      out.textContent = 'جارٍ فحص ملف البنية التحتية...';
+      try {
+        const res = await api('/api/cyber/tools/iac', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            filename: document.getElementById('iacFilename').value || 'Dockerfile',
+            content: document.getElementById('iacInput').value,
+          }),
+        });
+        out.textContent = `Findings: ${res.findings_count} (${res.filename})\n` + (res.findings.length
+          ? res.findings.map(f => `[${f.severity.toUpperCase()}] ${f.rule_id} (line ${f.line}): ${f.issue}\n  Fix: ${f.remediation}`).join('\n')
+          : 'No IaC security issues detected.');
+      } catch (err) { out.textContent = 'خطأ: ' + err.message; }
+    }
+
+    async function loadWorkerStatus() {
+      const el = document.getElementById('workerStatusBadge');
+      if (!el) return;
+      try {
+        const st = await api('/api/cyber/execution/worker-status');
+        el.textContent = st.reachable
+          ? `حالة عامل التنفيذ المعزول: جاهز ومتصل (${st.worker_url})`
+          : (st.configured ? `حالة عامل التنفيذ المعزول: مهيأ لكن غير متاح حالياً (${st.status})` : 'حالة عامل التنفيذ المعزول: غير مهيأ بعد (عيّن CYBER_EXECUTOR_URL و CYBER_EXECUTOR_TOKEN)');
+      } catch (err) {
+        el.textContent = 'حالة عامل التنفيذ المعزول: تعذر التحقق.';
+      }
+    }
+
     (async () => {
       await loadOverview();
       await loadChatHistory();
       await loadExecutionScenarios();
+      await loadWorkerStatus();
       await loadAcademyPaths();
       await loadAcademyProgress();
       await loadExecutionReportHistory();

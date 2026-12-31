@@ -207,6 +207,13 @@ LAB_SCENARIO_PROFILES = {
         "timeout": 90,
         "note": "Read-only security header and challenge count check against the private Juice Shop container.",
     },
+    "juice_shop_guided_xss": {
+        "script": CASE_ROOT / "juice_shop" / "xss_probe.py",
+        "target_id": "lab:juice-shop-01",
+        "tool": "fixed Juice Shop XSS reflection probe",
+        "timeout": 90,
+        "note": "Fixed-marker search reflection check against the private Juice Shop container; no arbitrary payload.",
+    },
     "webgoat_lab_readiness": {
         "script": CASE_ROOT / "webgoat" / "readiness.py",
         "target_id": "lab:webgoat-01",
@@ -220,6 +227,13 @@ LAB_SCENARIO_PROFILES = {
         "tool": "fixed WebGoat lesson endpoint probe",
         "timeout": 110,
         "note": "Read-only WebGoat login and lesson endpoint availability probe.",
+    },
+    "webgoat_auth_lesson_probe": {
+        "script": CASE_ROOT / "webgoat" / "auth_lesson_probe.py",
+        "target_id": "lab:webgoat-01",
+        "tool": "fixed WebGoat actuator & lesson menu probe",
+        "timeout": 110,
+        "note": "Read-only WebGoat actuator health and lesson menu endpoint check.",
     },
 }
 LAB_SCENARIO_IDS = frozenset(LAB_SCENARIO_PROFILES)

@@ -455,6 +455,94 @@ def audit_requirements_manifest(requirements_text: str) -> dict[str, Any]:
     }
 
 
+def audit_iac_manifest(content: str, filename: str = 'Dockerfile') -> dict[str, Any]:
+    """Static security review of Dockerfile, docker-compose.yml, or .env manifests."""
+    raw = (content or '').strip()
+    if not raw:
+        raise ValueError('ألصق محتوى Dockerfile أو docker-compose.yml أو ملف البيئة للفحص.')
+
+    fname = (filename or 'Dockerfile').strip()
+    lines = raw.splitlines()[:800]
+    findings = []
+    has_non_root_user = False
+
+    for line_no, line in enumerate(lines, start=1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith('#'):
+            continue
+        low = stripped.lower()
+
+        if re.match(r'^from\s+\S+:latest\b', low):
+            findings.append({
+                'line': line_no,
+                'rule_id': 'IAC001',
+                'severity': 'medium',
+                'issue': 'استخدام الوسم :latest في صورة الأساس يجعل البناء غير حتمي.',
+                'remediation': 'ثبّت إصدار الصورة أو بصمة SHA-256.',
+            })
+        if re.match(r'^user\s+(root|0)\b', low):
+            findings.append({
+                'line': line_no,
+                'rule_id': 'IAC002',
+                'severity': 'high',
+                'issue': 'تشغيل الحاوية بصلاحيات root يرفع أثر أي اختراق.',
+                'remediation': 'أنشئ مستخدماً غير جذري واستخدم USER appuser.',
+            })
+        elif re.match(r'^user\s+\S+', low):
+            has_non_root_user = True
+
+        if 'privileged: true' in low:
+            findings.append({
+                'line': line_no,
+                'rule_id': 'IAC003',
+                'severity': 'critical',
+                'issue': 'تفعيل privileged: true يمنح الحاوية صلاحيات شبه كاملة على المضيف.',
+                'remediation': 'أزل privileged: true واستخدم cap_drop: [ALL].',
+            })
+        if 'network_mode: host' in low:
+            findings.append({
+                'line': line_no,
+                'rule_id': 'IAC004',
+                'severity': 'high',
+                'issue': 'استخدام network_mode: host يكسر عزل الشبكة للحاوية.',
+                'remediation': 'استخدم شبكة Docker داخلية معزولة.',
+            })
+        if '0.0.0.0:' in stripped:
+            findings.append({
+                'line': line_no,
+                'rule_id': 'IAC005',
+                'severity': 'medium',
+                'issue': 'ربط المنفذ على 0.0.0.0 يعرّض الخدمة لجميع واجهات الشبكة.',
+                'remediation': 'اربط المنافذ المحلية بـ 127.0.0.1 فقط عند التطوير.',
+            })
+        if re.search(r'(?i)(?:password|secret|api_key|token)\s*[:=]\s*["\']?[A-Za-z0-9._\-]{6,}', stripped):
+            if not any(placeholder in low for placeholder in ('changeme', 'example', '${', '<', 'redacted')):
+                findings.append({
+                    'line': line_no,
+                    'rule_id': 'IAC006',
+                    'severity': 'high',
+                    'issue': 'احتمال وجود سر أو كلمة مرور مضمنة داخل ملف التهيئة.',
+                    'remediation': 'انقل الأسرار إلى متغيرات بيئة آمنة أو Secret Manager.',
+                })
+
+    if 'dockerfile' in fname.lower() and any(ln.strip().lower().startswith('from ') for ln in lines) and not has_non_root_user:
+        findings.append({
+            'line': 1,
+            'rule_id': 'IAC007',
+            'severity': 'medium',
+            'issue': 'ملف Dockerfile لا يحدد مستخدماً غير جذري (USER).',
+            'remediation': 'أضف USER غير جذري قبل CMD/ENTRYPOINT.',
+        })
+
+    return {
+        'filename': fname,
+        'lines_scanned': len(lines),
+        'findings_count': len(findings),
+        'findings': findings,
+        'execution': 'static IaC manifest review only; no container or command was executed',
+    }
+
+
 def fetch_live_cve_and_attack_context(query: str) -> list[dict[str, str]]:
     """Fetch real CVE details from NVD API + CISA KEV + structured MITRE/OWASP playbooks."""
     from app.services.cyber_threat_intel import search_threat_intel

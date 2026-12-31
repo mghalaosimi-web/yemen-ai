@@ -122,3 +122,15 @@ def test_cyber_extended_api_endpoints_and_incident_isolation():
         assert bob_list.status_code == 200
         assert all(i["incident_id"] != inc_id for i in bob_list.json()["incidents"])
         assert client.patch(f"/api/cyber/incidents/{inc_id}", json={"status": "resolved"}).status_code == 404
+
+        iac = client.post(
+            "/api/cyber/tools/iac",
+            json={"filename": "Dockerfile", "content": "FROM python:latest\nUSER root\n"},
+        )
+        assert iac.status_code == 200
+        iac_rules = {f["rule_id"] for f in iac.json()["findings"]}
+        assert {"IAC001", "IAC002"} <= iac_rules
+
+        ws = client.get("/api/cyber/execution/worker-status")
+        assert ws.status_code == 200
+        assert "configured" in ws.json() and "reachable" in ws.json()

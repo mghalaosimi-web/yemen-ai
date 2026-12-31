@@ -25,8 +25,10 @@ def test_execution_catalog_requires_cyber_access():
         "soc_web_attack_triage",
         "webgoat_lab_readiness",
         "webgoat_lesson_catalog_probe",
+        "webgoat_auth_lesson_probe",
         "juice_shop_guided_sqli",
         "juice_shop_rest_security_audit",
+        "juice_shop_guided_xss",
     }
     assert {item["execution_mode"] for item in scenarios} == {"offline_worker", "isolated_lab"}
 

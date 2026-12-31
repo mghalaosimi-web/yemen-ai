@@ -48,8 +48,10 @@ def run_isolated_lab_scenario(*, scenario_id: str, actor_id: str) -> dict:
     target_by_scenario = {
         "juice_shop_guided_sqli": "lab:juice-shop-01",
         "juice_shop_rest_security_audit": "lab:juice-shop-01",
+        "juice_shop_guided_xss": "lab:juice-shop-01",
         "webgoat_lab_readiness": "lab:webgoat-01",
         "webgoat_lesson_catalog_probe": "lab:webgoat-01",
+        "webgoat_auth_lesson_probe": "lab:webgoat-01",
     }
     expected_target = target_by_scenario.get(scenario_id)
     if expected_target is None:
@@ -85,3 +87,34 @@ def run_isolated_lab_scenario(*, scenario_id: str, actor_id: str) -> dict:
     ):
         raise CyberExecutorUnavailable("The isolated lab returned an invalid or incomplete result.")
     return payload
+
+
+def get_worker_status() -> dict:
+    """Check whether the isolated cyber executor is configured and reachable."""
+    base_url = os.getenv("CYBER_EXECUTOR_URL", "").strip().rstrip("/")
+    token = os.getenv("CYBER_EXECUTOR_TOKEN", "").strip()
+    configured = bool(base_url and token)
+    if not configured:
+        return {
+            "configured": False,
+            "reachable": False,
+            "status": "not_configured",
+            "note": "Set CYBER_EXECUTOR_URL and CYBER_EXECUTOR_TOKEN to enable remote isolated execution.",
+        }
+    try:
+        resp = httpx.get(f"{base_url}/health", timeout=2.0)
+        ok = resp.status_code == 200
+        return {
+            "configured": True,
+            "reachable": ok,
+            "status": "ready" if ok else f"http_{resp.status_code}",
+            "worker_url": base_url,
+        }
+    except httpx.HTTPError:
+        return {
+            "configured": True,
+            "reachable": False,
+            "status": "unreachable",
+            "worker_url": base_url,
+        }
+

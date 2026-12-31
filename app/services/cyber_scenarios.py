@@ -144,6 +144,30 @@ _SCENARIOS = (
         commands=("GET http://juice-shop:3000/ & /api/Challenges — read-only audit",),
         safety="Read-only check against the private lab:juice-shop-01 container; no exploit payload or external host.",
     ),
+    CyberScenario(
+        scenario_id="juice_shop_guided_xss",
+        version="1.0.0",
+        title="Guided XSS reflection & encoding check",
+        title_ar="فحص انعكاس المدخلات وتشفير XSS في Juice Shop",
+        track="PRACTICE",
+        difficulty="intermediate",
+        execution_mode="isolated_lab",
+        objective="Send a fixed benign marker to the private Juice Shop search API to inspect reflection and output encoding behavior.",
+        commands=("GET http://juice-shop:3000/rest/products/search?q=yemenai_xss_probe_123 — fixed marker",),
+        safety="Private lab:juice-shop-01 only; fixed benign marker with no script execution or external target.",
+    ),
+    CyberScenario(
+        scenario_id="webgoat_auth_lesson_probe",
+        version="1.0.0",
+        title="OWASP WebGoat actuator & lesson menu check",
+        title_ar="فحص صحة WebGoat وقائمة الدروس المعزولة",
+        track="PRACTICE",
+        difficulty="beginner",
+        execution_mode="isolated_lab",
+        objective="Verify WebGoat actuator health and lesson menu endpoint status inside the private lab network.",
+        commands=("GET http://webgoat:8080/WebGoat/actuator/health & /service/lessonmenu.mvc",),
+        safety="Fixed private lab:webgoat-01 target only; read-only availability check.",
+    ),
 )
 
 

@@ -48,6 +48,7 @@ from app.services.cyber_tools import (
     analyze_python_sast_snippet,
     analyze_security_logs,
     audit_http_headers,
+    audit_iac_manifest,
     audit_requirements_manifest,
     evaluate_password_security,
     fetch_live_cve_and_attack_context,
@@ -55,7 +56,7 @@ from app.services.cyber_tools import (
 )
 from backend.ai.factory import get_mode_provider
 from app.services.cyber_execution_policy import AuthorizationGrant, ExecutionRequest, evaluate_execution_policy
-from app.services.cyber_executor_client import CyberExecutorUnavailable, run_isolated_lab_scenario, run_offline_scenario
+from app.services.cyber_executor_client import CyberExecutorUnavailable, get_worker_status, run_isolated_lab_scenario, run_offline_scenario
 from app.services.cyber_scenarios import get_scenario, list_scenarios
 from app.services.cyber_academy import grade_assessment, list_path_catalog
 from cyber_executor.evidence import verify_evidence_bundle
@@ -173,6 +174,11 @@ class ForensicsAnalyzeRequest(BaseModel):
     content: str = Field(min_length=1, max_length=100000)
     filename: str = Field(default='artifact.log', min_length=1, max_length=120)
     case_label: str = Field(default='IR-TRIAGE', min_length=1, max_length=80)
+
+
+class IacAuditRequest(BaseModel):
+    content: str = Field(min_length=1, max_length=60000)
+    filename: str = Field(default='Dockerfile', min_length=1, max_length=120)
 
 
 class CyberIncidentCreate(BaseModel):
@@ -463,6 +469,21 @@ def run_forensics_analysis(payload: ForensicsAnalyzeRequest, claims=Depends(requ
         raise HTTPException(400, str(exc))
     add_activity(claims['role'], 'cyber_tool_forensics', f"iocs={res.get('ioc_total', 0)}")
     return res
+
+
+@router.post('/tools/iac')
+def run_iac_audit(payload: IacAuditRequest, claims=Depends(require_cyber_access)):
+    try:
+        res = audit_iac_manifest(payload.content, filename=payload.filename)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    add_activity(claims['role'], 'cyber_tool_iac', f"findings={res.get('findings_count', 0)}")
+    return res
+
+
+@router.get('/execution/worker-status')
+def cyber_execution_worker_status(claims=Depends(require_cyber_access)):
+    return get_worker_status()
 
 
 @router.get('/threat-intel/lookup')
@@ -780,8 +801,10 @@ def run_cyber_execution_scenario(payload: CyberExecutionRun, claims=Depends(requ
         target_by_scenario = {
             'juice_shop_guided_sqli': 'lab:juice-shop-01',
             'juice_shop_rest_security_audit': 'lab:juice-shop-01',
+            'juice_shop_guided_xss': 'lab:juice-shop-01',
             'webgoat_lab_readiness': 'lab:webgoat-01',
             'webgoat_lesson_catalog_probe': 'lab:webgoat-01',
+            'webgoat_auth_lesson_probe': 'lab:webgoat-01',
         }
         target_id = target_by_scenario.get(scenario.scenario_id)
         if target_id is None:
