@@ -347,6 +347,7 @@
         <h3>المسارات التعليمية والتقييم العملي</h3>
         <p class="muted">مسارات متدرجة من الأساسيات إلى SOC وأمن التطبيقات. كل وحدة تتضمن أهداف تعلم، سيناريو عملياً مرتبطاً بالمختبر، واختباراً معيارياً. اجتياز الاختبار لا يعني شهادة مهنية.</p>
       </div>
+      <div id="academyProgressSummary" class="card muted">جارٍ تحميل تقدمك التعليمي...</div>
       <div id="academyPathsList"><div class="card muted">جارٍ تحميل المسارات...</div></div>
       <div id="academyAssessmentPanel" class="card" style="display:none"></div>
     </section>
@@ -857,6 +858,23 @@
 
     let academyPathsCache = [];
 
+    async function loadAcademyProgress() {
+      const box = document.getElementById('academyProgressSummary');
+      try {
+        const data = await api('/api/cyber/academy/progress');
+        box.innerHTML = `
+          <h3>تقدمك التعليمي</h3>
+          <div class="actions-row">
+            <span class="pill">المحاولات: ${data.total_attempts}</span>
+            <span class="pill done">الاجتيازات: ${data.passed_attempts}</span>
+            <span class="pill prog">متوسط الدرجات: ${data.average_score_percent}%</span>
+          </div>
+          <p class="muted">تُحفظ محاولات التقييم لكل حساب على حدة. لا تُحتسب الوحدة مكتملة لمجرد فتحها؛ يلزم اجتياز تقييمها وتنفيذ السيناريو العملي المرتبط بها.</p>`;
+      } catch (err) {
+        box.textContent = 'تعذر تحميل تقدمك: ' + err.message;
+      }
+    }
+
     async function loadAcademyPaths() {
       const box = document.getElementById('academyPathsList');
       try {
@@ -938,6 +956,7 @@
           result.assessment_note
         ];
         output.textContent = lines.join('\\n');
+        await loadAcademyProgress();
       } catch (err) {
         output.textContent = 'تعذر تصحيح التقييم: ' + err.message;
       }
@@ -1042,6 +1061,7 @@
       await loadChatHistory();
       await loadExecutionScenarios();
       await loadAcademyPaths();
+      await loadAcademyProgress();
     })();
   </script>
 </body>
