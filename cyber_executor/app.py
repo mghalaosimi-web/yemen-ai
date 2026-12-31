@@ -85,7 +85,7 @@ def execute_scenario(scenario_id: str, actor_id: str) -> dict:
                 "tool": tool_name, "argv": list(argv), "exit_code": None,
                 "status": "missing_executable", "stdout": "", "stderr": missing_error,
                 "duration_ms": 0,
-                "output_sha256": hashlib.sha256(("\\n" + missing_error).encode("utf-8")).hexdigest(),
+                "output_sha256": hashlib.sha256(("\n" + missing_error).encode("utf-8")).hexdigest(),
                 "output_truncated": False,
             })
             break
