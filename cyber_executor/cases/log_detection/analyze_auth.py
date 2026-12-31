@@ -85,7 +85,7 @@ def analyze_auth_log(text: str) -> dict:
         if len(failed) < FAILURE_THRESHOLD:
             continue
 
-        related = failed + successful
+        related = sorted(failed + successful, key=lambda event: event['line'])
         related_ids = [event["event_id"] for event in related]
         rules = [DETECTION_RULES[0]]
         if successful:
