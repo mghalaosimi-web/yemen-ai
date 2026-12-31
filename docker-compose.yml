@@ -8,6 +8,9 @@ services:
       CYBER_EXECUTOR_TOKEN: ${CYBER_EXECUTOR_TOKEN:?Set a long random CYBER_EXECUTOR_TOKEN before starting the stack}
     volumes:
       - ./data:/app/data
+    depends_on:
+      cyber-executor:
+        condition: service_healthy
     networks:
       - default
       - cyber_internal
