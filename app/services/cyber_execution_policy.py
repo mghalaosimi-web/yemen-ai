@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import FrozenSet, Literal
 
-Operation = Literal["static_analysis", "passive_check", "active_lab_scenario"]
+Operation = Literal["static_analysis", "offline_lab_scenario", "passive_check", "active_lab_scenario"]
 Environment = Literal["offline_worker", "authorized_asset", "isolated_lab"]
 
 # These are product-owned scenario identifiers, not arbitrary shell commands.
@@ -17,6 +17,12 @@ APPROVED_LAB_SCENARIOS: FrozenSet[str] = frozenset({
     "juice_shop_guided_sqli",
     "juice_shop_guided_xss",
     "webgoat_authentication_basics",
+    "linux_permissions_basics",
+    "log_detection_bruteforce",
+})
+
+APPROVED_OFFLINE_SCENARIOS: FrozenSet[str] = frozenset({
+    "python_sast_basics",
     "linux_permissions_basics",
     "log_detection_bruteforce",
 })
@@ -114,6 +120,19 @@ def evaluate_execution_policy(
                 "Static analysis must run offline without a network target.",
             )
         return _allow(request, grant_id=None, approval=False)
+
+    if request.operation == "offline_lab_scenario":
+        if request.environment != "offline_worker" or request.target_id is not None:
+            return _deny(
+                "OFFLINE_SCENARIO_MUST_BE_LOCAL",
+                "Offline scenarios must run in an offline worker without a network target.",
+            )
+        if request.scenario_id not in APPROVED_OFFLINE_SCENARIOS:
+            return _deny(
+                "SCENARIO_NOT_ALLOWLISTED",
+                "The requested offline scenario is not in the approved catalog.",
+            )
+        return _allow(request, grant_id=None, approval=True)
 
     if request.operation == "passive_check":
         if request.environment != "authorized_asset" or not request.target_id:
