@@ -1,0 +1,71 @@
+"""Product-owned, versioned cyber practice scenario catalog."""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+
+
+@dataclass(frozen=True)
+class CyberScenario:
+    scenario_id: str
+    version: str
+    title: str
+    title_ar: str
+    track: str
+    difficulty: str
+    execution_mode: str
+    objective: str
+    commands: tuple[str, ...]
+    safety: str
+
+    def public_dict(self) -> dict:
+        value = asdict(self)
+        value["commands"] = list(self.commands)
+        return value
+
+
+_SCENARIOS = (
+    CyberScenario(
+        scenario_id="python_sast_basics",
+        version="1.0.0",
+        title="Python source security review",
+        title_ar="فحص أمان كود Python",
+        track="ANALYZE",
+        difficulty="beginner",
+        execution_mode="offline_worker",
+        objective="Run Bandit and Ruff against a bundled training project and inspect real findings.",
+        commands=("bandit -r . -f json --exit-zero", "ruff check . --output-format json"),
+        safety="Bundled read-only training files; no submitted code is executed and the worker has no external network.",
+    ),
+    CyberScenario(
+        scenario_id="linux_permissions_basics",
+        version="1.0.0",
+        title="Linux file permissions",
+        title_ar="أساسيات صلاحيات ملفات Linux",
+        track="LEARN",
+        difficulty="beginner",
+        execution_mode="offline_worker",
+        objective="Inspect permissions, ownership and file types in a disposable training workspace.",
+        commands=("stat -c '%A %a %U:%G %n' ./training-file.txt", "find . -maxdepth 1 -type f -printf '%M %u:%g %p\\n'"),
+        safety="Read-only commands against bundled sample files; no host filesystem mounts.",
+    ),
+    CyberScenario(
+        scenario_id="log_detection_bruteforce",
+        version="1.0.0",
+        title="Authentication failure detection",
+        title_ar="اكتشاف محاولات الدخول الفاشلة",
+        track="DEFEND",
+        difficulty="beginner",
+        execution_mode="offline_worker",
+        objective="Search synthetic authentication logs for failed-login indicators and review matching evidence.",
+        commands=("grep -Ein 'Failed password|authentication failure|invalid user' ./auth.log",),
+        safety="Synthetic RFC 5737 documentation IP addresses only; no network interaction.",
+    ),
+)
+
+
+def list_scenarios() -> list[dict]:
+    return [scenario.public_dict() for scenario in _SCENARIOS]
+
+
+def get_scenario(scenario_id: str) -> CyberScenario | None:
+    return next((item for item in _SCENARIOS if item.scenario_id == scenario_id), None)
