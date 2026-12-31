@@ -123,7 +123,7 @@ def execute_scenario(scenario_id: str, actor_id: str) -> dict:
             exit_code, status, overall = None, "timed_out", "timed_out"
 
         duration_ms = round((time.monotonic() - started) * 1000, 2)
-        digest = hashlib.sha256((stdout + "\\n" + stderr).encode("utf-8")).hexdigest()
+        digest = hashlib.sha256((stdout + "\n" + stderr).encode("utf-8")).hexdigest()
         results.append({
             "tool": tool_name,
             "argv": list(argv),
@@ -242,7 +242,7 @@ def execute_lab_scenario(scenario_id: str, actor_id: str) -> dict:
         exit_code, status = None, "timed_out"
 
     duration_ms = round((time.monotonic() - started) * 1000, 2)
-    digest = hashlib.sha256((stdout + "\\n" + stderr).encode("utf-8")).hexdigest()
+    digest = hashlib.sha256((stdout + "\n" + stderr).encode("utf-8")).hexdigest()
     result = {
         "job_id": uuid.uuid4().hex,
         "scenario_id": scenario_id,
