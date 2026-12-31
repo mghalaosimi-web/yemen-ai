@@ -196,7 +196,7 @@ def test_soc_timeline_is_registered_as_a_separate_worker_case(monkeypatch):
 def test_evidence_report_redacts_secrets_and_hashes_canonical_manifest():
     from cyber_executor.evidence import build_evidence_report, redact_output, sha256_json
 
-    output, truncated = redact_output("Authorization: Bearer abc.def.ghi\\npassword=super-secret")
+    output, truncated = redact_output("Authorization: Bearer abc.def.ghi\npassword=super-secret")
     assert "[REDACTED]" in output
     assert "super-secret" not in output
     assert truncated is False
@@ -230,7 +230,7 @@ def test_evidence_report_redacts_secrets_and_hashes_canonical_manifest():
     command = {
         "stdout": "safe output",
         "stderr": "",
-        "output_sha256": __import__("hashlib").sha256(b"safe output\\n").hexdigest(),
+        "output_sha256": __import__("hashlib").sha256(b"safe output\n").hexdigest(),
     }
     verified_report = build_evidence_report(
         job_id="job-verify",
