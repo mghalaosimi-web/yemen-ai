@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
@@ -40,8 +40,8 @@ from app.services.cyber_tools import (
     inspect_jwt_token,
 )
 from backend.ai.factory import get_mode_provider
-from app.services.cyber_execution_policy import ExecutionRequest, evaluate_execution_policy
-from app.services.cyber_executor_client import CyberExecutorUnavailable, run_offline_scenario
+from app.services.cyber_execution_policy import AuthorizationGrant, ExecutionRequest, evaluate_execution_policy
+from app.services.cyber_executor_client import CyberExecutorUnavailable, run_isolated_lab_scenario, run_offline_scenario
 from app.services.cyber_scenarios import get_scenario, list_scenarios
 
 router = APIRouter(prefix='/api/cyber', tags=['cybersecurity'])
@@ -496,33 +496,77 @@ def run_cyber_execution_scenario(payload: CyberExecutionRun, claims=Depends(requ
         raise HTTPException(400, 'أكد تشغيل السيناريو بعد مراجعة الأوامر ونطاق التنفيذ.')
 
     scenario = get_scenario(payload.scenario_id)
-    if scenario is None or scenario.execution_mode != 'offline_worker':
-        raise HTTPException(404, 'السيناريو غير متاح للتنفيذ في هذه المرحلة.')
+    if scenario is None:
+        raise HTTPException(404, 'السيناريو غير متاح للتنفيذ.')
 
     actor_id = str(claims.get('sub') or '')
     job_id = uuid.uuid4().hex
-    decision = evaluate_execution_policy(
-        ExecutionRequest(
-            actor_id=actor_id,
-            job_id=job_id,
-            operation='offline_lab_scenario',
-            environment='offline_worker',
-            scenario_id=scenario.scenario_id,
-            explicit_approval=True,
-        ),
-        now=datetime.now(timezone.utc),
+    now = datetime.now(timezone.utc)
+
+    if scenario.execution_mode == 'offline_worker':
+        decision = evaluate_execution_policy(
+            ExecutionRequest(
+                actor_id=actor_id,
+                job_id=job_id,
+                operation='offline_lab_scenario',
+                environment='offline_worker',
+                scenario_id=scenario.scenario_id,
+                explicit_approval=True,
+            ),
+            now=now,
+        )
+        if not decision.allowed:
+            raise HTTPException(403, decision.message)
+        try:
+            result = run_offline_scenario(scenario_id=scenario.scenario_id, actor_id=actor_id)
+        except TimeoutError as exc:
+            raise HTTPException(504, str(exc))
+        except CyberExecutorUnavailable as exc:
+            raise HTTPException(503, str(exc))
+
+    elif scenario.execution_mode == 'isolated_lab':
+        # This product-owned target is fixed in both policy and worker code.
+        # No request field can supply a URL, host, port, payload or target.
+        target_id = 'lab:juice-shop-01'
+        grant = AuthorizationGrant(
+            target_id=target_id,
+            allowed_operations=frozenset({'active_lab_scenario'}),
+            starts_at=now - timedelta(seconds=1),
+            expires_at=now + timedelta(minutes=3),
+            grant_id=uuid.uuid4().hex,
+        )
+        decision = evaluate_execution_policy(
+            ExecutionRequest(
+                actor_id=actor_id,
+                job_id=job_id,
+                operation='active_lab_scenario',
+                environment='isolated_lab',
+                target_id=target_id,
+                scenario_id=scenario.scenario_id,
+                explicit_approval=True,
+            ),
+            now=now,
+            grant=grant,
+        )
+        if not decision.allowed:
+            raise HTTPException(403, decision.message)
+        try:
+            result = run_isolated_lab_scenario(
+                scenario_id=scenario.scenario_id,
+                actor_id=actor_id,
+            )
+        except TimeoutError as exc:
+            raise HTTPException(504, str(exc))
+        except CyberExecutorUnavailable as exc:
+            raise HTTPException(503, str(exc))
+    else:
+        raise HTTPException(404, 'نمط تنفيذ السيناريو غير مدعوم.')
+
+    add_activity(
+        claims.get('role', 'user'),
+        'cyber_execution_run',
+        f"{scenario.scenario_id};job={result.get('job_id', '')};target={result.get('target_id', 'offline')}",
     )
-    if not decision.allowed:
-        raise HTTPException(403, decision.message)
-
-    try:
-        result = run_offline_scenario(scenario_id=scenario.scenario_id, actor_id=actor_id)
-    except TimeoutError as exc:
-        raise HTTPException(504, str(exc))
-    except CyberExecutorUnavailable as exc:
-        raise HTTPException(503, str(exc))
-
-    add_activity(claims.get('role', 'user'), 'cyber_execution_run', f"{scenario.scenario_id};job={result.get('job_id', '')}")
     return {
         'scenario': scenario.public_dict(),
         'policy': {
@@ -530,6 +574,9 @@ def run_cyber_execution_scenario(payload: CyberExecutionRun, claims=Depends(requ
             'reason_code': decision.reason_code,
             'max_wall_seconds': decision.max_wall_seconds,
             'max_memory_mb': decision.max_memory_mb,
+            'max_cpu_millicores': decision.max_cpu_millicores,
+            'max_storage_mb': decision.max_storage_mb,
+            'grant_id': decision.grant_id,
         },
         'result': result,
     }
