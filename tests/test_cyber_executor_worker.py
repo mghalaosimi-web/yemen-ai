@@ -170,3 +170,57 @@ def test_soc_auth_triage_builds_evidence_timeline_without_claiming_compromise():
     assert result["findings"][0]["evidence_lines"] == [1, 2, 3]
     assert "not proof of compromise" in result["findings"][0]["caution"]
     assert "No IP blocking" in result["limitations"][1]
+
+
+def test_soc_timeline_is_registered_as_a_separate_worker_case(monkeypatch):
+    import json
+    import subprocess
+
+    monkeypatch.setattr("cyber_executor.app.shutil.which", lambda executable: f"/usr/bin/{executable}")
+
+    def fake_run(argv, **kwargs):
+        return subprocess.CompletedProcess(
+            args=argv,
+            returncode=0,
+            stdout=json.dumps({"total_parsed_events": 0, "findings": [], "timeline": []}),
+            stderr="",
+        )
+
+    monkeypatch.setattr("cyber_executor.app.subprocess.run", fake_run)
+    result = execute_scenario("soc_auth_timeline", "test-user")
+    assert result["status"] == "completed"
+    assert result["scenario_id"] == "soc_auth_timeline"
+    assert result["evidence_report"]["schema"] == "yemen-ai.cyber-evidence"
+
+
+def test_evidence_report_redacts_secrets_and_hashes_canonical_manifest():
+    from cyber_executor.evidence import build_evidence_report, redact_output, sha256_json
+
+    output, truncated = redact_output("Authorization: Bearer abc.def.ghi\\npassword=super-secret")
+    assert "[REDACTED]" in output
+    assert "super-secret" not in output
+    assert truncated is False
+
+    report = build_evidence_report(
+        job_id="job-1",
+        scenario_id="soc_auth_timeline",
+        actor_id="user-1",
+        target_id=None,
+        status="completed",
+        started_at="2027-01-01T00:00:00+00:00",
+        completed_at="2027-01-01T00:00:01+00:00",
+        commands=[{
+            "tool": "Python SOC triage",
+            "status": "completed",
+            "exit_code": 0,
+            "duration_ms": 12,
+            "output_sha256": "a" * 64,
+            "output_truncated": False,
+        }],
+        execution_note="Offline synthetic evidence.",
+    )
+    digest = report.pop("evidence_sha256")
+    assert digest == sha256_json(report)
+    assert report["hash_algorithm"] == "SHA-256"
+    assert report["artifacts"][0]["output_sha256"] == "a" * 64
+    assert "not a digital signature" in report["integrity_note"]
