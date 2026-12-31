@@ -7,7 +7,8 @@ import json
 import logging
 import os
 import shutil
-import subprocess  # noqa: S404 - fixed executable/argument allowlist only
+import subprocess
+import sys  # noqa: S404 - fixed executable/argument allowlist only
 import time
 import uuid
 from datetime import UTC, datetime
@@ -154,3 +155,86 @@ def create_job(payload: JobRequest) -> dict:
     if payload.scenario_id not in SCENARIO_COMMANDS:
         raise HTTPException(status_code=404, detail="Unknown offline scenario.")
     return execute_scenario(payload.scenario_id, payload.actor_id)
+
+
+LAB_SCENARIO_IDS = frozenset({"juice_shop_guided_sqli"})
+
+
+def execute_lab_scenario(scenario_id: str, actor_id: str) -> dict:
+    """Run one fixed probe against the private Juice Shop service only."""
+    if scenario_id not in LAB_SCENARIO_IDS:
+        raise ValueError("Lab scenario is not in the worker allowlist.")
+
+    script = (CASE_ROOT / "juice_shop" / "sqli_login.py").resolve()
+    if CASE_ROOT not in script.parents or not script.is_file():
+        raise RuntimeError("The approved lab scenario script is missing.")
+
+    started_at = datetime.now(UTC).isoformat()
+    started = time.monotonic()
+    try:
+        completed = subprocess.run(
+            [sys.executable, str(script)],
+            cwd=str(script.parent),
+            env={"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/nonexistent", "LANG": "C.UTF-8"},
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=75,
+            check=False,
+            shell=False,
+            close_fds=True,
+        )
+        stdout = completed.stdout[:MAX_OUTPUT_CHARS]
+        stderr = completed.stderr[:MAX_OUTPUT_CHARS]
+        exit_code = completed.returncode
+        status = "completed"
+    except subprocess.TimeoutExpired as exc:
+        stdout = (exc.stdout or "")
+        stderr = (exc.stderr or "")
+        if isinstance(stdout, bytes):
+            stdout = stdout.decode("utf-8", "replace")
+        if isinstance(stderr, bytes):
+            stderr = stderr.decode("utf-8", "replace")
+        stdout, stderr = stdout[:MAX_OUTPUT_CHARS], stderr[:MAX_OUTPUT_CHARS]
+        exit_code, status = None, "timed_out"
+
+    duration_ms = round((time.monotonic() - started) * 1000, 2)
+    digest = hashlib.sha256((stdout + "\\n" + stderr).encode("utf-8")).hexdigest()
+    result = {
+        "job_id": uuid.uuid4().hex,
+        "scenario_id": scenario_id,
+        "target_id": "lab:juice-shop-01",
+        "status": status,
+        "started_at": started_at,
+        "completed_at": datetime.now(UTC).isoformat(),
+        "commands": [{
+            "tool": "fixed Juice Shop training probe",
+            "argv": ["python", "sqli_login.py"],
+            "exit_code": exit_code,
+            "status": status,
+            "stdout": stdout,
+            "stderr": stderr,
+            "duration_ms": duration_ms,
+            "output_sha256": digest,
+        }],
+        "evidence_sha256": hashlib.sha256((scenario_id + digest).encode("utf-8")).hexdigest(),
+        "execution_note": "Real HTTP request to the fixed private Juice Shop container; credentials and tokens are redacted.",
+    }
+    logger.info(
+        "cyber_lab_job actor=%s job=%s scenario=%s status=%s evidence_sha256=%s",
+        actor_id[:160], result["job_id"], scenario_id, status, result["evidence_sha256"],
+    )
+    return result
+
+
+class LabJobRequest(BaseModel):
+    scenario_id: str = Field(min_length=1, max_length=80, pattern=r"^[a-z0-9_]+$")
+    actor_id: str = Field(min_length=1, max_length=160)
+
+
+@app.post("/v1/labs/jobs", dependencies=[Depends(_authorize)])
+def create_lab_job(payload: LabJobRequest) -> dict:
+    if payload.scenario_id not in LAB_SCENARIO_IDS:
+        raise HTTPException(status_code=404, detail="Unknown isolated lab scenario.")
+    return execute_lab_scenario(payload.scenario_id, payload.actor_id)
