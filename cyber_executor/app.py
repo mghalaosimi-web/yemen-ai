@@ -124,6 +124,10 @@ def execute_scenario(scenario_id: str, actor_id: str) -> dict:
             stdout, stdout_truncated = redact_output(stdout, MAX_OUTPUT_CHARS)
             stderr, stderr_truncated = redact_output(stderr, MAX_OUTPUT_CHARS)
             exit_code, status, overall = None, "timed_out", "timed_out"
+        except OSError as exc:
+            stdout, stdout_truncated = "", False
+            stderr, stderr_truncated = redact_output(f"Execution failed: {type(exc).__name__}", MAX_OUTPUT_CHARS)
+            exit_code, status, overall = None, "failed", "failed"
 
         duration_ms = round((time.monotonic() - started) * 1000, 2)
         digest = hashlib.sha256((stdout + "\n" + stderr).encode("utf-8")).hexdigest()
@@ -244,6 +248,10 @@ def execute_lab_scenario(scenario_id: str, actor_id: str) -> dict:
         stdout, stdout_truncated = redact_output(stdout, MAX_OUTPUT_CHARS)
         stderr, stderr_truncated = redact_output(stderr, MAX_OUTPUT_CHARS)
         exit_code, status = None, "timed_out"
+    except OSError as exc:
+        stdout, stdout_truncated = "", False
+        stderr, stderr_truncated = redact_output(f"Execution failed: {type(exc).__name__}", MAX_OUTPUT_CHARS)
+        exit_code, status = None, "failed"
 
     duration_ms = round((time.monotonic() - started) * 1000, 2)
     digest = hashlib.sha256((stdout + "\n" + stderr).encode("utf-8")).hexdigest()
