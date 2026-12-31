@@ -18,6 +18,8 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
+from cyber_executor.evidence import build_evidence_report, redact_output
+
 logger = logging.getLogger("cyber_executor")
 CASE_ROOT = Path(__file__).resolve().parent / "cases"
 MAX_OUTPUT_CHARS = 16_000
@@ -101,8 +103,9 @@ def execute_scenario(scenario_id: str, actor_id: str) -> dict:
                 shell=False,
                 close_fds=True,
             )
-            stdout = completed.stdout[:MAX_OUTPUT_CHARS]
-            stderr = completed.stderr[:MAX_OUTPUT_CHARS]
+            raw_stdout, raw_stderr = completed.stdout, completed.stderr
+            stdout, stdout_truncated = redact_output(raw_stdout, MAX_OUTPUT_CHARS)
+            stderr, stderr_truncated = redact_output(raw_stderr, MAX_OUTPUT_CHARS)
             exit_code = completed.returncode
             status = "completed"
         except subprocess.TimeoutExpired as exc:
@@ -112,7 +115,8 @@ def execute_scenario(scenario_id: str, actor_id: str) -> dict:
                 stdout = stdout.decode("utf-8", "replace")
             if isinstance(stderr, bytes):
                 stderr = stderr.decode("utf-8", "replace")
-            stdout, stderr = stdout[:MAX_OUTPUT_CHARS], stderr[:MAX_OUTPUT_CHARS]
+            stdout, stdout_truncated = redact_output(stdout, MAX_OUTPUT_CHARS)
+            stderr, stderr_truncated = redact_output(stderr, MAX_OUTPUT_CHARS)
             exit_code, status, overall = None, "timed_out", "timed_out"
 
         duration_ms = round((time.monotonic() - started) * 1000, 2)
@@ -126,12 +130,24 @@ def execute_scenario(scenario_id: str, actor_id: str) -> dict:
             "stderr": stderr,
             "duration_ms": duration_ms,
             "output_sha256": digest,
+            "output_truncated": stdout_truncated or stderr_truncated,
         })
         if status != "completed":
             break
 
     completed_at = datetime.now(UTC).isoformat()
-    evidence = json.dumps(results, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    execution_note = "Real process output from the isolated worker; non-zero tool exit codes are preserved."
+    evidence_report = build_evidence_report(
+        job_id=job_id,
+        scenario_id=scenario_id,
+        actor_id=actor_id,
+        target_id=None,
+        status=overall,
+        started_at=started_at,
+        completed_at=completed_at,
+        commands=results,
+        execution_note=execution_note,
+    )
     result = {
         "job_id": job_id,
         "scenario_id": scenario_id,
@@ -139,8 +155,9 @@ def execute_scenario(scenario_id: str, actor_id: str) -> dict:
         "started_at": started_at,
         "completed_at": completed_at,
         "commands": results,
-        "evidence_sha256": hashlib.sha256(evidence).hexdigest(),
-        "execution_note": "Real process output from the isolated worker; non-zero tool exit codes are preserved.",
+        "evidence_sha256": evidence_report["evidence_sha256"],
+        "evidence_report": evidence_report,
+        "execution_note": execution_note,
     }
     logger.info(
         "cyber_job actor=%s job=%s scenario=%s status=%s evidence_sha256=%s",
@@ -189,8 +206,9 @@ def execute_lab_scenario(scenario_id: str, actor_id: str) -> dict:
             shell=False,
             close_fds=True,
         )
-        stdout = completed.stdout[:MAX_OUTPUT_CHARS]
-        stderr = completed.stderr[:MAX_OUTPUT_CHARS]
+        raw_stdout, raw_stderr = completed.stdout, completed.stderr
+        stdout, stdout_truncated = redact_output(raw_stdout, MAX_OUTPUT_CHARS)
+        stderr, stderr_truncated = redact_output(raw_stderr, MAX_OUTPUT_CHARS)
         exit_code = completed.returncode
         status = "completed"
     except subprocess.TimeoutExpired as exc:
@@ -200,7 +218,8 @@ def execute_lab_scenario(scenario_id: str, actor_id: str) -> dict:
             stdout = stdout.decode("utf-8", "replace")
         if isinstance(stderr, bytes):
             stderr = stderr.decode("utf-8", "replace")
-        stdout, stderr = stdout[:MAX_OUTPUT_CHARS], stderr[:MAX_OUTPUT_CHARS]
+        stdout, stdout_truncated = redact_output(stdout, MAX_OUTPUT_CHARS)
+        stderr, stderr_truncated = redact_output(stderr, MAX_OUTPUT_CHARS)
         exit_code, status = None, "timed_out"
 
     duration_ms = round((time.monotonic() - started) * 1000, 2)
@@ -221,10 +240,24 @@ def execute_lab_scenario(scenario_id: str, actor_id: str) -> dict:
             "stderr": stderr,
             "duration_ms": duration_ms,
             "output_sha256": digest,
+            "output_truncated": stdout_truncated or stderr_truncated,
         }],
-        "evidence_sha256": hashlib.sha256((scenario_id + digest).encode("utf-8")).hexdigest(),
-        "execution_note": "Real HTTP request to the fixed private Juice Shop container; credentials and tokens are redacted.",
     }
+    execution_note = "Real HTTP request to the fixed private Juice Shop container; credentials and tokens are redacted."
+    evidence_report = build_evidence_report(
+        job_id=result["job_id"],
+        scenario_id=scenario_id,
+        actor_id=actor_id,
+        target_id=result["target_id"],
+        status=status,
+        started_at=started_at,
+        completed_at=result["completed_at"],
+        commands=result["commands"],
+        execution_note=execution_note,
+    )
+    result["evidence_sha256"] = evidence_report["evidence_sha256"]
+    result["evidence_report"] = evidence_report
+    result["execution_note"] = execution_note
     logger.info(
         "cyber_lab_job actor=%s job=%s scenario=%s status=%s evidence_sha256=%s",
         actor_id[:160], result["job_id"], scenario_id, status, result["evidence_sha256"],
