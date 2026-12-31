@@ -46,6 +46,28 @@ services:
       - cyber_internal
       - cyber_lab_internal
 
+  # OWASP WebGoat is opt-in for local practice only. The app is loopback-bound;
+  # WebGoat and WebWolf are never exposed on a public interface.
+  webgoat:
+    image: webgoat/webgoat:v2026.5
+    profiles: ["cyber-labs"]
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:9090:9090"
+    environment:
+      TZ: ${TZ:-UTC}
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1024m
+    cpus: 1.0
+    pids_limit: 128
+    init: true
+    restart: "no"
+    networks:
+      - cyber_lab_internal
+
   # Disposable vulnerable target. It has no published host port, no persistent
   # volume, and no route outside the two internal-only lab networks.
   juice-shop:
