@@ -100,7 +100,10 @@ def test_academy_assessment_endpoint_grades_and_validates_submission():
         },
     )
     assert response.status_code == 200
-    assert response.json()["passed"] is True
+    assert response.json()["quiz_passed"] is True
+    assert response.json()["passed"] is False
+    assert response.json()["practical_completed"] is False
+    assert response.json()["practical_missing"] == ["linux_permissions_basics"]
     assert response.json()["score_percent"] == 100
 
     invalid = client.post(
@@ -142,3 +145,55 @@ def test_academy_attempts_are_persisted_and_scoped_to_the_authenticated_user():
         attempt["attempt_id"] != graded.json()["attempt_id"]
         for attempt in other_progress.json()["attempts"]
     )
+
+
+def test_execution_reports_are_persisted_and_scoped_to_the_authenticated_user(monkeypatch):
+    from app.api import cybersecurity
+
+    evidence = {
+        "schema": "yemen-ai.cyber-evidence",
+        "schema_version": "1.0",
+        "job_id": "a" * 32,
+        "scenario_id": "soc_auth_timeline",
+        "actor_id": "cyber_owner_test",
+        "target_id": None,
+        "status": "completed",
+        "started_at": "2027-01-01T00:00:00+00:00",
+        "completed_at": "2027-01-01T00:00:01+00:00",
+        "hash_algorithm": "SHA-256",
+        "artifacts": [],
+        "execution_note": "test",
+        "integrity_note": "not a digital signature",
+        "evidence_sha256": "b" * 64,
+    }
+    worker_result = {
+        "job_id": "a" * 32,
+        "scenario_id": "soc_auth_timeline",
+        "status": "completed",
+        "execution_ok": True,
+        "started_at": evidence["started_at"],
+        "completed_at": evidence["completed_at"],
+        "commands": [{"tool": "SOC", "exit_code": 0, "stdout": "{}", "stderr": "", "output_sha256": "c" * 64}],
+        "evidence_sha256": "b" * 64,
+        "evidence_report": evidence,
+        "execution_note": "test",
+    }
+    monkeypatch.setattr(cybersecurity, "run_offline_scenario", lambda **kwargs: worker_result)
+    response = client.post(
+        "/api/cyber/execution/run",
+        cookies=_owner_cookies(),
+        json={"scenario_id": "soc_auth_timeline", "confirm": True},
+    )
+    assert response.status_code == 200
+
+    own_list = client.get("/api/cyber/execution/reports", cookies=_owner_cookies())
+    assert own_list.status_code == 200
+    assert any(item["job_id"] == "a" * 32 for item in own_list.json()["reports"])
+
+    own_detail = client.get("/api/cyber/execution/reports/" + "a" * 32, cookies=_owner_cookies())
+    assert own_detail.status_code == 200
+    assert own_detail.json()["commands"][0]["stdout"] == "{}"
+
+    other_admin = {"yemen_ai_token": create_token("another_report_admin", "admin")}
+    foreign_detail = client.get("/api/cyber/execution/reports/" + "a" * 32, cookies=other_admin)
+    assert foreign_detail.status_code == 404
