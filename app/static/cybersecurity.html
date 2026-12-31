@@ -872,7 +872,6 @@
             <span class="pill">المحاولات: ${data.total_attempts}</span>
             <span class="pill done">الوحدات المكتملة: ${data.completed_modules.length}</span>
             <span class="pill prog">متوسط الدرجات: ${data.average_score_percent}%</span>
-            <span class="pill">الوحدات المكتملة: ${data.completed_modules.length}</span>
           </div>
           <p class="muted">تُحفظ محاولات التقييم لكل حساب على حدة. لا تُحتسب الوحدة مكتملة لمجرد فتحها؛ يلزم اجتياز تقييمها وتنفيذ السيناريو العملي المرتبط بها.</p>`;
       } catch (err) {
@@ -999,7 +998,7 @@
           <div class="actions-row" style="border-bottom:1px solid var(--border);padding:8px 0">
             <span class="pill">${esc(report.scenario_id)}</span>
             <span class="muted">${esc(report.created_at)} UTC</span>
-            <span class="muted">${report.execution_ok ? 'نتيجة ناجحة' : 'نتيجة تحتاج مراجعة'}</span>
+            <span class="muted">${report.execution_ok ? 'اكتمل التشغيل' : 'لم يكتمل التشغيل'}</span>
             <code>${esc(report.evidence_sha256.slice(0,16))}…</code>
             <button class="btn btn-sm" type="button" onclick="viewCyberEvidenceReport('${esc(report.job_id)}')">فتح التقرير</button>
           </div>`).join('');
