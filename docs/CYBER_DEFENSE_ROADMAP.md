@@ -58,3 +58,37 @@ Status: initial remote-source audit recorded 2026-12-31; local clone, full test 
 
 ## Gate policy
 No phase is complete because code exists. Each phase requires passing tests, reviewable evidence, docs and a rollback path. No production deploy, paid service, billing change or infrastructure change without owner approval.
+
+
+## Practical cases, command books and scenario curriculum (cross-cutting requirement)
+
+Every PRACTICE/ANALYZE/DEFEND capability must ship with at least one end-to-end case, not just a tool card or chatbot prompt. Each case definition must include: case ID/version, difficulty, prerequisites, authorized target profile, setup/reset, learning outcomes, exact command steps, expected evidence (not fabricated output), verification checks, remediation, cleanup, hints, scoring and report template.
+
+### Initial case catalogue
+
+| Case | Track | Real work performed | Required evidence |
+|---|---|---|---|
+| WEB-001 Security headers review | Beginner / DEFEND | Inspect a deliberately configured local training web app with a bounded passive profile | Captured response headers, missing-control findings, re-check |
+| WEB-002 Guided SQL injection | Intermediate / PRACTICE | Reproduce a lesson only in the user's assigned Juice Shop lab using the scenario runner | Scenario steps, lab response, explanation and safe remediation |
+| WEB-003 Guided XSS | Intermediate / PRACTICE | Execute the approved training challenge in the isolated lab | Input/output evidence, context analysis, remediation and retest |
+| LNX-001 Linux permissions | Beginner / LEARN | Run read-only permission and ownership commands inside a disposable Linux lab | Actual command output, least-privilege recommendation, verification |
+| SOC-001 Brute-force detection | Beginner / ANALYZE | Parse synthetic auth logs and run a Sigma rule against the sample events | Timeline, matched events, false-positive discussion |
+| CODE-001 Python SAST | Intermediate / ANALYZE | Run pinned Bandit/Ruff profiles against an uploaded or selected source snapshot | Tool versions, rule IDs, file/line evidence and remediation |
+| DEP-001 Dependency exposure | Intermediate / DEFEND | Run pip-audit/OSV-Scanner with controlled advisory access | Package/version/advisory references and upgrade verification |
+| IR-001 Incident timeline | Intermediate / DEFEND | Build a timeline from provided synthetic logs and evidence metadata | Hashes, timestamps, event sequence and uncertainty notes |
+
+### Delivery sequence
+1. Publish the case schema and scenario registry; all command profiles are named and versioned, never user-supplied shell strings.
+2. Build the first disposable Juice Shop lab on a separate execution host. Demonstrate one complete guided case, real command output, scoped authorization, cancellation, audit and reset.
+3. Add offline Linux/log/SAST cases that can run without a network target.
+4. Add WebGoat and additional Red/Purple/Blue Team exercises only after the first lab passes isolation and abuse tests.
+5. Add case authoring/review workflow so new scenarios are tested, versioned and signed off before publication.
+
+A command book may expose safe, concrete commands (for example `bandit -r ./sample-app -f json`, `ruff check ./sample-app`, `pip-audit -r requirements.txt`, `stat ./training-file`, `find ./training-root -maxdepth 2 -type f -printf '%M %u:%g %p\\n'`, and `grep -E 'Failed password|authentication failure' ./fixtures/auth.log`) only with a defined lab working directory and bounded input. Network-active commands must be generated from a fixed scenario profile and target assigned by the lab broker; never accept an arbitrary host/URL/port or arbitrary shell command from the model or user.
+
+### Runtime delivery gates
+- Scenario registry and command profiles are code-reviewed and immutable per run.
+- Executor runs outside the web/API process on disposable workers; no Docker socket, host mounts, platform secrets, app DB credentials or production network.
+- Default-deny egress, explicit lab-only network allowlist, per-run authorization, hard quotas, out-of-band kill and verified teardown.
+- Stream genuine output; persist redacted output and a digest; record tool/image versions and exit status.
+- A scenario is not marked available until an end-to-end integration test proves execution against a disposable target. No mock output presented as a real result.
