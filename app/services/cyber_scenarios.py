@@ -85,6 +85,18 @@ _SCENARIOS = (
         safety="Bundled synthetic logs only; offline analysis with no network, account lockout, IP blocking, or host changes.",
     ),
     CyberScenario(
+        scenario_id="webgoat_lab_readiness",
+        version="1.0.0",
+        title="OWASP WebGoat isolated lab readiness",
+        title_ar="التحقق من جاهزية مختبر OWASP WebGoat",
+        track="PRACTICE",
+        difficulty="beginner",
+        execution_mode="isolated_lab",
+        objective="Verify that the private WebGoat training application is reachable from the isolated executor before enabling lesson-specific exercises.",
+        commands=("GET http://webgoat:8080/WebGoat — readiness probe only",),
+        safety="Fixed private lab:webgoat-01 target only; no credentials, lesson answers, exploit payloads, public hosts, or Internet egress.",
+    ),
+    CyberScenario(
         scenario_id="juice_shop_guided_sqli",
         version="1.0.0",
         title="Guided SQL injection: login authentication",
