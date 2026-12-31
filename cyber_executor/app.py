@@ -183,15 +183,32 @@ def create_job(payload: JobRequest) -> dict:
     return execute_scenario(payload.scenario_id, payload.actor_id)
 
 
-LAB_SCENARIO_IDS = frozenset({"juice_shop_guided_sqli"})
+LAB_SCENARIO_PROFILES = {
+    "juice_shop_guided_sqli": {
+        "script": CASE_ROOT / "juice_shop" / "sqli_login.py",
+        "target_id": "lab:juice-shop-01",
+        "tool": "fixed Juice Shop training probe",
+        "timeout": 120,
+        "note": "Fixed SQLi training request to the private Juice Shop container; credentials and tokens are redacted.",
+    },
+    "webgoat_lab_readiness": {
+        "script": CASE_ROOT / "webgoat" / "readiness.py",
+        "target_id": "lab:webgoat-01",
+        "tool": "fixed WebGoat readiness probe",
+        "timeout": 30,
+        "note": "Readiness-only request to the private WebGoat container; no login or lesson payload was sent.",
+    },
+}
+LAB_SCENARIO_IDS = frozenset(LAB_SCENARIO_PROFILES)
 
 
 def execute_lab_scenario(scenario_id: str, actor_id: str) -> dict:
-    """Run one fixed probe against the private Juice Shop service only."""
-    if scenario_id not in LAB_SCENARIO_IDS:
+    """Run a fixed product-owned probe against one private lab service."""
+    profile = LAB_SCENARIO_PROFILES.get(scenario_id)
+    if profile is None:
         raise ValueError("Lab scenario is not in the worker allowlist.")
 
-    script = (CASE_ROOT / "juice_shop" / "sqli_login.py").resolve()
+    script = Path(profile["script"]).resolve()
     if CASE_ROOT not in script.parents or not script.is_file():
         raise RuntimeError("The approved lab scenario script is missing.")
 
@@ -206,19 +223,18 @@ def execute_lab_scenario(scenario_id: str, actor_id: str) -> dict:
             capture_output=True,
             text=True,
             errors="replace",
-            timeout=120,
+            timeout=profile["timeout"],
             check=False,
             shell=False,
             close_fds=True,
         )
-        raw_stdout, raw_stderr = completed.stdout, completed.stderr
-        stdout, stdout_truncated = redact_output(raw_stdout, MAX_OUTPUT_CHARS)
-        stderr, stderr_truncated = redact_output(raw_stderr, MAX_OUTPUT_CHARS)
+        stdout, stdout_truncated = redact_output(completed.stdout, MAX_OUTPUT_CHARS)
+        stderr, stderr_truncated = redact_output(completed.stderr, MAX_OUTPUT_CHARS)
         exit_code = completed.returncode
         status = "completed"
     except subprocess.TimeoutExpired as exc:
-        stdout = (exc.stdout or "")
-        stderr = (exc.stderr or "")
+        stdout = exc.stdout or ""
+        stderr = exc.stderr or ""
         if isinstance(stdout, bytes):
             stdout = stdout.decode("utf-8", "replace")
         if isinstance(stderr, bytes):
@@ -232,13 +248,13 @@ def execute_lab_scenario(scenario_id: str, actor_id: str) -> dict:
     result = {
         "job_id": uuid.uuid4().hex,
         "scenario_id": scenario_id,
-        "target_id": "lab:juice-shop-01",
+        "target_id": profile["target_id"],
         "status": status,
         "started_at": started_at,
         "completed_at": datetime.now(UTC).isoformat(),
         "commands": [{
-            "tool": "fixed Juice Shop training probe",
-            "argv": ["python", "sqli_login.py"],
+            "tool": profile["tool"],
+            "argv": ["python", script.name],
             "exit_code": exit_code,
             "status": status,
             "stdout": stdout,
@@ -248,7 +264,6 @@ def execute_lab_scenario(scenario_id: str, actor_id: str) -> dict:
             "output_truncated": stdout_truncated or stderr_truncated,
         }],
     }
-    execution_note = "Real HTTP request to the fixed private Juice Shop container; credentials and tokens are redacted."
     evidence_report = build_evidence_report(
         job_id=result["job_id"],
         scenario_id=scenario_id,
@@ -258,11 +273,11 @@ def execute_lab_scenario(scenario_id: str, actor_id: str) -> dict:
         started_at=started_at,
         completed_at=result["completed_at"],
         commands=result["commands"],
-        execution_note=execution_note,
+        execution_note=profile["note"],
     )
     result["evidence_sha256"] = evidence_report["evidence_sha256"]
     result["evidence_report"] = evidence_report
-    result["execution_note"] = execution_note
+    result["execution_note"] = profile["note"]
     logger.info(
         "cyber_lab_job actor=%s job=%s scenario=%s status=%s evidence_sha256=%s",
         actor_id[:160], result["job_id"], scenario_id, status, result["evidence_sha256"],
