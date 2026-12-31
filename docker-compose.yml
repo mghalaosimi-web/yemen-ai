@@ -56,6 +56,11 @@ services:
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=32m
       - /juice-shop/logs:rw,nosuid,nodev,size=32m,uid=65532,gid=0
+      - /juice-shop/ftp:rw,nosuid,nodev,size=32m,uid=65532,gid=0
+    # Anonymous Docker volume is initialized from the image (seed files remain),
+    # but SQLite can write its disposable database. Remove with: docker compose down -v
+    volumes:
+      - /juice-shop/data
     cap_drop:
       - ALL
     security_opt:
