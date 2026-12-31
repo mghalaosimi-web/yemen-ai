@@ -32,7 +32,7 @@ def run_offline_scenario(*, scenario_id: str, actor_id: str) -> dict:
     except httpx.HTTPError as exc:
         raise CyberExecutorUnavailable("The isolated executor could not accept the job.") from exc
 
-    if not isinstance(payload, dict) or payload.get("status") != "completed":
+    if not isinstance(payload, dict) or payload.get("status") not in {"completed", "timed_out", "worker_misconfigured"}:
         raise CyberExecutorUnavailable("The executor returned an invalid or incomplete result.")
     return payload
 
