@@ -1064,6 +1064,8 @@
       if (!accepted) return;
       const card = document.getElementById('executionResultCard');
       const output = document.getElementById('executionResult');
+      lastCyberEvidenceReport = null;
+      document.getElementById('downloadEvidenceBtn').disabled = true;
       card.style.display = 'block';
       output.textContent = 'جارٍ إرسال الحالة إلى عامل التنفيذ المعزول...';
       try {
@@ -1108,6 +1110,8 @@
         output.textContent = lines.join('\n');
         await loadExecutionReportHistory();
       } catch (err) {
+        lastCyberEvidenceReport = null;
+        document.getElementById('downloadEvidenceBtn').disabled = true;
         output.textContent = 'لم تكتمل العملية: ' + err.message + '\nلم تُعرض أي نتيجة افتراضية أو مصطنعة.';
       }
     }
