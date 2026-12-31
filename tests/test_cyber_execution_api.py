@@ -113,3 +113,32 @@ def test_academy_assessment_endpoint_grades_and_validates_submission():
         },
     )
     assert invalid.status_code == 422
+
+
+def test_academy_attempts_are_persisted_and_scoped_to_the_authenticated_user():
+    cookies = _owner_cookies()
+    graded = client.post(
+        "/api/cyber/academy/assessments/grade",
+        cookies=cookies,
+        json={
+            "path_id": "foundations",
+            "module_id": "linux_permissions",
+            "answers": {"f1": 0, "f2": 1, "f3": 1},
+        },
+    )
+    assert graded.status_code == 200
+    own_progress = client.get("/api/cyber/academy/progress", cookies=cookies)
+    assert own_progress.status_code == 200
+    assert own_progress.json()["total_attempts"] >= 1
+    assert any(
+        attempt["attempt_id"] == graded.json()["attempt_id"]
+        for attempt in own_progress.json()["attempts"]
+    )
+
+    other_admin = {"yemen_ai_token": create_token("another_admin_user", "admin")}
+    other_progress = client.get("/api/cyber/academy/progress", cookies=other_admin)
+    assert other_progress.status_code == 200
+    assert all(
+        attempt["attempt_id"] != graded.json()["attempt_id"]
+        for attempt in other_progress.json()["attempts"]
+    )
