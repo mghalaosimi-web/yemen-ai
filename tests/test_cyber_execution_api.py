@@ -160,7 +160,7 @@ def test_execution_reports_are_persisted_and_scoped_to_the_authenticated_user(mo
         "duration_ms": 5,
         "stdout": "{}",
         "stderr": "",
-        "output_sha256": hashlib.sha256(b"{}\\n").hexdigest(),
+        "output_sha256": hashlib.sha256(b"{}\n").hexdigest(),
         "output_truncated": False,
     }]
     evidence = build_evidence_report(
@@ -222,7 +222,7 @@ def test_academy_module_completes_only_after_required_practical_scenario(monkeyp
         "duration_ms": 5,
         "stdout": "ok",
         "stderr": "",
-        "output_sha256": hashlib.sha256(b"ok\\n").hexdigest(),
+        "output_sha256": hashlib.sha256(b"ok\n").hexdigest(),
         "output_truncated": False,
     }]
     evidence = build_evidence_report(
