@@ -72,7 +72,7 @@ jobs:
           set -euo pipefail
           docker network create --internal cyber-lab-test
           cleanup() {
-            docker rm -f yemen-ai-juice-shop >/dev/null 2>&1 || true
+            docker rm -fv yemen-ai-juice-shop >/dev/null 2>&1 || true
             docker network rm cyber-lab-test >/dev/null 2>&1 || true
           }
           on_error() {
@@ -91,6 +91,8 @@ jobs:
             --cap-drop=ALL --security-opt=no-new-privileges --read-only \
             --tmpfs /tmp:rw,noexec,nosuid,nodev,size=32m \
             --tmpfs /juice-shop/logs:rw,nosuid,nodev,size=32m,uid=65532,gid=0 \
+            --tmpfs /juice-shop/ftp:rw,nosuid,nodev,size=32m,uid=65532,gid=0 \
+            --mount type=volume,destination=/juice-shop/data \
             bkimminich/juice-shop:v20.5.0
           docker run --rm --network cyber-lab-test --read-only \
             --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m \
