@@ -31,3 +31,14 @@ Record actor, task ID, policy decision, scope, approval, tool and version, scena
 
 ## Reporting
 Findings include evidence and confidence. AI summaries are clearly labeled and cannot fabricate tool output. A scan cannot prove absence of vulnerabilities.
+
+
+## Command and case execution contract
+
+- The platform provides concrete commands and guided case files, but commands are selected from a reviewed, versioned registry. No unrestricted terminal or arbitrary shell execution is exposed.
+- The user can inspect the exact command/profile, target, expected effects and resource budget before approving a run.
+- The backend constructs process argument arrays without shell evaluation; validates every path against the case workspace; uses fixed executables and sanitized environment variables.
+- Network-active scenarios receive an opaque lab target ID from the broker. User/model-provided raw hosts, URLs, ports, CIDRs or redirect destinations cannot override that binding.
+- Commands with state-changing effects require explicit per-run approval and disposable lab scope. Production systems are never a default target.
+- Output is streamed from the real process, bounded, redacted and audited. A tool error, timeout or missing runtime must remain visible as such.
+- Kill and cleanup operate independently of the web request lifecycle. The lab is destroyed or reset after expiry and the result records cleanup status.
