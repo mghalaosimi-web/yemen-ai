@@ -44,3 +44,12 @@ These are command examples, not claims that they have already been run by the pl
 - Added a fixed readiness-only worker scenario for `lab:webgoat-01`; it sends no login, lesson answer, or exploit payload.
 - CI starts the pinned image on a Docker internal network and checks readiness through the isolated worker. Lesson-specific active exercises remain gated until the lab lifecycle and CI checks are proven.
 - Official setup reference: https://owasp.org/projects/webgoat and https://hub.docker.com/r/webgoat/webgoat.
+
+
+## Expanded execution and analysis tools
+
+- Python SAST: Bandit + Ruff + AST-only checks for unsafe dynamic execution, subprocess shell usage, pickle/YAML deserialization, weak hashes, TLS verification disabled and hardcoded secrets.
+- Dependency audits: `pip-audit` across the four maintained requirement profiles, with JSON evidence and SHA-256 metadata generated in CI.
+- SOC: deterministic event IDs, raw timestamp preservation, source correlation, versioned detection rules, ATT&CK mappings and incident candidates requiring analyst review.
+- WebGoat: optional isolated training image; current worker integration checks readiness only. Lesson payload execution is not enabled.
+- Evidence: bounded/redacted command output, output digests, canonical manifest hash, UTC timestamps, per-user retrieval and JSON export.
