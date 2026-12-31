@@ -1,4 +1,4 @@
-"""Scenario-only offline executor. Never accepts shell strings or user code."""
+"""Allowlisted offline and isolated-lab executor; never accepts shell strings or user code."""
 from __future__ import annotations
 
 import hashlib
@@ -172,7 +172,7 @@ def execute_lab_scenario(scenario_id: str, actor_id: str) -> dict:
     started_at = datetime.now(UTC).isoformat()
     started = time.monotonic()
     try:
-        completed = subprocess.run(
+        completed = subprocess.run(  # noqa: S603 - fixed script path, fixed argv, shell=False
             [sys.executable, str(script)],
             cwd=str(script.parent),
             env={"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/nonexistent", "LANG": "C.UTF-8"},
