@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import json
 import logging
 import os
 import shutil
@@ -108,9 +107,8 @@ def execute_scenario(scenario_id: str, actor_id: str) -> dict:
                 shell=False,
                 close_fds=True,
             )
-            raw_stdout, raw_stderr = completed.stdout, completed.stderr
-            stdout, stdout_truncated = redact_output(raw_stdout, MAX_OUTPUT_CHARS)
-            stderr, stderr_truncated = redact_output(raw_stderr, MAX_OUTPUT_CHARS)
+            stdout, stdout_truncated = redact_output(completed.stdout, MAX_OUTPUT_CHARS)
+            stderr, stderr_truncated = redact_output(completed.stderr, MAX_OUTPUT_CHARS)
             exit_code = completed.returncode
             status = "completed"
         except subprocess.TimeoutExpired as exc:
@@ -195,7 +193,7 @@ LAB_SCENARIO_PROFILES = {
         "script": CASE_ROOT / "webgoat" / "readiness.py",
         "target_id": "lab:webgoat-01",
         "tool": "fixed WebGoat readiness probe",
-        "timeout": 30,
+        "timeout": 130,
         "note": "Readiness-only request to the private WebGoat container; no login or lesson payload was sent.",
     },
 }
