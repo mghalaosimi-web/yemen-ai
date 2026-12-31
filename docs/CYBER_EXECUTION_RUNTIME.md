@@ -7,7 +7,8 @@ This first runtime slice executes real, product-owned command profiles in a sepa
 The current scenarios are:
 - `python_sast_basics`: Bandit and Ruff scan bundled Python training files.
 - `linux_permissions_basics`: `stat` and `find` inspect bundled sample files.
-- `log_detection_bruteforce`: `grep` searches synthetic authentication logs.\n- `juice_shop_guided_sqli`: a fixed HTTP request exercises the SQL injection login challenge against the private OWASP Juice Shop container (`lab:juice-shop-01`). The response reports HTTP status and whether authentication succeeded; any token is redacted.
+- `log_detection_bruteforce`: `grep` searches synthetic authentication logs.
+- `juice_shop_guided_sqli`: a fixed HTTP request exercises the SQL injection login challenge against the private OWASP Juice Shop container (`lab:juice-shop-01`). The response reports HTTP status and whether authentication succeeded; any token is redacted.
 
 The deliberately vulnerable Python sample is scanned as text; it is never imported or run. Log IPs are reserved documentation addresses.
 
@@ -61,4 +62,9 @@ If the worker URL or token is absent, the API returns service unavailable and ex
 - The first release now includes one active scenario against the isolated Juice Shop target. It is not a general-purpose scanner: only `juice_shop_guided_sqli` is accepted, with a fixed lab identity, fixed endpoint and fixed training payload. WebGoat, network tools, active testing of user assets, arbitrary uploaded repository scans and a user-facing interactive terminal are not enabled.
 - Docker Compose is a local/reference deployment. The production Render service has not been connected to this worker and no production infrastructure has been changed.
 - Never expose the worker port publicly or reuse its token for another service.
-\n## Isolated Juice Shop SQL injection lab\n\nStart the local stack with the same Compose command above. The lab target is a disposable OWASP Juice Shop container with no published port, no persistent volume, and no Internet egress. The executor is the only service attached to its private network. The API creates a short-lived internal grant for the exact target ID `lab:juice-shop-01` and checks explicit per-run confirmation before forwarding the scenario ID. The worker independently checks its own scenario allowlist.\n\nThe real integration test in CI starts the pinned Juice Shop image on an internal Docker network, runs the fixed SQLi probe from the executor image, and asserts that the app returns a successful authentication result while the token remains redacted. A failed login is a failed lab assertion, not a successful demonstration.\n
+
+## Isolated Juice Shop SQL injection lab
+
+Start the local stack with the same Compose command above. The lab target is a disposable OWASP Juice Shop container with no published port, no persistent volume, and no Internet egress. The executor is the only service attached to its private network. The API creates a short-lived internal grant for the exact target ID `lab:juice-shop-01` and checks explicit per-run confirmation before forwarding the scenario ID. The worker independently checks its own scenario allowlist.
+
+The real integration test in CI starts the pinned Juice Shop image on an internal Docker network, runs the fixed SQLi probe from the executor image, and asserts that the app returns a successful authentication result while the token remains redacted. A failed login is a failed lab assertion, not a successful demonstration.
