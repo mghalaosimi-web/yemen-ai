@@ -199,6 +199,9 @@ def test_evidence_report_redacts_secrets_and_hashes_canonical_manifest():
     output, truncated = redact_output("Authorization: Bearer abc.def.ghi\npassword=super-secret")
     assert "[REDACTED]" in output
     assert "super-secret" not in output
+    json_output, _ = redact_output('{"access_token":"json-secret","password":"json-password"}')
+    assert "json-secret" not in json_output
+    assert "json-password" not in json_output
     assert truncated is False
 
     report = build_evidence_report(
@@ -307,3 +310,19 @@ def test_soc_correlation_opens_incident_when_repeated_failures_are_followed_by_s
     assert len(incident["related_event_ids"]) == 4
     assert result["timeline"][0]["timestamp_raw"] == "Jan 02 10:00:01"
     assert result["timeline"][0]["event_id"] == replay["timeline"][0]["event_id"]
+
+
+def test_offline_worker_records_os_error_as_failed_evidence(monkeypatch):
+    from cyber_executor.app import execute_scenario
+    from cyber_executor.evidence import verify_evidence_bundle
+
+    monkeypatch.setattr("cyber_executor.app.shutil.which", lambda executable: f"/usr/bin/{executable}")
+
+    def fail_run(*args, **kwargs):
+        raise OSError("simulated process launch failure")
+
+    monkeypatch.setattr("cyber_executor.app.subprocess.run", fail_run)
+    result = execute_scenario("soc_auth_timeline", "test-user")
+    assert result["status"] == "failed"
+    assert result["execution_ok"] is False
+    assert verify_evidence_bundle(result["evidence_report"], result["commands"]) is True
