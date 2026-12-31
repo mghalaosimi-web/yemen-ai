@@ -32,6 +32,11 @@ SCENARIO_COMMANDS: dict[str, tuple[tuple[str, tuple[str, ...], str], ...]] = {
         ("Bandit", ("bandit", "-r", ".", "-f", "json", "--exit-zero"), "python_sast"),
         ("Ruff", ("ruff", "check", ".", "--output-format", "json"), "python_sast"),
     ),
+    "python_sast_extended": (
+        ("Bandit", ("bandit", "-r", ".", "-f", "json", "--exit-zero"), "python_sast"),
+        ("Ruff", ("ruff", "check", ".", "--output-format", "json"), "python_sast"),
+        ("Python AST security rules", ("python", str(CASE_ROOT / "python_sast" / "analyze_source.py")), "python_sast"),
+    ),
     "linux_permissions_basics": (
         ("stat", ("stat", "-c", "%A %a %U:%G %n", "./training-file.txt"), "linux_permissions"),
         ("find", ("find", ".", "-maxdepth", "1", "-type", "f", "-printf", "%M %u:%g %p\\n"), "linux_permissions"),
