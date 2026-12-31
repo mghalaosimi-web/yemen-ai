@@ -35,6 +35,20 @@ def _response_indicates_ready(opener) -> bool:
         return False
 
 
+def _is_expected_training_success(status_code: int, body: object) -> bool:
+    if status_code != 200 or not isinstance(body, dict):
+        return False
+    authentication = body.get("authentication")
+    if not isinstance(authentication, dict):
+        return False
+    token = authentication.get("token")
+    return (
+        isinstance(token, str)
+        and bool(token)
+        and authentication.get("umail") == "admin@juice-sh.op"
+    )
+
+
 def main() -> int:
     opener = urllib.request.build_opener(NoRedirect)
     ready = False
@@ -74,12 +88,7 @@ def main() -> int:
     authentication = body.get("authentication") if isinstance(body, dict) else None
     token = authentication.get("token") if isinstance(authentication, dict) else None
     user_email = authentication.get("umail") if isinstance(authentication, dict) else None
-    succeeded = (
-        status_code == 200
-        and isinstance(token, str)
-        and bool(token)
-        and user_email == "admin@juice-sh.op"
-    )
+    succeeded = _is_expected_training_success(status_code, body)
     print(json.dumps({
         "target": "lab:juice-shop-01",
         "http_status": status_code,
