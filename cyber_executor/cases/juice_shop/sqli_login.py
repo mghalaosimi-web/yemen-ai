@@ -24,26 +24,26 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
 
+def _response_indicates_ready(opener) -> bool:
+    """Treat HTTP redirects as readiness; redirect following is disabled."""
+    try:
+        with opener.open(f"{BASE_URL}/", timeout=1) as response:
+            return 200 <= response.status < 400
+    except urllib.error.HTTPError as exc:
+        return 200 <= exc.code < 400
+    except (OSError, urllib.error.URLError):
+        return False
+
 
 def main() -> int:
     opener = urllib.request.build_opener(NoRedirect)
     ready = False
     deadline = time.monotonic() + 90
     while time.monotonic() < deadline:
-        try:
-            with opener.open(f"{BASE_URL}/", timeout=1) as response:
-                ready = response.status == 200
-            if ready:
-                break
-        except urllib.error.HTTPError as exc:
-            # With redirects disabled, urllib surfaces 3xx responses as HTTPError.
-            # A 2xx or 3xx response still proves the service is accepting HTTP.
-            ready = 200 <= exc.code < 400
-            if ready:
-                break
-            time.sleep(0.5)
-        except (OSError, urllib.error.URLError):
-            time.sleep(0.5)
+        ready = _response_indicates_ready(opener)
+        if ready:
+            break
+        time.sleep(0.5)
     if not ready:
         print(json.dumps({"target": "lab:juice-shop-01", "status": "unavailable"}))
         return 3
