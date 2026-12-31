@@ -93,3 +93,19 @@ A command book may expose safe, concrete commands (for example `bandit -r ./samp
 - Stream genuine output; persist redacted output and a digest; record tool/image versions and exit status.
 - A scenario is not marked available until an end-to-end integration test proves execution against a disposable target. No mock output presented as a real result.
 \n### Implementation progress — offline executor foundation\n- Added a scenario registry and authenticated API for three offline cases: Python SAST, Linux permissions and synthetic authentication-log detection.\n- Added a separate non-root worker image with fixed Bandit/Ruff/stat/find/grep profiles, bounded output, per-process timeout and OS resource limits.\n- Added a Docker Compose internal network with no Internet route for the worker and a CI smoke-test plan that executes the Python SAST scenario inside a network-isolated container.\n- Not yet delivered: live streaming, durable evidence reports, interactive terminal, user-supplied repository execution, Juice Shop/WebGoat and active network testing.\n- Production remains unchanged; the worker is not deployed to Render.\n
+
+## Execution progress — 2027-01-01
+
+### Verified code changes
+- Offline execution slice exists for Python SAST, Linux permissions and synthetic authentication-log review, with a separate non-root worker and fixed command profiles.
+- The first active lab remains limited to one fixed SQLi exercise against the private Juice Shop service. No arbitrary target or shell input is accepted.
+- CI run 765 passed compile, lint, dependency audit, full pytest, bilingual RAG benchmark, both Playwright suites, both Docker builds and the offline SAST smoke test. It failed only at the Juice Shop integration step.
+- Run 765 logs identify the current lab startup blocker: the Juice Shop process exits because its SQLite database path is read-only (SQLITE_CANTOPEN), and its i18n restore path cannot write to /juice-shop/ftp (EROFS).
+- Follow-up commits add a disposable anonymous Docker volume for /juice-shop/data (preserving image-seeded files), writable tmpfs for /juice-shop/ftp, and force-remove the disposable container/volume on CI cleanup. Docker Compose receives the equivalent local setup.
+- The SQLi probe now considers the case successful only when the returned identity is exactly admin@juice-sh.op; a non-empty token or HTTP 200 alone is insufficient. A unit regression test covers an unexpected identity.
+
+### Not yet verified / next gates
+- No CI run has yet been observed for the latest follow-up commit. The Juice Shop startup fix and SQLi exercise remain unverified until a new Docker integration run passes.
+- Do not add XSS, WebGoat, Nmap, Nuclei, or user-asset active testing until the SQLi lab passes end-to-end.
+- Next implementation priorities after that gate: durable redacted evidence records, bounded streaming/cancellation, verified lab teardown/reset, then the next isolated scenario.
+- No production Render deployment, merge, paid service, billing change or infrastructure change has been performed.
