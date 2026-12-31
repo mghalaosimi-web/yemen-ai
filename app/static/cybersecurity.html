@@ -857,7 +857,7 @@
             <p class="muted"><strong>السلامة:</strong> ${esc(s.safety)}</p>
             <details>
               <summary style="cursor:pointer">عرض الأوامر التي ستُنفذ</summary>
-              <pre style="white-space:pre-wrap;overflow:auto;direction:ltr;text-align:left">${esc(s.commands.join('\\n'))}</pre>
+              <pre style="white-space:pre-wrap;overflow:auto;direction:ltr;text-align:left">${esc(s.commands.join('\n'))}</pre>
             </details>
             <button class="btn btn-primary" type="button" onclick="runCyberScenario('${esc(s.scenario_id)}')">مراجعة الموافقة وتشغيل الحالة</button>
           </article>`).join('');
@@ -895,15 +895,15 @@
           lines.push('=== ' + item.tool + ' ===');
           lines.push('Command: ' + (item.argv || []).join(' '));
           lines.push('Exit code: ' + item.exit_code + ' | Status: ' + item.status + ' | Duration: ' + item.duration_ms + ' ms');
-          if (item.stdout) lines.push('STDOUT:\\n' + item.stdout);
-          if (item.stderr) lines.push('STDERR:\\n' + item.stderr);
+          if (item.stdout) lines.push('STDOUT:\n' + item.stdout);
+          if (item.stderr) lines.push('STDERR:\n' + item.stderr);
           lines.push('Output SHA-256: ' + item.output_sha256);
           lines.push('');
         });
         lines.push(result.execution_note || '');
-        output.textContent = lines.join('\\n');
+        output.textContent = lines.join('\n');
       } catch (err) {
-        output.textContent = 'لم تكتمل العملية: ' + err.message + '\\nلم تُعرض أي نتيجة افتراضية أو مصطنعة.';
+        output.textContent = 'لم تكتمل العملية: ' + err.message + '\nلم تُعرض أي نتيجة افتراضية أو مصطنعة.';
       }
     }
 
