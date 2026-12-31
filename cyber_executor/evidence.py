@@ -66,3 +66,38 @@ def build_evidence_report(
     }
     report["evidence_sha256"] = sha256_json(report)
     return report
+
+
+
+def verify_evidence_bundle(report: dict, commands: list[dict] | None = None) -> bool:
+    """Verify the manifest digest and, when supplied, every bounded output digest."""
+    if not isinstance(report, dict):
+        return False
+    supplied_digest = report.get("evidence_sha256")
+    if not isinstance(supplied_digest, str) or len(supplied_digest) != 64:
+        return False
+    manifest = dict(report)
+    manifest.pop("evidence_sha256", None)
+    if sha256_json(manifest) != supplied_digest:
+        return False
+
+    if commands is None:
+        return True
+    for item in commands:
+        if not isinstance(item, dict):
+            return False
+        stdout = item.get("stdout", "")
+        stderr = item.get("stderr", "")
+        if not isinstance(stdout, str) or not isinstance(stderr, str):
+            return False
+        expected = hashlib.sha256((stdout + "\\n" + stderr).encode("utf-8")).hexdigest()
+        if item.get("output_sha256") != expected:
+            return False
+
+    artifacts = report.get("artifacts")
+    if not isinstance(artifacts, list) or len(artifacts) != len(commands):
+        return False
+    for artifact, command in zip(artifacts, commands):
+        if artifact.get("output_sha256") != command.get("output_sha256"):
+            return False
+    return True
