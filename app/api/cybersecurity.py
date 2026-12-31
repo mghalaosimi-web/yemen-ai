@@ -50,6 +50,7 @@ from app.services.cyber_execution_policy import AuthorizationGrant, ExecutionReq
 from app.services.cyber_executor_client import CyberExecutorUnavailable, run_isolated_lab_scenario, run_offline_scenario
 from app.services.cyber_scenarios import get_scenario, list_scenarios
 from app.services.cyber_academy import grade_assessment, list_path_catalog
+from cyber_executor.evidence import verify_evidence_bundle
 
 router = APIRouter(prefix='/api/cyber', tags=['cybersecurity'])
 
@@ -579,6 +580,10 @@ def cyber_execution_report_detail(job_id: str, claims=Depends(require_cyber_acce
     report = get_cyber_execution_report(actor_id, job_id)
     if report is None:
         raise HTTPException(404, 'تقرير التنفيذ غير موجود.')
+    report['integrity_verified'] = verify_evidence_bundle(
+        report.get('evidence_report') or {},
+        report.get('commands') or [],
+    )
     return report
 
 
@@ -660,6 +665,13 @@ def run_cyber_execution_scenario(payload: CyberExecutionRun, claims=Depends(requ
     else:
         raise HTTPException(404, 'نمط تنفيذ السيناريو غير مدعوم.')
 
+    if (
+        result.get('evidence_sha256') != (result.get('evidence_report') or {}).get('evidence_sha256')
+        or not verify_evidence_bundle(result.get('evidence_report') or {}, result.get('commands') or [])
+    ):
+        raise HTTPException(502, 'فشل التحقق من بصمة تقرير الأدلة أو مخرجات الأدوات.')
+
+    result['integrity_verified'] = True
     try:
         save_cyber_execution_report(actor_id=actor_id, result=result)
     except (ValueError, KeyError) as exc:
