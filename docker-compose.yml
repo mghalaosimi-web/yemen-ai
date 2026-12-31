@@ -52,7 +52,7 @@ services:
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=32m
-      - /juice-shop/data:rw,nosuid,nodev,size=64m
+      - /juice-shop/data:rw,nosuid,nodev,size=64m,uid=1000,gid=1000
     cap_drop:
       - ALL
     security_opt:
