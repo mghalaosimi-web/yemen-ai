@@ -80,10 +80,13 @@ def execute_scenario(scenario_id: str, actor_id: str) -> dict:
         executable = shutil.which(argv[0])
         if not executable:
             overall = "worker_misconfigured"
+            missing_error = f"{argv[0]} is not installed."
             results.append({
                 "tool": tool_name, "argv": list(argv), "exit_code": None,
-                "status": "missing_executable", "stdout": "", "stderr": f"{argv[0]} is not installed.",
-                "duration_ms": 0, "output_sha256": hashlib.sha256(b"").hexdigest(),
+                "status": "missing_executable", "stdout": "", "stderr": missing_error,
+                "duration_ms": 0,
+                "output_sha256": hashlib.sha256(("\\n" + missing_error).encode("utf-8")).hexdigest(),
+                "output_truncated": False,
             })
             break
 
