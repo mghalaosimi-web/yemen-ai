@@ -98,6 +98,8 @@ def verify_evidence_bundle(report: dict, commands: list[dict] | None = None) -> 
     if not isinstance(artifacts, list) or len(artifacts) != len(commands):
         return False
     for artifact, command in zip(artifacts, commands):
+        if not isinstance(artifact, dict):
+            return False
         expected_artifact = {
             "tool": command.get("tool", "unknown"),
             "status": command.get("status", "unknown"),
