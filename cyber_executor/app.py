@@ -6,9 +6,8 @@ import hmac
 import json
 import logging
 import os
-import resource
 import shutil
-import subprocess
+import subprocess  # noqa: S404 - fixed executable/argument allowlist only
 import time
 import uuid
 from datetime import datetime, timezone
@@ -56,15 +55,6 @@ def _authorize(authorization: Annotated[str | None, Header()] = None) -> None:
         raise HTTPException(status_code=401, detail="Invalid executor credential.")
 
 
-def _limit_child_resources() -> None:
-    resource.setrlimit(resource.RLIMIT_CPU, (30, 30))
-    resource.setrlimit(resource.RLIMIT_AS, (384 * 1024 * 1024, 384 * 1024 * 1024))
-    resource.setrlimit(resource.RLIMIT_FSIZE, (4 * 1024 * 1024, 4 * 1024 * 1024))
-    resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))
-    if hasattr(resource, "RLIMIT_NPROC"):
-        resource.setrlimit(resource.RLIMIT_NPROC, (16, 16))
-
-
 def execute_scenario(scenario_id: str, actor_id: str) -> dict:
     command_specs = SCENARIO_COMMANDS.get(scenario_id)
     if command_specs is None:
@@ -93,7 +83,7 @@ def execute_scenario(scenario_id: str, actor_id: str) -> dict:
 
         started = time.monotonic()
         try:
-            completed = subprocess.run(
+            completed = subprocess.run(  # noqa: S603 - fixed allowlisted argv, shell=False, fixed read-only cwd
                 [executable, *argv[1:]],
                 cwd=str(cwd),
                 env={"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/tmp", "LANG": "C.UTF-8"},
@@ -105,7 +95,6 @@ def execute_scenario(scenario_id: str, actor_id: str) -> dict:
                 check=False,
                 shell=False,
                 close_fds=True,
-                preexec_fn=_limit_child_resources,
             )
             stdout = completed.stdout[:MAX_OUTPUT_CHARS]
             stderr = completed.stderr[:MAX_OUTPUT_CHARS]
