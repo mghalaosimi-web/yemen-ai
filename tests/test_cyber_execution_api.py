@@ -20,8 +20,9 @@ def test_execution_catalog_requires_cyber_access():
         "python_sast_basics",
         "linux_permissions_basics",
         "log_detection_bruteforce",
+        "juice_shop_guided_sqli",
     }
-    assert all(item["execution_mode"] == "offline_worker" for item in scenarios)
+    assert {item["execution_mode"] for item in scenarios} == {"offline_worker", "isolated_lab"}
 
 
 def test_execution_requires_confirmation_and_fails_closed_without_worker(monkeypatch):
@@ -45,7 +46,7 @@ def test_execution_requires_confirmation_and_fails_closed_without_worker(monkeyp
     assert "no command was run" in unavailable.json()["detail"]
 
 
-def test_execution_api_rejects_unknown_or_active_scenarios():
+def test_execution_api_rejects_unknown_and_fails_closed_for_unconfigured_active_lab(monkeypatch):
     cookies = _owner_cookies()
     unknown = client.post(
         "/api/cyber/execution/run",
@@ -53,9 +54,18 @@ def test_execution_api_rejects_unknown_or_active_scenarios():
         json={"scenario_id": "arbitrary_shell", "confirm": True},
     )
     assert unknown.status_code == 404
-    active = client.post(
+    monkeypatch.delenv("CYBER_EXECUTOR_URL", raising=False)
+    monkeypatch.delenv("CYBER_EXECUTOR_TOKEN", raising=False)
+    unconfirmed_active = client.post(
+        "/api/cyber/execution/run",
+        cookies=cookies,
+        json={"scenario_id": "juice_shop_guided_sqli", "confirm": False},
+    )
+    assert unconfirmed_active.status_code == 400
+    active_unavailable = client.post(
         "/api/cyber/execution/run",
         cookies=cookies,
         json={"scenario_id": "juice_shop_guided_sqli", "confirm": True},
     )
-    assert active.status_code == 404
+    assert active_unavailable.status_code == 503
+    assert "no command was run" in active_unavailable.json()["detail"]
