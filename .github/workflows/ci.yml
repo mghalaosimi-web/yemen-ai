@@ -66,6 +66,27 @@ jobs:
             --memory=512m --cpus=1 --pids-limit=64 \
             --cap-drop=ALL --security-opt=no-new-privileges \
             yemen-ai-cyber-executor-ci python -c "from cyber_executor.app import execute_scenario; cases=['python_sast_basics','linux_permissions_basics','log_detection_bruteforce']; results=[execute_scenario(case,'ci') for case in cases]; assert all(r['status']=='completed' for r in results), results; assert any('B307' in results[0]['commands'][0]['stdout'] for _ in [0]), results[0]; assert any('F401' in results[0]['commands'][1]['stdout'] for _ in [0]), results[0]; assert 'Failed password' in results[2]['commands'][0]['stdout'], results[2]; print('\\n'.join(r['scenario_id']+': '+r['evidence_sha256'] for r in results))"
+      - name: Run guided SQL injection against disposable OWASP Juice Shop
+        run: |
+          set -euo pipefail
+          docker network create --internal cyber-lab-test
+          cleanup() {
+            docker rm -f yemen-ai-juice-shop >/dev/null 2>&1 || true
+            docker network rm cyber-lab-test >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          docker run -d --name yemen-ai-juice-shop \\
+            --network cyber-lab-test --network-alias juice-shop \\
+            --memory=512m --cpus=1 --pids-limit=128 \\
+            --cap-drop=ALL --security-opt=no-new-privileges --read-only \\
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=32m \\
+            --tmpfs /juice-shop/data:rw,nosuid,nodev,size=64m \\
+            bkimminich/juice-shop:v20.5.0
+          docker run --rm --network cyber-lab-test --read-only \\
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m \\
+            --memory=512m --cpus=1 --pids-limit=64 \\
+            --cap-drop=ALL --security-opt=no-new-privileges \\
+            yemen-ai-cyber-executor-ci python -c "from cyber_executor.app import execute_lab_scenario; r=execute_lab_scenario('juice_shop_guided_sqli','ci'); out=r['commands'][0]['stdout']; assert r['status']=='completed', r; assert r['commands'][0]['exit_code']==0, r; assert '\\"authentication_success\\": true' in out, r; assert '\\"token\\": \\"[REDACTED]\\"' in out, r; print(r['scenario_id']+': '+r['evidence_sha256']+'\\n'+out)"
       - name: Record Docker image size and layers
         run: docker image inspect --format='size_bytes={{.Size}} layers={{len .RootFS.Layers}}' yemen-ai-ci | tee docker-image-metrics.txt
       - name: Upload test evidence
