@@ -18,7 +18,7 @@
     var settled = await Promise.allSettled([
       api("/api/health"),
       api("/api/admin/runtime"),
-      api("/api/developer/keys"),
+      api("/api/v1/developer/keys"),
       api("/api/github/status"),
       api("/api/drive/status"),
       api("/api/seed/status"),
@@ -63,13 +63,14 @@
 
     // Developer API Keys
     if (settled[2].status === "fulfilled") {
-      var kList = settled[2].value.keys || [];
+      var rawKeys = settled[2].value;
+      var kList = Array.isArray(rawKeys) ? rawKeys : (rawKeys.keys || rawKeys.items || []);
       state.keys = kList.map(function (k) {
         return {
           id: k.id,
           name: k.name || k.label || "key",
-          prefix: k.prefix || "yai_dev_****",
-          scope: k.scope || "developer",
+          prefix: k.key_prefix || k.prefix || "yai_****",
+          scope: Array.isArray(k.scopes) ? k.scopes.join(", ") : (k.scope || "read"),
           lastUsed: (k.last_used_at || k.created_at || "").slice(0, 16) || "—",
           reqs: String(k.requests_count || 0)
         };
@@ -126,7 +127,7 @@
     state.endpoints.forEach(function (ep) {
       if (ep.path === "/api/health" && settled[0].status === "fulfilled") ep.sample = settled[0].value;
       if (ep.path === "/api/admin/runtime" && settled[1].status === "fulfilled") ep.sample = settled[1].value;
-      if (ep.path === "/api/developer/keys" && settled[2].status === "fulfilled") ep.sample = settled[2].value;
+      if (ep.path === "/api/v1/developer/keys" && settled[2].status === "fulfilled") ep.sample = settled[2].value;
       if (ep.path === "/api/github/status" && settled[3].status === "fulfilled") ep.sample = settled[3].value;
       if (ep.path === "/api/cyber/execution/worker-status" && settled[6].status === "fulfilled") ep.sample = settled[6].value;
       if (ep.path === "/api/cyber/metrics" && settled[7].status === "fulfilled") ep.sample = settled[7].value;
@@ -145,7 +146,60 @@
     B.renderKeys();
   }
 
-  // Real API Key deletion -> DELETE /api/developer/keys/{id}
+  // Real API Key creation -> POST /api/v1/developer/keys
+  var createKeyForm = document.getElementById("createKeyForm");
+  if (createKeyForm) {
+    createKeyForm.addEventListener("submit", async function (ev) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      var nameEl = document.getElementById("keyNameInput");
+      var scopeEl = document.getElementById("keyScopeSelect");
+      var name = (nameEl && nameEl.value || "").trim();
+      var rawScope = scopeEl ? scopeEl.value : "read:telemetry";
+      if (name.length < 2) {
+        B.showToast("اسم المفتاح يجب أن يكون حرفين على الأقل", "warn");
+        return;
+      }
+      var scopeMap = {
+        "read:telemetry": ["read"],
+        "write:ingestion": ["read", "write", "knowledge"],
+        "cyber:exec": ["read", "training"],
+        "full:developer": ["read", "write", "chat", "knowledge", "training"]
+      };
+      var scopes = scopeMap[rawScope] || ["read"];
+      try {
+        var created = await api("/api/v1/developer/keys", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: name, scopes: scopes })
+        });
+        var fullKey = created.api_key || "";
+        if (fullKey) {
+          var valEl = document.getElementById("newKeyValue");
+          var banEl = document.getElementById("newKeyBanner");
+          if (valEl) valEl.textContent = fullKey;
+          if (banEl) banEl.style.display = "block";
+        }
+        if (nameEl) nameEl.value = "";
+        await hydrateDevOps();
+        B.showToast("تم إنشاء مفتاح API فعلي على الخادم ✓", "ok");
+      } catch (err) {
+        B.showToast("تعذر إنشاء المفتاح: " + err.message, "crit");
+      }
+    }, true);
+  }
+
+  ["syncIntegrationsBtn", "refreshAllBtn"].forEach(function (id) {
+    var btn = document.getElementById(id);
+    if (!btn) return;
+    btn.addEventListener("click", async function (ev) {
+      ev.stopImmediatePropagation();
+      await hydrateDevOps();
+      B.showToast("تم تحديث القياسات والتكاملات من الخادم ✓", "ok");
+    }, true);
+  });
+
+  // Real API Key deletion -> DELETE /api/v1/developer/keys/{id}
   document.body.addEventListener("click", async function (ev) {
     var delKeyBtn = ev.target.closest("[data-del-key]");
     if (delKeyBtn) {
@@ -153,7 +207,7 @@
       var kid = delKeyBtn.getAttribute("data-del-key");
       if (!kid || !window.confirm("تأكيد إلغاء مفتاح API نهائياً من الخادم؟")) return;
       try {
-        await api("/api/developer/keys/" + encodeURIComponent(kid), { method: "DELETE" });
+        await api("/api/v1/developer/keys/" + encodeURIComponent(kid), { method: "DELETE" });
         await hydrateDevOps();
         B.showToast("تم إلغاء المفتاح من الخادم ✓", "warn");
       } catch (err) {

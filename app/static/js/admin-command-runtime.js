@@ -152,7 +152,9 @@
   /* ── Real Backend Actions ─────────────────────────────────────────── */
   var bcForm = document.getElementById("broadcastForm");
   if (bcForm) {
-    bcForm.addEventListener("submit", async function () {
+    bcForm.addEventListener("submit", async function (ev) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
       var title = (document.getElementById("bcTitle").value || "").trim();
       var msg = (document.getElementById("bcMessage").value || "").trim();
       if (!title && !msg) return;
@@ -162,16 +164,19 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ title: title, message: msg })
         });
+        bcForm.reset();
         toast("تم إرسال التعميم عبر الخادم ✓");
       } catch (err) {
         toast("تعذر الإرسال: " + err.message, "err");
       }
-    });
+    }, true);
   }
 
   var setForm = document.getElementById("settingForm");
   if (setForm) {
-    setForm.addEventListener("submit", async function () {
+    setForm.addEventListener("submit", async function (ev) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
       var k = (document.getElementById("setKey").value || "").trim();
       var v = (document.getElementById("setVal").value || "").trim();
       if (!k) return;
@@ -181,16 +186,20 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ value: v })
         });
+        B.closeModal("settingModal");
+        await hydrateAdminCommand();
         toast("تم حفظ الإعداد في قاعدة البيانات ✓");
       } catch (err) {
         toast("تعذر الحفظ: " + err.message, "err");
       }
-    });
+    }, true);
   }
 
   var subForm = document.getElementById("grantSubForm");
   if (subForm) {
-    subForm.addEventListener("submit", async function () {
+    subForm.addEventListener("submit", async function (ev) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
       var uname = (document.getElementById("subUser").value || "").trim();
       var planRaw = (document.getElementById("subPlan").value || "pro").split("|")[0];
       var notes = (document.getElementById("subNotes").value || "").trim();
@@ -201,12 +210,14 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ username: uname, plan: planRaw, notes: notes })
         });
+        B.closeModal("grantSubModal");
+        subForm.reset();
+        await hydrateAdminCommand();
         toast("تم تفعيل الاشتراك في قاعدة البيانات ✓");
-        hydrateAdminCommand();
       } catch (err) {
         toast("تعذر التفعيل: " + err.message, "err");
       }
-    });
+    }, true);
   }
 
   var addUserForm = document.getElementById("addUserForm");
