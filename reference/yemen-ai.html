@@ -1555,8 +1555,8 @@
         if (ext.reqSub && !r.cyber) return false;
         return r.level >= ext.minLevel;
       }
-      function closePopovers() { document.querySelectorAll(".popover.open").forEach(p => p.classList.remove("open")); }
-      function closeMobileSidebar() { $("sidebar").classList.remove("mobile-open"); $("sbBackdrop").classList.remove("open"); }
+      function closePopovers() { document.querySelectorAll(".popover.open").forEach(p => p.classList.remove("open")); $("aiModeBtn").setAttribute("aria-expanded", "false"); }
+      function closeMobileSidebar() { $("sidebar").classList.remove("mobile-open"); $("sbBackdrop").classList.remove("open"); $("mobileMenuBtn").setAttribute("aria-expanded", "false"); $("mobileMenuBtn").setAttribute("aria-label", "فتح قائمة التنقل"); }
       function getActiveChat() { return state.chats.find(c => c.id === state.activeChatId) || state.chats[0]; }
 
       /* ===== RENDER SIDEBAR ===== */
@@ -2472,7 +2472,7 @@
       }
 
       /* ===== WIRE EVENTS ===== */
-      $("mobileMenuBtn").addEventListener("click", () => { $("sidebar").classList.add("mobile-open"); $("sbBackdrop").classList.add("open"); });
+      $("mobileMenuBtn").addEventListener("click", () => { $("sidebar").classList.add("mobile-open"); $("sbBackdrop").classList.add("open"); $("mobileMenuBtn").setAttribute("aria-expanded", "true"); $("mobileMenuBtn").setAttribute("aria-label", "إغلاق قائمة التنقل"); });
       $("sbBackdrop").addEventListener("click", closeMobileSidebar);
       $("brandHomeBtn").addEventListener("click", () => { switchView("chat"); closeMobileSidebar(); });
       $("openSettingsBtn").addEventListener("click", () => { switchView("settings"); closeMobileSidebar(); });
@@ -2686,6 +2686,7 @@
       function stopRec(insert) {
         clearInterval(state.recTimer);
         state.recording = false;
+        $("voiceRecordButton").setAttribute("aria-pressed", "false");
         $("voiceBar").classList.remove("active");
         $("textInputWrap").style.display = "block";
         if (insert) {
@@ -2695,6 +2696,7 @@
       $("voiceRecordButton").addEventListener("click", () => {
         if (state.recording) { stopRec(false); return; }
         state.recording = true; state.recSecs = 0;
+        $("voiceRecordButton").setAttribute("aria-pressed", "true");
         $("textInputWrap").style.display = "none";
         $("voiceBar").classList.add("active");
         $("voiceTimerText").textContent = "جارٍ التسجيل... 00:00";
