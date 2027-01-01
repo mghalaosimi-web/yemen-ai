@@ -1,0 +1,303 @@
+/* Yemen AI Cybersecurity Platform Runtime — replaces all mock data with real FastAPI endpoints. */
+(function () {
+  "use strict";
+  var B = window.__CYBER_BRIDGE;
+  if (!B) return;
+
+  var state = B.state;
+  var toast = B.toast;
+
+  async function api(url, opts) {
+    var res = await fetch(url, Object.assign({ credentials: "include" }, opts || {}));
+    var data = await res.json().catch(function () { return {}; });
+    if (!res.ok) throw new Error(data.detail || data.message || ("HTTP " + res.status));
+    return data;
+  }
+
+  function mapFindings(rawList, fallbackSummary) {
+    if (!Array.isArray(rawList) || !rawList.length) {
+      return [{
+        sev: "LOW",
+        title: fallbackSummary || "اكتمل الفحص بدون ملاحظات حرجة",
+        impact: "لم يتم رصد ثغرات عالية الخطورة في المدخلات الحالية.",
+        remediation: "استمر في المراقبة الدورية.",
+        status: "Clean"
+      }];
+    }
+    return rawList.map(function (f) {
+      if (typeof f === "string") {
+        return { sev: "MEDIUM", title: f, impact: f, remediation: "راجع النتيجة في السجل الخام.", status: "Open" };
+      }
+      var sev = String(f.severity || f.sev || "MEDIUM").toUpperCase();
+      return {
+        sev: sev === "INFO" ? "LOW" : sev,
+        title: f.title || f.rule || f.message || "ملاحظة أمنية",
+        impact: f.evidence || f.impact || f.detail || "",
+        remediation: f.remediation || f.recommendation || "اتبع توصية التحصين القياسية.",
+        status: f.status || "Open"
+      };
+    });
+  }
+
+  async function hydrateCyberPlatform() {
+    // 1. Real user role & cyber access
+    try {
+      var me = await api("/api/auth/me");
+      var role = String(me.role || "").toLowerCase();
+      if (role === "admin" || role === "developer") state.role = "admin";
+      else if (role === "trainer") state.role = "analyst";
+      else state.role = "subscriber";
+    } catch (_) {
+      state.role = "viewer";
+    }
+    try {
+      var acc = await api("/api/cyber/access-status");
+      if (acc.is_owner) state.role = "admin";
+      else if (acc.allowed && state.role === "viewer") state.role = "subscriber";
+    } catch (_) {}
+
+    // 2. Real overview, incidents, agents, missions, scenarios, academy, subscriptions
+    var res = await Promise.allSettled([
+      api("/api/cyber/overview"),
+      api("/api/cyber/incidents"),
+      api("/api/cyber/agents"),
+      api("/api/cyber/missions"),
+      api("/api/cyber/metrics"),
+      api("/api/cyber/execution/scenarios"),
+      api("/api/cyber/academy/paths"),
+      api("/api/cyber/academy/progress"),
+      api("/api/cyber/subscriptions")
+    ]);
+
+    if (res[0].status === "fulfilled") {
+      var ov = res[0].value;
+      var st = ov.stats || {};
+      state.securityScore = Number(st.overall_progress || 0) * 10 || (st.labs_solved || 0) * 50;
+      var notes = (ov.notes || []).map(function (n) {
+        return { id: "n-" + n.id, type: n.tag || "Note", title: n.title, body: n.content || "" };
+      });
+      var know = (ov.knowledge || []).map(function (k) {
+        return { id: "k-" + k.id, type: k.source_type || "Reference", title: k.title, body: (k.content || "").slice(0, 260) };
+      });
+      state.vaultItems = notes.concat(know);
+    }
+
+    if (res[1].status === "fulfilled") {
+      state.incidents = (res[1].value.incidents || []).map(function (inc) {
+        return {
+          id: inc.id || ("INC-" + inc.row_id),
+          title: inc.title || "حادثة أمنية",
+          severity: String(inc.severity || "MEDIUM").toUpperCase(),
+          priority: inc.priority || "P2",
+          source: inc.source || "SOC",
+          assignee: inc.assignee || "SOC Team",
+          status: inc.status || "Open",
+          updated: (inc.updated_at || inc.created_at || "").slice(0, 16),
+          evidence: Array.isArray(inc.evidence) ? inc.evidence : (inc.evidence ? [String(inc.evidence)] : []),
+          timeline: Array.isArray(inc.timeline) ? inc.timeline : [],
+          recommendations: Array.isArray(inc.recommendations) ? inc.recommendations : []
+        };
+      });
+    }
+
+    if (res[2].status === "fulfilled") {
+      state.agents = (res[2].value.agents || []).map(function (a, i) {
+        var colors = ["", "c-teal", "c-gold", "c-purple", "c-ok", "c-critical"];
+        return {
+          name: a.label || a.name || a.id,
+          role: a.role || a.specialty || "Cyber Agent",
+          status: a.status || "LIVE",
+          today: Number(a.tasks_count || 0),
+          color: colors[i % colors.length]
+        };
+      });
+    }
+
+    if (res[3].status === "fulfilled") {
+      state.missions = (res[3].value.missions || []).map(function (m) {
+        return {
+          id: m.id,
+          title: m.title || m.objective || "مهمة أمنية",
+          agent: m.agent || "Autonomous Core",
+          status: m.status || "Running",
+          completedSteps: Number(m.completed_steps || 0),
+          totalSteps: Number(m.total_steps || 1)
+        };
+      });
+    }
+
+    if (res[4].status === "fulfilled") {
+      var met = res[4].value.metrics || res[4].value || {};
+      if (met.total_executions != null) state.scansCompleted = Number(met.total_executions);
+      var scEl = document.getElementById("homeScansCount");
+      if (scEl) scEl.textContent = String(state.scansCompleted);
+    }
+
+    if (res[5].status === "fulfilled") {
+      state.scenarios = (res[5].value.scenarios || []).map(function (s) {
+        return {
+          id: s.id,
+          name: s.title || s.name || s.id,
+          desc: s.description || "",
+          duration: s.estimated_time || "~2s",
+          status: "Ready"
+        };
+      });
+    }
+
+    if (res[6].status === "fulfilled") {
+      var progData = res[7].status === "fulfilled" ? res[7].value : {};
+      var doneMods = new Set(progData.completed_modules || []);
+      state.academyPaths = (res[6].value.paths || []).map(function (p) {
+        var mods = p.modules || [];
+        var done = mods.filter(function (m) { return doneMods.has(p.id + ":" + m.id); }).length;
+        var pct = mods.length ? Math.round((done / mods.length) * 100) : 0;
+        return {
+          id: p.id,
+          title: p.title,
+          progress: pct,
+          labs: mods.length,
+          ctf: p.level || "عملي"
+        };
+      });
+    }
+
+    if (res[8].status === "fulfilled") {
+      state.subscriptions = (res[8].value.subscriptions || []).map(function (s) {
+        return {
+          username: s.username,
+          role: s.role || "Subscriber",
+          plan: s.plan || "pro",
+          status: s.status || "active"
+        };
+      });
+    }
+
+    B.renderRoleGate();
+    B.renderSocAndIncidents();
+    B.renderMissions();
+    B.renderExecution();
+    B.renderAcademy();
+    B.renderVault();
+    B.renderAdmin();
+  }
+
+  /* ── Real Workbench Tool Execution (Replaces Mock Findings) ───────── */
+  window.__CYBER_EXEC_OVERRIDE = async function (toolId) {
+    var tool = state.tools.find(function (t) { return t.id === toolId; }) || state.tools[0];
+    var field = tool.fields && tool.fields[0];
+    var inputEl = field ? document.getElementById("field-" + field.id) : null;
+    var val = (inputEl ? inputEl.value : (field ? field.value : "")).trim();
+    if (!val) {
+      toast("يرجى إدخال قيمة الفحص أولاً");
+      return null;
+    }
+
+    var outEl = document.getElementById("wbResultsCard");
+    if (outEl) {
+      outEl.innerHTML = "<div style='padding:18px;text-align:center;'>⏳ جاري تشغيل الفحص الحقيقي عبر <code>" + B.esc(tool.endpoint) + "</code>...</div>";
+    }
+
+    var t0 = performance.now();
+    try {
+      var data;
+      if (tool.id === "headers") {
+        data = await api("/api/capabilities/tools/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tool_id: "web_security_scan", target: val, authorized: true })
+        });
+      } else if (tool.id === "intel") {
+        data = await api("/api/cyber/threat-intel/lookup?indicator=" + encodeURIComponent(val));
+      } else if (tool.id === "incident-tool") {
+        data = await api("/api/cyber/incidents", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: val, severity: "HIGH", source: "SOC Incident Manager" })
+        });
+        await hydrateCyberPlatform();
+      } else {
+        var payload = {};
+        payload[field ? field.id : "input"] = val;
+        if (tool.id === "sast") payload.code = val;
+        if (tool.id === "logs") payload.logs = val;
+        if (tool.id === "jwt") payload.token = val;
+        if (tool.id === "password") payload.password = val;
+        if (tool.id === "dependencies") payload.manifest = val;
+        if (tool.id === "forensics") payload.artifact = val;
+        if (tool.id === "iac") payload.content = val;
+        data = await api("/api/cyber/tools/" + encodeURIComponent(tool.id), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+      }
+
+      var dur = ((performance.now() - t0) / 1000).toFixed(2) + "s";
+      state.scansCompleted += 1;
+      var scEl = document.getElementById("homeScansCount");
+      if (scEl) scEl.textContent = String(state.scansCompleted);
+
+      var rawFindings = data.findings || data.issues || data.alerts || data.matches || [];
+      var findings = mapFindings(rawFindings, data.summary || data.message || ("تم تنفيذ " + tool.name));
+      var wbCount = document.getElementById("wbTotalFindings");
+      if (wbCount) wbCount.textContent = String(findings.length);
+
+      var result = {
+        jobId: data.job_id || ("JOB-" + Date.now().toString().slice(-5)),
+        toolId: tool.id,
+        toolName: tool.name,
+        endpoint: tool.endpoint,
+        duration: dur,
+        timestamp: new Date().toISOString(),
+        findings: findings
+      };
+      state.lastScanResult = result;
+      if (state.activeToolId === tool.id) B.renderWorkbenchResults(result);
+      toast("اكتمل الفحص الحقيقي بنجاح ✓");
+      return result;
+    } catch (err) {
+      if (outEl) {
+        outEl.innerHTML = "<div style='padding:16px;color:#ef4444;'>❌ تعذر تنفيذ الفحص: " + B.esc(err.message) + "</div>";
+      }
+      toast("فشل الفحص: " + err.message);
+      return null;
+    }
+  };
+
+  /* ── Real Cyber AI Mentor Chat ────────────────────────────────────── */
+  window.__CYBER_MENTOR_OVERRIDE = async function () {
+    var input = document.getElementById("mentorInput");
+    var text = input ? input.value.trim() : "";
+    if (!text) return;
+    input.value = "";
+
+    var active = state.mentorSessions.find(function (s) { return s.id === state.activeMentorSessionId; }) || state.mentorSessions[0];
+    if (!active.messages.length) active.title = text.slice(0, 32);
+    active.messages.push({ role: "user", text: text });
+    B.renderMentor();
+
+    try {
+      var res = await api("/api/cyber/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: text,
+          mode: state.mentorMode || "SOC",
+          session_id: active.id
+        })
+      });
+      active.messages.push({
+        role: "ai",
+        text: res.reply || res.answer || "تمت المعالجة.",
+        toolCard: res.agent ? ("Agent: " + (res.agent.label || res.agent.id)) : "POST /api/cyber/chat -> 200 OK",
+        refs: Array.isArray(res.sources) ? res.sources.map(function (s) { return s.title || s.source || String(s); }) : []
+      });
+    } catch (err) {
+      active.messages.push({ role: "ai", text: "⚠️ " + err.message });
+    }
+    B.renderMentor();
+  };
+
+  hydrateCyberPlatform();
+})();
