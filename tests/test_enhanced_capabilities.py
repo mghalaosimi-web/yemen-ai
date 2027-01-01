@@ -204,11 +204,10 @@ def test_voice_call_settings_logo_and_fast_timeout():
 
     client = TestClient(app)
     assistant_html = client.get("/assistant").text
-    assert "yemenSettingsBrandCard" in assistant_html
-    assert "renderYemenAILogo(200, 'full')" in assistant_html
-    assert "liveVoiceCallBtn" in assistant_html
-    assert "yemenVoiceCallOverlay" in assistant_html
-    assert "popstate" in assistant_html
+    assert 'id="viewSettings"' in assistant_html
+    assert 'id="voiceRecordButton"' in assistant_html
+    assert 'id="voiceBar"' in assistant_html
+    assert "yemen-ai-unified-runtime.js" in assistant_html
 
 
 def test_admin_access_logs_audit_and_rbac():

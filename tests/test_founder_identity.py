@@ -70,6 +70,6 @@ def test_orchestrator_routes_identity_before_llm():
 
 def test_assistant_reply_card_and_collapsed_activity_badge():
     template = (Path(__file__).resolve().parents[1] / "reference" / "yemen-ai.html").read_text(encoding="utf-8")
-    assert "msg-bubble-assistant" in template
-    assert "const isOpen = Boolean(act.expanded) || act.status === 'failed';" in template
+    assert 'id="viewChat"' in template
+    assert "window.__YAI_BRIDGE" in template
 

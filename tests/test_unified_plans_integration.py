@@ -122,10 +122,10 @@ class UnifiedPlansIntegrationTests(unittest.TestCase):
     def test_ui_new_controls_present(self):
         r_ast = self.client.get("/assistant")
         self.assertEqual(r_ast.status_code, 200)
-        self.assertIn('id="langDropBtn"', r_ast.text)
-        self.assertIn('id="exportMdBtn"', r_ast.text)
-        self.assertIn('id="exportJsonBtn"', r_ast.text)
-        self.assertIn('id="composerAgentBtn"', r_ast.text)
+        self.assertIn('id="viewGeneralSettings"', r_ast.text)
+        self.assertIn('id="actExportChat"', r_ast.text)
+        self.assertIn('id="aiModeBtn"', r_ast.text)
+        self.assertIn('yemen-ai-unified-runtime.js', r_ast.text)
 
         r_ops = self.client.get("/operations", headers={"Cookie": f"yemen_ai_token={self.dev_token}"})
         self.assertEqual(r_ops.status_code, 200)

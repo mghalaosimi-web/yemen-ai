@@ -52,7 +52,7 @@ def test_chat_workspace_exposes_conversation_controls():
     client = TestClient(app)
     page = client.get("/assistant")
     assert page.status_code == 200
-    for marker in ('id="toggleSidebarBtn"', 'id="newChatBtn"', 'id="sidebarList"', 'id="chatSearchInput"', 'id="settingsView"', 'id="composerInput"', 'id="sendBtn"'):
+    for marker in ('id="mobileMenuBtn"', 'id="newChatBtn"', 'id="sidebar"', 'id="globalSearchModal"', 'id="viewSettings"', 'id="message"', 'id="sendMessage"'):
         assert marker in page.text
 
 def test_conversation_list_uses_exact_username_prefix():

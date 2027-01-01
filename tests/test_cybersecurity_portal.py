@@ -38,7 +38,7 @@ def test_cybersecurity_gate_blocks_non_subscribers():
 
     r_asst = client.get('/assistant')
     assert r_asst.status_code == 200
-    assert 'data-cyber-lab' in r_asst.text
+    assert 'data-nav="cyber"' in r_asst.text
 
 
 def test_cybersecurity_subscription_lifecycle_and_isolation():
@@ -64,7 +64,7 @@ def test_cybersecurity_subscription_lifecycle_and_isolation():
     # Subscriber can now open /cybersecurity and /api/cyber/overview
     r_page = client.get('/cybersecurity', cookies=student_cookies)
     assert r_page.status_code == 200
-    assert 'أكاديمية الأمن السيبراني' in r_page.text
+    assert 'cyber-platform-runtime.js' in r_page.text
 
     r_ov = client.get('/api/cyber/overview', cookies=student_cookies)
     assert r_ov.status_code == 200
