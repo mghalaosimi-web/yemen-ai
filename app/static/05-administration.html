@@ -1119,21 +1119,16 @@
 
       const state = {
         radarModules: [
-          { id: 'studio', name: 'الاستوديو الذكي والمحادثة', uptime: '99.98%', load: '34%', activeUsers: 42, enabled: true },
-          { id: 'cyber', name: 'مركز الأمن السيبراني (SOC)', uptime: '99.95%', load: '28%', activeUsers: 19, enabled: true },
-          { id: 'academy', name: 'الأكاديمية والمختبرات (CTF)', uptime: '99.99%', load: '22%', activeUsers: 31, enabled: true },
-          { id: 'rag', name: 'محرك المعرفة والفهرسة RAG', uptime: '100%', load: '18%', activeUsers: 64, enabled: true },
-          { id: 'auth', name: 'بوابة الهوية والمصادقة', uptime: '100%', load: '12%', activeUsers: 85, enabled: true },
-          { id: 'db', name: 'قواعد البيانات والتخزين', uptime: '99.99%', load: '26%', activeUsers: 92, enabled: true }
+          { id: 'studio', name: 'الاستوديو الذكي والمحادثة', uptime: '—', load: '—', activeUsers: null, enabled: null },
+          { id: 'cyber', name: 'مركز الأمن السيبراني (SOC)', uptime: '—', load: '—', activeUsers: null, enabled: null },
+          { id: 'academy', name: 'الأكاديمية والمختبرات (CTF)', uptime: '—', load: '—', activeUsers: null, enabled: null },
+          { id: 'rag', name: 'محرك المعرفة والفهرسة RAG', uptime: '—', load: '—', activeUsers: null, enabled: null },
+          { id: 'auth', name: 'بوابة الهوية والمصادقة', uptime: '—', load: '—', activeUsers: null, enabled: null },
+          { id: 'db', name: 'قواعد البيانات والتخزين', uptime: '—', load: '—', activeUsers: null, enabled: null }
         ],
-        automationRules: [
-          { id: 1, title: 'تقييد تلقائي لحصص الـ AI عند 90%', desc: 'تقييد سرعة الطلبات تلقائياً وإشعار الإدارة إذا استهلك حساب أكثر من 90% من حصته اليومية.', active: true, runs: 14 },
-          { id: 2, title: 'حظر فوري عند 3 محاولات Prompt Injection', desc: 'إيقاف الحساب مؤقتاً ونقل المحادثة لصندوق المراجعة الأمنية تلقائياً.', active: true, runs: 3 },
-          { id: 3, title: 'نسخ احتياطي ليلي تلقائي (03:00 UTC)', desc: 'إنشاء لقطة كاملة لقاعدة البيانات وقاعدة المعرفة يومياً مع التحقق من السلامة.', active: true, runs: 30 },
-          { id: 4, title: 'تنبيه مالي عند ارتفاع الإنفاق الشهري', desc: 'إرسال تنبيه للإدارة إذا تجاوز الإنفاق التشغيلي 25% من إجمالي المدخول الشهري.', active: true, runs: 1 }
-        ],
+        automationRules: [],
         copilotMessages: [
-          { role: 'ai', text: 'مرحباً بك في المساعد التنفيذي لإدارة YEMEN AI. أملك قراءة مباشرة لجميع المؤشرات المالية والمستخدمين وحصص الـ AI والأمان — اختر أمراً سريعاً بالأسفل أو اكتب استفسارك مباشرة.' }
+          { role: 'ai', text: 'مساعد الإدارة جاهز. لا توجد حالياً بيانات مالية أو تشغيلية موثقة موصولة بالكامل؛ سأميّز البيانات المتاحة عن غير المتاحة ولن أختلق مؤشرات أو نتائج تنفيذ.' }
         ],
         users: [],
         roles: [
@@ -1258,12 +1253,12 @@
               <label class="switch" title="تشغيل أو إيقاف الوحدة"><input type="checkbox" data-radar-toggle="${i}" ${m.enabled ? 'checked' : ''} /><span class="slider"></span></label>
             </div>
             <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--text-secondary);">
-              <span>الحالة: <span class="badge ${m.enabled ? 'b-ok' : 'b-danger'}">${m.enabled ? 'يعمل بكفاءة' : 'متوقف للصيانة'}</span></span>
+              <span>الحالة: <span class="badge ${m.enabled === true ? 'b-ok' : m.enabled === false ? 'b-danger' : 'b-muted'}">${m.enabled === true ? 'متاح' : m.enabled === false ? 'غير متاح' : 'غير متحقق'}</span></span>
               <span class="mono">Uptime ${esc(m.uptime)}</span>
             </div>
             <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--text-muted);">
               <span>الحمل الحالي: <strong class="mono">${esc(m.load)}</strong></span>
-              <span>متصلون الآن: <strong>${m.enabled ? m.activeUsers : 0}</strong></span>
+              <span>متصلون الآن: <strong>${m.activeUsers == null ? '—' : m.activeUsers}</strong></span>
             </div>
           </div>
         `).join('');
@@ -1276,35 +1271,31 @@
       }
 
       function runCopilotQuery(q) {
-        const t = calcTotals();
         state.copilotMessages.push({ role: 'me', text: q });
-        const low = q.toLowerCase();
+        const low = String(q || '').toLowerCase();
         let reply = '';
-        if (low.includes('مال') || low.includes('مدخول') || low.includes('إنفاق') || low.includes('finance')) {
-          const margin = Math.round((t.net / Math.max(t.totalIncome, 1)) * 100);
-          reply = `التحليل المالي الفوري: إجمالي المدخول ${fmtMoney(t.totalIncome)} مقابل إنفاق تشغيلي ${fmtMoney(t.totalExpense)}، بصافي فائض ${fmtMoney(t.net)} (هامش استدامة ${margin}%). التوصية: الوضع المالي ممتاز ويمكن التوسع في منح الباقات الأكاديمية المجانية.`;
-        } else if (low.includes('مستهلك') || low.includes('حصص') || low.includes('ai') || low.includes('consumers')) {
-          const top = [...state.users].sort((a, b) => (b.tokensUsed / b.tokenLimit) - (a.tokensUsed / a.tokenLimit)).slice(0, 3);
-          reply = `أعلى 3 حسابات استهلاكاً اليوم:\n` + top.map((u, idx) => `${idx + 1}. ${u.fullName} (@${u.username}): ${Math.round((u.tokensUsed / u.tokenLimit) * 100)}% من الحصة`).join(' · ') + `. يمكنك تقييد أي حساب فوراً من قسم (حصص الـ AI والنماذج).`;
-        } else if (low.includes('تعميم') || low.includes('صغ') || low.includes('draft')) {
-          const draft = 'تنويه إداري هام: تم تفعيل طبقة حماية متقدمة وجلسات مشفرة لجميع مستخدمي YEMEN AI لضمان أعلى معايير الأمان والاستقرار.';
-          document.getElementById('bcTitle').value = 'تحديث أمني شامل لمنصة YEMEN AI';
+        if (low.includes('تعميم') || low.includes('صغ') || low.includes('draft')) {
+          const draft = 'تنويه إداري: [أدخل التفاصيل المعتمدة قبل النشر].';
+          document.getElementById('bcTitle').value = 'مسودة تعميم إداري';
           document.getElementById('bcMessage').value = draft;
-          reply = `تمت صياغة التعميم وتعبئته تلقائياً في قسم (تعميم الرسائل): "${draft}" — يمكنك الانتقال لقسم التعميم والنشر فوراً.`;
+          reply = 'أعددت مسودة غير منشورة. راجع محتواها وأرسلها عبر الإجراء المعتمد إذا رغبت.';
         } else {
-          reply = `ملخص المنصة التنفيذي الآن: إجمالي المستخدمين ${t.totalUsers} (نشط ${t.activeUsers})، المشتركون ${t.totalSubs}، صافي الرصيد ${fmtMoney(t.net)}، استهلاك الـ AI اليوم ${t.totalTokensK}K Tokens، وتوجد ${state.moderationQueue.length} بلاغات أمنية و${state.tickets.filter(x => x.status !== 'مغلقة').length} تذاكر دعم بانتظار المراجعة.`;
+          reply = 'لا تتوفر حالياً واجهة API موثقة لهذا الاستعلام أو لهذه المؤشرات. لم أحتسب أرقاماً تقديرية ولم أغيّر أي إعداد أو حالة. استخدم الأقسام التي تعرض بيانات محمّلة من الخادم فقط.';
         }
         state.copilotMessages.push({ role: 'ai', text: reply });
         renderCopilot();
       }
-
       function renderAutomation() {
+        if (!state.automationRules.length) {
+          document.getElementById('automationRulesList').innerHTML = '<p class="muted">لا توجد قواعد أتمتة موصولة بواجهة API حالياً؛ لم يتم عرض قواعد تجريبية أو تبديلات محلية.</p>';
+          return;
+        }
         document.getElementById('automationRulesList').innerHTML = state.automationRules.map((r, i) => `
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;border-radius:13px;background:var(--bg-elevated);border:1px solid var(--border);flex-wrap:wrap;">
             <div style="flex:1;min-width:200px;">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <strong style="font-size:13.5px;">${esc(r.title)}</strong>
-                <span class="badge b-primary">نُفّذت ${r.runs} مرة</span>
+                <span class="badge b-primary">عدد التنفيذات غير متاح</span>
               </div>
               <div style="font-size:12px;color:var(--text-secondary);margin-top:4px;">${esc(r.desc)}</div>
             </div>
