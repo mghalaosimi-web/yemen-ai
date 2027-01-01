@@ -368,8 +368,24 @@
     if (idx !== -1) chat.messages[idx] = { role: "ai", text: reply, mode: state.aiMode };
     B.persistState();
     B.renderChat();
-    if (state.general.autoSpeak) B.speakText(reply);
   };
+
+  // Ensure normal text chat never auto-speaks every reply (Live Voice Call handles speech)
+  state.general.autoSpeak = false;
+  var topRefBtn = $("topbarRefreshBtn");
+  if (topRefBtn) {
+    topRefBtn.addEventListener("click", async function () {
+      topRefBtn.style.opacity = "0.5";
+      try {
+        await hydrateSession();
+        toast("تم تحديث المحادثات والجلسة ✓");
+      } catch (_) {
+        toast("تعذر التحديث حالياً");
+      } finally {
+        topRefBtn.style.opacity = "1";
+      }
+    });
+  }
 
   /* ── 3. Real Native Modules (Cyber + Live OSS Tools, Studio, Memory, Tasks, Dev) ─ */
   window.__YAI_MODULE_OVERRIDE = function (mod) {

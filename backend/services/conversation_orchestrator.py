@@ -428,9 +428,9 @@ class ConversationOrchestrator:
             )
             research_section = (
                 'External research results from selected relevant connectors:\\n'
-                f'{external_context or "No usable external source was returned for this current-information request."}\\n\\n'
-                'Cite only supplied source URLs and distinguish snippets from inspected content. '
-                'If no usable source was returned, state that current facts could not be externally verified; do not invent citations.'
+                f'{external_context or "No external web snippet was attached for this request."}\\n\\n'
+                'If external URLs are provided above, cite only those exact URLs. '
+                'If no external web snippet was attached, still give a complete, clear, and helpful answer using your knowledge and any context supplied in the user prompt (such as GitHub repos or documents), briefly noting without refusing if a live fact needs verification; never invent citations or URLs.'
             )
         else:
             system = (
