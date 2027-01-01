@@ -1220,7 +1220,7 @@
 
       function renderOverview(t) {
         const cards = [
-          { label: 'المستخدمون', val: t.totalUsers, foot: 'نشط: ' + t.activeUsers, trend: '+18%', color: 'var(--primary)', bg: 'var(--primary-soft)', icon: 'ic-users' },
+          { label: 'المستخدمون', val: t.totalUsers, foot: 'نشط: ' + t.activeUsers, trend: '—', color: 'var(--primary)', bg: 'var(--primary-soft)', icon: 'ic-users' },
           { label: 'المشتركون', val: '—', foot: 'بيانات الاشتراكات غير متاحة', trend: '—', color: 'var(--purple)', bg: 'var(--purple-soft)', icon: 'ic-shield' },
           { label: 'مدخول المنصة', val: fmtMoney(t.totalIncome), foot: 'بيانات مالية غير متاحة', trend: '—', color: 'var(--ok)', bg: 'var(--ok-soft)', icon: 'ic-wallet' },
           { label: 'الإنفاق', val: fmtMoney(t.totalExpense), foot: 'بيانات مالية غير متاحة', trend: '—', color: 'var(--accent)', bg: 'var(--accent-soft)', icon: 'ic-trend' },
