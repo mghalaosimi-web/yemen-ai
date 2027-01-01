@@ -239,6 +239,11 @@
 
   /* ── 3. Real Native Modules (Cyber + Live OSS Tools, Studio, Memory, Tasks, Dev) ─ */
   window.__YAI_MODULE_OVERRIDE = function (mod) {
+    if (mod === "student") {
+      window.location.href = "/training";
+      return true;
+    }
+
     if (mod === "cyber") {
       B.switchView("module");
       B.closeMobileSidebar();
@@ -254,6 +259,10 @@
         function renderCyberTool() {
           var isCode = cur.input_type === "code";
           host.innerHTML =
+            "<div class='grouped-card' style='padding:12px 16px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;'>" +
+              "<span class='g-row-sub' style='margin:0;'>تستخدم الأدوات المباشرة هنا من داخل المحادثة، أو انتقل إلى منصة عمليات الأمن السيبراني والمختبرات الكاملة.</span>" +
+              "<a class='btn-primary' href='/cybersecurity' style='text-decoration:none;white-space:nowrap;'>🛡️ الانتقال إلى البوابة (/cybersecurity)</a>" +
+            "</div>" +
             "<div class='pill-tabs' id='cyTabs'>" +
               tools.map(function (t) {
                 return "<button class='pill-tab " + (t.id === cur.id ? "active" : "") + "' data-ct='" + esc(t.id) + "'>" + esc(t.name_ar) + "</button>";
@@ -365,6 +374,10 @@
       $("moduleTitle").textContent = "استوديو الرسوم المتحركة";
       var hostS = $("moduleContent");
       hostS.innerHTML =
+        "<div class='grouped-card' style='padding:12px 16px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;'>" +
+          "<span class='g-row-sub' style='margin:0;'>توليد سريع للمشاهد المتحركة هنا، أو افتح استوديو الرسوم المتحركة الكامل.</span>" +
+          "<a class='btn-primary' href='/static/animation.html' style='text-decoration:none;white-space:nowrap;'>🎬 الانتقال إلى الاستوديو الكامل</a>" +
+        "</div>" +
         "<div class='grouped-card' style='padding:16px;display:flex;flex-direction:column;gap:12px;'>" +
           "<div class='g-row-sub'>توليد مشاهد SVG/Lottie متحركة عبر /api/animation/generate مجاناً</div>" +
           "<input class='field-input' id='stPromptInp' value='مشهد صنعاء ليلاً مع إضاءة ذكية' placeholder='صف المشهد المتحرك...' />" +
@@ -421,16 +434,119 @@
     });
   }
 
-  var expBtn = $("actExportChat");
-  if (expBtn) {
-    expBtn.addEventListener("click", function () {
-      var c = B.getActiveChat();
-      var md = "# " + (c.title || "Yemen AI Chat") + "\n\n" + (c.messages || []).map(function (m) {
-        return "### " + (m.role === "user" ? "المستخدم" : "Yemen AI") + "\n" + (m.text || "");
-      }).join("\n\n");
-      B.downloadFile("yemen-ai-chat.md", md, "text/markdown;charset=utf-8");
-    });
-  }
+  window.__YAI_EXPORT_CHAT = function () {
+    var c = B.getActiveChat();
+    var md = "# " + (c.title || "Yemen AI Chat") + "\n\n" + (c.messages || []).map(function (m) {
+      return "### " + (m.role === "user" ? "المستخدم" : "Yemen AI") + "\n" + (m.text || "");
+    }).join("\n\n");
+    B.downloadFile("yemen-ai-chat.md", md, "text/markdown;charset=utf-8");
+    toast("تم تصدير المحادثة بصيغة Markdown ✓");
+  };
+
+  window.__YAI_SAVE_PROJECT = async function () {
+    var nameInp = $("newProjName");
+    var descInp = $("newProjDesc");
+    var name = nameInp ? nameInp.value.trim() : "";
+    if (!name) return;
+    try {
+      var created = await api("/api/capabilities/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name,
+          description: descInp ? descInp.value.trim() : "",
+          system_prompt: ""
+        })
+      });
+      if (nameInp) nameInp.value = "";
+      if (descInp) descInp.value = "";
+      if ($("projectModal")) $("projectModal").classList.remove("open");
+      if (created && created.project) {
+        await hydrateSession();
+        if (state.activeView === "projects") B.renderProjectsView();
+        toast("تم إنشاء المشروع المعزول وحفظه في قاعدة البيانات ✓");
+      }
+    } catch (err) {
+      toast("تعذر حفظ المشروع: " + err.message);
+    }
+  };
+
+  window.__YAI_EXT_ACTION = async function (extId) {
+    if (extId === "student") {
+      window.location.href = "/training";
+      return;
+    }
+    if (extId === "cyber") {
+      window.location.href = "/cybersecurity";
+      return;
+    }
+    if (extId === "anim" || extId === "studio") {
+      B.openModule("studio");
+      return;
+    }
+    if (extId === "gdrive") {
+      try {
+        var st = await api("/api/drive/status");
+        if (st.connected) {
+          await api("/api/drive/workspace");
+          toast("تم التحقق من مزامنة Google Drive بنجاح ✓");
+        } else {
+          toast("يرجى تفويض Google Drive أولاً — جارٍ التحويل...");
+          window.location.href = "/api/auth/google/login?next=/assistant";
+        }
+      } catch (_) {
+        window.location.href = "/api/auth/google/login?next=/assistant";
+      }
+      return;
+    }
+    if (extId === "github") {
+      try {
+        var gh = await api("/api/github/status");
+        if (gh.connected) {
+          state.attachedChips.push({ label: "@GitHub Workspace", icon: "ico-github" });
+          B.renderChips();
+          B.switchView("chat");
+          toast("GitHub متصل: " + (gh.repo || "جاهز"));
+        } else {
+          toast("يرجى تفويض ربط GitHub أولاً من مدير المستودعات أو المكونات الإضافية.");
+          B.switchView("extensions");
+        }
+      } catch (_) {
+        toast("GitHub غير مربوط حالياً — يرجى إتمام التفويض.");
+        B.switchView("extensions");
+      }
+      return;
+    }
+    if (["vercel", "render", "cloudflare", "supabase"].indexOf(extId) !== -1) {
+      var ext = state.extensions.find(function (x) { return x.id === extId; });
+      if (ext && ext.linked) {
+        if (window.confirm("هل تريد فصل ربط " + ext.name + "؟")) {
+          await api("/api/capabilities/plugins/disconnect", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ plugin_id: extId })
+          }).catch(function () {});
+          await hydrateSession();
+          B.renderExtensions();
+          toast("تم فصل " + ext.name + " ✓");
+        }
+      } else {
+        var projName = window.prompt("لتفويض وربط " + extId + "، أدخل اسم المشروع أو رابط الخدمة:", "");
+        if (projName && projName.trim()) {
+          await api("/api/capabilities/plugins/connect", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ plugin_id: extId, project_name: projName.trim() })
+          }).catch(function () {});
+          await hydrateSession();
+          B.renderExtensions();
+          toast("تم تفويض وربط " + extId + " بنجاح ✓");
+        }
+      }
+      return;
+    }
+    toast("هذا المكون يتطلب تفويضاً وربطاً من الخادم قبل تشغيله.");
+  };
 
   var gAuthBtn = $("accGoogleBtn");
   if (gAuthBtn) {
@@ -493,7 +609,7 @@
     return rec;
   }
 
-  /* ── 5. Security/RBAC Lock + Real Button Wiring for All Controls ──── */
+  /* ── 5. Security/RBAC Lock + Real Message Feedback ─────────────────── */
   function lockClientRoleEscalation() {
     var roleSel = $("accRoleSelect");
     if (roleSel) {
@@ -502,86 +618,6 @@
     }
   }
 
-  // Real Project Creation -> SQLite (/api/capabilities/projects)
-  var saveProjBtn = $("saveProjectBtn");
-  if (saveProjBtn) {
-    saveProjBtn.addEventListener("click", async function () {
-      var nameInp = $("projNameInput");
-      var name = nameInp ? nameInp.value.trim() : "";
-      if (!name) return;
-      try {
-        var created = await api("/api/capabilities/projects", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: name,
-            description: ($("projDescInput") && $("projDescInput").value.trim()) || "",
-            system_prompt: ($("projInstrInput") && $("projInstrInput").value.trim()) || ""
-          })
-        });
-        if (created && created.project) {
-          await hydrateSession();
-          toast("تم حفظ المشروع المعزول في قاعدة البيانات ✓");
-        }
-      } catch (err) {
-        toast("تعذر حفظ المشروع: " + err.message);
-      }
-    });
-  }
-
-  // Real Composer Tools (#toolDataBtn, #toolOcrBtn, #toolStudyBtn, #actLinkDrive, #actLinkGithub)
-  var toolDataBtn = $("toolDataBtn");
-  if (toolDataBtn) {
-    toolDataBtn.addEventListener("click", function () {
-      var inp = $("message");
-      if (inp) {
-        inp.value = "/data name,score\nAli,95\nSara,88";
-        inp.focus();
-      }
-    });
-  }
-  var toolOcrBtn = $("toolOcrBtn");
-  if (toolOcrBtn) {
-    toolOcrBtn.addEventListener("click", function () {
-      var fi = $("hiddenFileInput");
-      if (fi) fi.click();
-    });
-  }
-  var toolStudyBtn = $("toolStudyBtn");
-  if (toolStudyBtn) {
-    toolStudyBtn.addEventListener("click", function () {
-      window.location.href = "/training";
-    });
-  }
-  var actLinkDrive = $("actLinkDrive");
-  if (actLinkDrive) {
-    actLinkDrive.addEventListener("click", async function () {
-      try {
-        var st = await api("/api/drive/status");
-        if (!st.connected) {
-          window.location.href = "/api/auth/google/login?next=/assistant";
-        } else {
-          await api("/api/drive/workspace");
-          toast("تم التحقق من مزامنة Google Drive ✓");
-        }
-      } catch (_) {
-        window.location.href = "/api/auth/google/login?next=/assistant";
-      }
-    });
-  }
-  var actLinkGithub = $("actLinkGithub");
-  if (actLinkGithub) {
-    actLinkGithub.addEventListener("click", async function () {
-      try {
-        var gh = await api("/api/github/status");
-        toast(gh.connected ? ("GitHub متصل: " + (gh.repo || "جاهز")) : "افتح المكونات الإضافية لربط مستودع GitHub");
-      } catch (_) {
-        toast("تحقق من ربط GitHub في المكونات الإضافية");
-      }
-    });
-  }
-
-  // Real Message Feedback ([data-like]) -> POST /api/chat/feedback
   var msgsWrap = $("messagesWrap");
   if (msgsWrap) {
     msgsWrap.addEventListener("click", async function (ev) {
@@ -606,43 +642,6 @@
         toast("تم حفظ تقييمك في الخادم ✓");
       } catch (_) {}
     });
-  }
-
-  // Real Extensions Toggle (#extensionsContent) -> OAuth / Plugins Connect API
-  var extHost = $("extensionsContent");
-  if (extHost) {
-    extHost.addEventListener("click", async function (ev) {
-      var btn = ev.target.closest("[data-toggle-ext]");
-      if (!btn) return;
-      var extId = btn.getAttribute("data-toggle-ext");
-      if (extId === "gdrive") {
-        window.location.href = "/api/auth/google/login?next=/assistant";
-        return;
-      }
-      if (["vercel", "render", "cloudflare", "supabase"].indexOf(extId) !== -1) {
-        var ext = state.extensions.find(function (x) { return x.id === extId; });
-        if (ext && ext.linked) {
-          await api("/api/capabilities/plugins/disconnect", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ plugin_id: extId })
-          }).catch(function () {});
-          await hydrateSession();
-          toast("تم فصل المكون ✓");
-        } else {
-          var projName = window.prompt("أدخل اسم المشروع أو رابط الخدمة لـ " + extId + ":", "");
-          if (projName) {
-            await api("/api/capabilities/plugins/connect", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ plugin_id: extId, project_name: projName })
-            }).catch(function () {});
-            await hydrateSession();
-            toast("تم ربط " + extId + " بنجاح ✓");
-          }
-        }
-      }
-    }, true);
   }
 
   lockClientRoleEscalation();

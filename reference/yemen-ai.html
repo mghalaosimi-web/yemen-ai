@@ -1811,12 +1811,14 @@
         host.querySelector("#persMemRow").addEventListener("click", () => openModule("memory"));
         host.querySelector("#persToneRow").addEventListener("click", () => switchView("general"));
         host.querySelectorAll("[data-quick-ext]").forEach(b => b.addEventListener("click", () => {
-          const ext = state.extensions.find(e => e.id === b.dataset.quickExt);
-          ext.linked = !ext.linked;
-          renderPersonalize(); renderSidebar();
-          toast(ext.linked ? `تم ربط ${ext.name}` : `تم فصل ${ext.name}`);
+          const extId = b.dataset.quickExt;
+          if (typeof window.__YAI_EXT_ACTION === "function") {
+            window.__YAI_EXT_ACTION(extId);
+            return;
+          }
+          switchView("extensions");
         }));
-        host.querySelector("#persCyberRow").addEventListener("click", () => openModule("cyber"));
+        host.querySelector("#persCyberRow").addEventListener("click", () => { window.location.href = "/cybersecurity"; });
         host.querySelector("#persAnimRow").addEventListener("click", () => openModule("studio"));
       }
 
@@ -1828,10 +1830,12 @@
 
         const host = $("extensionsContent");
         host.innerHTML = `
-          <div class="group-title"><span>المثبّتة ›</span></div>
+          <div class="group-title"><span>المثبّتة والمفوّضة ›</span></div>
           <div class="installed-strip">
             <div class="installed-icons-row">
-              ${linked.map(e => `<span class="ext-round-ico" title="${escapeHtml(e.name)}"><svg width="20" height="20"><use href="#${e.icon}"/></svg></span>`).join("")}
+              ${linked.length
+                ? linked.map(e => `<span class="ext-round-ico" title="${escapeHtml(e.name)}"><svg width="20" height="20"><use href="#${e.icon}"/></svg></span>`).join("")
+                : `<span style="font-size:12.5px;color:var(--text-muted);">لا توجد مكونات مربوطة بعد</span>`}
             </div>
             <span style="font-size:14px;font-weight:700;color:var(--text-muted);">${linked.length} متصل</span>
           </div>
@@ -1850,8 +1854,8 @@
                       <div class="g-row-sub">${escapeHtml(e.desc)}</div>
                     </div>
                   </div>
-                  <button class="circle-btn ghost" data-toggle-ext="${e.id}" style="font-size:18px;font-weight:700;">
-                    ${active ? "•••" : "＋"}
+                  <button class="btn-ghost" data-toggle-ext="${e.id}" style="font-size:12.5px;padding:6px 12px;white-space:nowrap;">
+                    ${active ? "متصل ✓" : "تفويض وربط"}
                   </button>
                 </div>
               `;
@@ -1861,14 +1865,16 @@
         host.querySelectorAll("[data-toggle-ext]").forEach(btn => {
           btn.addEventListener("click", () => {
             const ext = state.extensions.find(x => x.id === btn.dataset.toggleExt);
+            if (!ext) return;
             if (!isExtAllowed(ext)) {
-              toast(ext.reqSub ? "يتطلب تفعيل الاشتراك (بدّل الدور من الإعدادات)" : "يتطلب صلاحية دور أعلى");
+              toast(ext.reqSub ? "يتطلب تفعيل الاشتراك من الخادم" : "يتطلب صلاحية دور أعلى");
               return;
             }
-            ext.linked = !ext.linked;
-            renderExtensions();
-            renderSidebar();
-            toast(ext.linked ? `تم تثبيت وربط ${ext.name}` : `تم إزالة ربط ${ext.name}`);
+            if (typeof window.__YAI_EXT_ACTION === "function") {
+              window.__YAI_EXT_ACTION(ext.id);
+              return;
+            }
+            toast(`يرجى إتمام تفويض وربط ${ext.name} من الخادم.`);
           });
         });
       }
@@ -2407,6 +2413,12 @@
       document.querySelectorAll("[data-nav]").forEach(b => {
         b.addEventListener("click", () => {
           const t = b.dataset.nav;
+          if (t === "student") { window.location.href = "/training"; return; }
+          if (t === "cyber") {
+            closeMobileSidebar();
+            openModule("cyber");
+            return;
+          }
           if (["projects", "personalize", "extensions"].includes(t)) { switchView(t); closeMobileSidebar(); }
           else openModule(t);
         });
@@ -2418,6 +2430,8 @@
           ...state.projects.map(p => ({ tag: "مشروع", label: p.name, act: () => { $("globalSearchModal").classList.remove("open"); openProjectDetail(p.id); } })),
           ...state.chats.map(c => ({ tag: "دردشة", label: c.title, act: () => { $("globalSearchModal").classList.remove("open"); state.activeChatId = c.id; switchView("chat"); } })),
           ...state.extensions.map(e => ({ tag: "مكوّن", label: e.name, act: () => { $("globalSearchModal").classList.remove("open"); switchView("extensions"); } })),
+          { tag: "بوابة", label: "بوابة الطالب والتدريب (/training)", act: () => { window.location.href = "/training"; } },
+          { tag: "بوابة", label: "منصة الأمن السيبراني (/cybersecurity)", act: () => { window.location.href = "/cybersecurity"; } },
           { tag: "إعدادات", label: "الإعدادات العامة والمظهر", act: () => { $("globalSearchModal").classList.remove("open"); switchView("general"); } },
           { tag: "إعدادات", label: "تخصيص والذاكرة", act: () => { $("globalSearchModal").classList.remove("open"); switchView("personalize"); } }
         ].filter(x => !term || x.label.toLowerCase().includes(term) || x.tag.includes(term));
@@ -2463,6 +2477,10 @@
       document.querySelectorAll(".modal-backdrop").forEach(bg => bg.addEventListener("click", e => { if (e.target === bg) bg.classList.remove("open"); }));
 
       $("saveProjectBtn").addEventListener("click", () => {
+        if (typeof window.__YAI_SAVE_PROJECT === "function") {
+          window.__YAI_SAVE_PROJECT();
+          return;
+        }
         const name = $("newProjName").value.trim();
         if (!name) return;
         const np = { id: "p" + Date.now(), name, date: "اليوم", icon: "📁", bg: "rgba(59,130,246,0.18)", color: "#60a5fa", pinned: true, shared: false, desc: $("newProjDesc").value.trim(), files: [] };
@@ -2479,22 +2497,24 @@
         const h = $("accHandleInput").value.trim();
         if (n) state.profile.name = n;
         if (h) state.profile.handle = h;
-        state.role = $("accRoleSelect").value;
+        // Security: role is always authoritative from the server (/api/auth/me), never mutated client-side.
         $("accountModal").classList.remove("open");
         renderSidebar();
         if (state.activeView === "settings") renderSettings();
         persistState();
-        toast(`تم تحديث الحساب (${ROLES[state.role].label})`);
+        toast("تم تحديث الاسم الشخصي (صلاحية الدور تُدار من الخادم فقط)");
       });
 
       $("saveCustomExtBtn").addEventListener("click", () => {
         const name = $("customExtName").value.trim();
         if (!name) return;
-        state.extensions.push({ id: "e" + Date.now(), name, icon: "ico-ops", desc: $("customExtDesc").value.trim() || $("customExtUrl").value.trim() || "/api/custom", linked: true, cat: "custom", minLevel: 1 });
+        const url = $("customExtUrl").value.trim();
+        const desc = $("customExtDesc").value.trim();
+        state.extensions.push({ id: "e" + Date.now(), name, icon: "ico-ops", desc: desc || url || "يتطلب تفويضاً", linked: false, cat: "custom", minLevel: 1 });
         $("customExtName").value = ""; $("customExtUrl").value = ""; $("customExtDesc").value = "";
         $("customExtModal").classList.remove("open");
         renderExtensions(); renderSidebar();
-        toast(`تم ربط «${name}»`);
+        toast(`تمت إضافة «${name}» — يرجى إتمام الربط والتفويض قبل الاستخدام.`);
       });
 
       // Composer Popovers & Actions
@@ -2509,13 +2529,41 @@
         if (!open) {
           const host = $("extPopoverList");
           host.innerHTML = "";
-          state.extensions.filter(isExtAllowed).forEach(ext => {
-            const b = document.createElement("button");
-            b.className = "pop-item";
-            b.innerHTML = `<svg width="17" height="17"><use href="#${ext.icon}"/></svg><span>${escapeHtml(ext.name)}</span>`;
-            b.addEventListener("click", () => { closePopovers(); state.attachedChips.push({ label: "@" + ext.name, icon: ext.icon }); renderChips(); });
-            host.appendChild(b);
-          });
+          const allowed = state.extensions.filter(isExtAllowed);
+          const linkedList = allowed.filter(x => x.linked);
+          const unlinkedList = allowed.filter(x => !x.linked);
+
+          if (linkedList.length) {
+            linkedList.forEach(ext => {
+              const b = document.createElement("button");
+              b.className = "pop-item";
+              b.innerHTML = `<svg width="17" height="17"><use href="#${ext.icon}"/></svg><span>${escapeHtml(ext.name)}</span>`;
+              b.addEventListener("click", () => {
+                closePopovers();
+                state.attachedChips.push({ label: "@" + ext.name, icon: ext.icon });
+                renderChips();
+              });
+              host.appendChild(b);
+            });
+          } else {
+            const empty = document.createElement("div");
+            empty.className = "pop-item";
+            empty.style.cssText = "opacity:0.75;cursor:default;font-size:12.5px;";
+            empty.textContent = "لا توجد مكونات مربوطة ومفوّضة بعد";
+            host.appendChild(empty);
+          }
+
+          if (unlinkedList.length) {
+            const authBtn = document.createElement("button");
+            authBtn.className = "pop-item";
+            authBtn.style.cssText = "border-top:1px solid var(--border);margin-top:4px;padding-top:8px;color:var(--accent);font-weight:700;";
+            authBtn.innerHTML = `<span>🔐 تفويض وربط مكونات إضافية (${unlinkedList.length})</span>`;
+            authBtn.addEventListener("click", () => {
+              closePopovers();
+              switchView("extensions");
+            });
+            host.appendChild(authBtn);
+          }
           $("extPopover").classList.add("open");
         }
       });
@@ -2529,21 +2577,42 @@
 
       $("actUploadDoc").addEventListener("click", () => { closePopovers(); $("hiddenFileInput").click(); });
       $("hiddenFileInput").addEventListener("change", (e) => { if (e.target.files[0]) { state.attachedChips.push({ label: e.target.files[0].name }); renderChips(); e.target.value = ""; } });
-      $("actLinkDrive").addEventListener("click", () => { closePopovers(); state.attachedChips.push({ label: "@Google Drive", icon: "ico-gdrive" }); renderChips(); });
-      $("actLinkGithub").addEventListener("click", () => { closePopovers(); state.attachedChips.push({ label: "@GitHub Workspace", icon: "ico-github" }); renderChips(); });
-      $("actExportChat").addEventListener("click", () => { closePopovers(); toast("تم تجهيز تصدير المحادثة"); });
-      $("toolOcrBtn").addEventListener("click", () => { closePopovers(); state.attachedChips.push({ label: "أداة OCR" }); renderChips(); });
-      $("toolDataBtn").addEventListener("click", () => { closePopovers(); state.attachedChips.push({ label: "تحليل البيانات" }); renderChips(); });
-      $("toolStudyBtn").addEventListener("click", () => { closePopovers(); state.attachedChips.push({ label: "أدوات الطالب" }); renderChips(); });
+      $("actLinkDrive").addEventListener("click", () => {
+        closePopovers();
+        if (typeof window.__YAI_EXT_ACTION === "function") {
+          window.__YAI_EXT_ACTION("gdrive");
+          return;
+        }
+        switchView("extensions");
+      });
+      $("actLinkGithub").addEventListener("click", () => {
+        closePopovers();
+        if (typeof window.__YAI_EXT_ACTION === "function") {
+          window.__YAI_EXT_ACTION("github");
+          return;
+        }
+        switchView("extensions");
+      });
+      $("actExportChat").addEventListener("click", () => {
+        closePopovers();
+        if (typeof window.__YAI_EXPORT_CHAT === "function") {
+          window.__YAI_EXPORT_CHAT();
+        }
+      });
+      $("toolOcrBtn").addEventListener("click", () => { closePopovers(); $("hiddenFileInput").click(); });
+      $("toolDataBtn").addEventListener("click", () => {
+        closePopovers();
+        const inp = $("message");
+        if (inp) { inp.value = "/data name,score\nAli,95\nSara,88"; inp.focus(); }
+      });
+      $("toolStudyBtn").addEventListener("click", () => { closePopovers(); window.location.href = "/training"; });
       function stopRec(insert) {
         clearInterval(state.recTimer);
         state.recording = false;
         $("voiceBar").classList.remove("active");
         $("textInputWrap").style.display = "block";
         if (insert) {
-          $("message").value = ($("message").value ? $("message").value + " " : "") + "افحص مستودع Yemen AI ولخّص أبرز الملفات المرتبطة";
-          $("message").focus();
-          toast("تم التفريغ الصوتي محلياً وإدراج النص ✓");
+          toast("التعرف الصوتي المباشر يتطلب دعم المتصفح (SpeechRecognition) ولن يتم توليد نص وهمي.");
         }
       }
       $("voiceRecordButton").addEventListener("click", () => {
