@@ -10,21 +10,32 @@
       --bg: #070d18;
       --panel: #0e1729;
       --panel-2: #132038;
-      --border: rgba(56, 189, 248, 0.18);
+      --border: rgba(56, 189, 248, 0.2);
       --text: #e6eefb;
       --muted: #93a7c6;
       --cyan: #22d3ee;
+      --navy: #1e3a8a;
       --emerald: #10b981;
       --amber: #f59e0b;
       --rose: #f43f5e;
       --radius: 14px;
+    }
+    html[data-theme="light"] {
+      --bg: #f1f5f9;
+      --panel: #ffffff;
+      --panel-2: #f8fafc;
+      --border: rgba(15, 41, 88, 0.14);
+      --text: #0f172a;
+      --muted: #475569;
+      --cyan: #0284c7;
     }
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
       overflow-x: hidden;
       font-family: "Cairo", "Tajawal", system-ui, -apple-system, sans-serif;
-      background: radial-gradient(circle at top right, rgba(34, 211, 238, 0.1), transparent 40%), var(--bg);
+      background: radial-gradient(circle at top right, rgba(34, 211, 238, 0.12), transparent 42%),
+                  radial-gradient(circle at bottom left, rgba(229, 133, 10, 0.08), transparent 40%), var(--bg);
       color: var(--text);
       min-height: 100dvh;
       padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -36,15 +47,16 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 14px 22px;
-      background: rgba(14, 23, 41, 0.92);
+      padding: 12px 22px;
+      background: color-mix(in srgb, var(--panel) 92%, transparent);
       border-bottom: 1px solid var(--border);
       position: sticky;
       top: 0;
       z-index: 20;
-      backdrop-filter: blur(10px);
+      backdrop-filter: blur(12px);
     }
     .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; }
+    .brand-logo { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--border); object-fit: cover; }
     .badge-private {
       background: rgba(16, 185, 129, 0.16);
       color: var(--emerald);
@@ -53,7 +65,7 @@
       border-radius: 999px;
       font-size: 0.78rem;
     }
-    .nav-links { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .nav-links { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .btn {
       border: 1px solid var(--border);
       background: var(--panel-2);
@@ -65,9 +77,9 @@
       font-size: 0.88rem;
       transition: 0.15s ease;
     }
-    .btn:hover { border-color: var(--cyan); color: #fff; }
+    .btn:hover { border-color: var(--cyan); }
     .btn-primary {
-      background: linear-gradient(135deg, #0891b2, #0284c7);
+      background: linear-gradient(135deg, #0f2958, #0284c7);
       border-color: transparent;
       color: #fff;
       font-weight: 600;
@@ -86,6 +98,7 @@
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 14px 16px;
+      box-shadow: 0 8px 24px -18px rgba(0, 0, 0, 0.5);
     }
     .kpi-label { color: var(--muted); font-size: 0.82rem; }
     .kpi-val { font-size: 1.55rem; font-weight: 700; margin-top: 4px; color: var(--cyan); }
@@ -94,11 +107,12 @@
       background: var(--panel);
       border: 1px solid var(--border);
       color: var(--muted);
-      padding: 9px 16px;
+      padding: 9px 15px;
       border-radius: 10px;
       cursor: pointer;
       font-family: inherit;
       font-weight: 600;
+      transition: 0.15s ease;
     }
     .tab-btn.active {
       background: rgba(34, 211, 238, 0.14);
@@ -130,12 +144,12 @@
     }
     .pill.done, .pill.solved { background: rgba(16, 185, 129, 0.18); color: var(--emerald); }
     .pill.prog { background: rgba(245, 158, 11, 0.18); color: var(--amber); }
-    .pill.crit { background: rgba(244, 63, 94, 0.2); color: #fda4af; }
-    .progress-bar { height: 8px; background: rgba(255, 255, 255, 0.08); border-radius: 999px; overflow: hidden; margin: 10px 0; }
-    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--emerald)); }
+    .pill.crit { background: rgba(244, 63, 94, 0.2); color: #f43f5e; }
+    .progress-bar { height: 8px; background: rgba(148, 163, 184, 0.16); border-radius: 999px; overflow: hidden; margin: 10px 0; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--emerald)); transition: width 0.3s ease; }
     input, select, textarea {
       width: 100%;
-      background: #08101e;
+      background: var(--panel-2);
       border: 1px solid var(--border);
       color: var(--text);
       border-radius: 10px;
@@ -156,9 +170,9 @@
     }
     .chat-messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
     .msg { max-width: 85%; padding: 11px 14px; border-radius: 12px; line-height: 1.65; white-space: pre-wrap; font-size: 0.92rem; }
-    .msg.user { align-self: flex-start; background: #143252; border: 1px solid rgba(34, 211, 238, 0.3); }
+    .msg.user { align-self: flex-start; background: rgba(30, 58, 138, 0.35); border: 1px solid rgba(34, 211, 238, 0.3); }
     .msg.assistant { align-self: flex-end; background: var(--panel-2); border: 1px solid var(--border); }
-    .chat-input-row { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-top: 1px solid var(--border); background: #0a1220; }
+    .chat-input-row { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-top: 1px solid var(--border); background: var(--panel-2); }
     .chat-input-row input { margin-bottom: 0; flex: 1 1 180px; min-width: 0; }
     @media (max-width: 600px) {
       .chat-input-row select { flex: 1 1 45%; width: auto !important; }
@@ -179,27 +193,44 @@
     .chip:hover { color: var(--cyan); border-color: var(--cyan); }
     .actions-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
     .tool-output {
-      background: #060b14;
+      background: var(--panel-2);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 12px;
       margin-top: 10px;
       font-size: 0.85rem;
       white-space: pre-wrap;
-      max-height: 320px;
+      max-height: 380px;
       overflow-y: auto;
     }
+    .vis-grade {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 48px; height: 48px; border-radius: 12px; font-size: 1.35rem; font-weight: 800;
+      background: rgba(34, 211, 238, 0.16); color: var(--cyan); border: 1px solid var(--cyan);
+    }
+    .vis-item {
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-top: 8px;
+      background: var(--panel);
+    }
+    .vis-timeline { border-inline-start: 2px solid var(--cyan); padding-inline-start: 12px; margin-top: 8px; }
+    .vis-node { transition: all 0.25s ease; }
+    .vis-node.active rect { stroke: #22d3ee; stroke-width: 2.5; fill: rgba(34, 211, 238, 0.18); }
     code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   </style>
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <span>🛡️ أكاديمية الأمن السيبراني</span>
+      <img class="brand-logo" src="/static/pwa/icons/yemen-ai-192.png" alt="Yemen AI" onerror="this.style.display='none'" />
+      <div>
+        <div>🛡️ Yemen AI · Cyber Defense</div>
+        <div class="muted" style="font-size:0.75rem">مركز الذكاء الاصطناعي والأمن السيبراني</div>
+      </div>
       <span class="badge-private" id="subBadge">اشتراك خاص</span>
     </div>
     <div class="nav-links">
       <span id="ownerEmail" class="muted"></span>
+      <button class="btn btn-sm" id="themeToggleBtn" type="button" onclick="toggleCyberTheme()" title="تبديل المظهر">🌓</button>
       <button class="btn btn-sm" id="langToggleBtn" type="button" onclick="toggleUiLanguage()">EN / عربي</button>
       <a class="btn btn-sm" id="adminLink" href="/administration" style="display:none">لوحة الإدارة</a>
       <a class="btn btn-sm" href="/assistant">المساعد العام</a>
@@ -235,6 +266,7 @@
       <button class="tab-btn" data-tab="roadmap">📚 الخطة الدراسية</button>
       <button class="tab-btn" data-tab="labs">🧪 تحديات CTF</button>
       <button class="tab-btn" data-tab="vault">🗂️ ملاحظاتي ومكتبتي</button>
+      <button class="tab-btn" data-tab="settings">⚙️ الإعدادات</button>
       <button class="tab-btn" data-tab="subscriptions" id="subsTabBtn" style="display:none">🔑 إدارة الاشتراكات</button>
     </nav>
 
@@ -426,6 +458,43 @@
 
     <!-- Tab: Autonomous Core, Skills & Missions -->
     <section id="tab-autonomous" class="panel">
+      <div class="card">
+        <h3>المخطط البصري لمنظومة الذكاء المستقل (Live Architecture Flow)</h3>
+        <p class="muted">يوضح مسار معالجة المهام الأمنية من البوابة حتى التوجيه والتحقق وتوثيق الأدلة.</p>
+        <div style="overflow-x:auto">
+          <svg id="archDiagramSvg" viewBox="0 0 820 110" width="100%" style="min-width:600px;max-height:130px" aria-label="Cyber Defense Architecture">
+            <g class="vis-node active" id="archNodePortal">
+              <rect x="10" y="25" width="130" height="58" rx="12" fill="rgba(15,41,88,0.45)" stroke="#38bdf8" stroke-width="1.5"/>
+              <text x="75" y="50" text-anchor="middle" fill="currentColor" font-size="12" font-weight="700">Cyber Portal</text>
+              <text x="75" y="68" text-anchor="middle" fill="#93a7c6" font-size="10">AR / EN · RBAC</text>
+            </g>
+            <path d="M142 54 L172 54" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+            <g class="vis-node" id="archNodeRouter">
+              <rect x="174" y="25" width="145" height="58" rx="12" fill="rgba(15,41,88,0.45)" stroke="#38bdf8" stroke-width="1.5"/>
+              <text x="246" y="50" text-anchor="middle" fill="currentColor" font-size="12" font-weight="700">Autonomous Router</text>
+              <text x="246" y="68" text-anchor="middle" fill="#93a7c6" font-size="10">State A / B / C / D</text>
+            </g>
+            <path d="M321 54 L351 54" stroke="#22d3ee" stroke-width="2"/>
+            <g class="vis-node" id="archNodeAgents">
+              <rect x="353" y="25" width="140" height="58" rx="12" fill="rgba(15,41,88,0.45)" stroke="#38bdf8" stroke-width="1.5"/>
+              <text x="423" y="50" text-anchor="middle" fill="currentColor" font-size="12" font-weight="700">8 Cyber Agents</text>
+              <text x="423" y="68" text-anchor="middle" fill="#93a7c6" font-size="10">SOC·SAST·IR·Cloud</text>
+            </g>
+            <path d="M495 54 L525 54" stroke="#22d3ee" stroke-width="2"/>
+            <g class="vis-node" id="archNodeTools">
+              <rect x="527" y="25" width="135" height="58" rx="12" fill="rgba(15,41,88,0.45)" stroke="#10b981" stroke-width="1.5"/>
+              <text x="594" y="50" text-anchor="middle" fill="currentColor" font-size="12" font-weight="700">Tools &amp; Labs</text>
+              <text x="594" y="68" text-anchor="middle" fill="#93a7c6" font-size="10">Isolated Sandbox</text>
+            </g>
+            <path d="M664 54 L694 54" stroke="#10b981" stroke-width="2"/>
+            <g class="vis-node" id="archNodeEvidence">
+              <rect x="696" y="25" width="114" height="58" rx="12" fill="rgba(16,185,129,0.14)" stroke="#10b981" stroke-width="1.5"/>
+              <text x="753" y="50" text-anchor="middle" fill="currentColor" font-size="12" font-weight="700">Evidence</text>
+              <text x="753" y="68" text-anchor="middle" fill="#93a7c6" font-size="10">SHA-256 · Memory</text>
+            </g>
+          </svg>
+        </div>
+      </div>
       <div class="grid-even">
         <div class="card">
           <h3>موجه المهام المستقل (State A / B / C / D Router)</h3>
@@ -590,6 +659,56 @@
             </form>
           </div>
           <div id="knowledgeList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab: Settings & Preferences -->
+    <section id="tab-settings" class="panel">
+      <div class="grid-even">
+        <div class="card">
+          <h3>⚙️ إعدادات المظهر واللغة (Preferences)</h3>
+          <p class="muted">تُحفظ تفضيلاتك محلياً في المتصفح وتُطبّق فوراً على جميع تبويبات الأمن السيبراني.</p>
+          <label class="muted">المظهر (Theme)</label>
+          <select id="prefTheme" onchange="setCyberTheme(this.value)">
+            <option value="dark">الوضع الداكن (Cyber Dark)</option>
+            <option value="light">الوضع الفاتح (Editorial Light)</option>
+          </select>
+          <label class="muted">اللغة والاتجاه (Language)</label>
+          <select id="prefLang" onchange="setCyberLanguage(this.value)">
+            <option value="ar">العربية (RTL)</option>
+            <option value="en">English (LTR)</option>
+          </select>
+          <label class="muted">الوكيل الافتراضي للمرشد</label>
+          <select id="prefAgent" onchange="saveCyberPrefs()">
+            <option value="auto">توجيه تلقائي</option>
+            <option value="soc_analyst">وكيل SOC</option>
+            <option value="appsec_sast">وكيل SAST</option>
+            <option value="forensics_ir">وكيل الجنائي</option>
+            <option value="threat_intel">وكيل Threat Intel</option>
+            <option value="lab_mentor">وكيل المختبرات</option>
+            <option value="network_security">وكيل الشبكات</option>
+            <option value="cloud_security">وكيل السحابة</option>
+            <option value="incident_response">وكيل الاستجابة IR</option>
+          </select>
+          <label class="muted">نمط الذكاء الافتراضي</label>
+          <select id="prefAiMode" onchange="saveCyberPrefs()">
+            <option value="fast">سريع (Fast)</option>
+            <option value="deep">عميق (Deep)</option>
+            <option value="agent">وكيل (Agent)</option>
+          </select>
+          <button class="btn btn-sm btn-danger" type="button" onclick="resetCyberPrefs()">إعادة ضبط التفضيلات الافتراضية</button>
+        </div>
+        <div class="card">
+          <h3>🛡️ حالة المنظومة والتكلفة الصفرية</h3>
+          <div class="vis-item">
+            <strong>الوضع التشغيلي:</strong> <span class="pill done">مفتوح المصدر / صفر تكلفة</span>
+            <p class="muted" style="margin:6px 0 0">جميع أدوات الفحص الساكن (AST SAST)، تحليل السجلات، التدقيق الجنائي، فحص IaC، وتقييم كلمات المرور تعمل محلياً بالكامل دون اشتراكات مدفوعة أو بطاقات بنكية.</p>
+          </div>
+          <div class="vis-item">
+            <strong>المصادر الرسمية الحية:</strong> <span class="pill">NVD CVE 2.0 · CISA KEV · MITRE ATT&amp;CK · OWASP</span>
+            <p class="muted" style="margin:6px 0 0">تعمل بواجهات مجانية مع بيانات احتياطية مدمجة عند انقطاع الاتصال.</p>
+          </div>
         </div>
       </div>
     </section>
@@ -815,12 +934,18 @@
             raw_headers: document.getElementById('hdrRaw').value,
           })
         });
-        let txt = `الهدف: ${res.target} | التقييم: ${res.grade} (${res.score}/100)\n`;
-        if (res.http_status) txt += `حالة HTTP: ${res.http_status}\n`;
-        txt += `\n✅ الترويسات الموجودة (${res.present.length}):\n` + res.present.map(p => `• ${p.header}: ${p.value}`).join('\n');
-        txt += `\n\n❌ الترويسات المفقودة (${res.missing.length}):\n` + res.missing.map(m => `• ${m.header}\n  الخطر: ${m.risk}\n  الحل: ${m.fix}`).join('\n');
-        if (res.warnings.length) txt += `\n\n⚠️ تحذيرات:\n` + res.warnings.map(w => `• ${w}`).join('\n');
-        out.textContent = txt;
+        out.innerHTML = `
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
+            <div class="vis-grade">${esc(res.grade)}</div>
+            <div style="flex:1">
+              <strong>${esc(res.target)}</strong> ${res.http_status ? `<span class="pill">HTTP ${res.http_status}</span>` : ''}
+              <div class="progress-bar"><div class="progress-fill" style="width:${Math.min(100, res.score)}%"></div></div>
+              <span class="muted">النتيجة: ${res.score}/100</span>
+            </div>
+          </div>
+          <div class="vis-item"><strong style="color:var(--emerald)">✅ الترويسات الموجودة (${res.present.length})</strong><br>${res.present.map(p => `<span class="pill done">${esc(p.header)}</span>`).join(' ') || '<span class="muted">لا يوجد</span>'}</div>
+          <div class="vis-item"><strong style="color:var(--rose)">❌ الترويسات المفقودة (${res.missing.length})</strong>${res.missing.map(m => `<div style="margin-top:6px"><strong>• ${esc(m.header)}</strong><div class="muted">${esc(m.risk)}</div><code>${esc(m.fix)}</code></div>`).join('')}</div>
+          ${res.warnings.length ? `<div class="vis-item"><strong style="color:var(--amber)">⚠️ تحذيرات</strong>${res.warnings.map(w => `<div>• ${esc(w)}</div>`).join('')}</div>` : ''}`;
       } catch (err) { out.textContent = 'خطأ: ' + err.message; }
     }
 
@@ -843,14 +968,33 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ log_text: document.getElementById('logInput').value })
         });
-        let txt = `السطور المفحوصة: ${res.lines_analyzed} | إجمالي التنبيهات: ${res.total_alerts}\n`;
-        txt += `\n📊 ملخص الهجمات:\n` + Object.entries(res.attack_summary).map(([k, v]) => `• ${k}: ${v}`).join('\n');
-        if (res.mitre_techniques.length) txt += `\n\n🎯 تقنيات MITRE ATT&CK:\n` + res.mitre_techniques.map(t => `• ${t}`).join('\n');
-        if (res.top_attacker_ips.length) txt += `\n\n🌐 أبرز عناوين IP:\n` + res.top_attacker_ips.map(i => `• ${i.ip} (${i.hits} تنبيه)`).join('\n');
-        if (res.suggested_firewall_rules.length) txt += `\n\n🛡️ أوامر حظر مقترحة (UFW):\n` + res.suggested_firewall_rules.join('\n');
-        if (res.remediations.length) txt += `\n\n🔧 خطوات المعالجة:\n` + res.remediations.map(r => `• ${r}`).join('\n');
-        out.textContent = txt;
+        const entries = Object.entries(res.attack_summary || {});
+        const maxHits = Math.max(1, ...entries.map(x => x[1]));
+        const barsHtml = entries.length ? entries.map(([k, v], idx) => {
+          const pct = Math.round((v / maxHits) * 100);
+          return `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:0.8rem"><span>${esc(k)}</span><strong>${v}</strong></div><div class="progress-bar" style="margin:3px 0"><div class="progress-fill" style="width:${pct}%"></div></div></div>`;
+        }).join('') : '<div class="muted">لم تُرصد أنماط هجوم.</div>';
+        const topIp = res.top_attacker_ips && res.top_attacker_ips[0] ? res.top_attacker_ips[0].ip : '';
+        out.innerHTML = `
+          <div class="actions-row" style="margin-top:0">
+            <span class="pill">السطور: ${res.lines_analyzed}</span>
+            <span class="pill ${res.total_alerts ? 'crit' : 'done'}">التنبيهات: ${res.total_alerts}</span>
+            ${topIp ? `<button class="btn btn-sm btn-primary" type="button" onclick="quickCreateIncidentFromSoc('${esc(topIp)}', ${res.total_alerts})">📌 تسجيل كحادثة SOC</button>` : ''}
+          </div>
+          <div class="vis-item"><strong>📊 التوزيع البصري للهجمات</strong>${barsHtml}</div>
+          ${res.mitre_techniques.length ? `<div class="vis-item"><strong>🎯 MITRE ATT&CK</strong><br>${res.mitre_techniques.map(t => `<span class="pill prog">${esc(t)}</span>`).join(' ')}</div>` : ''}
+          ${res.top_attacker_ips.length ? `<div class="vis-item"><strong>🌐 أبرز عناوين IP</strong><br>${res.top_attacker_ips.map(i => `<span class="pill crit">${esc(i.ip)} (${i.hits})</span>`).join(' ')}</div>` : ''}
+          ${res.suggested_firewall_rules.length ? `<div class="vis-item"><strong>🛡️ قواعد حظر مقترحة</strong><pre style="margin:4px 0 0;direction:ltr;text-align:left">${esc(res.suggested_firewall_rules.join('\n'))}</pre></div>` : ''}`;
       } catch (err) { out.textContent = 'خطأ: ' + err.message; }
+    }
+
+    async function quickCreateIncidentFromSoc(ip, alerts) {
+      await api('/api/cyber/incidents', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: `SOC Alert Burst from ${ip}`, severity: alerts >= 3 ? 'high' : 'medium', source_ip: ip, analyst_notes: `Auto-escalated from SOC Log Analyzer (${alerts} alerts).` }),
+      });
+      await loadSocIncidents();
     }
 
     async function runJwtCheck(e) {
@@ -863,10 +1007,11 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ token: document.getElementById('jwtInput').value })
         });
-        let txt = `Header: ${JSON.stringify(res.header)}\nPayload: ${JSON.stringify(res.payload, null, 2)}\n`;
-        txt += `\nالملاحظات الأمنية:\n` + (res.issues.length ? res.issues.map(i => `• [${i.severity}] ${i.issue}`).join('\n') : '• لم تُرصد ثغرات واضحة في البنية.');
-        txt += `\n\n💡 ${res.secure_note}`;
-        out.textContent = txt;
+        out.innerHTML = `
+          <div class="vis-item"><strong>Header</strong><pre style="margin:4px 0;direction:ltr;text-align:left">${esc(JSON.stringify(res.header, null, 2))}</pre></div>
+          <div class="vis-item"><strong>Payload</strong><pre style="margin:4px 0;direction:ltr;text-align:left">${esc(JSON.stringify(res.payload, null, 2))}</pre></div>
+          <div class="vis-item"><strong>الملاحظات الأمنية</strong>${res.issues.length ? res.issues.map(i => `<div><span class="pill ${i.severity === 'critical' || i.severity === 'high' ? 'crit' : 'prog'}">${esc(i.severity)}</span> ${esc(i.issue)}</div>`).join('') : '<div class="muted">لم تُرصد ثغرات واضحة في البنية.</div>'}</div>
+          <div class="muted" style="margin-top:6px">💡 ${esc(res.secure_note)}</div>`;
       } catch (err) { out.textContent = 'خطأ: ' + err.message; }
     }
 
@@ -880,11 +1025,17 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ password: document.getElementById('pwdInput').value })
         });
-        out.textContent =
-          `القوة: ${res.strength} | الإنتروبيا: ${res.entropy_bits} bits | الطول: ${res.length}\n` +
-          `الفئات: ${res.classes.join('، ')}\n` +
-          (res.warnings.length ? `تحذيرات: ${res.warnings.join(' ')}\n` : '') +
-          `SHA-256 (للعرض التعليمي): ${res.sha256_demo}\n\n💡 ${res.guidance}`;
+        const pct = Math.min(100, Math.round((res.entropy_bits / 80) * 100));
+        out.innerHTML = `
+          <div class="actions-row" style="margin-top:0">
+            <span class="pill ${pct >= 70 ? 'done' : (pct >= 45 ? 'prog' : 'crit')}">${esc(res.strength)}</span>
+            <span class="pill">${res.entropy_bits} bits</span>
+            <span class="pill">الطول: ${res.length}</span>
+          </div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+          <div class="vis-item"><strong>الفئات:</strong> ${esc(res.classes.join('، '))}${res.warnings.length ? `<div style="color:var(--amber);margin-top:4px">⚠️ ${esc(res.warnings.join(' '))}</div>` : ''}</div>
+          <div class="vis-item"><strong>SHA-256 (للعرض التعليمي فقط):</strong><br><code style="word-break:break-all">${esc(res.sha256_demo)}</code></div>
+          <div class="muted" style="margin-top:6px">💡 ${esc(res.guidance)}</div>`;
       } catch (err) { out.textContent = 'خطأ: ' + err.message; }
     }
 
@@ -1322,6 +1473,7 @@
         roadmap: '📚 الخطة الدراسية',
         labs: '🧪 تحديات CTF',
         vault: '🗂️ ملاحظاتي ومكتبتي',
+        settings: '⚙️ الإعدادات',
         subscriptions: '🔑 إدارة الاشتراكات',
       },
       en: {
@@ -1333,6 +1485,7 @@
         roadmap: '📚 Study Roadmap',
         labs: '🧪 CTF Challenges',
         vault: '🗂️ Notes & Library',
+        settings: '⚙️ Settings',
         subscriptions: '🔑 Subscriptions',
       },
     };
@@ -1358,9 +1511,10 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ source: document.getElementById('sastInput').value, filename: 'snippet.py' }),
         });
-        out.textContent = `Findings: ${res.findings_count}\n` + (res.findings.length
-          ? res.findings.map(f => `[${f.severity.toUpperCase()}] ${f.rule_id} (line ${f.line}): ${f.title}\n  Fix: ${f.remediation}`).join('\n')
-          : 'No AST security findings detected.');
+        out.innerHTML = `<div class="actions-row" style="margin-top:0"><span class="pill ${res.findings_count ? 'crit' : 'done'}">النتائج: ${res.findings_count}</span><span class="muted">${esc(res.execution)}</span></div>` +
+          (res.findings.length
+            ? res.findings.map(f => `<div class="vis-item"><span class="pill ${f.severity === 'critical' || f.severity === 'high' ? 'crit' : 'prog'}">${esc(f.severity.toUpperCase())}</span> <code>${esc(f.rule_id)}</code> (سطر ${f.line})<div style="margin-top:4px"><strong>${esc(f.title)}</strong></div><div class="muted">🔧 ${esc(f.remediation)}</div></div>`).join('')
+            : '<div class="vis-item" style="color:var(--emerald)">✅ لم يتم اكتشاف ثغرات AST في الكود.</div>');
       } catch (err) { out.textContent = 'خطأ: ' + err.message; }
     }
 
@@ -1375,8 +1529,17 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ requirements_text: document.getElementById('depInput').value }),
         });
-        out.textContent = `Packages: ${res.total_packages} | Pinned: ${res.pinned_count} | Unpinned: ${res.unpinned_count}\n\n` +
-          (res.findings.length ? res.findings.map(f => `[${f.severity}] ${f.package} (line ${f.line}): ${f.issue}`).join('\n') : 'All packages are pinned cleanly.');
+        const pct = res.total_packages ? Math.round((res.pinned_count / res.total_packages) * 100) : 100;
+        out.innerHTML = `
+          <div class="actions-row" style="margin-top:0">
+            <span class="pill">الحزم: ${res.total_packages}</span>
+            <span class="pill done">مثبتة: ${res.pinned_count}</span>
+            <span class="pill ${res.unpinned_count ? 'prog' : 'done'}">غير مثبتة: ${res.unpinned_count}</span>
+          </div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>` +
+          (res.findings.length
+            ? res.findings.map(f => `<div class="vis-item"><span class="pill ${f.severity === 'high' ? 'crit' : 'prog'}">${esc(f.severity)}</span> <strong>${esc(f.package)}</strong> (سطر ${f.line})<div class="muted">${esc(f.issue)}</div></div>`).join('')
+            : '<div class="vis-item" style="color:var(--emerald)">✅ جميع الحزم مثبتة بإصدارات محددة.</div>');
       } catch (err) { out.textContent = 'خطأ: ' + err.message; }
     }
 
@@ -1395,7 +1558,12 @@
             filename: 'artifact.log',
           }),
         });
-        out.textContent = JSON.stringify(res, null, 2);
+        const iocGroups = Object.entries(res.iocs || {}).filter(([, arr]) => arr && arr.length);
+        out.innerHTML = `
+          <div class="actions-row" style="margin-top:0"><span class="pill">${esc(res.case_label)}</span><span class="pill done">IOCs: ${res.ioc_total}</span><span class="pill">الأسطر: ${res.line_count}</span></div>
+          <div class="vis-item"><strong>🔐 البصمات الرقمية (Integrity Digests)</strong><div class="muted" style="word-break:break-all">SHA-256: <code>${esc(res.hashes.sha256)}</code></div><div class="muted" style="word-break:break-all">SHA-512: <code>${esc(res.hashes.sha512.slice(0, 64))}…</code></div></div>
+          <div class="vis-item"><strong>🔎 مؤشرات الاختراق (IOCs)</strong>${iocGroups.length ? iocGroups.map(([k, arr]) => `<div style="margin-top:4px"><code>${esc(k)}</code>: ${arr.map(v => `<span class="pill crit">${esc(v)}</span>`).join(' ')}</div>`).join('') : '<div class="muted">لا توجد IOCs.</div>'}</div>
+          ${res.timeline.length ? `<div class="vis-item"><strong>🕒 الخط الزمني للأحداث</strong><div class="vis-timeline">${res.timeline.slice(0, 10).map(t => `<div style="margin-bottom:4px"><code>${esc(t.timestamp_raw)}</code> (سطر ${t.line}) — ${esc(t.excerpt)}</div>`).join('')}</div></div>` : ''}`;
       } catch (err) { out.textContent = 'خطأ: ' + err.message; }
     }
 
@@ -1407,7 +1575,23 @@
       try {
         const q = encodeURIComponent(document.getElementById('intelQuery').value.trim());
         const res = await api('/api/cyber/threat-intel/lookup?q=' + q);
-        out.textContent = JSON.stringify(res, null, 2);
+        let html = `<div class="muted" style="margin-bottom:6px">UTC: ${esc(res.queried_at_utc)}</div>`;
+        (res.cisa_kev || []).forEach(k => {
+          html += `<div class="vis-item" style="border-color:var(--rose)"><span class="pill crit">CISA KEV مستغلة فعلياً</span> <strong>${esc(k.cve_id)} — ${esc(k.name)}</strong><div class="muted">${esc(k.description)}</div><div><strong>الإجراء المطلوب:</strong> ${esc(k.required_action)} (الموعد: ${esc(k.due_date)})</div></div>`;
+        });
+        (res.cves || []).forEach(c => {
+          html += `<div class="vis-item"><span class="pill prog">NVD CVSS ${esc(String(c.cvss_score ?? 'N/A'))} ${esc(c.cvss_severity)}</span> <strong><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.cve_id)}</a></strong><div class="muted">${esc(c.description)}</div></div>`;
+        });
+        (res.mitre_attack || []).forEach(m => {
+          html += `<div class="vis-item"><span class="pill">${esc(m.id)} · ${esc(m.tactic)}</span> <strong><a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.name)}</a></strong><div class="muted">${esc(uiLang === 'en' ? m.description : m.description_ar)}</div><div style="font-size:0.8rem">🛡️ الكشف: ${esc(m.detection)}</div></div>`;
+        });
+        (res.owasp_top10 || []).forEach(o => {
+          html += `<div class="vis-item"><span class="pill done">OWASP ${esc(o.id)}</span> <strong><a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(o.name)}</a></strong><div class="muted">${esc(o.summary_ar)}</div><div style="font-size:0.8rem">🔧 الإصلاح: ${esc(o.remediation)}</div></div>`;
+        });
+        if (!res.cves.length && !res.cisa_kev.length && !res.mitre_attack.length && !res.owasp_top10.length) {
+          html += '<div class="vis-item muted">لم يتم العثور على نتائج مطابقة. جرّب CVE-2024-3094 أو T1190 أو A03.</div>';
+        }
+        out.innerHTML = html;
       } catch (err) { out.textContent = 'خطأ: ' + err.message; }
     }
 
@@ -1485,9 +1669,10 @@
             content: document.getElementById('iacInput').value,
           }),
         });
-        out.textContent = `Findings: ${res.findings_count} (${res.filename})\n` + (res.findings.length
-          ? res.findings.map(f => `[${f.severity.toUpperCase()}] ${f.rule_id} (line ${f.line}): ${f.issue}\n  Fix: ${f.remediation}`).join('\n')
-          : 'No IaC security issues detected.');
+        out.innerHTML = `<div class="actions-row" style="margin-top:0"><span class="pill ${res.findings_count ? 'crit' : 'done'}">النتائج: ${res.findings_count}</span><span class="muted">${esc(res.filename)}</span></div>` +
+          (res.findings.length
+            ? res.findings.map(f => `<div class="vis-item"><span class="pill ${f.severity === 'critical' || f.severity === 'high' ? 'crit' : 'prog'}">${esc(f.severity.toUpperCase())}</span> <code>${esc(f.rule_id)}</code> (سطر ${f.line})<div><strong>${esc(f.issue)}</strong></div><div class="muted">🔧 ${esc(f.remediation)}</div></div>`).join('')
+            : '<div class="vis-item" style="color:var(--emerald)">✅ لم تُرصد مشاكل أمنية في ملف IaC.</div>');
       } catch (err) { out.textContent = 'خطأ: ' + err.message; }
     }
 
@@ -1514,12 +1699,23 @@
         ]);
         const mBox = document.getElementById('operationalMetricsBox');
         if (mBox && metricsRes.skills) {
-          mBox.innerHTML = `<div class="actions-row">
-            <span class="pill done">Mastered Skills: ${metricsRes.skills.mastered} / ${metricsRes.skills.total} (${metricsRes.skills.mastery_rate_percent}%)</span>
-            <span class="pill">Executions: ${metricsRes.executions.succeeded} / ${metricsRes.executions.total}</span>
-            <span class="pill">Missions: ${metricsRes.missions.completed} completed / ${metricsRes.missions.total}</span>
-            <span class="pill prog">Open Incidents: ${metricsRes.incidents.open}</span>
-          </div>`;
+          const pct = metricsRes.skills.mastery_rate_percent || 0;
+          const circ = 2 * Math.PI * 26;
+          const dash = Math.round((pct / 100) * circ);
+          mBox.innerHTML = `
+            <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">
+              <svg width="68" height="68" viewBox="0 0 68 68" aria-label="Skill Mastery Gauge">
+                <circle cx="34" cy="34" r="26" fill="none" stroke="rgba(148,163,184,0.2)" stroke-width="7"/>
+                <circle cx="34" cy="34" r="26" fill="none" stroke="var(--emerald)" stroke-width="7" stroke-dasharray="${dash} ${circ}" stroke-linecap="round" transform="rotate(-90 34 34)"/>
+                <text x="34" y="38" text-anchor="middle" fill="currentColor" font-size="13" font-weight="700">${pct}%</text>
+              </svg>
+              <div class="actions-row" style="margin-top:0">
+                <span class="pill done">Mastered Skills: ${metricsRes.skills.mastered} / ${metricsRes.skills.total}</span>
+                <span class="pill">Executions: ${metricsRes.executions.succeeded} / ${metricsRes.executions.total}</span>
+                <span class="pill">Missions: ${metricsRes.missions.completed} / ${metricsRes.missions.total}</span>
+                <span class="pill prog">Open Incidents: ${metricsRes.incidents.open}</span>
+              </div>
+            </div>`;
         }
         const sBox = document.getElementById('skillsRegistryList');
         if (sBox) {
@@ -1576,7 +1772,16 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ query: document.getElementById('autoRouteInput').value }),
         });
-        out.textContent = JSON.stringify(res, null, 2);
+        ['archNodeRouter', 'archNodeAgents', 'archNodeTools', 'archNodeEvidence'].forEach(id => {
+          document.getElementById(id)?.classList.add('active');
+        });
+        out.innerHTML = `
+          <div class="actions-row" style="margin-top:0">
+            <span class="pill done">${esc(res.state)}</span>
+            <span class="pill">${esc(res.operating_mode)}</span>
+            <span class="pill prog">${esc(uiLang === 'en' ? res.recommended_agent.name : res.recommended_agent.name_ar)}</span>
+          </div>
+          <div class="vis-item"><strong>خطة التنفيذ:</strong>${(res.execution_plan || []).map((s, i) => `<div>${i + 1}. ${esc(s)}</div>`).join('')}</div>`;
         await loadAutonomousData();
       } catch (err) { out.textContent = 'خطأ: ' + err.message; }
     }
@@ -1601,7 +1806,69 @@
       await loadAutonomousData();
     }
 
+    function setCyberTheme(theme) {
+      const t = theme === 'light' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = t;
+      try { localStorage.setItem('yai_cyber_theme', t); } catch (e) {}
+      const sel = document.getElementById('prefTheme');
+      if (sel) sel.value = t;
+    }
+
+    function toggleCyberTheme() {
+      const cur = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+      setCyberTheme(cur === 'light' ? 'dark' : 'light');
+    }
+
+    function setCyberLanguage(lang) {
+      if ((lang === 'en' && uiLang !== 'en') || (lang === 'ar' && uiLang !== 'ar')) {
+        toggleUiLanguage();
+      }
+      try { localStorage.setItem('yai_cyber_lang', uiLang); } catch (e) {}
+      const sel = document.getElementById('prefLang');
+      if (sel) sel.value = uiLang;
+    }
+
+    function saveCyberPrefs() {
+      const agent = document.getElementById('prefAgent')?.value || 'auto';
+      const mode = document.getElementById('prefAiMode')?.value || 'fast';
+      if (document.getElementById('agentRole')) document.getElementById('agentRole').value = agent;
+      if (document.getElementById('aiMode')) document.getElementById('aiMode').value = mode;
+      try { localStorage.setItem('yai_cyber_prefs', JSON.stringify({ agent, mode })); } catch (e) {}
+    }
+
+    function resetCyberPrefs() {
+      try {
+        localStorage.removeItem('yai_cyber_theme');
+        localStorage.removeItem('yai_cyber_lang');
+        localStorage.removeItem('yai_cyber_prefs');
+      } catch (e) {}
+      setCyberTheme('dark');
+      setCyberLanguage('ar');
+      if (document.getElementById('prefAgent')) document.getElementById('prefAgent').value = 'auto';
+      if (document.getElementById('prefAiMode')) document.getElementById('prefAiMode').value = 'fast';
+      saveCyberPrefs();
+    }
+
+    function applySavedCyberPrefs() {
+      try {
+        const t = localStorage.getItem('yai_cyber_theme');
+        if (t) setCyberTheme(t);
+        const l = localStorage.getItem('yai_cyber_lang');
+        if (l) setCyberLanguage(l);
+        const p = JSON.parse(localStorage.getItem('yai_cyber_prefs') || '{}');
+        if (p.agent && document.getElementById('prefAgent')) {
+          document.getElementById('prefAgent').value = p.agent;
+          if (document.getElementById('agentRole')) document.getElementById('agentRole').value = p.agent;
+        }
+        if (p.mode && document.getElementById('prefAiMode')) {
+          document.getElementById('prefAiMode').value = p.mode;
+          if (document.getElementById('aiMode')) document.getElementById('aiMode').value = p.mode;
+        }
+      } catch (e) {}
+    }
+
     (async () => {
+      applySavedCyberPrefs();
       await loadOverview();
       await loadChatHistory();
       await loadExecutionScenarios();
