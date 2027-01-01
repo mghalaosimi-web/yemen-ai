@@ -1901,14 +1901,17 @@ let googleAuthAvailable = false;
       bar.id = 'yaiAnimInlineBar';
       bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 12px;margin:0 auto 8px;max-width:860px;width:100%;background:rgba(14,23,41,0.92);border:1px solid rgba(168,85,247,0.4);border-radius:12px;color:#e6eefb;font-size:0.8rem;direction:' + (isAr ? 'rtl' : 'ltr') + ';';
       bar.innerHTML =
-        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
-          '<strong style="color:#c084fc;">🎬 ' + (isAr ? 'استوديو الرسوم المتحركة نشط' : 'Animation Studio Active') + '</strong>' +
+        '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+          '<strong style="color:#c084fc;">🎬 ' + (isAr ? 'استوديو الرسوم المتحركة' : 'Animation Studio') + '</strong>' +
           '<select id="yaiAnimInlineStyle" style="background:#132038;color:#e6eefb;border:1px solid rgba(168,85,247,0.3);border-radius:8px;padding:3px 7px;font-size:0.78rem;">' +
             '<option value="vibrant">' + (isAr ? 'أسلوب متوهج' : 'Vibrant') + '</option>' +
             '<option value="yemen_heritage">' + (isAr ? 'تراث يمني' : 'Yemen Heritage') + '</option>' +
             '<option value="tech">' + (isAr ? 'تقني' : 'Tech') + '</option>' +
             '<option value="cartoon">' + (isAr ? 'كرتوني' : 'Cartoon') + '</option>' +
           '</select>' +
+          '<button type="button" data-anim-chip="صاروخ ينطلق نحو القمر ليلاً" style="background:#132038;color:#e6eefb;border:1px solid rgba(168,85,247,0.28);border-radius:999px;padding:3px 8px;cursor:pointer;font-size:0.74rem;">🚀 ' + (isAr ? 'صاروخ' : 'Rocket') + '</button>' +
+          '<button type="button" data-anim-chip="تدفق حزم بيانات مشفرة عبر درع حماية" style="background:#132038;color:#e6eefb;border:1px solid rgba(168,85,247,0.28);border-radius:999px;padding:3px 8px;cursor:pointer;font-size:0.74rem;">🛡️ ' + (isAr ? 'حماية' : 'Cyber') + '</button>' +
+          '<button type="button" data-anim-chip="شروق شمس دافئ خلف جبال اليمن التراثية" style="background:#132038;color:#e6eefb;border:1px solid rgba(168,85,247,0.28);border-radius:999px;padding:3px 8px;cursor:pointer;font-size:0.74rem;">🌅 ' + (isAr ? 'شروق تراثي' : 'Sunrise') + '</button>' +
         '</div>' +
         '<div style="display:flex;align-items:center;gap:6px;">' +
           '<button type="button" id="openFullAnimStudioBtn" style="background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;border:none;border-radius:8px;padding:4px 10px;cursor:pointer;font-size:0.78rem;font-weight:600;">🎞️ ' + (isAr ? 'فتح الاستوديو والمهارات' : 'Open Studio & Skills') + '</button>' +
@@ -1920,6 +1923,17 @@ let googleAuthAvailable = false;
         sel.value = window.__yaiAnimStyle || 'vibrant';
         sel.addEventListener('change', function () { window.__yaiAnimStyle = sel.value; });
       }
+      bar.querySelectorAll('[data-anim-chip]').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          var inp = document.getElementById('composerInput');
+          var sendBtn = document.getElementById('sendBtn');
+          if (inp) {
+            inp.value = chip.getAttribute('data-anim-chip');
+            inp.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+          if (sendBtn) sendBtn.click();
+        });
+      });
       bar.querySelector('#openFullAnimStudioBtn').addEventListener('click', openAnimationDrawer);
       bar.querySelector('#exitAnimInlineBtn').addEventListener('click', function () { activateAnimationChatMode(false); });
     }
@@ -1988,5 +2002,270 @@ let googleAuthAvailable = false;
     }
     appendAnimMenuOption();
     appendAnimSidebarShortcut();
+  })();
+
+  // 6th Agent/Tool Option: GitHub Repository Connector & Development Workspace
+  (function initGitHubWorkspaceOption() {
+    function escHtml(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+
+    function openGitHubWorkspaceDrawer() {
+      var existing = document.getElementById('githubWorkspaceDrawer');
+      if (existing) existing.remove();
+      var isAr = typeof state === 'undefined' || state.lang !== 'en';
+      var drawer = document.createElement('div');
+      drawer.id = 'githubWorkspaceDrawer';
+      drawer.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(4,9,20,0.92);backdrop-filter:blur(8px);display:flex;flex-direction:column;padding:12px;gap:10px;color:#e6eefb;font-family:inherit;direction:' + (isAr ? 'rtl' : 'ltr') + ';';
+      drawer.innerHTML =
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#0e1729;border:1px solid rgba(56,189,248,0.3);border-radius:12px;padding:10px 14px;">' +
+          '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">' +
+            '<strong style="color:#38bdf8;font-size:1rem;">🔗 ' + (isAr ? 'مستودع GitHub والتطوير الآمن' : 'GitHub Repository Workspace') + '</strong>' +
+            '<span id="ghConnBadge" style="font-size:0.78rem;padding:2px 9px;border-radius:999px;background:rgba(56,189,248,0.14);color:#38bdf8;border:1px solid rgba(56,189,248,0.3);">...</span>' +
+          '</div>' +
+          '<button type="button" id="closeGhDrawerBtn" style="background:rgba(244,63,94,0.18);border:1px solid rgba(244,63,94,0.45);color:#fda4af;padding:5px 12px;border-radius:8px;cursor:pointer;font-size:0.82rem;font-weight:600;">' + (isAr ? '✕ العودة للمحادثة' : '✕ Back to Chat') + '</button>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1.6fr;gap:10px;flex:1;min-height:0;overflow:hidden;">' +
+          '<div style="background:#0e1729;border:1px solid rgba(56,189,248,0.22);border-radius:12px;padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;">' +
+            '<div style="font-weight:600;font-size:0.88rem;color:#22d3ee;">1. ' + (isAr ? 'ربط الصلاحية والمستودع' : 'Connect Token & Repository') + '</div>' +
+            '<input id="ghTokenInput" type="password" placeholder="GitHub Token (ghp_... / github_pat_...)" style="background:#132038;color:#e6eefb;border:1px solid rgba(56,189,248,0.25);border-radius:8px;padding:7px 10px;font-size:0.82rem;" />' +
+            '<label style="display:flex;align-items:center;gap:6px;font-size:0.8rem;color:#cbd5e1;cursor:pointer;"><input id="ghWriteCheck" type="checkbox" />' + (isAr ? 'منح صلاحية التطوير والكتابة (فروع / Commits / PR)' : 'Grant write permission (Branches / Commits / PRs)') + '</label>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+              '<button type="button" id="ghConnectBtn" style="flex:1;background:linear-gradient(135deg,#0891b2,#0284c7);color:#fff;border:none;border-radius:8px;padding:7px 10px;cursor:pointer;font-size:0.82rem;font-weight:600;">' + (isAr ? 'ربط الحساب' : 'Connect') + '</button>' +
+              '<button type="button" id="ghDisconnectBtn" style="background:#132038;color:#fda4af;border:1px solid rgba(244,63,94,0.35);border-radius:8px;padding:7px 10px;cursor:pointer;font-size:0.82rem;">' + (isAr ? 'فصل' : 'Disconnect') + '</button>' +
+            '</div>' +
+            '<hr style="border:none;border-top:1px solid rgba(56,189,248,0.16);margin:4px 0;" />' +
+            '<div style="font-weight:600;font-size:0.88rem;color:#22d3ee;">2. ' + (isAr ? 'اختيار المستودع والفرع' : 'Select Repo & Branch') + '</div>' +
+            '<select id="ghReposSelect" style="background:#132038;color:#e6eefb;border:1px solid rgba(56,189,248,0.25);border-radius:8px;padding:7px 9px;font-size:0.82rem;"><option value="mghalaosimi-web/yemen-ai">mghalaosimi-web/yemen-ai</option></select>' +
+            '<div style="display:flex;gap:6px;">' +
+              '<input id="ghRepoManual" value="mghalaosimi-web/yemen-ai" placeholder="owner/repo" style="flex:1;background:#132038;color:#e6eefb;border:1px solid rgba(56,189,248,0.25);border-radius:8px;padding:6px 9px;font-size:0.8rem;" />' +
+              '<select id="ghBranchSelect" style="width:120px;background:#132038;color:#e6eefb;border:1px solid rgba(56,189,248,0.25);border-radius:8px;padding:6px 8px;font-size:0.8rem;"><option value="main">main</option></select>' +
+              '<button type="button" id="ghLoadTreeBtn" style="background:#132038;color:#38bdf8;border:1px solid rgba(56,189,248,0.35);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:0.8rem;">' + (isAr ? 'فتح' : 'Load') + '</button>' +
+            '</div>' +
+            '<div id="ghTreeBox" style="flex:1;overflow-y:auto;border:1px solid rgba(56,189,248,0.16);border-radius:8px;padding:6px;font-size:0.78rem;min-height:140px;"></div>' +
+          '</div>' +
+          '<div style="background:#0e1729;border:1px solid rgba(56,189,248,0.22);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;min-height:0;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+              '<strong id="ghCurrentFileLabel" style="font-size:0.88rem;color:#38bdf8;direction:ltr;">README.md</strong>' +
+              '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+                '<button type="button" id="ghScanFileBtn" style="background:#132038;color:#10b981;border:1px solid rgba(16,185,129,0.4);border-radius:8px;padding:5px 10px;cursor:pointer;font-size:0.78rem;">🔍 ' + (isAr ? 'فحص أمني SAST' : 'SAST Scan') + '</button>' +
+                '<button type="button" id="ghAskChatBtn" style="background:#132038;color:#c084fc;border:1px solid rgba(168,85,247,0.4);border-radius:8px;padding:5px 10px;cursor:pointer;font-size:0.78rem;">💬 ' + (isAr ? 'مناقشة في المحادثة' : 'Send to Chat') + '</button>' +
+              '</div>' +
+            '</div>' +
+            '<textarea id="ghFileEditor" style="flex:1;min-height:200px;background:#070d1a;color:#e6eefb;border:1px solid rgba(56,189,248,0.22);border-radius:8px;padding:10px;font-family:ui-monospace,monospace;font-size:0.8rem;direction:ltr;text-align:left;"></textarea>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
+              '<input id="ghNewBranchInput" placeholder="' + (isAr ? 'اسم فرع جديد (مثلاً feat/fix-1)' : 'New branch name') + '" style="width:170px;background:#132038;color:#e6eefb;border:1px solid rgba(56,189,248,0.25);border-radius:8px;padding:6px 9px;font-size:0.78rem;" />' +
+              '<button type="button" id="ghCreateBranchBtn" style="background:#132038;color:#38bdf8;border:1px solid rgba(56,189,248,0.3);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:0.78rem;">🌿 ' + (isAr ? 'إنشاء فرع' : 'Branch') + '</button>' +
+              '<input id="ghCommitMsgInput" placeholder="' + (isAr ? 'رسالة الـ Commit...' : 'Commit message...') + '" style="flex:1;min-width:160px;background:#132038;color:#e6eefb;border:1px solid rgba(56,189,248,0.25);border-radius:8px;padding:6px 9px;font-size:0.78rem;" />' +
+              '<button type="button" id="ghCommitBtn" style="background:linear-gradient(135deg,#059669,#0d9488);color:#fff;border:none;border-radius:8px;padding:6px 12px;cursor:pointer;font-size:0.78rem;font-weight:600;">💾 Commit</button>' +
+              '<button type="button" id="ghPrBtn" style="background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;border:none;border-radius:8px;padding:6px 12px;cursor:pointer;font-size:0.78rem;font-weight:600;">🔀 Pull Request</button>' +
+            '</div>' +
+            '<div id="ghActionResult" style="font-size:0.8rem;color:#93a7c6;max-height:110px;overflow-y:auto;"></div>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(drawer);
+      drawer.querySelector('#closeGhDrawerBtn').addEventListener('click', function () { drawer.remove(); });
+
+      var currentFileSha = null;
+      var currentFilePath = 'README.md';
+
+      function getRepoParts() {
+        var val = (drawer.querySelector('#ghRepoManual').value || 'mghalaosimi-web/yemen-ai').trim();
+        var parts = val.split('/');
+        return { owner: parts[0] || 'mghalaosimi-web', repo: parts[1] || 'yemen-ai' };
+      }
+
+      async function refreshStatus() {
+        try {
+          var st = await apiRequest('/api/github/status');
+          var badge = drawer.querySelector('#ghConnBadge');
+          if (st.connected) {
+            badge.textContent = '✓ ' + st.login + (st.write_enabled ? ' (قراءة + تطوير)' : ' (قراءة فقط)');
+            try {
+              var rp = await apiRequest('/api/github/repos');
+              var sel = drawer.querySelector('#ghReposSelect');
+              if (rp.repos && rp.repos.length) {
+                sel.innerHTML = rp.repos.map(function (r) { return '<option value="' + escHtml(r.full_name) + '">' + escHtml(r.full_name) + '</option>'; }).join('');
+                drawer.querySelector('#ghRepoManual').value = sel.value;
+              }
+            } catch (e) {}
+          } else {
+            badge.textContent = isAr ? 'وضع القراءة العام (غير مربوط)' : 'Public Read Mode';
+          }
+        } catch (e) {}
+      }
+
+      async function loadRepoTree() {
+        var p = getRepoParts();
+        var ref = drawer.querySelector('#ghBranchSelect').value || 'main';
+        var treeBox = drawer.querySelector('#ghTreeBox');
+        treeBox.textContent = isAr ? 'جارٍ تحميل الملفات...' : 'Loading tree...';
+        try {
+          var brRes = await apiRequest('/api/github/repos/' + encodeURIComponent(p.owner) + '/' + encodeURIComponent(p.repo) + '/branches');
+          if (brRes.branches && brRes.branches.length) {
+            var bSel = drawer.querySelector('#ghBranchSelect');
+            var prev = bSel.value;
+            bSel.innerHTML = brRes.branches.map(function (b) { return '<option value="' + escHtml(b.name) + '">' + escHtml(b.name) + '</option>'; }).join('');
+            if (brRes.branches.some(function (b) { return b.name === prev; })) bSel.value = prev;
+            ref = bSel.value;
+          }
+          var tr = await apiRequest('/api/github/repos/' + encodeURIComponent(p.owner) + '/' + encodeURIComponent(p.repo) + '/tree?ref=' + encodeURIComponent(ref));
+          treeBox.innerHTML = (tr.tree || []).slice(0, 120).map(function (f) {
+            return '<div data-gh-path="' + escHtml(f.path) + '" style="padding:4px 6px;border-radius:6px;cursor:pointer;direction:ltr;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📄 ' + escHtml(f.path) + '</div>';
+          }).join('');
+          treeBox.querySelectorAll('[data-gh-path]').forEach(function (el) {
+            el.addEventListener('click', function () { loadFile(el.getAttribute('data-gh-path')); });
+          });
+        } catch (err) {
+          treeBox.textContent = err.message;
+        }
+      }
+
+      async function loadFile(path) {
+        var p = getRepoParts();
+        var ref = drawer.querySelector('#ghBranchSelect').value || 'main';
+        currentFilePath = path;
+        drawer.querySelector('#ghCurrentFileLabel').textContent = p.owner + '/' + p.repo + '@' + ref + ' · ' + path;
+        try {
+          var f = await apiRequest('/api/github/repos/' + encodeURIComponent(p.owner) + '/' + encodeURIComponent(p.repo) + '/file?path=' + encodeURIComponent(path) + '&ref=' + encodeURIComponent(ref));
+          currentFileSha = f.sha || null;
+          drawer.querySelector('#ghFileEditor').value = f.content || '';
+        } catch (err) {
+          drawer.querySelector('#ghActionResult').textContent = err.message;
+        }
+      }
+
+      drawer.querySelector('#ghReposSelect').addEventListener('change', function (ev) {
+        drawer.querySelector('#ghRepoManual').value = ev.target.value;
+        loadRepoTree();
+      });
+      drawer.querySelector('#ghLoadTreeBtn').addEventListener('click', loadRepoTree);
+      drawer.querySelector('#ghConnectBtn').addEventListener('click', async function () {
+        var tok = drawer.querySelector('#ghTokenInput').value.trim();
+        var wr = drawer.querySelector('#ghWriteCheck').checked;
+        try {
+          await apiRequest('/api/github/connect', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: tok, write_enabled: wr, default_repo: drawer.querySelector('#ghRepoManual').value })
+          });
+          drawer.querySelector('#ghTokenInput').value = '';
+          await refreshStatus();
+          await loadRepoTree();
+        } catch (err) {
+          drawer.querySelector('#ghActionResult').textContent = err.message;
+        }
+      });
+      drawer.querySelector('#ghDisconnectBtn').addEventListener('click', async function () {
+        await apiRequest('/api/github/disconnect', { method: 'POST' });
+        await refreshStatus();
+      });
+      drawer.querySelector('#ghScanFileBtn').addEventListener('click', async function () {
+        var p = getRepoParts();
+        var ref = drawer.querySelector('#ghBranchSelect').value || 'main';
+        var resBox = drawer.querySelector('#ghActionResult');
+        resBox.textContent = isAr ? 'جارٍ فحص الملف...' : 'Scanning...';
+        try {
+          var r = await apiRequest('/api/github/repos/' + encodeURIComponent(p.owner) + '/' + encodeURIComponent(p.repo) + '/scan', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ path: currentFilePath, ref: ref })
+          });
+          var sc = r.scan || {};
+          resBox.innerHTML = '<strong>🔍 SAST:</strong> ' + (sc.findings_count || 0) + ' findings — ' + (sc.findings || []).map(function (x) { return escHtml(x.rule_id + ' (L' + x.line + ')'); }).join(', ');
+        } catch (err) {
+          resBox.textContent = err.message;
+        }
+      });
+      drawer.querySelector('#ghCreateBranchBtn').addEventListener('click', async function () {
+        var p = getRepoParts();
+        var nb = drawer.querySelector('#ghNewBranchInput').value.trim();
+        var fb = drawer.querySelector('#ghBranchSelect').value || 'main';
+        if (!nb || !window.confirm('إنشاء فرع جديد: ' + nb + ' من ' + fb + '؟')) return;
+        try {
+          var r = await apiRequest('/api/github/repos/' + encodeURIComponent(p.owner) + '/' + encodeURIComponent(p.repo) + '/branch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ new_branch: nb, from_branch: fb, confirm: true })
+          });
+          drawer.querySelector('#ghActionResult').textContent = '✓ Branch created: ' + r.branch;
+          await loadRepoTree();
+          drawer.querySelector('#ghBranchSelect').value = nb;
+        } catch (err) {
+          drawer.querySelector('#ghActionResult').textContent = err.message;
+        }
+      });
+      drawer.querySelector('#ghCommitBtn').addEventListener('click', async function () {
+        var p = getRepoParts();
+        var br = drawer.querySelector('#ghBranchSelect').value || 'main';
+        var msg = drawer.querySelector('#ghCommitMsgInput').value.trim() || ('update ' + currentFilePath);
+        if (!window.confirm('تأكيد تنفيذ Commit على ' + p.owner + '/' + p.repo + '@' + br + ' للملف ' + currentFilePath + '؟')) return;
+        try {
+          var r = await apiRequest('/api/github/repos/' + encodeURIComponent(p.owner) + '/' + encodeURIComponent(p.repo) + '/commit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ branch: br, path: currentFilePath, content: drawer.querySelector('#ghFileEditor').value, message: msg, sha: currentFileSha, confirm: true })
+          });
+          drawer.querySelector('#ghActionResult').textContent = '✓ Committed: ' + (r.commit_sha || '');
+        } catch (err) {
+          drawer.querySelector('#ghActionResult').textContent = err.message;
+        }
+      });
+      drawer.querySelector('#ghPrBtn').addEventListener('click', async function () {
+        var p = getRepoParts();
+        var head = drawer.querySelector('#ghBranchSelect').value || 'main';
+        var title = drawer.querySelector('#ghCommitMsgInput').value.trim() || ('Yemen AI update on ' + head);
+        if (!window.confirm('فتح Pull Request من ' + head + ' إلى main؟')) return;
+        try {
+          var r = await apiRequest('/api/github/repos/' + encodeURIComponent(p.owner) + '/' + encodeURIComponent(p.repo) + '/pr', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title: title, head: head, base: 'main', body: 'Developed via Yemen AI GitHub Workspace.', confirm: true })
+          });
+          drawer.querySelector('#ghActionResult').innerHTML = '✓ PR #' + escHtml(r.number) + ': <a href="' + escHtml(r.html_url) + '" target="_blank" style="color:#38bdf8">' + escHtml(r.html_url) + '</a>';
+        } catch (err) {
+          drawer.querySelector('#ghActionResult').textContent = err.message;
+        }
+      });
+      drawer.querySelector('#ghAskChatBtn').addEventListener('click', function () {
+        var inp = document.getElementById('composerInput');
+        if (inp) {
+          inp.value = 'راجع وطور هذا الملف من المستودع (' + currentFilePath + '):\n```\n' + drawer.querySelector('#ghFileEditor').value.slice(0, 2500) + '\n```';
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        drawer.remove();
+      });
+
+      refreshStatus().then(loadRepoTree);
+    }
+
+    function appendGithubSidebarShortcut() {
+      var topActions = document.querySelector('.sidebar-top-actions');
+      if (!topActions) return;
+      var old = document.getElementById('sidebarGithubLauncher');
+      if (old) old.remove();
+      var isAr = typeof state === 'undefined' || state.lang !== 'en';
+      var btn = document.createElement('button');
+      btn.id = 'sidebarGithubLauncher';
+      btn.type = 'button';
+      btn.className = 'new-chat-btn';
+      btn.style.cssText = 'margin-top:6px;background:linear-gradient(135deg,rgba(16,185,129,0.2),rgba(14,165,233,0.16));border-color:rgba(16,185,129,0.42);color:#34d399;';
+      btn.innerHTML = '<span>🔗</span><span>' + (isAr ? 'مستودع GitHub والتطوير' : 'GitHub Repo Workspace') + '</span>';
+      btn.addEventListener('click', openGitHubWorkspaceDrawer);
+      var searchBox = topActions.querySelector('.search-box');
+      if (searchBox) topActions.insertBefore(btn, searchBox);
+      else topActions.appendChild(btn);
+    }
+
+    if (typeof renderAgentLabels === 'function') {
+      var prevRenderGh = renderAgentLabels;
+      renderAgentLabels = function () {
+        prevRenderGh.apply(this, arguments);
+        appendGithubSidebarShortcut();
+      };
+    }
+    appendGithubSidebarShortcut();
   })();
 })();

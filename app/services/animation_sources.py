@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import logging
 import re
@@ -195,10 +196,12 @@ def list_animation_sources() -> list[dict[str, Any]]:
     return results
 
 
-async def sync_animation_source(source_id: str) -> dict[str, Any]:
+async def sync_animation_source(source_id: str, force: bool = False) -> dict[str, Any]:
     src = _SOURCE_BY_ID.get(source_id)
     if not src:
         raise KeyError(f"Unknown animation source: {source_id}")
+    if not force and source_id in _SYNC_CACHE:
+        return _SYNC_CACHE[source_id]
 
     now = dt.datetime.now(dt.UTC).isoformat()
     extracted_headings: list[str] = []
@@ -247,3 +250,13 @@ async def sync_animation_source(source_id: str) -> dict[str, Any]:
     }
     _SYNC_CACHE[source_id] = record
     return record
+
+
+async def sync_all_animation_sources() -> dict[str, Any]:
+    records = await asyncio.gather(*(sync_animation_source(src["id"]) for src in ANIMATION_SOURCES))
+    return {
+        "total": len(records),
+        "live_fetched": sum(1 for r in records if r.get("mode") == "live_fetch"),
+        "curated_fallback": sum(1 for r in records if r.get("mode") != "live_fetch"),
+        "sources": list(records),
+    }

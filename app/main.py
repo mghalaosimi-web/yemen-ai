@@ -15,6 +15,7 @@ from app.api.notifications import router as notifications_router
 from app.api.developer import router as developer_router
 from app.api.cybersecurity import router as cybersecurity_router
 from app.api.animation import router as animation_router
+from app.api.github_repo import router as github_router
 from backend.api.intelligence import router as intelligence_router
 from backend.api.training import router as training_router, ensure_auto_training_started
 from backend.api.models import router as models_router
@@ -138,6 +139,7 @@ app.include_router(notifications_router)
 app.include_router(developer_router)
 app.include_router(cybersecurity_router)
 app.include_router(animation_router)
+app.include_router(github_router)
 app.include_router(intelligence_router)
 app.include_router(training_router)
 app.include_router(models_router)

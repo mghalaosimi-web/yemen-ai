@@ -717,3 +717,15 @@ def get_studio_overview() -> dict[str, Any]:
         "projects_count": len(state.get("projects", [])),
         "recent_training": state.get("training_log", [])[:10],
     }
+
+
+async def train_all_animation_skills() -> dict[str, Any]:
+    results = []
+    for sk in ANIMATION_SKILLS:
+        results.append(await train_animation_skill(sk["id"]))
+    avg_score = round(sum(r["score"] for r in results) / max(1, len(results)), 1)
+    return {
+        "trained_count": len(results),
+        "average_score": avg_score,
+        "overview": get_studio_overview(),
+    }

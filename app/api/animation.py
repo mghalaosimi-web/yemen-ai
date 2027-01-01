@@ -7,7 +7,11 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from app.services.animation_sources import list_animation_sources, sync_animation_source
+from app.services.animation_sources import (
+    list_animation_sources,
+    sync_all_animation_sources,
+    sync_animation_source,
+)
 from app.services.animation_studio import (
     generate_animation_scene,
     get_studio_overview,
@@ -15,6 +19,7 @@ from app.services.animation_studio import (
     list_projects,
     render_scene_to_svg,
     save_project,
+    train_all_animation_skills,
     train_animation_skill,
 )
 
@@ -55,6 +60,12 @@ def animation_sources():
     return {"sources": list_animation_sources()}
 
 
+@router.post("/sources/sync-all")
+async def animation_sync_all_sources():
+    summary = await sync_all_animation_sources()
+    return {"status": "ok", **summary}
+
+
 @router.post("/sources/{source_id}/sync")
 async def animation_sync_source(source_id: str):
     try:
@@ -62,6 +73,12 @@ async def animation_sync_source(source_id: str):
         return {"status": "ok", "source": record}
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/train-all")
+async def animation_train_all():
+    summary = await train_all_animation_skills()
+    return {"status": "ok", **summary}
 
 
 @router.post("/train")

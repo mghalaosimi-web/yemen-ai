@@ -90,3 +90,13 @@ def test_animation_generate_export_train_and_projects(tmp_path, monkeypatch):
     training = r_train.json()["training"]
     assert training["score"] == 100.0
     assert all(training["checks"].values())
+
+    # 5. Batch sync all 12 sources and train all 16 skills
+    r_sync_all = client.post("/api/animation/sources/sync-all")
+    assert r_sync_all.status_code == 200
+    assert r_sync_all.json()["total"] >= 12
+
+    r_train_all = client.post("/api/animation/train-all")
+    assert r_train_all.status_code == 200
+    assert r_train_all.json()["trained_count"] >= 16
+    assert r_train_all.json()["average_score"] == 100.0
