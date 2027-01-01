@@ -423,3 +423,23 @@ def test_entry_login_posts_valid_credentials_to_existing_auth_api(browser_page):
     page.locator("#loginForm button[type=submit]").click()
     page.wait_for_url("**/assistant")
     assert calls == [{"username": "ui_regression_user", "password": "secure-ui-password"}]
+
+
+def test_admin_and_devops_do_not_report_local_simulated_success_or_unverified_metrics():
+    devops_html = (ROOT / "app" / "static" / "06-developer-operations.html").read_text(encoding="utf-8")
+    devops_runtime = (ROOT / "app" / "static" / "js" / "dev-ops-runtime.js").read_text(encoding="utf-8")
+    admin_html = (ROOT / "app" / "static" / "05-administration.html").read_text(encoding="utf-8")
+    admin_runtime = (ROOT / "app" / "static" / "js" / "admin-command-runtime.js").read_text(encoding="utf-8")
+
+    assert "w.cpu = 14" not in devops_html
+    assert "w.queue = 0" not in devops_html
+    assert "job.progress = 100" not in devops_html
+    assert 'data-retry-job="\${j.id}" type="button" disabled' in devops_html
+    assert 'progress: j.status === "completed" ? 100 : 50' not in devops_runtime
+    assert "progress_percent ?? j.progress" in devops_runtime
+    assert "99.98%" not in admin_html
+    assert "428 ms" not in admin_html
+    assert "automationRules: []" in admin_html
+    assert "لم أحتسب أرقاماً تقديرية" in admin_html
+    assert "tokensK: Number(counts.messages || 0)" not in admin_runtime
+    assert "tokensK: null" in admin_runtime
