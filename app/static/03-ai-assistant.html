@@ -367,15 +367,15 @@
       <button type="button" data-auth-mode="login">تسجيل الدخول</button>
     </div>
     <form id="registerForm">
-      <label class="field"><span>اسم المستخدم (3–64 حرفاً إنجليزياً أو رقماً أو _ . -)</span><input id="registerUsername" minlength="3" maxlength="64" pattern="[A-Za-z0-9_.-]+" autocomplete="username" required placeholder="مثال: mohammed_2026"></label>
-      <label class="field"><span>كلمة المرور (8 أحرف على الأقل)</span><input id="registerPassword" type="password" minlength="8" maxlength="256" autocomplete="new-password" required></label>
-      <label class="field"><span>تأكيد كلمة المرور</span><input id="registerPasswordConfirm" type="password" minlength="8" maxlength="256" autocomplete="new-password" required></label>
+      <label class="field"><span>اسم المستخدم (3–64 حرفاً إنجليزياً أو رقماً أو _ . -)</span><input id="registerUsername" minlength="3" maxlength="64" pattern="[A-Za-z0-9_.-]+" autocomplete="username" aria-describedby="registerUsernameError" required placeholder="مثال: mohammed_2026"><span id="registerUsernameError" class="field-error" role="alert" hidden></span></label>
+      <label class="field"><span>كلمة المرور (8 أحرف على الأقل)</span><input id="registerPassword" type="password" minlength="8" maxlength="256" autocomplete="new-password" aria-describedby="registerPasswordError" required><span id="registerPasswordError" class="field-error" role="alert" hidden></span></label>
+      <label class="field"><span>تأكيد كلمة المرور</span><input id="registerPasswordConfirm" type="password" minlength="8" maxlength="256" autocomplete="new-password" aria-describedby="registerConfirmError" required><span id="registerConfirmError" class="field-error" role="alert" hidden></span></label>
       <button class="btn-primary auth-submit" type="submit">إنشاء حساب مجاني</button>
       <p id="registerStatus" class="field-error" role="alert"></p>
     </form>
     <form id="loginForm" hidden>
-      <label class="field"><span>اسم المستخدم</span><input id="username" autocomplete="username" required></label>
-      <label class="field"><span>كلمة المرور</span><input id="password" type="password" autocomplete="current-password" required></label>
+      <label class="field"><span>اسم المستخدم</span><input id="username" autocomplete="username" aria-describedby="usernameError" required><span id="usernameError" class="field-error" role="alert" hidden></span></label>
+      <label class="field"><span>كلمة المرور</span><input id="password" type="password" autocomplete="current-password" aria-describedby="passwordError" required><span id="passwordError" class="field-error" role="alert" hidden></span></label>
       <button class="btn-primary auth-submit" type="submit">تسجيل الدخول</button>
       <p id="loginStatus" class="field-error" role="alert"></p>
     </form>
