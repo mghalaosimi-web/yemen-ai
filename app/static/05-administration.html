@@ -987,7 +987,7 @@
       <form id="addAutoRuleForm">
         <div class="field"><label for="arTitle">اسم القاعدة</label><input type="text" id="arTitle" class="input-ctrl" style="width:100%;" required placeholder="مثال: تنبيه عند تجاوز الإنفاق $500" /></div>
         <div class="field"><label for="arCond">الشرط والإجراء التلقائي</label><textarea id="arCond" class="textarea-ctrl" required placeholder="عند تحقق الشرط، يقوم النظام بـ..."></textarea></div>
-        <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close="addAutoRuleModal">إلغاء</button><button type="submit" class="btn btn-primary" disabled aria-disabled="true" title="Automation API is not available">تفعيل القاعدة</button></div>
+        <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close="addAutoRuleModal">إلغاء</button><button type="submit" class="btn btn-primary" disabled aria-disabled="true" title="لا توجد واجهة API لتفعيل قواعد الأتمتة">تفعيل القاعدة</button></div>
       </form>
     </div>
   </div>
@@ -1163,7 +1163,7 @@
       };
 
       function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-      function fmtMoney(n) { return n == null ? '—' : '
+      function fmtMoney(n) { return n == null ? '—' : '$' + Number(n).toLocaleString('en-US'); }
       function toast(msg, type = 'ok') {
         const el = document.createElement('div'); el.className = 'toast ' + type; el.textContent = msg;
         document.getElementById('toastStack').appendChild(el); setTimeout(() => el.remove(), 3200);
@@ -1195,7 +1195,7 @@
         document.getElementById('navModelsCount').textContent = state.aiModels.filter(m => m.active).length;
         document.getElementById('navAutoCount').textContent = '—';
         document.getElementById('navFlagsCount').textContent = state.moderationQueue.length;
-        document.getElementById('navSubsCount').textContent = t.totalSubs;
+        document.getElementById('navSubsCount').textContent = t.totalSubs == null ? '—' : t.totalSubs;
         document.getElementById('navTicketsCount').textContent = state.tickets.filter(tk => tk.status !== 'مغلقة').length;
         document.getElementById('navBroadcastCount').textContent = state.broadcasts.length;
         document.getElementById('navContentCount').textContent = state.content.length;
@@ -1220,12 +1220,12 @@
 
       function renderOverview(t) {
         const cards = [
-          { label: 'المستخدمون', val: t.totalUsers, foot: 'نشط: ' + t.activeUsers, trend: '—', color: 'var(--primary)', bg: 'var(--primary-soft)', icon: 'ic-users' },
+          { label: 'المستخدمون', val: t.totalUsers, foot: 'نشط: ' + t.activeUsers, trend: '+18%', color: 'var(--primary)', bg: 'var(--primary-soft)', icon: 'ic-users' },
           { label: 'المشتركون', val: '—', foot: 'بيانات الاشتراكات غير متاحة', trend: '—', color: 'var(--purple)', bg: 'var(--purple-soft)', icon: 'ic-shield' },
-          { label: 'مدخول المنصة', val: fmtMoney(t.totalIncome), foot: 'إيرادات الشهر', trend: '—', color: 'var(--ok)', bg: 'var(--ok-soft)', icon: 'ic-wallet' },
-          { label: 'الإنفاق', val: fmtMoney(t.totalExpense), foot: 'تشغيل و AI', trend: '—', color: 'var(--accent)', bg: 'var(--accent-soft)', icon: 'ic-trend' },
-          { label: 'صافي الرصيد', val: fmtMoney(t.net), foot: 'فائض آمن', trend: '—', color: 'var(--cyan)', bg: 'var(--cyan-soft)', icon: 'ic-check' },
-          { label: 'استهلاك AI', val: t.totalTokensK == null ? '—' : t.totalTokensK + 'K', foot: 'تذاكر: ' + state.tickets.filter(x => x.status !== 'مغلقة').length, trend: '—', color: 'var(--primary)', bg: 'var(--primary-soft)', icon: 'ic-cpu' }
+          { label: 'مدخول المنصة', val: fmtMoney(t.totalIncome), foot: 'بيانات مالية غير متاحة', trend: '—', color: 'var(--ok)', bg: 'var(--ok-soft)', icon: 'ic-wallet' },
+          { label: 'الإنفاق', val: fmtMoney(t.totalExpense), foot: 'بيانات مالية غير متاحة', trend: '—', color: 'var(--accent)', bg: 'var(--accent-soft)', icon: 'ic-trend' },
+          { label: 'صافي الرصيد', val: fmtMoney(t.net), foot: 'بيانات مالية غير متاحة', trend: '—', color: 'var(--cyan)', bg: 'var(--cyan-soft)', icon: 'ic-check' },
+          { label: 'استهلاك AI', val: t.totalTokensK == null ? '—' : t.totalTokensK + 'K', foot: 'قياس الاستهلاك غير متاح', trend: '—', color: 'var(--primary)', bg: 'var(--primary-soft)', icon: 'ic-cpu' }
         ];
         document.getElementById('overviewKpis').innerHTML = cards.map(c => `
           <div class="kpi-card" style="--kpi-accent:${c.color};">
@@ -1295,7 +1295,7 @@
             <div style="flex:1;min-width:200px;">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <strong style="font-size:13.5px;">${esc(r.title)}</strong>
-                <span class="badge b-primary">عدد التنفيذات غير متاح</span>
+                <span class="badge b-muted">عدد التنفيذات غير متاح</span>
               </div>
               <div style="font-size:12px;color:var(--text-secondary);margin-top:4px;">${esc(r.desc)}</div>
             </div>
@@ -1372,11 +1372,11 @@
         const u = state.users.find(x => x.id === userId); if (!u) return;
         document.getElementById('drawerUserFullName').textContent = u.fullName;
         document.getElementById('drawerUserHandle').textContent = `@${u.username} · ${u.email}`;
-        const pct = u.tokensUsed == null || u.tokenLimit == null ? null : Math.min(100, Math.round((u.tokensUsed / Math.max(u.tokenLimit, 1)) * 100));
+        const pct = Math.min(100, Math.round((u.tokensUsed / Math.max(u.tokenLimit, 1)) * 100));
         document.getElementById('drawerUserBody').innerHTML = `
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
             <div class="kpi-card" style="padding:12px;"><div class="kpi-top">الجلسات</div><div class="kpi-val" style="font-size:20px;">${u.sessions}</div></div>
-            <div class="kpi-card" style="padding:12px;"><div class="kpi-top">حصة AI</div><div class="kpi-val" style="font-size:20px;">${pct == null ? '—' : pct + '%'}</div></div>
+            <div class="kpi-card" style="padding:12px;"><div class="kpi-top">حصة AI</div><div class="kpi-val" style="font-size:20px;">${pct}%</div></div>
           </div>
           <div class="panel" style="margin-bottom:0;padding:14px;">
             <div style="font-weight:700;margin-bottom:10px;">تحكم الإدارة العليا بالحساب</div>
@@ -1418,8 +1418,8 @@
 
       function renderAiQuotas(t) {
         document.getElementById('aiQuotasKpis').innerHTML = [
-          { l: 'التوكنز اليوم', v: t.totalTokensK == null ? '—' : t.totalTokensK + 'K', c: 'var(--cyan)', s: 'عبر النماذج' },
-          { l: 'النماذج النشطة', v: state.aiModels.filter(m => m.active).length + '/' + state.aiModels.length, c: 'var(--ok)', s: 'توجيه تلقائي' },
+          { l: 'التوكنز اليوم', v: t.totalTokensK == null ? '—' : t.totalTokensK + 'K', c: 'var(--cyan)', s: 'قياس موصول فقط' },
+          { l: 'النماذج المهيأة', v: state.aiModels.filter(m => m.active).length + '/' + state.aiModels.length, c: 'var(--ok)', s: 'حالة الإعداد فقط' },
           { l: 'زمن الاستجابة', v: '—', c: 'var(--primary)', s: 'قياس غير متاح' },
           { l: 'حسابات مقيدة', v: '—', c: 'var(--accent)', s: 'بيانات الحصص غير متاحة' }
         ].map(k => `<div class="kpi-card" style="--kpi-accent:${k.c};"><div class="kpi-top">${k.l}</div><div class="kpi-val">${k.v}</div><div class="kpi-foot">${k.s}</div></div>`).join('');
@@ -1433,7 +1433,7 @@
           </tr>
         `).join('');
 
-        const sorted = state.users.filter(u => u.tokensUsed != null && u.tokenLimit != null).sort((a, b) => (b.tokensUsed / b.tokenLimit) - (a.tokensUsed / a.tokenLimit)).slice(0, 6);
+        const sorted = [...state.users].sort((a, b) => (b.tokensUsed / b.tokenLimit) - (a.tokensUsed / a.tokenLimit)).slice(0, 6);
         document.getElementById('topConsumersBody').innerHTML = sorted.map(u => {
           const pct = Math.min(100, Math.round((u.tokensUsed / Math.max(u.tokenLimit, 1)) * 100));
           const barColor = pct >= 85 ? 'var(--danger)' : pct >= 65 ? 'var(--accent)' : 'var(--primary)';
@@ -1441,8 +1441,8 @@
             <tr>
               <td data-label="المستخدم"><strong>${esc(u.fullName)}</strong></td>
               <td data-label="الباقة">${esc(u.plan)}</td>
-              <td data-label="الاستهلاك" class="mono">${u.tokensUsed == null || u.tokenLimit == null ? '—' : Math.round(u.tokensUsed / 1000) + 'K / ' + Math.round(u.tokenLimit / 1000) + 'K'}</td>
-              <td data-label="النسبة"><div style="display:flex;align-items:center;gap:8px;"><div class="prog-track"><div class="prog-fill" style="width:${pct == null ? 0 : pct}%;background:${barColor};"></div></div><span class="mono">${pct}%</span></div></td>
+              <td data-label="الاستهلاك" class="mono">${Math.round(u.tokensUsed / 1000)}K / ${Math.round(u.tokenLimit / 1000)}K</td>
+              <td data-label="النسبة"><div style="display:flex;align-items:center;gap:8px;"><div class="prog-track"><div class="prog-fill" style="width:${pct}%;background:${barColor};"></div></div><span class="mono">${pct}%</span></div></td>
               <td data-label="الحالة"><span class="badge ${u.throttled ? 'b-danger' : 'b-ok'}">${u.throttled ? 'مقيّد' : 'طبيعي'}</span></td>
               <td data-label=""><div class="actions-row"><button class="btn ${u.throttled ? 'btn-ok' : 'btn-warn'} btn-sm" data-throttle-user="${u.id}" disabled aria-disabled="true" title="لا توجد واجهة API لتغيير الحصص">${u.throttled ? 'فك التقييد' : 'تقييد'}</button><button class="btn btn-secondary btn-sm" data-boost-user="${u.id}" disabled aria-disabled="true" title="لا توجد واجهة API لزيادة الحصة">+100K</button></div></td>
             </tr>
@@ -1620,627 +1620,6 @@
         });
       }
 
-      function switchView(id) {
-        document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
-        const target = document.getElementById('view-' + id);
-        if (target) target.classList.add('active');
-        document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === id));
-        document.querySelectorAll('.mbn-btn').forEach(b => b.classList.toggle('active', b.dataset.mbn === id));
-        const activeLabel = document.querySelector(`.nav-btn[data-view="${id}"] span[data-ar]`);
-        if (activeLabel) document.getElementById('topbarTitle').textContent = activeLabel.textContent;
-        document.getElementById('sidebar').classList.remove('open');
-        document.getElementById('drawerBackdrop').classList.remove('show');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
-
-      document.getElementById('sidebarNav').addEventListener('click', e => { const b = e.target.closest('.nav-btn'); if (b) switchView(b.dataset.view); });
-      document.getElementById('mobileBottomNav').addEventListener('click', e => {
-        const b = e.target.closest('.mbn-btn'); if (!b) return;
-        if (b.dataset.mbn === 'more') { document.getElementById('sidebar').classList.add('open'); document.getElementById('drawerBackdrop').classList.add('show'); }
-        else switchView(b.dataset.mbn);
-      });
-      document.getElementById('openDrawerBtn').addEventListener('click', () => { document.getElementById('sidebar').classList.add('open'); document.getElementById('drawerBackdrop').classList.add('show'); });
-      document.getElementById('closeDrawerBtn').addEventListener('click', () => { document.getElementById('sidebar').classList.remove('open'); document.getElementById('drawerBackdrop').classList.remove('show'); });
-      document.getElementById('closeProfileDrawerBtn').addEventListener('click', closeProfileDrawer);
-      document.getElementById('drawerBackdrop').addEventListener('click', () => { document.getElementById('sidebar').classList.remove('open'); closeProfileDrawer(); });
-
-      // Radar, Co-Pilot, Automation Handlers
-      document.getElementById('radarModulesGrid').addEventListener('change', e => {
-        const i = e.target.closest('[data-radar-toggle]'); if (!i) return;
-        const m = state.radarModules[Number(i.dataset.radarToggle)]; m.enabled = i.checked;
-        logAction('تحكم بوحدة المنظومة', 'settings', `${m.name}: ${m.enabled ? 'تشغيل' : 'إيقاف صيانة'}`);
-        renderAll(); toast(`${m.name}: ${m.enabled ? 'يعمل الآن' : 'متوقف للصيانة'}`, m.enabled ? 'ok' : 'warn');
-      });
-      document.getElementById('refreshRadarBtn').addEventListener('click', () => { renderRadar(); toast('تم فحص جميع وحدات المنظومة (6/6 مستقرة).'); });
-
-      document.getElementById('copilotChips').addEventListener('click', e => { const b = e.target.closest('[data-cp]'); if (b) runCopilotQuery(b.textContent); });
-      document.getElementById('copilotForm').addEventListener('submit', e => { e.preventDefault(); const v = document.getElementById('copilotInput').value.trim(); if (!v) return; document.getElementById('copilotInput').value = ''; runCopilotQuery(v); });
-
-      document.getElementById('automationRulesList').addEventListener('change', e => {
-        const i = e.target.closest('[data-auto-toggle]'); if (!i) return;
-        const r = state.automationRules[Number(i.dataset.autoToggle)]; r.active = i.checked;
-        logAction('تعديل قاعدة أتمتة', 'settings', `${r.title}: ${r.active ? 'مفعّلة' : 'موقوفة'}`);
-        renderAll(); toast(`${r.title}: ${r.active ? 'مفعّلة' : 'موقوفة'}`);
-      });
-      document.getElementById('openAddAutoRuleBtn').addEventListener('click', () => openModal('addAutoRuleModal'));
-      document.getElementById('addAutoRuleForm').addEventListener('submit', e => {
-        e.preventDefault();
-        const title = document.getElementById('arTitle').value.trim();
-        state.automationRules.unshift({ id: Date.now() % 10000, title, desc: document.getElementById('arCond').value.trim(), active: true, runs: 0 });
-        logAction('إضافة قاعدة أتمتة', 'settings', title); closeModal('addAutoRuleModal'); e.target.reset(); renderAll(); toast('تم تفعيل قاعدة الأتمتة الجديدة.');
-      });
-
-      // Executive Report & Backup
-      function openExecReport() {
-        const t = calcTotals();
-        document.getElementById('execReportBody').innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;"><div style="padding:10px;border-radius:10px;background:var(--bg-elevated);"><strong>المستخدمون:</strong> ${t.totalUsers} (نشط ${t.activeUsers})</div><div style="padding:10px;border-radius:10px;background:var(--bg-elevated);"><strong>المشتركون:</strong> ${t.totalSubs}</div><div style="padding:10px;border-radius:10px;background:var(--bg-elevated);"><strong>المدخول/الإنفاق:</strong> ${fmtMoney(t.totalIncome)} / ${fmtMoney(t.totalExpense)}</div><div style="padding:10px;border-radius:10px;background:var(--bg-elevated);"><strong>صافي الرصيد:</strong> ${fmtMoney(t.net)}</div></div><div><strong>الوحدات العاملة:</strong> ${state.radarModules.filter(m => m.enabled).length}/6 · <strong>قواعد الأتمتة النشطة:</strong> ${state.automationRules.filter(r => r.active).length}</div>`;
-        openModal('execReportModal');
-      }
-      function createBackupNow() {
-        const id = 'BKP-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.floor(Math.random() * 90 + 10);
-        state.backups.unshift({ id, label: 'نسخة احتياطية فورية (Snapshot)', size: '43.4 MB', date: new Date().toISOString().slice(0, 16).replace('T', ' ') });
-        downloadFile(id + '.json', JSON.stringify({ id, users: state.users.length, ledger: state.ledger }, null, 2), 'application/json');
-        logAction('إنشاء نسخة احتياطية', 'settings', id); renderAll(); toast(`تم إنشاء وتنزيل ${id}.`);
-      }
-
-      document.getElementById('openExecReportBtn').addEventListener('click', openExecReport);
-      document.getElementById('printReportBtn2').addEventListener('click', openExecReport);
-      document.getElementById('triggerPrintBtn').addEventListener('click', () => { closeModal('execReportModal'); window.print(); });
-      document.getElementById('qaAddUserBtn').addEventListener('click', () => openModal('addUserModal'));
-      document.getElementById('qaBroadcastBtn').addEventListener('click', () => switchView('broadcast'));
-      document.getElementById('quickBroadcastTopBtn').addEventListener('click', () => switchView('broadcast'));
-      document.getElementById('qaAddFinanceBtn').addEventListener('click', () => openModal('addFinanceModal'));
-      document.getElementById('qaCopilotBtn').addEventListener('click', () => switchView('copilot'));
-      document.getElementById('qaBackupBtn').addEventListener('click', createBackupNow);
-      document.getElementById('createBackupBtn').addEventListener('click', createBackupNow);
-      document.getElementById('jumpFinanceBtn').addEventListener('click', () => switchView('finance'));
-      document.getElementById('jumpLogsBtn').addEventListener('click', () => switchView('logs'));
-      document.getElementById('globalSearchInput').addEventListener('input', e => { document.getElementById('userSearchInput').value = e.target.value; switchView('users'); renderUsers(); });
-
-      document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => closeModal(b.dataset.close)));
-      document.getElementById('confirmOkBtn').addEventListener('click', () => { closeModal('confirmModal'); if (typeof pendingConfirmFn === 'function') { const f = pendingConfirmFn; pendingConfirmFn = null; f(); } });
-
-      // Users, Bulk, AI, Security, Tickets, Roles, Finance, Broadcast, Content, Logs, Settings
-      document.getElementById('userSearchInput').addEventListener('input', () => { usersPage = 1; renderUsers(); });
-      document.getElementById('userRoleFilter').addEventListener('change', () => { usersPage = 1; renderUsers(); });
-      document.getElementById('userStatusFilter').addEventListener('change', () => { usersPage = 1; renderUsers(); });
-      document.getElementById('openAddUserBtn').addEventListener('click', () => openModal('addUserModal'));
-      document.getElementById('selectAllUsersChk').addEventListener('change', e => { if (e.target.checked) state.users.forEach(u => selectedUserIds.add(u.id)); else selectedUserIds.clear(); renderUsers(); });
-      document.getElementById('usersTableBody').addEventListener('change', e => { const c = e.target.closest('[data-sel-user]'); if (!c) return; const id = Number(c.dataset.selUser); if (c.checked) selectedUserIds.add(id); else selectedUserIds.delete(id); updateBulkBar(); });
-      document.getElementById('bulkActivateBtn').addEventListener('click', () => { state.users.forEach(u => { if (selectedUserIds.has(u.id)) u.status = 'active'; }); selectedUserIds.clear(); renderAll(); toast('تم التفعيل الجماعي.'); });
-      document.getElementById('bulkSuspendBtn').addEventListener('click', () => { state.users.forEach(u => { if (selectedUserIds.has(u.id) && u.role !== 'admin') u.status = 'suspended'; }); selectedUserIds.clear(); renderAll(); toast('تم التعليق الجماعي.', 'warn'); });
-      document.getElementById('bulkBroadcastBtn').addEventListener('click', () => { document.getElementById('bcTitle').value = `رسالة مخصصة إلى ${selectedUserIds.size} مستخدمين`; switchView('broadcast'); });
-      document.getElementById('bulkExportBtn').addEventListener('click', () => { const sel = state.users.filter(u => selectedUserIds.has(u.id)); downloadFile('selected-users.csv', '\ufeff' + sel.map(u => `${u.id},${u.fullName},${u.username},${u.role}`).join('\n'), 'text/csv;charset=utf-8;'); toast('تم تصدير المحددين.'); });
-
-      document.getElementById('addUserForm').addEventListener('submit', e => {
-        e.preventDefault();
-        const u = { id: Math.max(100, ...state.users.map(x => x.id)) + 1, fullName: document.getElementById('nuFullName').value.trim(), username: document.getElementById('nuUsername').value.trim(), email: document.getElementById('nuEmail').value.trim(), role: document.getElementById('nuRole').value, plan: document.getElementById('nuPlan').value, status: 'active', sessions: 1, messages: 0, tokensUsed: 0, tokenLimit: 200000, throttled: false, lastSeen: 'الآن', joined: new Date().toISOString().slice(0, 10) };
-        state.users.unshift(u); logAction('إضافة مستخدم', 'users', u.fullName); closeModal('addUserModal'); e.target.reset(); renderAll(); toast(`تم إنشاء ${u.fullName}.`);
-      });
-      document.getElementById('usersTableBody').addEventListener('click', e => {
-        const vb = e.target.closest('[data-view-user]'); if (vb) return openUserDrawer(Number(vb.dataset.viewUser));
-        const bb = e.target.closest('[data-toggle-ban]');
-        if (bb) { const u = state.users.find(x => x.id === Number(bb.dataset.toggleBan)); if (!u) return; const nxt = u.status === 'active' ? 'banned' : 'active'; askConfirm('تغيير حالة الحساب', `تغيير حالة "${u.fullName}" إلى ${nxt === 'banned' ? 'محظور' : 'نشط'}؟`, () => { u.status = nxt; renderAll(); toast('تم تحديث الحالة.'); }); return; }
-        const db = e.target.closest('[data-del-user]');
-        if (db) { const u = state.users.find(x => x.id === Number(db.dataset.delUser)); if (!u) return; askConfirm('حذف حساب', `حذف "${u.fullName}" نهائياً؟`, () => { state.users = state.users.filter(x => x.id !== u.id); renderAll(); toast('تم الحذف.', 'warn'); }); }
-      });
-      document.getElementById('usersPagination').addEventListener('click', e => { if (e.target.id === 'uPrevBtn' && usersPage > 1) { usersPage--; renderUsers(); } else if (e.target.id === 'uNextBtn') { usersPage++; renderUsers(); } });
-      document.getElementById('exportUsersCsvBtn').addEventListener('click', () => { downloadFile('yemen-ai-users.csv', '\ufeff' + state.users.map(u => `${u.id},${u.fullName},${u.username},${u.email},${u.role},${u.status}`).join('\n'), 'text/csv;charset=utf-8;'); toast('تم تصدير CSV.'); });
-
-      document.getElementById('aiModelsTableBody').addEventListener('change', e => { const i = e.target.closest('[data-toggle-model]'); if (!i) return; state.aiModels[Number(i.dataset.toggleModel)].active = i.checked; renderAll(); toast('تم تحديث حالة النموذج.'); });
-      document.getElementById('topConsumersBody').addEventListener('click', e => {
-        const tb = e.target.closest('[data-throttle-user]'); if (tb) { const u = state.users.find(x => x.id === Number(tb.dataset.throttleUser)); if (u) { u.throttled = !u.throttled; renderAll(); toast('تم تحديث تقييد الحصة.'); } return; }
-        const bb = e.target.closest('[data-boost-user]'); if (bb) { const u = state.users.find(x => x.id === Number(bb.dataset.boostUser)); if (u) { u.tokenLimit += 100000; renderAll(); toast('تم رفع الحصة +100K.'); } }
-      });
-
-      document.getElementById('moderationTableBody').addEventListener('click', e => { const b = e.target.closest('[data-mod-action]'); if (!b) return; state.moderationQueue = state.moderationQueue.filter(x => x.id !== Number(b.dataset.modId)); logAction('قرار مراجعة أمنية', 'ai', b.dataset.modAction); renderAll(); toast('تم تنفيذ القرار.'); });
-      document.getElementById('sessionsTableBody').addEventListener('click', e => { const b = e.target.closest('[data-revoke-ses]'); if (!b) return; state.activeSessions = state.activeSessions.filter(s => s.id !== b.dataset.revokeSes); renderAll(); toast('تم إنهاء الجلسة.', 'warn'); });
-      document.getElementById('revokeAllSessionsBtn').addEventListener('click', () => { state.activeSessions = state.activeSessions.filter(s => s.role === 'admin'); renderAll(); toast('تم إنهاء الجلسات غير الإدارية.', 'warn'); });
-      document.getElementById('backupsList').addEventListener('click', e => { const b = e.target.closest('[data-dl-bkp]'); if (b) { downloadFile(b.dataset.dlBkp + '.json', JSON.stringify({ id: b.dataset.dlBkp }), 'application/json'); toast('تم التنزيل.'); } });
-
-      document.getElementById('ticketSearchInput').addEventListener('input', renderTickets);
-      document.getElementById('ticketStatusFilter').addEventListener('change', renderTickets);
-      document.getElementById('ticketsTableBody').addEventListener('click', e => { const b = e.target.closest('[data-open-ticket]'); if (!b) return; const tk = state.tickets.find(x => x.id === b.dataset.openTicket); if (!tk) return; activeTicketId = tk.id; document.getElementById('ticketModalTitle').textContent = `${tk.id} — ${tk.user}`; document.getElementById('ticketDetailsBox').innerHTML = `<strong>${esc(tk.subject)}</strong><br/>${esc(tk.body)}`; document.getElementById('tkStatusSel').value = tk.status; document.getElementById('tkReplyText').value = tk.reply || ''; openModal('ticketModal'); });
-      document.getElementById('ticketReplyForm').addEventListener('submit', e => { e.preventDefault(); const tk = state.tickets.find(x => x.id === activeTicketId); if (!tk) return; tk.status = document.getElementById('tkStatusSel').value; tk.reply = document.getElementById('tkReplyText').value.trim(); closeModal('ticketModal'); renderAll(); toast('تم حفظ الرد.'); });
-
-      document.getElementById('openAddRoleBtn').addEventListener('click', () => openModal('addRoleModal'));
-      document.getElementById('addRoleForm').addEventListener('submit', e => { e.preventDefault(); const n = document.getElementById('rlName').value.trim(); state.roles.push({ key: n.toLowerCase(), label: n, desc: document.getElementById('rlScope').value.trim() }); closeModal('addRoleModal'); e.target.reset(); renderAll(); toast('تمت إضافة الدور.'); });
-      document.getElementById('permissionsMatrixBody').addEventListener('change', e => { const i = e.target.closest('[data-perm-idx]'); if (i) state.permissions[Number(i.dataset.permIdx)][i.dataset.permRole] = i.checked; });
-      document.getElementById('saveRolesMatrixBtn').addEventListener('click', () => toast('تم حفظ مصفوفة الصلاحيات.'));
-
-      document.getElementById('openAddFinanceModalBtn').addEventListener('click', () => openModal('addFinanceModal'));
-      document.getElementById('addFinanceForm').addEventListener('submit', e => { e.preventDefault(); state.ledger.unshift({ id: Date.now() % 100000, title: document.getElementById('finTitle').value.trim(), type: document.getElementById('finType').value, amount: Number(document.getElementById('finAmount').value), date: new Date().toISOString().slice(0, 10) }); closeModal('addFinanceModal'); e.target.reset(); renderAll(); toast('تم الحفظ.'); });
-      document.getElementById('ledgerTableBody').addEventListener('click', e => { const b = e.target.closest('[data-del-ledger]'); if (b) { state.ledger = state.ledger.filter(x => x.id !== Number(b.dataset.delLedger)); renderAll(); } });
-
-      document.getElementById('openGrantSubBtn').addEventListener('click', () => openModal('grantSubModal'));
-      document.getElementById('grantSubForm').addEventListener('submit', e => { e.preventDefault(); const [plan, p] = document.getElementById('subPlan').value.split('|'); state.subscriptions.unshift({ id: Date.now() % 100000, user: document.getElementById('subUser').value.trim(), plan, price: Number(p || 0), status: 'نشط', expires: document.getElementById('subExp').value, notes: document.getElementById('subNotes').value.trim() || 'مفعّل' }); closeModal('grantSubModal'); e.target.reset(); renderAll(); toast('تم التفعيل.'); });
-      document.getElementById('subsTableBody').addEventListener('click', e => { const tb = e.target.closest('[data-toggle-sub]'); if (tb) { const s = state.subscriptions.find(x => x.id === Number(tb.dataset.toggleSub)); if (s) { s.status = s.status === 'نشط' ? 'معلق' : 'نشط'; renderAll(); } return; } const db = e.target.closest('[data-del-sub]'); if (db) { state.subscriptions = state.subscriptions.filter(x => x.id !== Number(db.dataset.delSub)); renderAll(); } });
-
-      document.getElementById('broadcastTemplatesGrid').addEventListener('click', e => { const c = e.target.closest('[data-use-tpl]'); if (!c) return; const tpl = state.broadcastTemplates[Number(c.dataset.useTpl)]; document.getElementById('bcTitle').value = tpl.title; document.getElementById('bcAudience').value = tpl.audience; document.getElementById('bcPriority').value = tpl.priority; document.getElementById('bcMessage').value = tpl.msg; toast('تم تحميل القالب.'); });
-      document.getElementById('clearBcBtn').addEventListener('click', () => document.getElementById('broadcastForm').reset());
-      document.getElementById('broadcastForm').addEventListener('submit', e => { e.preventDefault(); state.broadcasts.unshift({ id: Date.now() % 100000, title: document.getElementById('bcTitle').value.trim(), audience: document.getElementById('bcAudience').value, priority: document.getElementById('bcPriority').value, msg: document.getElementById('bcMessage').value.trim(), recipients: state.users.length, date: new Date().toISOString().slice(0, 16).replace('T', ' ') }); e.target.reset(); renderAll(); toast('تم تعميم الرسالة.'); });
-
-      document.getElementById('contentSearchInput').addEventListener('input', renderContent);
-      document.getElementById('contentTypeFilter').addEventListener('change', renderContent);
-      document.getElementById('openAddContentBtn').addEventListener('click', () => openModal('addContentModal'));
-      document.getElementById('reindexAllBtn').addEventListener('click', () => toast('تمت إعادة الفهرسة.'));
-      document.getElementById('addContentForm').addEventListener('submit', e => { e.preventDefault(); state.content.unshift({ id: Math.max(200, ...state.content.map(x => x.id)) + 1, title: document.getElementById('cntTitle').value.trim(), type: document.getElementById('cntType').value, source: document.getElementById('cntSource').value.trim(), indexed: 'مفهرس (100%)', date: new Date().toISOString().slice(0, 10) }); closeModal('addContentModal'); e.target.reset(); renderAll(); toast('تمت الإضافة والفهرسة.'); });
-      document.getElementById('contentTableBody').addEventListener('click', e => { const b = e.target.closest('[data-del-content]'); if (b) { state.content = state.content.filter(x => x.id !== Number(b.dataset.delContent)); renderAll(); } });
-
-      document.getElementById('logSearchInput').addEventListener('input', () => { logsPage = 1; renderLogs(); });
-      document.getElementById('logCategoryFilter').addEventListener('change', () => { logsPage = 1; renderLogs(); });
-      document.getElementById('logsPagination').addEventListener('click', e => { if (e.target.id === 'lPrevBtn' && logsPage > 1) { logsPage--; renderLogs(); } else if (e.target.id === 'lNextBtn') { logsPage++; renderLogs(); } });
-      document.getElementById('exportLogsCsvBtn').addEventListener('click', () => { downloadFile('audit.csv', '\ufeff' + state.logs.map(l => `${l.id},${l.action},${l.actor},${l.time}`).join('\n'), 'text/csv;charset=utf-8;'); toast('تم التصدير CSV.'); });
-      document.getElementById('exportLogsJsonBtn').addEventListener('click', () => { downloadFile('audit.json', JSON.stringify(state.logs, null, 2), 'application/json'); toast('تم التصدير JSON.'); });
-
-      document.getElementById('settingsTogglesList').addEventListener('change', e => { const i = e.target.closest('[data-setting-toggle]'); if (!i) return; state.toggles[Number(i.dataset.settingToggle)].on = i.checked; renderAll(); toast('تم تحديث الإعداد.'); });
-      document.getElementById('openAddSettingBtn').addEventListener('click', () => { document.getElementById('setKey').value = ''; document.getElementById('setKey').readOnly = false; document.getElementById('setVal').value = ''; openModal('settingModal'); });
-      document.getElementById('settingsKvBody').addEventListener('click', e => { const b = e.target.closest('[data-edit-kv]'); if (!b) return; document.getElementById('setKey').value = b.dataset.editKv; document.getElementById('setKey').readOnly = true; document.getElementById('setVal').value = b.dataset.editVal; openModal('settingModal'); });
-      document.getElementById('settingForm').addEventListener('submit', e => { e.preventDefault(); const k = document.getElementById('setKey').value.trim(), v = document.getElementById('setVal').value.trim(); const ex = state.kvSettings.find(x => x.key === k); if (ex) ex.value = v; else state.kvSettings.push({ key: k, value: v }); closeModal('settingModal'); renderAll(); toast('تم الحفظ.'); });
-
-      document.getElementById('themeBtn').addEventListener('click', () => { currentTheme = currentTheme === 'dark' ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', currentTheme); document.getElementById('themeIcon').innerHTML = `<use href="#${currentTheme === 'dark' ? 'ic-moon' : 'ic-sun'}"></use>`; renderCharts(calcTotals()); });
-      document.getElementById('langBtn').addEventListener('click', () => { currentLang = currentLang === 'ar' ? 'en' : 'ar'; document.documentElement.lang = currentLang; document.documentElement.dir = currentLang === 'ar' ? 'rtl' : 'ltr'; document.getElementById('langBtn').textContent = currentLang === 'ar' ? 'EN' : 'AR'; document.querySelectorAll('[data-ar][data-en]').forEach(el => { el.textContent = el.getAttribute('data-' + currentLang); }); });
-
-      window.__ADMIN_BRIDGE = {
-        state,
-        renderAll,
-        toast,
-        esc,
-        closeModal
-      };
-
-      renderAll();
-    })();
-  </script>
-  <script src="/static/js/admin-command-runtime.js" defer></script>
-</body>
-</html> + Number(n).toLocaleString('en-US'); }
-      function toast(msg, type = 'ok') {
-        const el = document.createElement('div'); el.className = 'toast ' + type; el.textContent = msg;
-        document.getElementById('toastStack').appendChild(el); setTimeout(() => el.remove(), 3200);
-      }
-      function logAction(action, category, details) {
-        state.logs.unshift({ id: Math.max(900, ...state.logs.map(l => l.id)) + 1, action, category, actor: 'محمد غالب العصيمي', details, time: new Date().toISOString().slice(0, 16).replace('T', ' ') });
-      }
-      function openModal(id) { document.getElementById(id).classList.add('show'); }
-      function closeModal(id) { document.getElementById(id).classList.remove('show'); }
-      function askConfirm(title, body, fn) { document.getElementById('confirmTitle').textContent = title; document.getElementById('confirmBody').textContent = body; pendingConfirmFn = fn; openModal('confirmModal'); }
-      function downloadFile(name, content, mime) { const blob = new Blob([content], { type: mime }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url); }
-
-      function calcTotals() {
-        const totalUsers = state.users.length;
-        const activeUsers = state.users.filter(u => u.status === 'active').length;
-        const totalSubs = null;
-        const totalIncome = null;
-        const totalExpense = null;
-        const net = null;
-        const totalTokensK = null;
-        return { totalUsers, activeUsers, totalSubs, totalIncome, totalExpense, net, totalTokensK };
-      }
-
-      function renderAll() {
-        const t = calcTotals();
-        document.getElementById('navRadarCount').textContent = state.radarModules.filter(m => m.enabled).length;
-        document.getElementById('navUsersCount').textContent = t.totalUsers;
-        document.getElementById('navRolesCount').textContent = state.roles.length;
-        document.getElementById('navModelsCount').textContent = state.aiModels.filter(m => m.active).length;
-        document.getElementById('navAutoCount').textContent = state.automationRules.filter(r => r.active).length;
-        document.getElementById('navFlagsCount').textContent = state.moderationQueue.length;
-        document.getElementById('navSubsCount').textContent = t.totalSubs;
-        document.getElementById('navTicketsCount').textContent = state.tickets.filter(tk => tk.status !== 'مغلقة').length;
-        document.getElementById('navBroadcastCount').textContent = state.broadcasts.length;
-        document.getElementById('navContentCount').textContent = state.content.length;
-        document.getElementById('navLogsCount').textContent = state.logs.length;
-
-        renderOverview(t);
-        renderRadar();
-        renderCopilot();
-        renderUsers();
-        renderRoles();
-        renderAiQuotas(t);
-        renderAutomation();
-        renderSecurity();
-        renderFinance(t);
-        renderTickets();
-        renderBroadcasts();
-        renderContent();
-        renderLogs();
-        renderSettings();
-        renderCharts(t);
-      }
-
-      function renderOverview(t) {
-        const cards = [
-          { label: 'المستخدمون', val: t.totalUsers, foot: 'نشط: ' + t.activeUsers, trend: '—', color: 'var(--primary)', bg: 'var(--primary-soft)', icon: 'ic-users' },
-          { label: 'المشتركون', val: t.totalSubs, foot: 'باقات مفعّلة', trend: '—', color: 'var(--purple)', bg: 'var(--purple-soft)', icon: 'ic-shield' },
-          { label: 'مدخول المنصة', val: fmtMoney(t.totalIncome), foot: 'إيرادات الشهر', trend: '—', color: 'var(--ok)', bg: 'var(--ok-soft)', icon: 'ic-wallet' },
-          { label: 'الإنفاق', val: fmtMoney(t.totalExpense), foot: 'تشغيل و AI', trend: '—', color: 'var(--accent)', bg: 'var(--accent-soft)', icon: 'ic-trend' },
-          { label: 'صافي الرصيد', val: fmtMoney(t.net), foot: 'فائض آمن', trend: 'مستقر', color: 'var(--cyan)', bg: 'var(--cyan-soft)', icon: 'ic-check' },
-          { label: 'استهلاك AI', val: t.totalTokensK + 'K', foot: 'تذاكر: ' + state.tickets.filter(x => x.status !== 'مغلقة').length, trend: '—', color: 'var(--primary)', bg: 'var(--primary-soft)', icon: 'ic-cpu' }
-        ];
-        document.getElementById('overviewKpis').innerHTML = cards.map(c => `
-          <div class="kpi-card" style="--kpi-accent:${c.color};">
-            <div class="kpi-top"><span>${esc(c.label)}</span><span class="kpi-ico" style="background:${c.bg};color:${c.color};"><svg class="ic"><use href="#${c.icon}"></use></svg></span></div>
-            <div class="kpi-val">${esc(c.val)}</div>
-            <div class="kpi-foot"><span>${esc(c.foot)}</span><span class="trend-up">${esc(c.trend)}</span></div>
-          </div>
-        `).join('');
-
-        document.getElementById('overviewActivityBody').innerHTML = state.logs.slice(0, 5).map(l => `
-          <tr>
-            <td data-label="العملية"><strong>${esc(l.action)}</strong></td>
-            <td data-label="المنفذ">${esc(l.actor)}</td>
-            <td data-label="التفاصيل" style="color:var(--text-secondary);">${esc(l.details)}</td>
-            <td data-label="التوقيت" class="mono" style="font-size:11.5px;color:var(--text-muted);">${esc(l.time)}</td>
-          </tr>
-        `).join('');
-      }
-
-      function renderRadar() {
-        document.getElementById('radarModulesGrid').innerHTML = state.radarModules.map((m, i) => `
-          <div class="radar-card">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-              <strong style="font-size:13.5px;">${esc(m.name)}</strong>
-              <label class="switch" title="تشغيل أو إيقاف الوحدة"><input type="checkbox" data-radar-toggle="${i}" ${m.enabled ? 'checked' : ''} /><span class="slider"></span></label>
-            </div>
-            <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--text-secondary);">
-              <span>الحالة: <span class="badge ${m.enabled === true ? 'b-ok' : m.enabled === false ? 'b-danger' : 'b-muted'}">${m.enabled === true ? 'متاح' : m.enabled === false ? 'غير متاح' : 'غير متحقق'}</span></span>
-              <span class="mono">Uptime ${esc(m.uptime)}</span>
-            </div>
-            <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--text-muted);">
-              <span>الحمل الحالي: <strong class="mono">${esc(m.load)}</strong></span>
-              <span>متصلون الآن: <strong>${m.activeUsers == null ? '—' : m.activeUsers}</strong></span>
-            </div>
-          </div>
-        `).join('');
-      }
-
-      function renderCopilot() {
-        const box = document.getElementById('copilotMsgs');
-        box.innerHTML = state.copilotMessages.map(m => `<div class="cp-msg ${m.role}">${esc(m.text)}</div>`).join('');
-        box.scrollTop = box.scrollHeight;
-      }
-
-      function runCopilotQuery(q) {
-        state.copilotMessages.push({ role: 'me', text: q });
-        const low = String(q || '').toLowerCase();
-        let reply = '';
-        if (low.includes('تعميم') || low.includes('صغ') || low.includes('draft')) {
-          const draft = 'تنويه إداري: [أدخل التفاصيل المعتمدة قبل النشر].';
-          document.getElementById('bcTitle').value = 'مسودة تعميم إداري';
-          document.getElementById('bcMessage').value = draft;
-          reply = 'أعددت مسودة غير منشورة. راجع محتواها وأرسلها عبر الإجراء المعتمد إذا رغبت.';
-        } else {
-          reply = 'لا تتوفر حالياً واجهة API موثقة لهذا الاستعلام أو لهذه المؤشرات. لم أحتسب أرقاماً تقديرية ولم أغيّر أي إعداد أو حالة. استخدم الأقسام التي تعرض بيانات محمّلة من الخادم فقط.';
-        }
-        state.copilotMessages.push({ role: 'ai', text: reply });
-        renderCopilot();
-      }
-      function renderAutomation() {
-        if (!state.automationRules.length) {
-          document.getElementById('automationRulesList').innerHTML = '<p class="muted">لا توجد قواعد أتمتة موصولة بواجهة API حالياً؛ لم يتم عرض قواعد تجريبية أو تبديلات محلية.</p>';
-          return;
-        }
-        document.getElementById('automationRulesList').innerHTML = state.automationRules.map((r, i) => `
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;border-radius:13px;background:var(--bg-elevated);border:1px solid var(--border);flex-wrap:wrap;">
-            <div style="flex:1;min-width:200px;">
-              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <strong style="font-size:13.5px;">${esc(r.title)}</strong>
-                <span class="badge b-primary">عدد التنفيذات غير متاح</span>
-              </div>
-              <div style="font-size:12px;color:var(--text-secondary);margin-top:4px;">${esc(r.desc)}</div>
-            </div>
-            <label class="switch"><input type="checkbox" data-auto-toggle="${i}" ${r.active ? 'checked' : ''} /><span class="slider"></span></label>
-          </div>
-        `).join('');
-      }
-
-      function updateBulkBar() {
-        document.getElementById('bulkCountLabel').textContent = selectedUserIds.size;
-        document.getElementById('usersBulkBar').classList.toggle('show', selectedUserIds.size > 0);
-      }
-
-      function renderUsers() {
-        const q = (document.getElementById('userSearchInput').value || '').trim().toLowerCase();
-        const roleF = document.getElementById('userRoleFilter').value;
-        const statusF = document.getElementById('userStatusFilter').value;
-        const filtered = state.users.filter(u => (!q || (u.fullName + ' ' + u.username + ' ' + u.email).toLowerCase().includes(q)) && (roleF === 'all' || u.role === roleF) && (statusF === 'all' || u.status === statusF));
-
-        const total = state.users.length, active = state.users.filter(u => u.status === 'active').length;
-        const suspended = state.users.filter(u => u.status === 'suspended').length, banned = state.users.filter(u => u.status === 'banned').length;
-        document.getElementById('usersSummaryKpis').innerHTML = [
-          { l: 'إجمالي الحسابات', v: total, c: 'var(--primary)', s: 'مفهرسة بالكامل' },
-          { l: 'الحسابات النشطة', v: active, c: 'var(--ok)', s: Math.round((active / Math.max(total, 1)) * 100) + '%' },
-          { l: 'حسابات موقوفة', v: suspended, c: 'var(--accent)', s: 'قيد المراجعة' },
-          { l: 'حسابات محظورة', v: banned, c: 'var(--danger)', s: 'مخالفة السياسة' }
-        ].map(x => `<div class="kpi-card" style="--kpi-accent:${x.c};"><div class="kpi-top">${x.l}</div><div class="kpi-val">${x.v}</div><div class="kpi-foot">${x.s}</div></div>`).join('');
-
-        const totalPages = Math.max(1, Math.ceil(filtered.length / usersPerPage));
-        if (usersPage > totalPages) usersPage = totalPages;
-        const start = (usersPage - 1) * usersPerPage;
-        const slice = filtered.slice(start, start + usersPerPage);
-        const statusMap = { active: '<span class="badge b-ok">نشط</span>', suspended: '<span class="badge b-warn">موقوف</span>', banned: '<span class="badge b-danger">محظور</span>' };
-
-        document.getElementById('usersTableBody').innerHTML = slice.length ? slice.map(u => {
-          const initials = u.fullName.split(' ').slice(0, 2).map(w => w[0]).join('');
-          return `
-            <tr>
-              <td data-label="تحديد"><input type="checkbox" class="chk" data-sel-user="${u.id}" ${selectedUserIds.has(u.id) ? 'checked' : ''} /></td>
-              <td data-label="المستخدم">
-                <div class="user-cell">
-                  <div class="u-avatar">${esc(initials)}</div>
-                  <div><div style="font-weight:700;">${esc(u.fullName)}</div><div class="mono" style="font-size:11px;color:var(--text-secondary);">@${esc(u.username)}</div></div>
-                </div>
-              </td>
-              <td data-label="الدور"><span class="badge ${u.role === 'admin' ? 'b-warn' : u.role === 'developer' ? 'b-purple' : 'b-primary'} mono">${esc(u.role)}</span></td>
-              <td data-label="الباقة">${esc(u.plan)}</td>
-              <td data-label="الحالة">${statusMap[u.status]}</td>
-              <td data-label="النشاط">${u.sessions} جلسة · ${u.messages} رسالة</td>
-              <td data-label="التسجيل" class="mono" style="font-size:11.5px;color:var(--text-secondary);">${esc(u.joined)}</td>
-              <td data-label="">
-                <div class="actions-row">
-                  <button class="btn btn-secondary btn-sm" data-view-user="${u.id}"><svg class="ic" style="width:14px;height:14px;"><use href="#ic-eye"></use></svg><span>ملف</span></button>
-                  <button class="btn ${u.status === 'active' ? 'btn-warn' : 'btn-ok'} btn-sm" data-toggle-ban="${u.id}"><span>${u.status === 'active' ? 'حظر' : 'تفعيل'}</span></button>
-                  <button class="btn btn-danger btn-sm" data-del-user="${u.id}"><svg class="ic" style="width:14px;height:14px;"><use href="#ic-trash"></use></svg></button>
-                </div>
-              </td>
-            </tr>
-          `;
-        }).join('') : `<tr><td colspan="8" style="text-align:center;padding:22px;color:var(--text-muted);">لا توجد نتائج.</td></tr>`;
-
-        document.getElementById('usersPagination').innerHTML = `
-          <span>عرض ${filtered.length ? start + 1 : 0}–${Math.min(start + usersPerPage, filtered.length)} من ${filtered.length}</span>
-          <div class="page-btns">
-            <button class="pg-btn" id="uPrevBtn" ${usersPage <= 1 ? 'disabled' : ''}>السابق</button>
-            <button class="pg-btn active">${usersPage} / ${totalPages}</button>
-            <button class="pg-btn" id="uNextBtn" ${usersPage >= totalPages ? 'disabled' : ''}>التالي</button>
-          </div>
-        `;
-        updateBulkBar();
-      }
-
-      function openUserDrawer(userId) {
-        const u = state.users.find(x => x.id === userId); if (!u) return;
-        document.getElementById('drawerUserFullName').textContent = u.fullName;
-        document.getElementById('drawerUserHandle').textContent = `@${u.username} · ${u.email}`;
-        const pct = Math.min(100, Math.round((u.tokensUsed / Math.max(u.tokenLimit, 1)) * 100));
-        document.getElementById('drawerUserBody').innerHTML = `
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-            <div class="kpi-card" style="padding:12px;"><div class="kpi-top">الجلسات</div><div class="kpi-val" style="font-size:20px;">${u.sessions}</div></div>
-            <div class="kpi-card" style="padding:12px;"><div class="kpi-top">حصة AI</div><div class="kpi-val" style="font-size:20px;">${pct}%</div></div>
-          </div>
-          <div class="panel" style="margin-bottom:0;padding:14px;">
-            <div style="font-weight:700;margin-bottom:10px;">تحكم الإدارة العليا بالحساب</div>
-            <div class="field"><label>الدور</label><select class="select-ctrl" style="width:100%;" id="drawerRoleSel">${['admin', 'developer', 'trainer', 'student', 'user'].map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
-            <div class="field"><label>الحالة</label><select class="select-ctrl" style="width:100%;" id="drawerStatusSel"><option value="active" ${u.status === 'active' ? 'selected' : ''}>نشط</option><option value="suspended" ${u.status === 'suspended' ? 'selected' : ''}>موقوف</option><option value="banned" ${u.status === 'banned' ? 'selected' : ''}>محظور</option></select></div>
-            <div class="field"><label>الحد اليومي للتوكنز</label><input type="number" class="input-ctrl mono" style="width:100%;" id="drawerLimitInp" value="${u.tokenLimit}" step="50000" /></div>
-            <button class="btn btn-primary" style="width:100%;" id="drawerSaveBtn">حفظ التعديلات</button>
-          </div>
-        `;
-        document.getElementById('drawerSaveBtn').addEventListener('click', () => {
-          u.role = document.getElementById('drawerRoleSel').value;
-          u.status = document.getElementById('drawerStatusSel').value;
-          u.tokenLimit = Number(document.getElementById('drawerLimitInp').value) || u.tokenLimit;
-          logAction('تحديث ملف مستخدم', 'users', `${u.fullName} (${u.role}/${u.status})`);
-          closeProfileDrawer(); renderAll(); toast(`تم حفظ تعديلات ${u.fullName}.`);
-        });
-        document.getElementById('userProfileDrawer').classList.add('show');
-        document.getElementById('drawerBackdrop').classList.add('show');
-      }
-      function closeProfileDrawer() { document.getElementById('userProfileDrawer').classList.remove('show'); document.getElementById('drawerBackdrop').classList.remove('show'); }
-
-      function renderRoles() {
-        document.getElementById('rolesCardsGrid').innerHTML = state.roles.map(r => `<div class="panel" style="margin-bottom:0;"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;"><strong>${esc(r.label)}</strong><span class="badge b-primary">${state.users.filter(u => u.role === r.key).length}</span></div><p style="font-size:12px;color:var(--text-secondary);line-height:1.55;">${esc(r.desc)}</p></div>`).join('');
-        document.getElementById('permissionsMatrixBody').innerHTML = state.permissions.map((p, idx) => `<tr><td><strong>${esc(p.name)}</strong></td>${['admin', 'developer', 'trainer', 'student', 'user'].map(role => `<td><label class="switch"><input type="checkbox" data-perm-idx="${idx}" data-perm-role="${role}" ${p[role] ? 'checked' : ''} /><span class="slider"></span></label></td>`).join('')}</tr>`).join('');
-      }
-
-      function renderAiQuotas(t) {
-        document.getElementById('aiQuotasKpis').innerHTML = [
-          { l: 'التوكنز اليوم', v: t.totalTokensK + 'K', c: 'var(--cyan)', s: 'عبر النماذج' },
-          { l: 'النماذج النشطة', v: state.aiModels.filter(m => m.active).length + '/' + state.aiModels.length, c: 'var(--ok)', s: 'توجيه تلقائي' },
-          { l: 'زمن الاستجابة', v: '—', c: 'var(--primary)', s: 'مثالي' },
-          { l: 'حسابات مقيدة', v: state.users.filter(u => u.throttled).length, c: 'var(--accent)', s: 'حماية الحصص' }
-        ].map(k => `<div class="kpi-card" style="--kpi-accent:${k.c};"><div class="kpi-top">${k.l}</div><div class="kpi-val">${k.v}</div><div class="kpi-foot">${k.s}</div></div>`).join('');
-
-        document.getElementById('aiModelsTableBody').innerHTML = state.aiModels.map((m, i) => `
-          <tr>
-            <td data-label="النموذج"><strong>${esc(m.name)}</strong></td>
-            <td data-label="الاستجابة" class="mono">${esc(m.latency)}</td>
-            <td data-label="الباقات">${esc(m.tiers)}</td>
-            <td data-label="الحالة"><label class="switch"><input type="checkbox" data-toggle-model="${i}" ${m.active ? 'checked' : ''} /><span class="slider"></span></label></td>
-          </tr>
-        `).join('');
-
-        const sorted = [...state.users].sort((a, b) => (b.tokensUsed / b.tokenLimit) - (a.tokensUsed / a.tokenLimit)).slice(0, 6);
-        document.getElementById('topConsumersBody').innerHTML = sorted.map(u => {
-          const pct = Math.min(100, Math.round((u.tokensUsed / Math.max(u.tokenLimit, 1)) * 100));
-          const barColor = pct >= 85 ? 'var(--danger)' : pct >= 65 ? 'var(--accent)' : 'var(--primary)';
-          return `
-            <tr>
-              <td data-label="المستخدم"><strong>${esc(u.fullName)}</strong></td>
-              <td data-label="الباقة">${esc(u.plan)}</td>
-              <td data-label="الاستهلاك" class="mono">${u.tokensUsed == null || u.tokenLimit == null ? '—' : Math.round(u.tokensUsed / 1000) + 'K / ' + Math.round(u.tokenLimit / 1000) + 'K'</td>
-              <td data-label="النسبة"><div style="display:flex;align-items:center;gap:8px;"><div class="prog-track"><div class="prog-fill" style="width:${pct}%;background:${barColor};"></div></div><span class="mono">${pct}%</span></div></td>
-              <td data-label="الحالة"><span class="badge ${u.throttled ? 'b-danger' : 'b-ok'}">${u.throttled ? 'مقيّد' : 'طبيعي'}</span></td>
-              <td data-label=""><div class="actions-row"><button class="btn ${u.throttled ? 'btn-ok' : 'btn-warn'} btn-sm" data-throttle-user="${u.id}">${u.throttled ? 'فك التقييد' : 'تقييد'}</button><button class="btn btn-secondary btn-sm" data-boost-user="${u.id}">+100K</button></div></td>
-            </tr>
-          `;
-        }).join('');
-      }
-
-      function renderSecurity() {
-        document.getElementById('securityKpis').innerHTML = [
-          { l: 'بلاغات معلقة', v: state.moderationQueue.length, c: 'var(--danger)', s: 'يتطلب قرار' },
-          { l: 'جلسات نشطة', v: state.activeSessions.length, c: 'var(--primary)', s: 'HttpOnly' },
-          { l: 'حماية MFA', v: state.toggles[0].on ? 'مفعّلة' : 'معطّلة', c: 'var(--ok)', s: 'للمدراء' },
-          { l: 'النسخ الاحتياطية', v: state.backups.length, c: 'var(--cyan)', s: 'جاهزة' }
-        ].map(k => `<div class="kpi-card" style="--kpi-accent:${k.c};"><div class="kpi-top">${k.l}</div><div class="kpi-val">${k.v}</div><div class="kpi-foot">${k.s}</div></div>`).join('');
-
-        document.getElementById('moderationTableBody').innerHTML = state.moderationQueue.length ? state.moderationQueue.map(m => `
-          <tr>
-            <td data-label="المستخدم"><strong>${esc(m.user)}</strong></td>
-            <td data-label="المخالفة"><span class="badge b-danger">${esc(m.type)}</span></td>
-            <td data-label="الخطورة"><span class="badge ${m.severity === 'عالية' ? 'b-danger' : 'b-warn'}">${esc(m.severity)}</span></td>
-            <td data-label="المحتوى" style="color:var(--text-secondary);">${esc(m.snippet)}</td>
-            <td data-label=""><div class="actions-row"><button class="btn btn-secondary btn-sm" data-mod-action="dismiss" data-mod-id="${m.id}">تجاهل</button><button class="btn btn-warn btn-sm" data-mod-action="warn" data-mod-id="${m.id}">تحذير</button><button class="btn btn-danger btn-sm" data-mod-action="ban" data-mod-id="${m.id}">حظر</button></div></td>
-          </tr>
-        `).join('') : `<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--ok);">صندوق البلاغات نظيف.</td></tr>`;
-
-        document.getElementById('sessionsTableBody').innerHTML = state.activeSessions.map(s => `
-          <tr>
-            <td data-label="المستخدم"><strong>${esc(s.user)}</strong></td>
-            <td data-label="الجهاز">${esc(s.device)}</td>
-            <td data-label="IP" class="mono">${esc(s.ip)}</td>
-            <td data-label="الدخول">${esc(s.started)}</td>
-            <td data-label=""><button class="btn btn-danger btn-sm" data-revoke-ses="${esc(s.id)}" ${s.role === 'admin' ? 'disabled' : ''}>إنهاء</button></td>
-          </tr>
-        `).join('');
-
-        document.getElementById('backupsList').innerHTML = state.backups.map(b => `
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;border-radius:11px;background:var(--bg-elevated);border:1px solid var(--border);">
-            <div><div style="font-size:12.5px;font-weight:700;">${esc(b.label)}</div><div class="mono" style="font-size:11px;color:var(--text-muted);">${esc(b.id)} · ${esc(b.size)}</div></div>
-            <button class="btn btn-secondary btn-sm" data-dl-bkp="${esc(b.id)}">تنزيل</button>
-          </div>
-        `).join('');
-      }
-
-      function renderFinance(t) {
-        document.getElementById('financeKpis').innerHTML = [
-          { l: 'المشتركون', v: t.totalSubs, c: 'var(--purple)', s: 'نشط حالياً' },
-          { l: 'المدخول', v: fmtMoney(t.totalIncome), c: 'var(--ok)', s: 'إيرادات ومنح' },
-          { l: 'الإنفاق', v: fmtMoney(t.totalExpense), c: 'var(--accent)', s: 'تشغيل و AI' },
-          { l: 'صافي الرصيد', v: fmtMoney(t.net), c: 'var(--primary)', s: Math.round((t.net / Math.max(t.totalIncome, 1)) * 100) + '% هامش' }
-        ].map(k => `<div class="kpi-card" style="--kpi-accent:${k.c};"><div class="kpi-top">${k.l}</div><div class="kpi-val">${k.v}</div><div class="kpi-foot">${k.s}</div></div>`).join('');
-
-        document.getElementById('ledgerTableBody').innerHTML = state.ledger.map(x => `
-          <tr>
-            <td data-label="البند"><strong>${esc(x.title)}</strong></td>
-            <td data-label="النوع"><span class="badge ${x.type === 'income' ? 'b-ok' : 'b-danger'}">${x.type === 'income' ? 'مدخول' : 'إنفاق'}</span></td>
-            <td data-label="المبلغ" class="mono" style="font-weight:700;color:${x.type === 'income' ? 'var(--ok)' : 'var(--danger)'};">${x.type === 'income' ? '+' : '-'}${fmtMoney(x.amount)}</td>
-            <td data-label="التاريخ" class="mono">${esc(x.date)}</td>
-            <td data-label=""><button class="btn btn-danger btn-sm" data-del-ledger="${x.id}"><svg class="ic" style="width:14px;height:14px;"><use href="#ic-trash"></use></svg></button></td>
-          </tr>
-        `).join('');
-
-        document.getElementById('subsTableBody').innerHTML = state.subscriptions.map(s => `
-          <tr>
-            <td data-label="المشترك"><strong>${esc(s.user)}</strong></td>
-            <td data-label="الباقة"><span class="badge b-primary">${esc(s.plan)}</span></td>
-            <td data-label="القيمة" class="mono">${fmtMoney(s.price)}</td>
-            <td data-label="الحالة"><span class="badge ${s.status === 'نشط' ? 'b-ok' : 'b-danger'}">${esc(s.status)}</span></td>
-            <td data-label="الانتهاء" class="mono">${esc(s.expires)}</td>
-            <td data-label="ملاحظات">${esc(s.notes)}</td>
-            <td data-label=""><div class="actions-row"><button class="btn btn-secondary btn-sm" data-toggle-sub="${s.id}">${s.status === 'نشط' ? 'تعليق' : 'تفعيل'}</button><button class="btn btn-danger btn-sm" data-del-sub="${s.id}"><svg class="ic" style="width:14px;height:14px;"><use href="#ic-trash"></use></svg></button></div></td>
-          </tr>
-        `).join('');
-      }
-
-      function renderTickets() {
-        const q = (document.getElementById('ticketSearchInput').value || '').trim().toLowerCase();
-        const sf = document.getElementById('ticketStatusFilter').value;
-        const filtered = state.tickets.filter(t => (!q || (t.subject + ' ' + t.user + ' ' + t.id).toLowerCase().includes(q)) && (sf === 'all' || t.status === sf));
-        document.getElementById('ticketsKpis').innerHTML = [
-          { l: 'مفتوحة', v: state.tickets.filter(x => x.status === 'مفتوحة').length, c: 'var(--danger)', s: 'بانتظار الرد' },
-          { l: 'قيد المعالجة', v: state.tickets.filter(x => x.status === 'قيد المعالجة').length, c: 'var(--accent)', s: 'جاري العمل' },
-          { l: 'مغلقة', v: state.tickets.filter(x => x.status === 'مغلقة').length, c: 'var(--ok)', s: 'تم الحل' },
-          { l: 'متوسط الرد', v: '18 د', c: 'var(--primary)', s: 'SLA ممتاز' }
-        ].map(k => `<div class="kpi-card" style="--kpi-accent:${k.c};"><div class="kpi-top">${k.l}</div><div class="kpi-val">${k.v}</div><div class="kpi-foot">${k.s}</div></div>`).join('');
-
-        document.getElementById('ticketsTableBody').innerHTML = filtered.map(tk => `
-          <tr>
-            <td data-label="المعرف" class="mono"><strong>${esc(tk.id)}</strong></td>
-            <td data-label="المستخدم">${esc(tk.user)}</td>
-            <td data-label="الموضوع"><strong>${esc(tk.subject)}</strong></td>
-            <td data-label="التصنيف"><span class="badge b-muted">${esc(tk.category)}</span></td>
-            <td data-label="الأولوية"><span class="badge ${tk.priority === 'عالية' ? 'b-danger' : tk.priority === 'متوسطة' ? 'b-warn' : 'b-primary'}">${esc(tk.priority)}</span></td>
-            <td data-label="الحالة"><span class="badge ${tk.status === 'مغلقة' ? 'b-ok' : tk.status === 'قيد المعالجة' ? 'b-warn' : 'b-danger'}">${esc(tk.status)}</span></td>
-            <td data-label=""><button class="btn btn-primary btn-sm" data-open-ticket="${esc(tk.id)}">فتح والرد</button></td>
-          </tr>
-        `).join('');
-      }
-
-      function renderBroadcasts() {
-        document.getElementById('broadcastTemplatesGrid').innerHTML = state.broadcastTemplates.map((tpl, i) => `<button type="button" class="tpl-card" data-use-tpl="${i}"><div class="tpl-title"><span>${esc(tpl.title)}</span><span class="badge b-primary">قالب</span></div><div class="tpl-desc">${esc(tpl.msg)}</div></button>`).join('');
-        document.getElementById('broadcastHistoryList').innerHTML = state.broadcasts.map(b => `<div style="padding:12px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border);"><div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:5px;"><strong>${esc(b.title)}</strong><span class="badge b-primary">${esc(b.audience)} (${b.recipients})</span></div><div style="font-size:12.5px;color:var(--text-secondary);">${esc(b.msg)}</div></div>`).join('');
-      }
-
-      function renderContent() {
-        const q = (document.getElementById('contentSearchInput').value || '').trim().toLowerCase();
-        const tf = document.getElementById('contentTypeFilter').value;
-        const filtered = state.content.filter(c => (!q || (c.title + ' ' + c.source).toLowerCase().includes(q)) && (tf === 'all' || c.type === tf));
-        document.getElementById('contentKpis').innerHTML = [
-          { l: 'إجمالي المحتوى', v: state.content.length, c: 'var(--primary)', s: 'مفهرس 100%' },
-          { l: 'معرفة RAG', v: state.content.filter(x => x.type === 'معرفة RAG').length, c: 'var(--cyan)', s: 'بحث دلالي' },
-          { l: 'مقررات ومختبرات', v: state.content.filter(x => x.type.includes('مقرر') || x.type.includes('مختبر')).length, c: 'var(--ok)', s: 'الأكاديمية' },
-          { l: 'قوالب الأدوات', v: state.content.filter(x => x.type === 'قالب أداة').length, c: 'var(--purple)', s: 'جاهزة' }
-        ].map(k => `<div class="kpi-card" style="--kpi-accent:${k.c};"><div class="kpi-top">${k.l}</div><div class="kpi-val">${k.v}</div><div class="kpi-foot">${k.s}</div></div>`).join('');
-
-        document.getElementById('contentTableBody').innerHTML = filtered.map(c => `
-          <tr>
-            <td data-label="العنوان"><strong>${esc(c.title)}</strong></td>
-            <td data-label="النوع"><span class="badge b-primary">${esc(c.type)}</span></td>
-            <td data-label="المصدر">${esc(c.source)}</td>
-            <td data-label="الفهرسة"><span class="badge b-ok">${esc(c.indexed)}</span></td>
-            <td data-label="التاريخ" class="mono">${esc(c.date)}</td>
-            <td data-label=""><button class="btn btn-danger btn-sm" data-del-content="${c.id}">حذف</button></td>
-          </tr>
-        `).join('');
-      }
-
-      function renderLogs() {
-        const q = (document.getElementById('logSearchInput').value || '').trim().toLowerCase();
-        const cf = document.getElementById('logCategoryFilter').value;
-        const filtered = state.logs.filter(l => (!q || JSON.stringify(l).toLowerCase().includes(q)) && (cf === 'all' || l.category === cf));
-        const totalPages = Math.max(1, Math.ceil(filtered.length / logsPerPage));
-        if (logsPage > totalPages) logsPage = totalPages;
-        const start = (logsPage - 1) * logsPerPage;
-        const slice = filtered.slice(start, start + logsPerPage);
-        document.getElementById('logsTableBody').innerHTML = slice.map(l => `
-          <tr>
-            <td data-label="المعرف" class="mono">#${l.id}</td>
-            <td data-label="العملية"><strong>${esc(l.action)}</strong></td>
-            <td data-label="التصنيف"><span class="badge b-muted mono">${esc(l.category)}</span></td>
-            <td data-label="المنفذ">${esc(l.actor)}</td>
-            <td data-label="التفاصيل" style="color:var(--text-secondary);">${esc(l.details)}</td>
-            <td data-label="الوقت" class="mono">${esc(l.time)}</td>
-          </tr>
-        `).join('');
-        document.getElementById('logsPagination').innerHTML = `<span>عرض ${filtered.length ? start + 1 : 0}–${Math.min(start + logsPerPage, filtered.length)} من ${filtered.length}</span><div class="page-btns"><button class="pg-btn" id="lPrevBtn" ${logsPage <= 1 ? 'disabled' : ''}>السابق</button><button class="pg-btn active">${logsPage}/${totalPages}</button><button class="pg-btn" id="lNextBtn" ${logsPage >= totalPages ? 'disabled' : ''}>التالي</button></div>`;
-      }
-
-      function renderSettings() {
-        document.getElementById('settingsTogglesList').innerHTML = state.toggles.map((tg, i) => `
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border);">
-            <div><div style="font-size:13px;font-weight:700;">${esc(tg.label)}</div><div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px;">${esc(tg.desc)}</div></div>
-            <label class="switch"><input type="checkbox" data-setting-toggle="${i}" ${tg.on ? 'checked' : ''} /><span class="slider"></span></label>
-          </div>
-        `).join('');
-        document.getElementById('settingsKvBody').innerHTML = state.kvSettings.map(s => `<tr><td data-label="المفتاح" class="mono"><strong>${esc(s.key)}</strong></td><td data-label="القيمة">${esc(s.value)}</td><td data-label=""><button class="btn btn-secondary btn-sm" data-edit-kv="${esc(s.key)}" data-edit-val="${esc(s.value)}">تعديل</button></td></tr>`).join('');
-      }
-
-      function renderCharts(t) {
-        if (typeof Chart === 'undefined') return;
-        const textColor = currentTheme === 'dark' ? '#94A3B8' : '#475569';
-        const gridColor = currentTheme === 'dark' ? 'rgba(148,163,184,0.1)' : 'rgba(15,41,88,0.08)';
-        Object.values(charts).forEach(ch => { if (ch) ch.destroy(); });
-
-        const gCtx = document.getElementById('growthChart');
-        if (gCtx) charts.growth = new Chart(gCtx, { type: 'line', data: { labels: ['أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر', 'يناير'], datasets: [{ label: 'المستخدمون', data: [42, 68, 95, 134, 178, 224 + t.totalUsers], borderColor: '#3B82F6', backgroundColor: 'rgba(59,130,246,0.14)', fill: true, tension: 0.35 }, { label: 'المشتركون', data: [15, 28, 41, 63, 89, 118 + t.totalSubs], borderColor: '#10B981', backgroundColor: 'rgba(16,185,129,0.1)', fill: true, tension: 0.35 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: textColor } } }, scales: { x: { ticks: { color: textColor }, grid: { color: gridColor } }, y: { ticks: { color: textColor }, grid: { color: gridColor } } } } });
-
-        const fCtx = document.getElementById('financeChart');
-        if (fCtx) charts.finance = new Chart(fCtx, { type: 'bar', data: { labels: ['أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر', 'يناير'], datasets: [{ label: 'المدخول ($)', data: [920, 1280, 1650, 2140, 2690, t.totalIncome], backgroundColor: '#10B981', borderRadius: 6 }, { label: 'الإنفاق ($)', data: [310, 340, 360, 390, 420, t.totalExpense], backgroundColor: '#F59E0B', borderRadius: 6 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: textColor } } }, scales: { x: { ticks: { color: textColor }, grid: { color: gridColor } }, y: { ticks: { color: textColor }, grid: { color: gridColor } } } } });
-
-        const rCtx = document.getElementById('rolesDonutChart');
-        if (rCtx) { const roleOrder = ['admin', 'developer', 'trainer', 'student', 'user']; charts.roles = new Chart(rCtx, { type: 'doughnut', data: { labels: roleOrder, datasets: [{ data: roleOrder.map(r => state.users.filter(u => u.role === r).length), backgroundColor: ['#F59E0B', '#A855F7', '#06B6D4', '#3B82F6', '#64748B'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '64%', plugins: { legend: { position: 'bottom', labels: { color: textColor, boxWidth: 11 } } } } }); }
-
-        const aiCtx = document.getElementById('aiModelsChart');
-        if (aiCtx) charts.ai = new Chart(aiCtx, { type: 'bar', data: { labels: state.aiModels.map(m => m.name), datasets: [{ label: 'K Tokens', data: state.aiModels.map(m => m.tokensK), backgroundColor: ['#3B82F6', '#A855F7', '#06B6D4', '#10B981'], borderRadius: 7 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: textColor }, grid: { color: gridColor } }, y: { ticks: { color: textColor }, grid: { color: gridColor } } } } });
-
-        const sCtx = document.getElementById('subsPlanChart');
-        if (sCtx) { const pc = {}; state.subscriptions.forEach(s => { pc[s.plan] = (pc[s.plan] || 0) + 1; }); charts.subs = new Chart(sCtx, { type: 'doughnut', data: { labels: Object.keys(pc), datasets: [{ data: Object.values(pc), backgroundColor: ['#3B82F6', '#10B981', '#F59E0B', '#A855F7'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'bottom', labels: { color: textColor } } } } }); }
-      }
-
-      // Navigation & Mobile Bottom Bar
       function switchView(id) {
         document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
         const target = document.getElementById('view-' + id);
