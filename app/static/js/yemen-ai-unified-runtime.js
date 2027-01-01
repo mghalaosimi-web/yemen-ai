@@ -187,8 +187,43 @@
       }
     } catch (_) {}
 
+    // Restore user's persistent server-side conversations (survives logout/login/device switch)
     try {
-      var mem = await fetch("/api/capabilities/memory/snapshot", { credentials: "include" });
+      var convRes = await fetch("/api/conversations", { credentials: "include" });
+      if (convRes.ok) {
+        var convData = await convRes.json();
+        var convList = Array.isArray(convData) ? convData : (convData.conversations || []);
+        convList.forEach(function (c) {
+          if (!c || !c.id) return;
+          if (!state.chats.some(function (x) { return x.id === c.id; })) {
+            state.chats.push({
+              id: c.id,
+              title: c.title || "محادثة جديدة",
+              projectId: null,
+              messages: [],
+              _fromServer: true
+            });
+          }
+        });
+        // Preload messages for the 8 most recent conversations in parallel
+        var toLoad = convList.slice(0, 8).filter(function (c) { return c && c.id && String(c.id).indexOf(":") === -1; });
+        await Promise.allSettled(toLoad.map(async function (c) {
+          var hRes = await fetch("/api/conversations/" + encodeURIComponent(c.id), { credentials: "include" });
+          if (!hRes.ok) return;
+          var hList = await hRes.json();
+          if (!Array.isArray(hList)) return;
+          var target = state.chats.find(function (x) { return x.id === c.id; });
+          if (target) {
+            target.messages = hList.map(function (m) {
+              return { role: m.role === "user" ? "user" : "ai", text: m.content || m.text || "" };
+            });
+          }
+        }));
+      }
+    } catch (_) {}
+
+    try {
+      var mem = await fetch("/api/capabilities/memory-snapshot", { credentials: "include" });
       if (mem.ok) {
         var mData = await mem.json();
         if (Array.isArray(mData.notes)) state.memories = mData.notes;
