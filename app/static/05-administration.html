@@ -987,7 +987,7 @@
       <form id="addAutoRuleForm">
         <div class="field"><label for="arTitle">اسم القاعدة</label><input type="text" id="arTitle" class="input-ctrl" style="width:100%;" required placeholder="مثال: تنبيه عند تجاوز الإنفاق $500" /></div>
         <div class="field"><label for="arCond">الشرط والإجراء التلقائي</label><textarea id="arCond" class="textarea-ctrl" required placeholder="عند تحقق الشرط، يقوم النظام بـ..."></textarea></div>
-        <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close="addAutoRuleModal">إلغاء</button><button type="submit" class="btn btn-primary">تفعيل القاعدة</button></div>
+        <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close="addAutoRuleModal">إلغاء</button><button type="submit" class="btn btn-primary" disabled aria-disabled="true" title="Automation API is not available">تفعيل القاعدة</button></div>
       </form>
     </div>
   </div>
@@ -1421,7 +1421,7 @@
           { l: 'التوكنز اليوم', v: t.totalTokensK == null ? '—' : t.totalTokensK + 'K', c: 'var(--cyan)', s: 'عبر النماذج' },
           { l: 'النماذج النشطة', v: state.aiModels.filter(m => m.active).length + '/' + state.aiModels.length, c: 'var(--ok)', s: 'توجيه تلقائي' },
           { l: 'زمن الاستجابة', v: '—', c: 'var(--primary)', s: 'قياس غير متاح' },
-          { l: 'حسابات مقيدة', v: state.users.filter(u => u.throttled).length, c: 'var(--accent)', s: 'حماية الحصص' }
+          { l: 'حسابات مقيدة', v: '—', c: 'var(--accent)', s: 'بيانات الحصص غير متاحة' }
         ].map(k => `<div class="kpi-card" style="--kpi-accent:${k.c};"><div class="kpi-top">${k.l}</div><div class="kpi-val">${k.v}</div><div class="kpi-foot">${k.s}</div></div>`).join('');
 
         document.getElementById('aiModelsTableBody').innerHTML = state.aiModels.map((m, i) => `
@@ -1854,12 +1854,12 @@
 
       function renderOverview(t) {
         const cards = [
-          { label: 'المستخدمون', val: t.totalUsers, foot: 'نشط: ' + t.activeUsers, trend: '+18%', color: 'var(--primary)', bg: 'var(--primary-soft)', icon: 'ic-users' },
-          { label: 'المشتركون', val: t.totalSubs, foot: 'باقات مفعّلة', trend: '+12%', color: 'var(--purple)', bg: 'var(--purple-soft)', icon: 'ic-shield' },
-          { label: 'مدخول المنصة', val: fmtMoney(t.totalIncome), foot: 'إيرادات الشهر', trend: '+26%', color: 'var(--ok)', bg: 'var(--ok-soft)', icon: 'ic-wallet' },
-          { label: 'الإنفاق', val: fmtMoney(t.totalExpense), foot: 'تشغيل و AI', trend: '-6%', color: 'var(--accent)', bg: 'var(--accent-soft)', icon: 'ic-trend' },
+          { label: 'المستخدمون', val: t.totalUsers, foot: 'نشط: ' + t.activeUsers, trend: '—', color: 'var(--primary)', bg: 'var(--primary-soft)', icon: 'ic-users' },
+          { label: 'المشتركون', val: t.totalSubs, foot: 'باقات مفعّلة', trend: '—', color: 'var(--purple)', bg: 'var(--purple-soft)', icon: 'ic-shield' },
+          { label: 'مدخول المنصة', val: fmtMoney(t.totalIncome), foot: 'إيرادات الشهر', trend: '—', color: 'var(--ok)', bg: 'var(--ok-soft)', icon: 'ic-wallet' },
+          { label: 'الإنفاق', val: fmtMoney(t.totalExpense), foot: 'تشغيل و AI', trend: '—', color: 'var(--accent)', bg: 'var(--accent-soft)', icon: 'ic-trend' },
           { label: 'صافي الرصيد', val: fmtMoney(t.net), foot: 'فائض آمن', trend: 'مستقر', color: 'var(--cyan)', bg: 'var(--cyan-soft)', icon: 'ic-check' },
-          { label: 'استهلاك AI', val: t.totalTokensK + 'K', foot: 'تذاكر: ' + state.tickets.filter(x => x.status !== 'مغلقة').length, trend: '99.9%', color: 'var(--primary)', bg: 'var(--primary-soft)', icon: 'ic-cpu' }
+          { label: 'استهلاك AI', val: t.totalTokensK + 'K', foot: 'تذاكر: ' + state.tickets.filter(x => x.status !== 'مغلقة').length, trend: '—', color: 'var(--primary)', bg: 'var(--primary-soft)', icon: 'ic-cpu' }
         ];
         document.getElementById('overviewKpis').innerHTML = cards.map(c => `
           <div class="kpi-card" style="--kpi-accent:${c.color};">
@@ -2041,7 +2041,7 @@
         document.getElementById('aiQuotasKpis').innerHTML = [
           { l: 'التوكنز اليوم', v: t.totalTokensK + 'K', c: 'var(--cyan)', s: 'عبر النماذج' },
           { l: 'النماذج النشطة', v: state.aiModels.filter(m => m.active).length + '/' + state.aiModels.length, c: 'var(--ok)', s: 'توجيه تلقائي' },
-          { l: 'زمن الاستجابة', v: '428 ms', c: 'var(--primary)', s: 'مثالي' },
+          { l: 'زمن الاستجابة', v: '—', c: 'var(--primary)', s: 'مثالي' },
           { l: 'حسابات مقيدة', v: state.users.filter(u => u.throttled).length, c: 'var(--accent)', s: 'حماية الحصص' }
         ].map(k => `<div class="kpi-card" style="--kpi-accent:${k.c};"><div class="kpi-top">${k.l}</div><div class="kpi-val">${k.v}</div><div class="kpi-foot">${k.s}</div></div>`).join('');
 
