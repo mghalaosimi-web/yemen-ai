@@ -927,4 +927,58 @@
       }
     }, { passive: true });
   })();
+
+  /* ── Direct Live Voice Call button ─────────────────────────────────── */
+  var liveCallBtn = $("liveVoiceCallBtn");
+  if (liveCallBtn) {
+    liveCallBtn.addEventListener("click", function () {
+      if (B.openModule) B.openModule("voice");
+    });
+  }
+
+  /* ── Mobile/Browser Back Button stays inside the app -> returns to main chat ── */
+  (function initBackToHomeGuard() {
+    var origSwitch = B.switchView;
+    var handlingPop = false;
+    try {
+      if (!window.history.state || !window.history.state.yaiRoot) {
+        window.history.replaceState({ yaiRoot: true, yaiView: "chat" }, "");
+        window.history.pushState({ yaiView: "chat", yaiGuard: true }, "");
+      }
+    } catch (_) {}
+    if (typeof origSwitch === "function") {
+      B.switchView = function (v) {
+        var r = origSwitch.apply(this, arguments);
+        if (!handlingPop && v && v !== "chat") {
+          try { window.history.pushState({ yaiView: v }, ""); } catch (_) {}
+        }
+        return r;
+      };
+    }
+    window.addEventListener("popstate", function () {
+      var openModal = document.querySelector(".modal-backdrop.open, #yaiRealAuthModal");
+      if (openModal) {
+        if (openModal.id === "yaiRealAuthModal") openModal.remove();
+        else openModal.classList.remove("open");
+        try { window.history.pushState({ yaiView: state.activeView || "chat", yaiGuard: true }, ""); } catch (_) {}
+        return;
+      }
+      var sb = $("sidebar");
+      var bd = $("sbBackdrop");
+      if (sb && sb.classList.contains("mobile-open")) {
+        sb.classList.remove("mobile-open");
+        if (bd) bd.classList.remove("open");
+        try { window.history.pushState({ yaiView: state.activeView || "chat", yaiGuard: true }, ""); } catch (_) {}
+        return;
+      }
+      if (state.activeView && state.activeView !== "chat") {
+        handlingPop = true;
+        try { origSwitch("chat"); } finally { handlingPop = false; }
+        try { window.history.pushState({ yaiView: "chat", yaiGuard: true }, ""); } catch (_) {}
+        return;
+      }
+      // On home chat screen, re-push guard so accidental Back doesn't exit immediately
+      try { window.history.pushState({ yaiView: "chat", yaiGuard: true }, ""); } catch (_) {}
+    });
+  })();
 })();

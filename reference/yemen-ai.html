@@ -774,21 +774,23 @@
     .view-pane.active { display: flex; animation: fadeInView 0.16s ease; }
     @keyframes fadeInView { from { opacity: 0.6; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
-    .msg-actions { display: flex; align-items: center; gap: 4px; margin-top: 8px; flex-wrap: wrap; }
+    .msg-actions { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
     .msg-act-btn {
-      height: 28px;
-      padding: 0 10px;
+      min-height: 36px;
+      padding: 0 13px;
       border-radius: var(--radius-pill);
-      background: transparent;
-      color: var(--text-muted);
-      font-size: 12px;
-      font-weight: 600;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-weight: 700;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      transition: background 0.14s ease, color 0.14s ease;
+      gap: 6px;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
     }
-    .msg-act-btn:hover { background: var(--bg-pill); color: var(--text-primary); }
+    .msg-act-btn:hover { background: var(--bg-pill-hover); border-color: var(--accent); }
+    .msg-act-btn:active { transform: scale(0.97); }
 
     .typing-dots { display: inline-flex; align-items: center; gap: 5px; padding: 6px 2px; }
     .typing-dots span {
@@ -1201,10 +1203,13 @@
                     <span id="aiModeLabel"><span class="hide-sm">السريع · </span>FLASH</span>
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M6 9l6 6 6-6"/></svg>
                   </button>
-                  <button class="circle-btn ghost" id="voiceRecordButton" style="width:34px;height:34px;" title="تسجيل صوتي">
+                  <button class="circle-btn ghost" id="liveVoiceCallBtn" style="width:36px;height:36px;background:rgba(52,199,89,0.16);color:#34c759;border:1px solid rgba(52,199,89,0.38);" title="اتصال صوتي ومحادثة مباشرة" aria-label="اتصال صوتي ومحادثة مباشرة">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                  </button>
+                  <button class="circle-btn ghost" id="voiceRecordButton" style="width:36px;height:36px;" title="تسجيل صوتي" aria-label="تسجيل صوتي">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
                   </button>
-                  <button class="send-btn" id="sendMessage" title="إرسال">
+                  <button class="send-btn" id="sendMessage" title="إرسال" aria-label="إرسال">
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
                   </button>
                 </div>
@@ -1623,10 +1628,11 @@
                 <div class="msg-meta"><span class="msg-tag">Yemen AI · ${escapeHtml(m.mode || state.aiMode)}</span></div>
                 <div style="white-space:pre-wrap;">${formatRich(m.text)}</div>
                 <div class="msg-actions">
-                  <button class="msg-act-btn" data-copy="${idx}">نسخ</button>
-                  <button class="msg-act-btn" data-speak="${idx}">استماع</button>
-                  <button class="msg-act-btn" data-save-lib="${idx}">حفظ بالمكتبة</button>
-                  <button class="msg-act-btn" data-like="${idx}">مفيد 👍</button>
+                  <button class="msg-act-btn" data-copy="${idx}">📋 نسخ</button>
+                  <button class="msg-act-btn" data-speak="${idx}">🔊 استماع</button>
+                  <button class="msg-act-btn" data-save-lib="${idx}">💾 حفظ</button>
+                  <button class="msg-act-btn" data-like="${idx}">👍 مفيد</button>
+                  <button class="msg-act-btn" data-regen="${idx}">↻ إعادة</button>
                 </div>
               </div>
             `;
@@ -1638,6 +1644,14 @@
               toast("تم الحفظ في المكتبة ✓");
             });
             row.querySelector(`[data-like="${idx}"]`).addEventListener("click", () => toast("تم إرسال التقييم عبر /api/chat/feedback ✓"));
+            row.querySelector(`[data-regen="${idx}"]`).addEventListener("click", () => {
+              for (let k = idx - 1; k >= 0; k--) {
+                if (chat.messages[k] && chat.messages[k].role === "user" && chat.messages[k].text) {
+                  sendMessage(chat.messages[k].text);
+                  break;
+                }
+              }
+            });
           }
           list.appendChild(row);
         });
