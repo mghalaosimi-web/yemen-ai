@@ -343,7 +343,7 @@ def test_pending_chat_is_announced_to_assistive_technology(browser_page):
 def test_markdown_reply_renders_code_as_ltr_without_corrupting_source(browser_page):
     page = browser_page
     fence = chr(96) * 3
-    reply = "### مثال\\n\\n" + fence + "javascript\\nconst status = \\"ok\\";\\n" + fence + "\\n\\nنهاية المثال."
+    reply = "### مثال\\n\\n" + fence + "javascript\\nconst status = " + chr(34) + "ok" + chr(34) + ";\\n" + fence + "\\n\\nنهاية المثال."
     install_chat_mock(page, reply=reply)
     page.locator("#message").fill("اعرض مثال كود")
     page.locator("#sendMessage").click()
