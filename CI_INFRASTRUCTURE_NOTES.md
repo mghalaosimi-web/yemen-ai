@@ -26,7 +26,10 @@ This is an independent signal: a browser E2E failure in the existing `Yemen AI C
 
 - `requirements.txt` currently uses version ranges rather than a complete hash-locked deployment set. Generate and maintain a tested lockfile before claiming fully reproducible Python dependency resolution.
 - `Dockerfile` uses the mutable `python:3.11-slim` tag and installs OS packages from live repositories. Pin image digests and record/refresh OS package snapshots as a separate, reviewed reproducibility change.
-- The new workflow has been committed but has not yet run in GitHub Actions at the time this note was written. Its result must be checked before treating container builds as verified.
+- The new workflow completed successfully in [run 53208848192](https://github.com/mghalaosimi-web/yemen-ai/actions/runs/53208848192): both image builds and both metadata-inspection steps passed.
+- Recorded image metadata: application image `858,962,098` bytes / 11 layers; cyber-executor image `73,498,489` bytes / 9 layers. The application image is large and merits a separate size-reduction review; no size threshold is asserted by this workflow.
+- The build job log was reviewed for common high-confidence credential patterns (GitHub token prefixes, AWS access-key IDs, and PEM private-key headers); no matches were found. This is a narrow log-pattern check, not a complete secret scan and not an inspection of repository or deployment secrets.
+- The independent build run does not resolve the main CI failure. [Run 53208848175](https://github.com/mghalaosimi-web/yemen-ai/actions/runs/53208848175) completed Python compilation, lint, security lint, dependency audit, full pytest, and the RAG benchmark successfully, then failed at public assistant Playwright (24 failed, 6 passed); later portal/lab steps were skipped in that legacy sequential job.
 - Review workflow logs after each run for accidental secret disclosure; this audit did not inspect repository secrets or private deployment settings.
 - The existing Playwright failures require coordination with the UI owner. Keep all assertions intact; update the harness only after the UI owner confirms the intended current DOM contract.
 
