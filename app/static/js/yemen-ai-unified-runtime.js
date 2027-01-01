@@ -23,8 +23,43 @@
     return data;
   }
 
+  function renderViewAsBanner(mode, page) {
+    var existing = document.getElementById("yaiViewAsBanner");
+    if (existing) existing.remove();
+    var bar = document.createElement("div");
+    bar.id = "yaiViewAsBanner";
+    bar.dir = "rtl";
+    bar.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:99999;background:#f59e0b;color:#0f172a;padding:6px 12px;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;box-shadow:0 2px 10px rgba(0,0,0,.35);";
+    var label = mode === "user_sub" ? "مشترك مفعل" : "مستخدم عادي (مجاني)";
+    bar.innerHTML =
+      "<span>👁️ وضع المعاينة (أدمن): تشاهد الواجهة الآن كـ <u>" + label + "</u></span>" +
+      "<button type='button' data-va='user_free' style='background:#0f172a;color:#fff;border:0;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:11px;font-weight:700;" + (mode === "user_free" ? "outline:2px solid #fff;" : "") + "'>مجاني</button>" +
+      "<button type='button' data-va='user_sub' style='background:#0f172a;color:#fff;border:0;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:11px;font-weight:700;" + (mode === "user_sub" ? "outline:2px solid #fff;" : "") + "'>مشترك</button>" +
+      (page !== "cyber" ? "<a href='/cybersecurity?view_as=" + mode + "' style='background:#1e3a8a;color:#fff;text-decoration:none;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;'>الأمن السيبراني</a>" : "<a href='/?view_as=" + mode + "' style='background:#1e3a8a;color:#fff;text-decoration:none;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;'>الرئيسية</a>") +
+      "<button type='button' id='yaiExitViewAs' style='background:#dc2626;color:#fff;border:0;border-radius:6px;padding:3px 10px;cursor:pointer;font-size:11px;font-weight:700;'>✕ العودة للإدارة</button>";
+    document.body.appendChild(bar);
+    document.body.style.paddingTop = (bar.offsetHeight || 36) + "px";
+    bar.querySelectorAll("[data-va]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var next = b.getAttribute("data-va");
+        try { sessionStorage.setItem("yai_view_as_user", next); } catch (_) {}
+        var u = new URL(window.location.href);
+        u.searchParams.set("view_as", next);
+        window.location.href = u.toString();
+      });
+    });
+    var exitBtn = document.getElementById("yaiExitViewAs");
+    if (exitBtn) {
+      exitBtn.addEventListener("click", function () {
+        try { sessionStorage.removeItem("yai_view_as_user"); } catch (_) {}
+        window.location.href = "/administration";
+      });
+    }
+  }
+
   /* ── 1. Hydrate Real Auth, Drive, Plugins & Projects ───────────────── */
   async function hydrateSession() {
+    var realIsAdmin = false;
     try {
       var me = await fetch("/api/auth/me", { credentials: "include" });
       if (me.status === 401) {
@@ -36,9 +71,25 @@
         if (u && u.username) {
           state.profile.name = u.display_name || u.username;
           state.profile.handle = "@" + u.username;
+          realIsAdmin = u.role === "admin";
           if (u.role === "admin" || u.role === "developer") state.role = u.role;
           else if (u.role === "user") state.role = "user_sub";
         }
+      }
+    } catch (_) {}
+
+    // Safe UI-only View-as-User preview: honored ONLY for server-verified admins
+    try {
+      var params = new URLSearchParams(window.location.search);
+      var qMode = params.get("view_as");
+      var savedMode = sessionStorage.getItem("yai_view_as_user");
+      if (realIsAdmin && (qMode === "user_free" || qMode === "user_sub" || savedMode === "user_free" || savedMode === "user_sub")) {
+        var previewMode = (qMode === "user_free" || qMode === "user_sub") ? qMode : savedMode;
+        sessionStorage.setItem("yai_view_as_user", previewMode);
+        state.role = previewMode;
+        renderViewAsBanner(previewMode, "home");
+      } else if (!realIsAdmin && savedMode) {
+        sessionStorage.removeItem("yai_view_as_user");
       }
     } catch (_) {}
 

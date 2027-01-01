@@ -273,5 +273,16 @@
     }, true);
   }
 
+  function enterUserPreview() {
+    try {
+      sessionStorage.setItem("yai_view_as_user", "user_free");
+    } catch (_) {}
+    window.location.href = "/?view_as=user_free";
+  }
+  ["viewAsUserTopBtn", "viewAsUserSideBtn"].forEach(function (id) {
+    var btn = document.getElementById(id);
+    if (btn) btn.addEventListener("click", enterUserPreview);
+  });
+
   hydrateAdminCommand();
 })();

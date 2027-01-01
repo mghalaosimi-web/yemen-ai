@@ -52,9 +52,57 @@
       hasAccess = false;
     }
 
+    // Safe UI-only preview: honored ONLY when server confirmed isOwner === true
+    var previewMode = null;
+    try {
+      var params = new URLSearchParams(window.location.search);
+      var qMode = params.get("view_as");
+      var savedMode = sessionStorage.getItem("yai_view_as_user");
+      if (isOwner && (qMode === "user_free" || qMode === "user_sub" || savedMode === "user_free" || savedMode === "user_sub")) {
+        previewMode = (qMode === "user_free" || qMode === "user_sub") ? qMode : savedMode;
+        sessionStorage.setItem("yai_view_as_user", previewMode);
+        isOwner = false;
+        hasAccess = previewMode === "user_sub";
+      } else if (!isOwner && savedMode) {
+        sessionStorage.removeItem("yai_view_as_user");
+      }
+    } catch (_) {}
+
     if (isOwner) state.role = "admin";
     else if (hasAccess) state.role = "subscriber";
     else state.role = "free";
+
+    if (previewMode) {
+      var existing = document.getElementById("yaiViewAsBanner");
+      if (existing) existing.remove();
+      var bar = document.createElement("div");
+      bar.id = "yaiViewAsBanner";
+      bar.dir = "rtl";
+      bar.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:99999;background:#f59e0b;color:#0f172a;padding:6px 12px;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;box-shadow:0 2px 10px rgba(0,0,0,.35);";
+      var label = previewMode === "user_sub" ? "مشترك مفعل" : "مستخدم عادي (غير مشترك)";
+      bar.innerHTML =
+        "<span>👁️ وضع المعاينة (أدمن): تشاهد بوابة الأمن السيبراني كـ <u>" + label + "</u></span>" +
+        "<button type='button' data-va='user_free' style='background:#0f172a;color:#fff;border:0;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:11px;font-weight:700;" + (previewMode === "user_free" ? "outline:2px solid #fff;" : "") + "'>غير مشترك</button>" +
+        "<button type='button' data-va='user_sub' style='background:#0f172a;color:#fff;border:0;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:11px;font-weight:700;" + (previewMode === "user_sub" ? "outline:2px solid #fff;" : "") + "'>مشترك</button>" +
+        "<a href='/?view_as=" + previewMode + "' style='background:#1e3a8a;color:#fff;text-decoration:none;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;'>الرئيسية</a>" +
+        "<button type='button' id='yaiExitViewAs' style='background:#dc2626;color:#fff;border:0;border-radius:6px;padding:3px 10px;cursor:pointer;font-size:11px;font-weight:700;'>✕ العودة للإدارة</button>";
+      document.body.appendChild(bar);
+      document.body.style.paddingTop = (bar.offsetHeight || 36) + "px";
+      bar.querySelectorAll("[data-va]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var next = b.getAttribute("data-va");
+          try { sessionStorage.setItem("yai_view_as_user", next); } catch (_) {}
+          window.location.href = "/cybersecurity?view_as=" + next;
+        });
+      });
+      var exitBtn = document.getElementById("yaiExitViewAs");
+      if (exitBtn) {
+        exitBtn.addEventListener("click", function () {
+          try { sessionStorage.removeItem("yai_view_as_user"); } catch (_) {}
+          window.location.href = "/administration";
+        });
+      }
+    }
 
     // Lock the UI role switcher permanently so users cannot spoof roles client-side
     var roleSwitcher = document.getElementById("roleSwitcher");
