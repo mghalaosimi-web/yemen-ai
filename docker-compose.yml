@@ -83,6 +83,7 @@ services:
     # but SQLite can write its disposable database. Remove with: docker compose down -v
     volumes:
       - /juice-shop/data
+      - /juice-shop/frontend/dist/frontend/assets/public
     cap_drop:
       - ALL
     security_opt:

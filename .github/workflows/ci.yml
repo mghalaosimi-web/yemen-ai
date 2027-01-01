@@ -95,6 +95,7 @@ jobs:
             --tmpfs /juice-shop/logs:rw,nosuid,nodev,size=32m,uid=65532,gid=0 \
             --tmpfs /juice-shop/ftp:rw,nosuid,nodev,size=32m,uid=65532,gid=0 \
             --mount type=volume,destination=/juice-shop/data \
+            --mount type=volume,destination=/juice-shop/frontend/dist/frontend/assets/public \
             bkimminich/juice-shop:v20.5.0
           docker run --rm --network cyber-lab-test --read-only \
             --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m \
