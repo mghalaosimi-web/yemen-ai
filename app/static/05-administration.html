@@ -54,6 +54,12 @@
   .chart-svg-wrap{width:100%;overflow-x:auto}
   .live-pulse-btn.is-live{border-color:rgba(16,185,129,0.45);color:#10b981}
   .fb-stars{color:#f59e0b;font-weight:700;letter-spacing:1px}
+  [data-admin-page][hidden]{display:none!important}
+  .general-settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-bottom:14px}
+  .gs-group{padding:14px;border-radius:var(--radius-sm);background:var(--bg-surface);border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:10px}
+  .gs-group h3{margin:0 0 4px;font-size:13.5px;font-weight:800;color:var(--accent-primary)}
+  .gs-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 8px;border-radius:var(--radius-xs);background:var(--bg-card);font-size:12.5px;font-weight:600;cursor:pointer}
+  .gs-toggle input[type="checkbox"]{width:18px;height:18px;accent-color:var(--accent-primary);cursor:pointer;flex-shrink:0}
 </style>
 </head>
 <body data-page="administration">
@@ -70,15 +76,13 @@
     </div>
 
     <nav class="side-nav" aria-label="أقسام الإدارة">
-      <a class="active" href="#overview"><span class="nav-icon">◫</span>مركز القيادة والذكاء</a>
-      <a href="#access-log-section"><span class="nav-icon">⇄</span>سجل الدخول والخروج</a>
-      <a href="#users-section"><span class="nav-icon">◎</span>المستخدمون والصلاحيات</a>
-      <a href="#model-section"><span class="nav-icon">✦</span>مزود الذكاء الاصطناعي</a>
-      <a href="#knowledge-section"><span class="nav-icon">◈</span>قاعدة المعرفة</a>
-      <a href="#datasets-section"><span class="nav-icon">▦</span>البيانات والتدريب</a>
-      <a href="#settings-section"><span class="nav-icon">⚙</span>إعدادات المنصة</a>
-      <a href="#activity-section"><span class="nav-icon">◷</span>سجل الأنشطة</a>
-      <a href="#events-section"><span class="nav-icon">⌘</span>أحداث النظام</a>
+      <a class="active" href="#page=overview" data-page-target="overview"><span class="nav-icon">◫</span>مركز القيادة والذكاء</a>
+      <a href="#page=settings" data-page-target="settings"><span class="nav-icon">⚙</span>الإعدادات العامة</a>
+      <a href="#page=access" data-page-target="access"><span class="nav-icon">⇄</span>سجل الدخول والخروج</a>
+      <a href="#page=users" data-page-target="users"><span class="nav-icon">◎</span>المستخدمون والصلاحيات</a>
+      <a href="#page=ai" data-page-target="ai"><span class="nav-icon">✦</span>الذكاء الاصطناعي والنماذج</a>
+      <a href="#page=knowledge" data-page-target="knowledge"><span class="nav-icon">◈</span>المعرفة والبيانات</a>
+      <a href="#page=logs" data-page-target="logs"><span class="nav-icon">◷</span>الأنشطة وأحداث النظام</a>
     </nav>
 
     <div class="side-bottom">
@@ -114,18 +118,18 @@
       </div>
     </header>
 
-    <nav class="tabs" aria-label="أقسام الإدارة">
-      <a href="#overview">مركز القيادة</a>
-      <a href="#access-log-section">الدخول والخروج</a>
-      <a href="#users-section">المستخدمون</a>
-      <a href="#model-section">الذكاء الاصطناعي</a>
-      <a href="#knowledge-section">المعرفة</a>
-      <a href="#datasets-section">البيانات</a>
-      <a href="#settings-section">الإعدادات</a>
+    <nav class="tabs" aria-label="صفحات الإدارة">
+      <a class="active" href="#page=overview" data-page-target="overview">مركز القيادة</a>
+      <a href="#page=settings" data-page-target="settings">الإعدادات العامة</a>
+      <a href="#page=access" data-page-target="access">الدخول والخروج</a>
+      <a href="#page=users" data-page-target="users">المستخدمون</a>
+      <a href="#page=ai" data-page-target="ai">الذكاء الاصطناعي</a>
+      <a href="#page=knowledge" data-page-target="knowledge">المعرفة والبيانات</a>
+      <a href="#page=logs" data-page-target="logs">السجلات</a>
     </nav>
 
     <main class="content">
-      <section id="overview">
+      <section id="overview" data-admin-page="overview">
         <header class="page-heading">
           <div>
             <span class="eyebrow">YEMEN AI COMMAND CENTER</span>
@@ -243,7 +247,7 @@
         </section>
       </section>
 
-      <section id="access-log-section" class="card" aria-labelledby="accessLogHeading">
+      <section id="access-log-section" data-admin-page="access" hidden class="card" aria-labelledby="accessLogHeading">
         <div class="card-head">
           <div>
             <h2 id="accessLogHeading">سجل الدخول والخروج ومراقبة الحسابات</h2>
@@ -301,7 +305,7 @@
         </div>
       </section>
 
-      <section id="users-section" class="card" aria-labelledby="usersHeading">
+      <section id="users-section" data-admin-page="users" hidden class="card" aria-labelledby="usersHeading">
         <div class="card-head">
           <div>
             <h2 id="usersHeading">المستخدمون والأدوار والصلاحيات</h2>
@@ -362,7 +366,7 @@
         <p id="usersError" class="muted" style="margin-top:8px"></p>
       </section>
 
-      <section id="datasets-section" class="card">
+      <section id="datasets-section" data-admin-page="knowledge" hidden class="card">
         <div class="card-head">
           <h2>مجموعات البيانات ومحرك التدريب</h2>
           <a class="btn-secondary btn-sm" href="/knowledge">فتح بوابة التدريب</a>
@@ -373,7 +377,7 @@
         <pre id="adminTrainingStatus" class="notice mono-pre">جارٍ التحميل...</pre>
       </section>
 
-      <section class="grid-2">
+      <section class="grid-2" data-admin-page="knowledge" hidden>
         <section id="courses-section" class="card">
           <div class="card-head">
             <h2>المقررات والدورات الدراسية</h2>
@@ -423,8 +427,7 @@
         </section>
       </section>
 
-      <section class="grid-2">
-        <section id="model-section" class="card">
+      <section id="model-section" data-admin-page="ai" hidden class="card">
           <div class="card-head">
             <h2>التحكم بمزود الذكاء الاصطناعي</h2>
           </div>
@@ -456,10 +459,76 @@
           <p class="notice" id="adminModelRuntime" style="margin-top:12px">—</p>
         </section>
 
-        <section id="settings-section" class="card">
-          <div class="card-head">
-            <h2>إعدادات المنصة</h2>
+      <section id="settings-section" data-admin-page="settings" hidden class="card">
+        <div class="card-head">
+          <div>
+            <h2>الإعدادات العامة للمنصة</h2>
+            <p class="muted" style="margin-top:4px;font-size:12.5px">تحكم شامل بهوية المنصة، صلاحيات التسجيل، مزامنة Google Drive، وضع الصيانة، وحدود الذكاء الاصطناعي.</p>
           </div>
+          <button class="btn-primary btn-sm" id="saveGeneralSettingsBtn" type="button">💾 حفظ جميع الإعدادات العامة</button>
+        </div>
+
+        <div class="general-settings-grid">
+          <div class="gs-group">
+            <h3>الهوية والواجهة</h3>
+            <div class="field">
+              <label for="gsPlatformName">اسم المنصة</label>
+              <input id="gsPlatformName" type="text" value="Yemen AI" placeholder="Yemen AI">
+            </div>
+            <div class="field">
+              <label for="gsWelcomeTagline">الوصف الترحيبي</label>
+              <input id="gsWelcomeTagline" type="text" placeholder="منصة ذكاء اصطناعي موحدة...">
+            </div>
+            <div class="field">
+              <label for="gsAnnouncement">إعلان المنصة العام</label>
+              <input id="gsAnnouncement" type="text" maxlength="400" placeholder="رسالة تظهر للمستخدمين (اختياري)">
+            </div>
+          </div>
+
+          <div class="gs-group">
+            <h3>التسجيل والوصول والخصوصية</h3>
+            <label class="gs-toggle">
+              <span>السماح بالتسجيل العام للمستخدمين</span>
+              <input id="gsAllowRegistration" type="checkbox" checked>
+            </label>
+            <label class="gs-toggle">
+              <span>تفعيل الدخول التجريبي (الضيف)</span>
+              <input id="gsAllowGuest" type="checkbox" checked>
+            </label>
+            <label class="gs-toggle">
+              <span>مزامنة المحادثات مع Google Drive</span>
+              <input id="gsDriveSync" type="checkbox" checked>
+            </label>
+            <label class="gs-toggle">
+              <span>وضع الصيانة (إيقاف مؤقت للعامة)</span>
+              <input id="gsMaintenanceMode" type="checkbox">
+            </label>
+          </div>
+
+          <div class="gs-group">
+            <h3>قدرات الذكاء الاصطناعي والحصص</h3>
+            <div class="field">
+              <label for="gsDailyImgLimit">الحد اليومي لتوليد الصور لكل مستخدم</label>
+              <input id="gsDailyImgLimit" type="number" min="1" max="100" value="3">
+            </div>
+            <label class="gs-toggle">
+              <span>تفعيل البحث في يوتيوب</span>
+              <input id="gsYoutubeEnabled" type="checkbox" checked>
+            </label>
+            <label class="gs-toggle">
+              <span>تفعيل الخرائط والصور الحقيقية</span>
+              <input id="gsMapsMediaEnabled" type="checkbox" checked>
+            </label>
+            <label class="gs-toggle">
+              <span>تفعيل المكالمة الصوتية المباشرة</span>
+              <input id="gsVoiceCallEnabled" type="checkbox" checked>
+            </label>
+          </div>
+        </div>
+        <p id="generalSettingsNotice" class="muted" style="margin-bottom:14px;font-size:12.5px"></p>
+
+        <details style="margin-top:8px">
+          <summary style="cursor:pointer;font-weight:700;font-size:13px;margin-bottom:10px">إعدادات متقدمة (مفاتيح النظام المخصصة)</summary>
           <form id="newSettingForm" class="card" style="margin-bottom:12px">
             <div class="grid-2">
               <div class="field">
@@ -475,10 +544,10 @@
           </form>
           <div id="adminSettings" class="list"></div>
           <p id="settingsError" class="muted"></p>
-        </section>
+        </details>
       </section>
 
-      <section class="grid-2">
+      <section class="grid-2" data-admin-page="logs" hidden>
         <section id="activity-section" class="card">
           <div class="card-head">
             <h2>سجل الأنشطة</h2>
@@ -917,11 +986,138 @@
     }
   });
 
+  const ADMIN_PAGES = ['overview', 'settings', 'access', 'users', 'ai', 'knowledge', 'logs'];
+  const HASH_TO_PAGE = {
+    '#overview': 'overview',
+    '#settings-section': 'settings',
+    '#access-log-section': 'access',
+    '#users-section': 'users',
+    '#model-section': 'ai',
+    '#knowledge-section': 'knowledge',
+    '#datasets-section': 'knowledge',
+    '#courses-section': 'knowledge',
+    '#activity-section': 'logs',
+    '#events-section': 'logs'
+  };
+
+  const resolvePageFromHash = () => {
+    const h = (location.hash || '').trim();
+    if (h.startsWith('#page=')) {
+      const p = h.slice(6).trim();
+      if (ADMIN_PAGES.includes(p)) return p;
+    }
+    if (HASH_TO_PAGE[h]) return HASH_TO_PAGE[h];
+    return 'overview';
+  };
+
+  const showAdminPage = (page, pushHash = true) => {
+    const target = ADMIN_PAGES.includes(page) ? page : 'overview';
+    document.querySelectorAll('[data-admin-page]').forEach((el) => {
+      if (el.getAttribute('data-admin-page') === target) {
+        el.removeAttribute('hidden');
+      } else {
+        el.setAttribute('hidden', '');
+      }
+    });
+    document.querySelectorAll('[data-page-target]').forEach((a) => {
+      a.classList.toggle('active', a.getAttribute('data-page-target') === target);
+    });
+    if (pushHash && location.hash !== '#page=' + target) {
+      try { history.replaceState(null, '', '#page=' + target); } catch (_) {}
+    }
+    const sb = $('#sidebar');
+    if (sb && sb.classList.contains('open')) {
+      sb.classList.remove('open');
+      $('#sidebarBackdrop')?.classList.remove('open');
+      $('#menuToggle')?.setAttribute('aria-expanded', 'false');
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  document.querySelectorAll('[data-page-target]').forEach((a) => {
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      showAdminPage(a.getAttribute('data-page-target'));
+    });
+  });
+  window.addEventListener('hashchange', () => showAdminPage(resolvePageFromHash(), false));
+
+  const asBool = (val, fallback) => {
+    if (typeof val === 'boolean') return val;
+    if (val === 'true' || val === 1 || val === '1') return true;
+    if (val === 'false' || val === 0 || val === '0') return false;
+    return fallback;
+  };
+
+  const loadGeneralSettings = async () => {
+    try {
+      const res = await fetch('/api/settings', { credentials: 'same-origin' });
+      if (!res.ok) return;
+      const rows = await res.json();
+      if (!Array.isArray(rows)) return;
+      const map = {};
+      rows.forEach((r) => { map[r.key] = r.value; });
+
+      if ($('#gsPlatformName') && map.platform_name) $('#gsPlatformName').value = String(map.platform_name);
+      if ($('#gsWelcomeTagline') && map.welcome_tagline !== undefined) $('#gsWelcomeTagline').value = String(map.welcome_tagline || '');
+      if ($('#gsAnnouncement') && map.platform_announcement !== undefined) $('#gsAnnouncement').value = String(map.platform_announcement || '');
+      if ($('#gsAllowRegistration')) $('#gsAllowRegistration').checked = asBool(map.allow_public_registration, true);
+      if ($('#gsAllowGuest')) $('#gsAllowGuest').checked = asBool(map.allow_guest_mode, true);
+      if ($('#gsDriveSync')) $('#gsDriveSync').checked = asBool(map.enable_google_drive_sync, true);
+      if ($('#gsMaintenanceMode')) $('#gsMaintenanceMode').checked = asBool(map.maintenance_mode, false);
+      if ($('#gsDailyImgLimit') && map.daily_image_limit) $('#gsDailyImgLimit').value = String(map.daily_image_limit);
+      if ($('#gsYoutubeEnabled')) $('#gsYoutubeEnabled').checked = asBool(map.enable_youtube_search, true);
+      if ($('#gsMapsMediaEnabled')) $('#gsMapsMediaEnabled').checked = asBool(map.enable_maps_and_media, true);
+      if ($('#gsVoiceCallEnabled')) $('#gsVoiceCallEnabled').checked = asBool(map.enable_voice_call, true);
+    } catch (_) {}
+  };
+
+  $('#saveGeneralSettingsBtn')?.addEventListener('click', async () => {
+    const notice = $('#generalSettingsNotice');
+    if (notice) notice.textContent = 'جاري حفظ الإعدادات العامة...';
+    const updates = [
+      ['platform_name', ($('#gsPlatformName')?.value || 'Yemen AI').trim() || 'Yemen AI'],
+      ['welcome_tagline', ($('#gsWelcomeTagline')?.value || '').trim()],
+      ['allow_public_registration', Boolean($('#gsAllowRegistration')?.checked)],
+      ['allow_guest_mode', Boolean($('#gsAllowGuest')?.checked)],
+      ['enable_google_drive_sync', Boolean($('#gsDriveSync')?.checked)],
+      ['maintenance_mode', Boolean($('#gsMaintenanceMode')?.checked)],
+      ['daily_image_limit', Math.max(1, Math.min(100, Number($('#gsDailyImgLimit')?.value || 3)))],
+      ['enable_youtube_search', Boolean($('#gsYoutubeEnabled')?.checked)],
+      ['enable_maps_and_media', Boolean($('#gsMapsMediaEnabled')?.checked)],
+      ['enable_voice_call', Boolean($('#gsVoiceCallEnabled')?.checked)]
+    ];
+    const announcementVal = ($('#gsAnnouncement')?.value || '').trim();
+    try {
+      await Promise.all([
+        ...updates.map(([k, v]) => fetch(`/api/settings/${encodeURIComponent(k)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ value: v })
+        })),
+        fetch('/api/admin/announcement', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ value: announcementVal })
+        })
+      ]);
+      if (notice) notice.textContent = 'تم حفظ جميع الإعدادات العامة بنجاح وتطبيقها.';
+      loadAdminOverview();
+      loadAiCommandStatus();
+    } catch (_) {
+      if (notice) notice.textContent = 'حدث خطأ أثناء حفظ بعض الإعدادات.';
+    }
+  });
+
   $('#refreshAiStatusBtn')?.addEventListener('click', () => { loadAiCommandStatus(); loadAdminOverview(); });
-  $('#refreshAdmin')?.addEventListener('click', () => { loadAccessLogs(); loadAiCommandStatus(); loadAdminOverview(); });
+  $('#refreshAdmin')?.addEventListener('click', () => { loadAccessLogs(); loadAiCommandStatus(); loadAdminOverview(); loadGeneralSettings(); });
+  showAdminPage(resolvePageFromHash(), false);
   loadAccessLogs();
   loadAiCommandStatus();
   loadAdminOverview();
+  loadGeneralSettings();
 })();
 </script>
 </body>
