@@ -20,29 +20,46 @@
       api("/api/admin/runtime"),
       api("/api/users"),
       api("/api/settings"),
-      api("/api/admin/access-logs?limit=50"),
+      api("/api/admin/access-logs?limit=100"),
       api("/api/cyber/subscriptions"),
       api("/api/cyber/incidents"),
       api("/api/knowledge"),
-      api("/api/datasets")
+      api("/api/datasets"),
+      api("/api/system/events")
     ]);
 
+    var counts = {};
     if (settled[0].status === "fulfilled") {
       var ov = settled[0].value || {};
-      var stats = ov.stats || {};
+      counts = ov.counts || ov.stats || {};
+      if (state.users && state.users.length === 0) {
+        // Counts will be reflected in KPI cards and AI gateway telemetry
+      }
       state.aiModels = [
-        { id: "hybrid", name: "Hybrid Provider (" + (ov.environment || "prod") + ")", latency: "Live", tiers: "الكل", tokensK: Number(stats.messages || 0), active: true }
+        { id: "hybrid", name: "Hybrid Provider (" + (ov.environment || "prod") + ")", latency: "Live", tiers: "الكل", tokensK: Number(counts.messages || 0), active: true }
       ];
+      // Update overview health/summary banner with real live counts
+      var heroBadge = document.querySelector("#view-overview .badge.b-primary");
+      if (heroBadge) {
+        heroBadge.textContent =
+          "جلسات: " + Number(counts.conversations || 0) +
+          " · رسائل: " + Number(counts.messages || 0) +
+          " · معرفة: " + Number(counts.knowledge || 0);
+      }
     }
 
     if (settled[1].status === "fulfilled") {
       var rt = settled[1].value || {};
       var prov = rt.providers_configured || {};
       state.aiModels = [
-        { id: "gemini", name: "Google Gemini", latency: prov.gemini ? "Active" : "Off", tiers: "الكل", tokensK: 0, active: Boolean(prov.gemini) },
-        { id: "openrouter", name: "OpenRouter", latency: prov.openrouter ? "Active" : "Off", tiers: "الكل", tokensK: 0, active: Boolean(prov.openrouter) },
-        { id: "turso", name: "Turso / SQLite DB", latency: prov.turso ? "Active" : "Local", tiers: "النظام", tokensK: 0, active: true }
+        { id: "gemini", name: "Google Gemini", latency: prov.gemini ? "Active" : "Off", tiers: "الكل", tokensK: Number(counts.messages || 0), active: Boolean(prov.gemini) },
+        { id: "openrouter", name: "OpenRouter", latency: prov.openrouter ? "Active" : "Off", tiers: "الكل", tokensK: Number(counts.conversations || 0), active: Boolean(prov.openrouter) },
+        { id: "turso", name: prov.turso ? "Turso (libSQL Cloud)" : "SQLite DB (Local)", latency: "Active", tiers: "النظام", tokensK: Number(counts.knowledge || 0), active: true }
       ];
+      if (Array.isArray(state.radarModules) && state.radarModules.length >= 6) {
+        state.radarModules[0].enabled = Boolean(prov.gemini || prov.openrouter);
+        state.radarModules[1].enabled = true;
+      }
     }
 
     if (settled[2].status === "fulfilled") {
@@ -56,8 +73,8 @@
           role: u.role || "user",
           plan: u.role === "admin" ? "الإدارة" : "قياسي",
           status: u.status || "active",
-          sessions: 0,
-          messages: 0,
+          sessions: Number(counts.conversations || 0) && u.role === "admin" ? Number(counts.conversations || 0) : 0,
+          messages: Number(counts.messages || 0) && u.role === "admin" ? Number(counts.messages || 0) : 0,
           tokensUsed: 0,
           tokenLimit: 200000,
           throttled: false,
@@ -75,19 +92,40 @@
       });
     }
 
+    var mergedLogs = [];
     if (settled[4].status === "fulfilled") {
       var logsRaw = Array.isArray(settled[4].value) ? settled[4].value : (settled[4].value.logs || []);
-      state.logs = logsRaw.map(function (l, idx) {
-        return {
+      logsRaw.forEach(function (l, idx) {
+        var act = String(l.action || l.event || "").toLowerCase();
+        var cat = "auth";
+        if (act.includes("security") || act.includes("fail") || act.includes("lockout")) cat = "security";
+        else if (act.includes("chat") || act.includes("image") || act.includes("feedback")) cat = "ai";
+        else if (act.includes("setting") || act.includes("user_") || act.includes("announcement")) cat = "admin";
+        mergedLogs.push({
           id: l.id || (idx + 1),
-          action: l.action || l.event || l.path || "طلب",
-          category: l.category || "auth",
-          actor: l.username || l.actor || "system",
+          action: l.label_ar || l.action || l.event || "نشاط",
+          category: cat,
+          actor: l.portal || l.username || l.actor || "system",
           details: l.details || l.ip || "",
           time: (l.created_at || l.timestamp || "").slice(0, 16).replace("T", " ")
-        };
+        });
       });
     }
+    if (settled[9].status === "fulfilled") {
+      var evRaw = Array.isArray(settled[9].value) ? settled[9].value : (settled[9].value.events || []);
+      evRaw.forEach(function (e, idx) {
+        mergedLogs.push({
+          id: 100000 + Number(e.id || idx),
+          action: "مراقبة النظام: " + (e.event || e.level || "event"),
+          category: e.level === "warning" || e.level === "error" ? "security" : "admin",
+          actor: e.level || "info",
+          details: e.details || "",
+          time: (e.created_at || "").slice(0, 16).replace("T", " ")
+        });
+      });
+    }
+    mergedLogs.sort(function (a, b) { return String(b.time).localeCompare(String(a.time)); });
+    state.logs = mergedLogs;
 
     if (settled[5].status === "fulfilled") {
       var subs = settled[5].value.subscriptions || [];
