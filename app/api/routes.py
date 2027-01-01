@@ -149,6 +149,7 @@ def health():
                 'image_generation': bool(os.getenv('CLOUDFLARE_ACCOUNT_ID', '').strip() and os.getenv('CLOUDFLARE_API_TOKEN', '').strip()),
                 'youtube': bool(os.getenv('GOOGLE_SERVICES_API_KEY', '').strip() or os.getenv('YOUTUBE_API_KEY', '').strip()),
                 'turso': bool(os.getenv('TURSO_DATABASE_URL', '').strip() and os.getenv('TURSO_AUTH_TOKEN', '').strip()),
+                'neon': bool((os.getenv('NEON_DATABASE_URL', '').strip()).startswith(('postgres://', 'postgresql://'))),
             },
         },
     }
