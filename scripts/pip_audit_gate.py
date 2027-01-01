@@ -6,7 +6,10 @@ vulnerability findings in every profile remain blocking.
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
+import re
 import subprocess
 import sys
 from datetime import date, datetime, timezone
@@ -92,7 +95,11 @@ def find_imagemath_usage(root: Path) -> list[str]:
 
 
 def audit_profile(
-    root: Path, label: str, requirements: tuple[str, ...], today: date
+    root: Path,
+    label: str,
+    requirements: tuple[str, ...],
+    today: date,
+    output_dir: Path | None = None,
 ) -> tuple[int, str]:
     command = [
         sys.executable, "-m", "pip_audit",
@@ -103,6 +110,29 @@ def audit_profile(
         command, capture_output=True, text=True, check=False
     )
     status, message = evaluate_audit(result.returncode, result.stdout, today)
+    if output_dir is not None:
+        output_dir.mkdir(parents=True, exist_ok=True)
+        slug = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-")
+        report_bytes = result.stdout.encode("utf-8")
+        report_path = output_dir / f"{slug}.json"
+        report_path.write_bytes(report_bytes or json.dumps({
+            "error": "pip-audit produced no JSON output",
+            "exit_code": result.returncode,
+            "stderr": result.stderr[-4000:],
+        }, sort_keys=True).encode("utf-8"))
+        metadata = {
+            "schema": "yemen-ai.dependency-audit-evidence",
+            "profile": label,
+            "requirements": list(requirements),
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "exit_code": result.returncode,
+            "status": "passed" if status == 0 else "failed",
+            "report_sha256": hashlib.sha256(report_path.read_bytes()).hexdigest(),
+        }
+        (output_dir / f"{slug}.metadata.json").write_text(
+            json.dumps(metadata, sort_keys=True, indent=2) + "\n",
+            encoding="utf-8",
+        )
     details = f"[{label}] {message}"
     if result.stderr.strip() and status != 0:
         details += f"\n{result.stderr.strip()}"
@@ -122,8 +152,10 @@ def main() -> int:
 
     today = datetime.now(timezone.utc).date()
     failures = []
+    output_dir_value = os.getenv("CYBER_AUDIT_OUTPUT_DIR", "").strip()
+    output_dir = Path(output_dir_value) if output_dir_value else None
     for label, requirements in AUDIT_PROFILES:
-        status, message = audit_profile(repository_root, label, requirements, today)
+        status, message = audit_profile(repository_root, label, requirements, today, output_dir)
         print(message)
         if status != 0:
             failures.append(label)

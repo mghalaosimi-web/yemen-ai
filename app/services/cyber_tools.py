@@ -215,6 +215,16 @@ def analyze_security_logs(log_text: str) -> dict[str, Any]:
 
     top_ips = [{'ip': ip, 'hits': cnt} for ip, cnt in ip_counts.most_common(10)]
     firewall_rules = [f'sudo ufw deny from {item["ip"]} to any' for item in top_ips[:5]]
+    incident_candidates = []
+    for item in top_ips[:5]:
+        inc_hash = hashlib.sha256(f"{item['ip']}:{item['hits']}:{','.join(sorted(mitre_refs))}".encode()).hexdigest()[:12].upper()
+        incident_candidates.append({
+            'incident_id': f'INC-{inc_hash}',
+            'source_ip': item['ip'],
+            'hits': item['hits'],
+            'mitre_techniques': sorted(mitre_refs),
+            'status': 'open_for_review',
+        })
 
     return {
         'lines_analyzed': min(len(lines), 1000),
@@ -223,6 +233,7 @@ def analyze_security_logs(log_text: str) -> dict[str, Any]:
         'top_attacker_ips': top_ips,
         'mitre_techniques': sorted(mitre_refs),
         'findings': findings,
+        'incident_candidates': incident_candidates,
         'remediations': remediations,
         'suggested_firewall_rules': firewall_rules,
     }
@@ -363,40 +374,213 @@ _CYBER_FRAMEWORKS_KB = [
 _CVE_RE = re.compile(r'\bCVE-\d{4}-\d{4,7}\b', re.I)
 
 
+def analyze_python_sast_snippet(source: str, filename: str = 'snippet.py') -> dict[str, Any]:
+    """Run AST-only SAST checks on user-supplied Python source without importing or executing it."""
+    code = (source or '').strip()
+    if not code:
+        raise ValueError('أدخل كود Python أولاً لفحصه ساكناً.')
+    from cyber_executor.cases.python_sast.analyze_source import analyze_source
+
+    try:
+        return analyze_source(code, filename=filename.strip() or 'snippet.py')
+    except SyntaxError as exc:
+        raise ValueError(f'خطأ في صياغة Python عند السطر {exc.lineno}: {exc.msg}') from exc
+
+
+_KNOWN_RISKY_PACKAGES: dict[str, str] = {
+    'pyyaml': 'استخدم yaml.safe_load دائماً وتجنب الإصدارات القديمة < 5.4.',
+    'pickle5': 'تجنب فك تسلسل بيانات غير موثوقة عبر pickle.',
+    'pycrypto': 'مكتبة مهجورة وبها ثغرات؛ استبدلها بـ cryptography.',
+    'urllib3': 'تأكد من التحديث إلى >= 2.2.2 لتلافي ثغرات إعادة التوجيه وTLS.',
+    'requests': 'تأكد من التحديث إلى >= 2.32.2 وتفعيل verify=True.',
+    'pillow': 'تأكد من التحديث إلى >= 10.3.0 لتلافي ثغرات معالجة الصور.',
+    'fastapi': 'تأكد من التحديث إلى >= 0.115.0.',
+    'jinja2': 'تأكد من التحديث إلى >= 3.1.4 وتفعيل autoescape.',
+}
+
+
+def audit_requirements_manifest(requirements_text: str) -> dict[str, Any]:
+    """Analyze a requirements.txt manifest for unpinned dependencies and risky packages."""
+    raw = (requirements_text or '').strip()
+    if not raw:
+        raise ValueError('ألصق محتوى requirements.txt أولاً.')
+
+    packages = []
+    findings = []
+    pinned_count = 0
+    unpinned_count = 0
+
+    for line_no, raw_line in enumerate(raw.splitlines()[:500], start=1):
+        line = raw_line.split('#', 1)[0].strip()
+        if not line or line.startswith(('-', '--')):
+            continue
+        match = re.match(r'^([A-Za-z0-9_.\-]+)(?:\[[^\]]+\])?\s*(.*)$', line)
+        if not match:
+            continue
+        pkg = match.group(1)
+        spec = match.group(2).strip()
+        is_pinned = '==' in spec
+        if is_pinned:
+            pinned_count += 1
+        else:
+            unpinned_count += 1
+            findings.append({
+                'line': line_no,
+                'package': pkg,
+                'spec': spec or '(unbounded)',
+                'severity': 'medium',
+                'issue': 'الحزمة غير مثبتة بإصدار محدد (==) مما يعرض البناء لتغييرات غير متوقعة.',
+                'remediation': f'ثبّت الإصدار عبر {pkg}==<version> وافحصه باستخدام pip-audit.',
+            })
+        low_pkg = pkg.lower()
+        if low_pkg in _KNOWN_RISKY_PACKAGES:
+            findings.append({
+                'line': line_no,
+                'package': pkg,
+                'spec': spec or '(unbounded)',
+                'severity': 'high' if low_pkg == 'pycrypto' else 'info',
+                'issue': _KNOWN_RISKY_PACKAGES[low_pkg],
+                'remediation': f'راجع {pkg} في قاعدة NVD/OSV وحدثه لأحدث إصدار آمن.',
+            })
+        packages.append({'line': line_no, 'package': pkg, 'spec': spec, 'pinned': is_pinned})
+
+    return {
+        'total_packages': len(packages),
+        'pinned_count': pinned_count,
+        'unpinned_count': unpinned_count,
+        'findings_count': len(findings),
+        'findings': findings,
+        'packages': packages,
+        'recommendation': 'شغّل `pip-audit -r requirements.txt` في بيئة معزولة أو CI للتحقق من أحدث نشرات CVE/OSV.',
+    }
+
+
+def audit_iac_manifest(content: str, filename: str = 'Dockerfile') -> dict[str, Any]:
+    """Static security review of Dockerfile, docker-compose.yml, or .env manifests."""
+    raw = (content or '').strip()
+    if not raw:
+        raise ValueError('ألصق محتوى Dockerfile أو docker-compose.yml أو ملف البيئة للفحص.')
+
+    fname = (filename or 'Dockerfile').strip()
+    lines = raw.splitlines()[:800]
+    findings = []
+    has_non_root_user = False
+
+    for line_no, line in enumerate(lines, start=1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith('#'):
+            continue
+        low = stripped.lower()
+
+        if re.match(r'^from\s+\S+:latest\b', low):
+            findings.append({
+                'line': line_no,
+                'rule_id': 'IAC001',
+                'severity': 'medium',
+                'issue': 'استخدام الوسم :latest في صورة الأساس يجعل البناء غير حتمي.',
+                'remediation': 'ثبّت إصدار الصورة أو بصمة SHA-256.',
+            })
+        if re.match(r'^user\s+(root|0)\b', low):
+            findings.append({
+                'line': line_no,
+                'rule_id': 'IAC002',
+                'severity': 'high',
+                'issue': 'تشغيل الحاوية بصلاحيات root يرفع أثر أي اختراق.',
+                'remediation': 'أنشئ مستخدماً غير جذري واستخدم USER appuser.',
+            })
+        elif re.match(r'^user\s+\S+', low):
+            has_non_root_user = True
+
+        if 'privileged: true' in low:
+            findings.append({
+                'line': line_no,
+                'rule_id': 'IAC003',
+                'severity': 'critical',
+                'issue': 'تفعيل privileged: true يمنح الحاوية صلاحيات شبه كاملة على المضيف.',
+                'remediation': 'أزل privileged: true واستخدم cap_drop: [ALL].',
+            })
+        if 'network_mode: host' in low:
+            findings.append({
+                'line': line_no,
+                'rule_id': 'IAC004',
+                'severity': 'high',
+                'issue': 'استخدام network_mode: host يكسر عزل الشبكة للحاوية.',
+                'remediation': 'استخدم شبكة Docker داخلية معزولة.',
+            })
+        if '0.0.0.0:' in stripped:
+            findings.append({
+                'line': line_no,
+                'rule_id': 'IAC005',
+                'severity': 'medium',
+                'issue': 'ربط المنفذ على 0.0.0.0 يعرّض الخدمة لجميع واجهات الشبكة.',
+                'remediation': 'اربط المنافذ المحلية بـ 127.0.0.1 فقط عند التطوير.',
+            })
+        if re.search(r'(?i)(?:password|secret|api_key|token)\s*[:=]\s*["\']?[A-Za-z0-9._\-]{6,}', stripped):
+            if not any(placeholder in low for placeholder in ('changeme', 'example', '${', '<', 'redacted')):
+                findings.append({
+                    'line': line_no,
+                    'rule_id': 'IAC006',
+                    'severity': 'high',
+                    'issue': 'احتمال وجود سر أو كلمة مرور مضمنة داخل ملف التهيئة.',
+                    'remediation': 'انقل الأسرار إلى متغيرات بيئة آمنة أو Secret Manager.',
+                })
+
+    if 'dockerfile' in fname.lower() and any(ln.strip().lower().startswith('from ') for ln in lines) and not has_non_root_user:
+        findings.append({
+            'line': 1,
+            'rule_id': 'IAC007',
+            'severity': 'medium',
+            'issue': 'ملف Dockerfile لا يحدد مستخدماً غير جذري (USER).',
+            'remediation': 'أضف USER غير جذري قبل CMD/ENTRYPOINT.',
+        })
+
+    return {
+        'filename': fname,
+        'lines_scanned': len(lines),
+        'findings_count': len(findings),
+        'findings': findings,
+        'execution': 'static IaC manifest review only; no container or command was executed',
+    }
+
+
 def fetch_live_cve_and_attack_context(query: str) -> list[dict[str, str]]:
-    """Fetch real CVE details from NVD API (when online) + structured MITRE/OWASP playbooks."""
+    """Fetch real CVE details from NVD API + CISA KEV + structured MITRE/OWASP playbooks."""
+    from app.services.cyber_threat_intel import search_threat_intel
+
     q = (query or '').strip()
     results: list[dict[str, str]] = []
-
-    cve_ids = _CVE_RE.findall(q)
-    if cve_ids:
-        cve_id = cve_ids[0].upper()
+    if q:
         try:
-            with httpx.Client(timeout=5.0) as client:
-                r = client.get(
-                    'https://services.nvd.nist.gov/rest/json/cves/2.0',
-                    params={'cveId': cve_id},
-                    headers={'User-Agent': 'YemenAI-CyberMentor/1.0'},
-                )
-                if r.status_code == 200:
-                    vulns = r.json().get('vulnerabilities') or []
-                    if vulns:
-                        cve_obj = vulns[0].get('cve', {})
-                        descs = cve_obj.get('descriptions') or []
-                        desc_en = next((d.get('value') for d in descs if d.get('lang') == 'en'), '')
-                        metrics = cve_obj.get('metrics', {})
-                        cvss = ''
-                        for k in ('cvssMetricV31', 'cvssMetricV30', 'cvssMetricV2'):
-                            if metrics.get(k):
-                                m0 = metrics[k][0].get('cvssData', {})
-                                cvss = f"CVSS {m0.get('baseScore', '')} ({m0.get('baseSeverity', '')})"
-                                break
-                        results.append({
-                            'kind': 'nvd_cve',
-                            'title': f'NVD Live: {cve_id} {cvss}'.strip(),
-                            'text': desc_en[:1200],
-                            'url': f'https://nvd.nist.gov/vuln/detail/{cve_id}',
-                        })
+            intel = search_threat_intel(q)
+            for cve in intel.get('cves', []):
+                cvss = f"CVSS {cve['cvss_score']} ({cve['cvss_severity']})".strip() if cve.get('cvss_score') is not None else ''
+                results.append({
+                    'kind': 'nvd_cve',
+                    'title': f"NVD Live: {cve['cve_id']} {cvss}".strip(),
+                    'text': cve.get('description', '')[:1200],
+                    'url': cve.get('url', ''),
+                })
+            for kev in intel.get('cisa_kev', []):
+                results.append({
+                    'kind': 'cisa_kev',
+                    'title': f"CISA KEV: {kev['cve_id']} — {kev['name']}",
+                    'text': f"{kev['description']}\nRequired action: {kev['required_action']} (Due: {kev['due_date']})",
+                    'url': kev.get('source_url', ''),
+                })
+            for mitre in intel.get('mitre_attack', [])[:2]:
+                results.append({
+                    'kind': 'mitre_attack',
+                    'title': f"MITRE {mitre['id']}: {mitre['name']}",
+                    'text': f"{mitre['description_ar']}\nDetection: {mitre['detection']}",
+                    'url': mitre.get('url', ''),
+                })
+            for owasp in intel.get('owasp_top10', [])[:2]:
+                results.append({
+                    'kind': 'owasp_top10',
+                    'title': f"OWASP {owasp['id']}: {owasp['name']}",
+                    'text': f"{owasp['summary_ar']}\nRemediation: {owasp['remediation']}",
+                    'url': owasp.get('url', ''),
+                })
         except Exception:
             pass
 
@@ -410,4 +594,4 @@ def fetch_live_cve_and_attack_context(query: str) -> list[dict[str, str]]:
                 'url': 'https://owasp.org/Top10/',
             })
 
-    return results[:4]
+    return results[:6]

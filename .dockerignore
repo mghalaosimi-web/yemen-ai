@@ -27,6 +27,7 @@ data/backups/
 *.sqlite3
 *.db
 *.log
+!cyber_executor/cases/log_detection/auth.log
 
 # Never send local credentials to the Docker build context.
 .env

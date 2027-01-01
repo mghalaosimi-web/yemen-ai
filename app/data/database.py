@@ -27,6 +27,18 @@ def initialize_database():
       c.executescript('''
       CREATE TABLE IF NOT EXISTS datasets(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,description TEXT DEFAULT '',filename TEXT DEFAULT '',created_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS activities(id INTEGER PRIMARY KEY AUTOINCREMENT,portal TEXT NOT NULL,action TEXT NOT NULL,details TEXT DEFAULT '',created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+      CREATE TABLE IF NOT EXISTS cyber_academy_attempts(id INTEGER PRIMARY KEY AUTOINCREMENT,attempt_id TEXT NOT NULL UNIQUE,actor_id TEXT NOT NULL,path_id TEXT NOT NULL,module_id TEXT NOT NULL,score_percent INTEGER NOT NULL,passed INTEGER NOT NULL,answers_json TEXT NOT NULL,feedback_json TEXT NOT NULL,created_at TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS idx_cyber_academy_attempts_actor_created ON cyber_academy_attempts(actor_id, created_at DESC);
+      CREATE TABLE IF NOT EXISTS cyber_execution_reports(id INTEGER PRIMARY KEY AUTOINCREMENT,job_id TEXT NOT NULL UNIQUE,actor_id TEXT NOT NULL,scenario_id TEXT NOT NULL,target_id TEXT,status TEXT NOT NULL,execution_ok INTEGER NOT NULL,evidence_sha256 TEXT NOT NULL,report_json TEXT NOT NULL,created_at TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS idx_cyber_execution_reports_actor_created ON cyber_execution_reports(actor_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_cyber_execution_reports_actor_scenario ON cyber_execution_reports(actor_id, scenario_id, execution_ok);
+      CREATE TABLE IF NOT EXISTS cyber_incidents(id INTEGER PRIMARY KEY AUTOINCREMENT,incident_id TEXT NOT NULL UNIQUE,actor_id TEXT NOT NULL,title TEXT NOT NULL,severity TEXT NOT NULL DEFAULT 'medium',status TEXT NOT NULL DEFAULT 'open_for_review',source_ip TEXT DEFAULT '',mitre_json TEXT NOT NULL DEFAULT '[]',evidence_json TEXT NOT NULL DEFAULT '{}',analyst_notes TEXT DEFAULT '',created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS idx_cyber_incidents_actor_created ON cyber_incidents(actor_id, created_at DESC);
+      CREATE TABLE IF NOT EXISTS cyber_skills(skill_id TEXT PRIMARY KEY,name TEXT NOT NULL,name_ar TEXT NOT NULL,domain TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'DISCOVERED',tool_name TEXT DEFAULT '',success_count INTEGER NOT NULL DEFAULT 0,failure_count INTEGER NOT NULL DEFAULT 0,confidence REAL NOT NULL DEFAULT 0.0,last_tested_at TEXT DEFAULT '',evidence_ref TEXT DEFAULT '',limitations TEXT DEFAULT '');
+      CREATE TABLE IF NOT EXISTS cyber_memory(id INTEGER PRIMARY KEY AUTOINCREMENT,memory_id TEXT NOT NULL UNIQUE,actor_id TEXT NOT NULL,layer TEXT NOT NULL,skill_id TEXT DEFAULT '',title TEXT NOT NULL,content TEXT NOT NULL,source TEXT DEFAULT '',verification_status TEXT NOT NULL DEFAULT 'observed',created_at TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS idx_cyber_memory_actor_layer ON cyber_memory(actor_id, layer, created_at DESC);
+      CREATE TABLE IF NOT EXISTS cyber_missions(mission_id TEXT PRIMARY KEY,actor_id TEXT NOT NULL,title TEXT NOT NULL,objective TEXT NOT NULL,mode TEXT NOT NULL DEFAULT 'autonomous_mission',status TEXT NOT NULL DEFAULT 'REQUESTED',plan_json TEXT NOT NULL DEFAULT '[]',report_json TEXT NOT NULL DEFAULT '{}',created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS idx_cyber_missions_actor_created ON cyber_missions(actor_id, created_at DESC);
       CREATE TABLE IF NOT EXISTS knowledge(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,content TEXT NOT NULL,source TEXT DEFAULT 'manual',created_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS conversations(id INTEGER PRIMARY KEY AUTOINCREMENT,session_id TEXT NOT NULL,role TEXT NOT NULL,content TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -1060,4 +1072,294 @@ def search_cyber_private_context(query: str, limit: int = 5, owner_username: str
     return [item for _, item in scored[:limit]]
 
 
+
+
+
+def save_cyber_academy_attempt(
+    *,
+    attempt_id: str,
+    actor_id: str,
+    path_id: str,
+    module_id: str,
+    score_percent: int,
+    passed: bool,
+    answers: dict,
+    feedback: list[dict],
+    created_at: str,
+) -> None:
+    """Persist one learner's graded attempt without storing raw credentials or files."""
+    with connect() as c:
+        c.execute(
+            """
+            INSERT INTO cyber_academy_attempts(
+                attempt_id, actor_id, path_id, module_id, score_percent,
+                passed, answers_json, feedback_json, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                attempt_id,
+                actor_id,
+                path_id,
+                module_id,
+                max(0, min(100, int(score_percent))),
+                1 if passed else 0,
+                json.dumps(answers, sort_keys=True),
+                json.dumps(feedback, ensure_ascii=False, sort_keys=True),
+                created_at,
+            ),
+        )
+        c.execute(
+            """
+            DELETE FROM cyber_academy_attempts
+            WHERE actor_id = ? AND id NOT IN (
+                SELECT id FROM cyber_academy_attempts
+                WHERE actor_id = ? ORDER BY id DESC LIMIT 200
+            )
+            """,
+            (actor_id, actor_id),
+        )
+
+
+def list_cyber_academy_attempts(actor_id: str, limit: int = 50) -> list[dict]:
+    """Return only the requesting learner's academy attempts."""
+    safe_limit = max(1, min(100, int(limit)))
+    with connect() as c:
+        rows = c.execute(
+            """
+            SELECT attempt_id, path_id, module_id, score_percent, passed,
+                   feedback_json, created_at
+            FROM cyber_academy_attempts
+            WHERE actor_id = ?
+            ORDER BY created_at DESC, id DESC
+            LIMIT ?
+            """,
+            (actor_id, safe_limit),
+        ).fetchall()
+    results = []
+    for row in rows:
+        item = dict(row)
+        item["passed"] = bool(item["passed"])
+        item["feedback"] = json.loads(item.pop("feedback_json"))
+        results.append(item)
+    return results
+
+
+def save_cyber_execution_report(*, actor_id: str, result: dict) -> None:
+    """Persist a bounded, redacted execution result and its evidence manifest."""
+    report = result.get("evidence_report")
+    if not isinstance(report, dict):
+        raise ValueError("A canonical evidence report is required.")
+    job_id = str(result.get("job_id") or "")
+    scenario_id = str(result.get("scenario_id") or "")
+    evidence_sha256 = str(report.get("evidence_sha256") or "")
+    if not job_id or not scenario_id or not evidence_sha256:
+        raise ValueError("Execution report identity and digest are required.")
+    payload = {
+        "evidence_report": report,
+        "commands": result.get("commands") or [],
+        "execution_note": result.get("execution_note") or "",
+    }
+    with connect() as c:
+        c.execute(
+            """
+            INSERT INTO cyber_execution_reports(
+                job_id, actor_id, scenario_id, target_id, status,
+                execution_ok, evidence_sha256, report_json, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                job_id,
+                actor_id,
+                scenario_id,
+                result.get("target_id"),
+                str(result.get("status") or "unknown"),
+                1 if result.get("execution_ok") else 0,
+                evidence_sha256,
+                json.dumps(payload, ensure_ascii=False, sort_keys=True),
+                str(result.get("completed_at") or report.get("completed_at") or ""),
+            ),
+        )
+        c.execute(
+            """
+            DELETE FROM cyber_execution_reports
+            WHERE actor_id = ? AND id NOT IN (
+                SELECT id FROM cyber_execution_reports
+                WHERE actor_id = ? ORDER BY id DESC LIMIT 50
+            )
+            """,
+            (actor_id, actor_id),
+        )
+
+
+def list_cyber_execution_reports(actor_id: str, limit: int = 30) -> list[dict]:
+    safe_limit = max(1, min(100, int(limit)))
+    with connect() as c:
+        rows = c.execute(
+            """
+            SELECT job_id, scenario_id, target_id, status, execution_ok,
+                   evidence_sha256, created_at
+            FROM cyber_execution_reports
+            WHERE actor_id = ?
+            ORDER BY created_at DESC, id DESC
+            LIMIT ?
+            """,
+            (actor_id, safe_limit),
+        ).fetchall()
+    return [
+        {
+            **dict(row),
+            "execution_ok": bool(row["execution_ok"]),
+        }
+        for row in rows
+    ]
+
+
+def get_cyber_execution_report(actor_id: str, job_id: str) -> dict | None:
+    with connect() as c:
+        row = c.execute(
+            """
+            SELECT job_id, scenario_id, target_id, status, execution_ok,
+                   evidence_sha256, report_json, created_at
+            FROM cyber_execution_reports
+            WHERE actor_id = ? AND job_id = ?
+            """,
+            (actor_id, job_id),
+        ).fetchone()
+    if not row:
+        return None
+    result = dict(row)
+    result["execution_ok"] = bool(result["execution_ok"])
+    payload = json.loads(result.pop("report_json"))
+    result.update(payload)
+    return result
+
+
+def has_successful_cyber_scenario(actor_id: str, scenario_id: str) -> bool:
+    with connect() as c:
+        row = c.execute(
+            """
+            SELECT 1 FROM cyber_execution_reports
+            WHERE actor_id = ? AND scenario_id = ? AND execution_ok = 1
+            LIMIT 1
+            """,
+            (actor_id, scenario_id),
+        ).fetchone()
+    return row is not None
+
+
+def create_cyber_incident(
+    *,
+    incident_id: str,
+    actor_id: str,
+    title: str,
+    severity: str,
+    status: str = "open_for_review",
+    source_ip: str = "",
+    mitre_techniques: list[str] | None = None,
+    evidence: dict | None = None,
+    analyst_notes: str = "",
+    now_iso: str,
+) -> dict:
+    with connect() as c:
+        c.execute(
+            """
+            INSERT INTO cyber_incidents(
+                incident_id, actor_id, title, severity, status,
+                source_ip, mitre_json, evidence_json, analyst_notes, created_at, updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(incident_id) DO UPDATE SET
+                title = excluded.title,
+                severity = excluded.severity,
+                status = excluded.status,
+                analyst_notes = excluded.analyst_notes,
+                updated_at = excluded.updated_at
+            WHERE cyber_incidents.actor_id = excluded.actor_id
+            """,
+            (
+                incident_id,
+                actor_id,
+                title,
+                severity,
+                status,
+                source_ip,
+                json.dumps(mitre_techniques or [], ensure_ascii=False),
+                json.dumps(evidence or {}, ensure_ascii=False),
+                analyst_notes,
+                now_iso,
+                now_iso,
+            ),
+        )
+        row = c.execute(
+            """
+            SELECT incident_id, title, severity, status, source_ip, mitre_json, evidence_json, analyst_notes, created_at, updated_at
+            FROM cyber_incidents
+            WHERE actor_id = ? AND incident_id = ?
+            """,
+            (actor_id, incident_id),
+        ).fetchone()
+    if not row:
+        raise ValueError("Incident identifier belongs to another actor.")
+    item = dict(row)
+    item["mitre_techniques"] = json.loads(item.pop("mitre_json"))
+    item["evidence"] = json.loads(item.pop("evidence_json"))
+    return item
+
+
+def list_cyber_incidents(actor_id: str, limit: int = 50) -> list[dict]:
+    with connect() as c:
+        rows = c.execute(
+            """
+            SELECT incident_id, title, severity, status, source_ip, mitre_json, evidence_json, analyst_notes, created_at, updated_at
+            FROM cyber_incidents
+            WHERE actor_id = ?
+            ORDER BY created_at DESC, id DESC
+            LIMIT ?
+            """,
+            (actor_id, max(1, min(int(limit), 100))),
+        ).fetchall()
+    items = []
+    for row in rows:
+        item = dict(row)
+        item["mitre_techniques"] = json.loads(item.pop("mitre_json"))
+        item["evidence"] = json.loads(item.pop("evidence_json"))
+        items.append(item)
+    return items
+
+
+def update_cyber_incident(
+    *,
+    actor_id: str,
+    incident_id: str,
+    status: str | None = None,
+    analyst_notes: str | None = None,
+    now_iso: str,
+) -> dict | None:
+    with connect() as c:
+        row = c.execute(
+            "SELECT status, analyst_notes FROM cyber_incidents WHERE actor_id = ? AND incident_id = ?",
+            (actor_id, incident_id),
+        ).fetchone()
+        if not row:
+            return None
+        new_status = status if status is not None else row["status"]
+        new_notes = analyst_notes if analyst_notes is not None else row["analyst_notes"]
+        c.execute(
+            "UPDATE cyber_incidents SET status = ?, analyst_notes = ?, updated_at = ? WHERE actor_id = ? AND incident_id = ?",
+            (new_status, new_notes, now_iso, actor_id, incident_id),
+        )
+        updated = c.execute(
+            """
+            SELECT incident_id, title, severity, status, source_ip, mitre_json, evidence_json, analyst_notes, created_at, updated_at
+            FROM cyber_incidents
+            WHERE actor_id = ? AND incident_id = ?
+            """,
+            (actor_id, incident_id),
+        ).fetchone()
+    if not updated:
+        return None
+    item = dict(updated)
+    item["mitre_techniques"] = json.loads(item.pop("mitre_json"))
+    item["evidence"] = json.loads(item.pop("evidence_json"))
+    return item
 

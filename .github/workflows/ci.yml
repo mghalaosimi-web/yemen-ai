@@ -12,6 +12,7 @@ on:
     branches: [main, "fix/ci-e2e-rag-verification-2026-12-27"]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   test:
@@ -31,12 +32,16 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt ruff pip-audit
       - name: Compile Python sources
-        run: python -m compileall -q app backend scripts tests e2e
+        run: python -m compileall -q app backend scripts tests e2e cyber_executor
+      - name: Lint Cyber Defense execution modules
+        run: ruff check --select E,F,W,UP --ignore E501 app/services/cyber_scenarios.py app/services/cyber_executor_client.py app/services/cyber_academy.py cyber_executor/app.py cyber_executor/evidence.py cyber_executor/cases/log_detection/analyze_auth.py cyber_executor/cases/python_sast/analyze_source.py
       - name: Lint (Ruff)
         run: ruff check --select E,F,W,I,UP --ignore E501 app/api/notifications.py app/api/developer.py backend/services/notification_service.py scripts/backup_sqlite.py
       - name: Security lint (Ruff)
-        run: ruff check --select S --ignore S110,S112 app backend scripts
+        run: ruff check --select S --ignore S110,S112 app backend scripts cyber_executor/app.py
       - name: Dependency vulnerability audit
+        env:
+          CYBER_AUDIT_OUTPUT_DIR: security-audit-evidence
         run: python scripts/pip_audit_gate.py
       - name: Run full pytest suite
         run: pytest -q --tb=short --junitxml=pytest-results.xml
@@ -55,6 +60,76 @@ jobs:
         run: pytest -q e2e/test_portals_e2e.py --tb=short
       - name: Build Docker image
         run: docker build --pull -t yemen-ai-ci .
+      - name: Build isolated cyber executor image
+        run: docker build --pull -f Dockerfile.cyber-executor -t yemen-ai-cyber-executor-ci .
+      - name: Execute offline Python SAST scenario in a network-isolated container
+        run: |
+          docker run --rm --network none --read-only \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m \
+            --memory=512m --cpus=1 --pids-limit=64 \
+            --cap-drop=ALL --security-opt=no-new-privileges \
+            yemen-ai-cyber-executor-ci python -c "from cyber_executor.app import execute_scenario; cases=['python_sast_basics','python_sast_extended','linux_permissions_basics','log_detection_bruteforce','soc_auth_timeline']; results=[execute_scenario(case,'ci') for case in cases]; assert all(r['status']=='completed' for r in results), results; assert any('B307' in results[0]['commands'][0]['stdout'] for _ in [0]), results[0]; assert any('F401' in results[0]['commands'][1]['stdout'] for _ in [0]), results[0]; assert 'PYSEC002' in results[1]['commands'][2]['stdout'], results[1]; assert 'PYSEC006' in results[1]['commands'][2]['stdout'], results[1]; assert 'Failed password' in results[3]['commands'][0]['stdout'], results[2]; assert 'AUTH-BRUTEFORCE-001' in results[4]['commands'][0]['stdout'], results[3]; assert 'AUTH-FAILURE-THEN-SUCCESS-002' in results[4]['commands'][0]['stdout'], results[4]; assert 'INC-' in results[4]['commands'][0]['stdout'], results[4]; assert '203.0.113.45' in results[4]['commands'][0]['stdout'], results[3]; print('\n'.join(r['scenario_id']+': '+r['evidence_sha256'] for r in results))"
+      - name: Run guided SQL injection against disposable OWASP Juice Shop
+        run: |
+          set -euo pipefail
+          docker network create --internal cyber-lab-test
+          cleanup() {
+            docker rm -fv yemen-ai-juice-shop >/dev/null 2>&1 || true
+            docker network rm cyber-lab-test >/dev/null 2>&1 || true
+          }
+          on_error() {
+            rc=$?
+            echo "::group::Juice Shop container diagnostics"
+            docker inspect yemen-ai-juice-shop || true
+            docker logs --timestamps yemen-ai-juice-shop 2>&1 || true
+            echo "::endgroup::"
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          trap on_error ERR
+          docker run -d --name yemen-ai-juice-shop \
+            --network cyber-lab-test --network-alias juice-shop \
+            --memory=512m --cpus=1 --pids-limit=128 \
+            --cap-drop=ALL --security-opt=no-new-privileges --read-only \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=32m \
+            --tmpfs /juice-shop/logs:rw,nosuid,nodev,size=32m,uid=65532,gid=0 \
+            --tmpfs /juice-shop/ftp:rw,nosuid,nodev,size=32m,uid=65532,gid=0 \
+            --mount type=volume,destination=/juice-shop/data \
+            --mount type=volume,destination=/juice-shop/frontend/dist/frontend/assets/public \
+            bkimminich/juice-shop:v20.5.0
+          docker run --rm --network cyber-lab-test --read-only \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m \
+            --memory=512m --cpus=1 --pids-limit=64 \
+            --cap-drop=ALL --security-opt=no-new-privileges \
+            yemen-ai-cyber-executor-ci python -c "from cyber_executor.app import execute_lab_scenario; r=execute_lab_scenario('juice_shop_guided_sqli','ci'); out=r['commands'][0]['stdout']; assert r['status']=='completed', r; assert r['commands'][0]['exit_code']==0, r; assert '\"authentication_success\": true' in out, r; assert '\"returned_identity\": \"admin@juice-sh.op\"' in out, r; assert '\"token\": \"[REDACTED]\"' in out, r; print(r['scenario_id']+': '+r['evidence_sha256']+'\n'+out)"
+      - name: Verify isolated OWASP WebGoat lab readiness
+        run: |
+          set -euo pipefail
+          docker network create --internal webgoat-lab-test
+          cleanup() {
+            docker rm -f yemen-ai-webgoat >/dev/null 2>&1 || true
+            docker network rm webgoat-lab-test >/dev/null 2>&1 || true
+          }
+          on_error() {
+            rc=$?
+            echo "::group::WebGoat container diagnostics"
+            docker inspect yemen-ai-webgoat || true
+            docker logs --timestamps yemen-ai-webgoat 2>&1 || true
+            echo "::endgroup::"
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          trap on_error ERR
+          docker run -d --name yemen-ai-webgoat \
+            --network webgoat-lab-test --network-alias webgoat \
+            --memory=1024m --cpus=1 --pids-limit=128 \
+            --cap-drop=ALL --security-opt=no-new-privileges \
+            webgoat/webgoat:v2026.5
+          docker run --rm --network webgoat-lab-test --read-only \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m \
+            --memory=512m --cpus=1 --pids-limit=64 \
+            --cap-drop=ALL --security-opt=no-new-privileges \
+            yemen-ai-cyber-executor-ci python -c "from cyber_executor.app import execute_lab_scenario; r=execute_lab_scenario('webgoat_lab_readiness','ci'); out=r['commands'][0]['stdout']; assert r['status']=='completed', r; assert r['target_id']=='lab:webgoat-01', r; assert r['commands'][0]['exit_code']==0, r; assert chr(34)+'ready'+chr(34)+': true' in out, r; print(r['scenario_id']+': '+r['evidence_sha256']+'\\n'+out)"
       - name: Record Docker image size and layers
         run: docker image inspect --format='size_bytes={{.Size}} layers={{len .RootFS.Layers}}' yemen-ai-ci | tee docker-image-metrics.txt
       - name: Upload test evidence
@@ -66,4 +141,5 @@ jobs:
             pytest-results.xml
             rag-benchmark.txt
             docker-image-metrics.txt
+            security-audit-evidence/
           if-no-files-found: warn

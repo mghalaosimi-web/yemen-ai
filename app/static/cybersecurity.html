@@ -192,6 +192,7 @@
     </div>
     <div class="nav-links">
       <span id="ownerEmail" class="muted"></span>
+      <button class="btn btn-sm" id="langToggleBtn" type="button" onclick="toggleUiLanguage()">EN / عربي</button>
       <a class="btn btn-sm" id="adminLink" href="/administration" style="display:none">لوحة الإدارة</a>
       <a class="btn btn-sm" href="/assistant">المساعد العام</a>
     </div>
@@ -220,6 +221,9 @@
     <nav class="tabs" role="tablist">
       <button class="tab-btn active" data-tab="mentor">🤖 المرشد السيبراني</button>
       <button class="tab-btn" data-tab="workbench">🛠️ مختبر العمليات الحقيقية</button>
+      <button class="tab-btn" data-tab="autonomous">🧠 الذكاء المستقل والمهام</button>
+      <button class="tab-btn" data-tab="execution">⚙️ الحالات والأوامر التنفيذية</button>
+      <button class="tab-btn" data-tab="academy">🎓 المسارات والتقييم العملي</button>
       <button class="tab-btn" data-tab="roadmap">📚 الخطة الدراسية</button>
       <button class="tab-btn" data-tab="labs">🧪 تحديات CTF</button>
       <button class="tab-btn" data-tab="vault">🗂️ ملاحظاتي ومكتبتي</button>
@@ -239,7 +243,18 @@
           <div class="chat-box">
             <div class="chat-messages" id="chatMessages"></div>
             <form class="chat-input-row" onsubmit="sendCyberChat(event)">
-              <select id="aiMode" style="width: 115px; margin-bottom: 0;">
+              <select id="agentRole" style="width: 165px; margin-bottom: 0;" title="الوكيل الأمني">
+                <option value="auto">توجيه تلقائي</option>
+                <option value="soc_analyst">وكيل SOC</option>
+                <option value="appsec_sast">وكيل SAST</option>
+                <option value="forensics_ir">وكيل الجنائي</option>
+                <option value="threat_intel">وكيل Threat Intel</option>
+                <option value="lab_mentor">وكيل المختبرات</option>
+                <option value="network_security">وكيل الشبكات</option>
+                <option value="cloud_security">وكيل السحابة</option>
+                <option value="incident_response">وكيل الاستجابة IR</option>
+              </select>
+              <select id="aiMode" style="width: 100px; margin-bottom: 0;">
                 <option value="fast">سريع</option>
                 <option value="deep">عميق</option>
                 <option value="agent">وكيل</option>
@@ -291,6 +306,7 @@
           <h3>2) محلل السجلات واكتشاف الهجمات (SOC Log Analyzer)</h3>
           <p class="muted">يحلل سجلات Nginx/Apache/auth.log ويكتشف SQLi وXSS وPath Traversal وBrute Force مع أرقام MITRE ATT&amp;CK وقواعد الحظر.</p>
           <form onsubmit="runLogsAnalysis(event)">
+            <input type="file" accept=".log,.txt" onchange="loadToolFile(this, 'logInput')" />
             <textarea id="logInput" placeholder="ألصق سطور السجلات هنا..."></textarea>
             <div class="actions-row">
               <button class="btn btn-primary" type="submit">تحليل السجلات</button>
@@ -319,7 +335,170 @@
           </form>
           <div id="pwdOutput" class="tool-output" style="display:none"></div>
         </div>
+
+        <div class="card">
+          <h3>5) فاحص أمان كود Python الساكن (AST SAST Scanner)</h3>
+          <p class="muted">يفحص الكود عبر شجرة AST فقط دون استيراد أو تنفيذ، ويكتشف eval/exec، shell=True، حقن SQL، XXE، والأسرار المضمنة.</p>
+          <form onsubmit="runSastScan(event)">
+            <input type="file" accept=".py" onchange="loadToolFile(this, 'sastInput')" />
+            <textarea id="sastInput" style="direction:ltr;text-align:left" placeholder="import subprocess&#10;subprocess.run('id', shell=True)"></textarea>
+            <button class="btn btn-primary" type="submit">فحص الكود (SAST)</button>
+          </form>
+          <div id="sastOutput" class="tool-output" style="display:none"></div>
+        </div>
+
+        <div class="card">
+          <h3>6) مدقق الاعتماديات (Dependency Manifest Auditor)</h3>
+          <p class="muted">يفحص ملف <code>requirements.txt</code> للتحقق من تثبيت الإصدارات (<code>==</code>) والحزم عالية المخاطر.</p>
+          <form onsubmit="runDepAudit(event)">
+            <input type="file" accept=".txt" onchange="loadToolFile(this, 'depInput')" />
+            <textarea id="depInput" style="direction:ltr;text-align:left" placeholder="fastapi>=0.115&#10;pycrypto==2.6.1&#10;requests==2.32.3"></textarea>
+            <button class="btn btn-primary" type="submit">تدقيق الاعتماديات</button>
+          </form>
+          <div id="depOutput" class="tool-output" style="display:none"></div>
+        </div>
+
+        <div class="card">
+          <h3>7) محلل الأدلة الجنائية الرقمية (Forensics &amp; IOC Lab)</h3>
+          <p class="muted">يحسب بصمات SHA-256/SHA-512، يستخرج IOCs (IPs, URLs, CVEs, Hashes)، ويبني الخط الزمني وسلسلة الحفظ.</p>
+          <form onsubmit="runForensicsCheck(event)">
+            <input id="forensicsCase" type="text" placeholder="رمز القضية (مثال: IR-2026-01)" value="IR-TRIAGE" />
+            <input type="file" accept=".log,.txt,.json,.csv" onchange="loadToolFile(this, 'forensicsInput')" />
+            <textarea id="forensicsInput" placeholder="ألصق نص الأثر الرقمي أو السجل الجنائي هنا..."></textarea>
+            <button class="btn btn-primary" type="submit">تحليل الأثر الجنائي</button>
+          </form>
+          <div id="forensicsOutput" class="tool-output" style="display:none"></div>
+        </div>
+
+        <div class="card">
+          <h3>8) مستكشف استخبارات التهديدات (NVD CVE / CISA KEV / MITRE / OWASP)</h3>
+          <p class="muted">ابحث برقم CVE (مثل <code>CVE-2024-3094</code>) أو تقنية MITRE (مثل <code>T1190</code>) أو تصنيف OWASP (مثل <code>A03</code>).</p>
+          <form onsubmit="runThreatIntelLookup(event)">
+            <input id="intelQuery" type="text" placeholder="CVE-2024-3094 أو T1190 أو A03" required />
+            <button class="btn btn-primary" type="submit">بحث في المصادر الرسمية</button>
+          </form>
+          <div id="intelOutput" class="tool-output" style="display:none"></div>
+        </div>
+
+        <div class="card">
+          <h3>10) فاحص أمان الحاويات والبنية التحتية (IaC / Docker Auditor)</h3>
+          <p class="muted">يفحص <code>Dockerfile</code> و<code>docker-compose.yml</code> وملفات البيئة لاكتشاف صلاحيات root و<code>privileged: true</code> والأسرار.</p>
+          <form onsubmit="runIacAudit(event)">
+            <input id="iacFilename" type="text" value="Dockerfile" placeholder="اسم الملف (Dockerfile / docker-compose.yml)" />
+            <input type="file" accept=".yml,.yaml,.env,.txt,Dockerfile" onchange="loadToolFile(this, 'iacInput', 'iacFilename')" />
+            <textarea id="iacInput" style="direction:ltr;text-align:left" placeholder="FROM python:latest&#10;USER root"></textarea>
+            <button class="btn btn-primary" type="submit">فحص ملف البنية التحتية</button>
+          </form>
+          <div id="iacOutput" class="tool-output" style="display:none"></div>
+        </div>
       </div>
+
+      <div class="card">
+        <h3>9) إدارة حوادث مركز العمليات الأمنية (SOC Incident Case Manager)</h3>
+        <p class="muted">سجّل الحوادث المكتشفة وتابع حالتها وملاحظات التحقيق لكل حساب بشكل معزول.</p>
+        <form onsubmit="createSocIncident(event)" class="grid-even">
+          <div>
+            <input id="incTitle" type="text" placeholder="عنوان الحادثة (مثال: محاولات تخمين SSH متكررة)" required />
+            <select id="incSeverity">
+              <option value="medium">medium</option>
+              <option value="high">high</option>
+              <option value="critical">critical</option>
+              <option value="low">low</option>
+            </select>
+          </div>
+          <div>
+            <input id="incIp" type="text" placeholder="عنوان IP المصدر (اختياري، مثال 203.0.113.45)" />
+            <input id="incNotes" type="text" placeholder="ملاحظات المحلل الأولية" />
+          </div>
+          <div><button class="btn btn-primary" type="submit">فتح تذكرة حادثة جديدة</button></div>
+        </form>
+        <div id="socIncidentsList" class="muted" style="margin-top:12px">جارٍ تحميل الحوادث...</div>
+      </div>
+    </section>
+
+    <!-- Tab: Autonomous Core, Skills & Missions -->
+    <section id="tab-autonomous" class="panel">
+      <div class="grid-even">
+        <div class="card">
+          <h3>موجه المهام المستقل (State A / B / C / D Router)</h3>
+          <p class="muted">يصنّف المهمة تلقائياً: مهارة متقنة (تنفيذ مباشر)، معروفة جزئياً، غير معروفة (بحث وتدريب)، أو مهمة معقدة (تنسيق وكلاء).</p>
+          <form onsubmit="routeAutonomousTask(event)">
+            <input id="autoRouteInput" type="text" placeholder="مثال: افحص كود Python باستخدام SAST أو حلل CVE-2024-3094" required />
+            <button class="btn btn-primary" type="submit">تصنيف وتوجيه المهمة</button>
+          </form>
+          <div id="autoRouteOutput" class="tool-output" style="display:none"></div>
+        </div>
+
+        <div class="card">
+          <h3>مركز إدارة المهام طويلة الأمد (Mission Control)</h3>
+          <p class="muted">أنشئ مهمة أمنية محفوظة الحالة في قاعدة البيانات مع خطة وتقرير، أو ألغِها في أي وقت.</p>
+          <form onsubmit="createAutonomousMission(event)">
+            <input id="msnTitle" type="text" placeholder="عنوان المهمة (مثال: تقييم أمني لتطبيق ويب)" required />
+            <input id="msnObj" type="text" placeholder="الهدف التفصيلي للمهمة" required />
+            <select id="msnMode">
+              <option value="autonomous_mission">Autonomous Mission Execution</option>
+              <option value="independent_intelligence">Independent Intelligence</option>
+              <option value="autonomous_learning">Autonomous Learning</option>
+            </select>
+            <button class="btn btn-primary" type="submit">إنشاء مهمة مستمرة</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>المؤشرات التشغيلية الفعلية (Operational Metrics)</h3>
+        <div id="operationalMetricsBox" class="muted">جارٍ حساب المؤشرات من السجلات الفعلية...</div>
+      </div>
+
+      <div class="card">
+        <h3>سجل المهارات والقدرات (Capability Registry)</h3>
+        <div id="skillsRegistryList" class="muted">جارٍ تحميل سجل المهارات...</div>
+      </div>
+
+      <div class="grid-even">
+        <div class="card">
+          <h3>المهام المسجلة (Missions)</h3>
+          <div id="missionsList" class="muted">جارٍ تحميل المهام...</div>
+        </div>
+        <div class="card">
+          <h3>الذاكرة الاستخباراتية المستمرة (Persistent Memory)</h3>
+          <div id="memoryList" class="muted">جارٍ تحميل الذاكرة...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab: Practical cases and real offline execution -->
+    <section id="tab-execution" class="panel">
+      <div class="card">
+        <h3>الحالات العملية وتنفيذ الأوامر الحقيقية</h3>
+        <p class="muted">اختر قضية تدريبية، راجع الأوامر ونطاقها، ثم وافق على التنفيذ. المخرجات أدناه تأتي من عمليات حقيقية داخل عامل منفصل ومعزول، وليست نتائج محاكاة نصية.</p>
+        <p class="muted"><strong>النطاق الحالي:</strong> حالات تحليل Offline، وفحص SAST، وفرز SOC، بالإضافة إلى تمارين معزولة داخل مختبرات OWASP Juice Shop وWebGoat الخاصة. لا يوجد Terminal عام أو فحص أهداف خارجية.</p>
+        <p class="muted" id="workerStatusBadge">حالة عامل التنفيذ المعزول: جارٍ التحقق...</p>
+      </div>
+      <div id="executionScenarioList"><div class="card muted">جارٍ تحميل دليل الحالات...</div></div>
+      <div class="card">
+        <h3>سجل تقارير الأدلة السابقة</h3>
+        <div id="executionReportHistory" class="muted">جارٍ تحميل تقاريرك...</div>
+      </div>
+      <div class="card" id="executionResultCard" style="display:none">
+        <h3>نتيجة التنفيذ الفعلية وتقرير الأدلة</h3>
+        <div class="actions-row">
+          <button class="btn btn-primary btn-sm" id="downloadEvidenceBtn" type="button" onclick="downloadCyberEvidenceReport()" disabled>تنزيل تقرير الأدلة JSON</button>
+          <button class="btn btn-sm" id="downloadEvidenceMdBtn" type="button" onclick="downloadCyberEvidenceMarkdown()" disabled>تنزيل تقرير الأدلة Markdown</button>
+        </div>
+        <pre id="executionResult" style="white-space:pre-wrap;overflow:auto;max-height:560px;direction:ltr;text-align:left;font-size:0.82rem"></pre>
+      </div>
+    </section>
+
+    <!-- Tab: Structured Academy paths and assessments -->
+    <section id="tab-academy" class="panel">
+      <div class="card">
+        <h3>المسارات التعليمية والتقييم العملي</h3>
+        <p class="muted">مسارات متدرجة من الأساسيات إلى SOC وأمن التطبيقات. كل وحدة تتضمن أهداف تعلم، سيناريو عملياً مرتبطاً بالمختبر، واختباراً معيارياً. اجتياز الاختبار لا يعني شهادة مهنية.</p>
+      </div>
+      <div id="academyProgressSummary" class="card muted">جارٍ تحميل تقدمك التعليمي...</div>
+      <div id="academyPathsList"><div class="card muted">جارٍ تحميل المسارات...</div></div>
+      <div id="academyAssessmentPanel" class="card" style="display:none"></div>
     </section>
 
     <!-- Tab 3: Study Roadmap -->
@@ -808,15 +987,17 @@
           body: JSON.stringify({
             message: msg,
             ai_mode: document.getElementById('aiMode').value,
+            agent_role: document.getElementById('agentRole')?.value || 'auto',
             use_live_sources: document.getElementById('useLiveSources').checked,
           })
         });
         appendMsg('assistant', res.reply);
         const srcEl = document.getElementById('lastSources');
+        const agentLine = res.agent ? `<strong>الوكيل النشط:</strong> ${esc(uiLang === 'en' ? res.agent.name : res.agent.name_ar)}<br>` : '';
         if (res.sources && res.sources.length) {
-          srcEl.innerHTML = '<strong>المصادر المستخدمة:</strong><br>' + res.sources.map(s => `• ${esc(s.title)}`).join('<br>');
+          srcEl.innerHTML = agentLine + '<strong>المصادر المستخدمة:</strong><br>' + res.sources.map(s => `• ${esc(s.title)}`).join('<br>');
         } else {
-          srcEl.textContent = 'لم يتم استخدام مصادر إضافية في هذه الإجابة.';
+          srcEl.innerHTML = agentLine + 'لم يتم استخدام مصادر إضافية في هذه الإجابة.';
         }
       } catch (err) {
         appendMsg('assistant', 'حدث خطأ: ' + err.message);
@@ -825,9 +1006,603 @@
       }
     }
 
+
+    let academyPathsCache = [];
+
+    async function loadAcademyProgress() {
+      const box = document.getElementById('academyProgressSummary');
+      try {
+        const data = await api('/api/cyber/academy/progress');
+        box.innerHTML = `
+          <h3>تقدمك التعليمي</h3>
+          <div class="actions-row">
+            <span class="pill">المحاولات: ${data.total_attempts}</span>
+            <span class="pill done">الوحدات المكتملة: ${data.completed_modules.length}</span>
+            <span class="pill prog">متوسط الدرجات: ${data.average_score_percent}%</span>
+          </div>
+          <p class="muted">تُحفظ محاولات التقييم لكل حساب على حدة. لا تُحتسب الوحدة مكتملة لمجرد فتحها؛ يلزم اجتياز تقييمها وتنفيذ السيناريو العملي المرتبط بها.</p>`;
+      } catch (err) {
+        box.textContent = 'تعذر تحميل تقدمك: ' + err.message;
+      }
+    }
+
+    async function loadAcademyPaths() {
+      const box = document.getElementById('academyPathsList');
+      try {
+        const data = await api('/api/cyber/academy/paths');
+        academyPathsCache = data.paths || [];
+        box.innerHTML = academyPathsCache.map(path => `
+          <article class="card">
+            <div class="actions-row"><span class="pill">${esc(path.level)}</span><span class="muted">${esc(path.path_id)}</span></div>
+            <h3>${esc(path.title_ar)} — ${esc(path.title)}</h3>
+            <p class="muted">${esc(path.description)}</p>
+            <div class="grid-even">
+              ${path.modules.map(module => `
+                <div class="card">
+                  <h3>${esc(module.title_ar)} — ${esc(module.title)}</h3>
+                  <p class="muted">عدد أسئلة التقييم: ${module.question_count}</p>
+                  <p class="muted">السيناريوهات العملية: ${module.practical_scenarios.map(esc).join('، ')}</p>
+                  <ul>${module.objectives.map(item => `<li>${esc(item)}</li>`).join('')}</ul>
+                  <button class="btn btn-primary btn-sm" type="button" onclick="openAcademyAssessment('${esc(path.path_id)}','${esc(module.module_id)}')">دراسة الوحدة وبدء التقييم</button>
+                </div>`).join('')}
+            </div>
+          </article>`).join('');
+      } catch (err) {
+        box.innerHTML = '<div class="card muted">تعذر تحميل المسارات: ' + esc(err.message) + '</div>';
+      }
+    }
+
+    function openAcademyAssessment(pathId, moduleId) {
+      const path = academyPathsCache.find(item => item.path_id === pathId);
+      const module = path?.modules.find(item => item.module_id === moduleId);
+      if (!path || !module) return;
+      const panel = document.getElementById('academyAssessmentPanel');
+      panel.style.display = 'block';
+      panel.innerHTML = `
+        <h3>${esc(module.title_ar)} — التقييم العملي المعرفي</h3>
+        <p class="muted">راجع الأهداف وشغّل السيناريوهات المرتبطة بالوحدة من تبويب الحالات التنفيذية، ثم أجب عن الأسئلة. حد النجاح 67%.</p>
+        <p><strong>السيناريوهات المرتبطة:</strong> ${module.practical_scenarios.map(esc).join('، ')}</p>
+        <form onsubmit="submitAcademyAssessment(event,'${esc(pathId)}','${esc(moduleId)}')">
+          ${module.questions.map((question,index) => `
+            <fieldset class="card">
+              <legend><strong>${index+1}. ${esc(question.prompt)}</strong></legend>
+              ${question.choices.map((choice,choiceIndex) => `
+                <label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0">
+                  <input type="radio" name="academy-${esc(question.question_id)}" value="${choiceIndex}" required style="width:auto;margin:3px 0">
+                  <span>${esc(choice)}</span>
+                </label>`).join('')}
+            </fieldset>`).join('')}
+          <button class="btn btn-primary" type="submit">تصحيح التقييم وعرض الملاحظات</button>
+        </form>
+        <div id="academyAssessmentResult" class="tool-output" style="display:none"></div>`;
+      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    async function submitAcademyAssessment(event, pathId, moduleId) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const answers = {};
+      form.querySelectorAll('input[type="radio"]:checked').forEach(input => {
+        answers[input.name.replace('academy-', '')] = Number(input.value);
+      });
+      const output = document.getElementById('academyAssessmentResult');
+      output.style.display = 'block';
+      output.textContent = 'جارٍ تصحيح الإجابات...';
+      try {
+        const result = await api('/api/cyber/academy/assessments/grade', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path_id: pathId, module_id: moduleId, answers })
+        });
+        const lines = [
+          'النتيجة: ' + result.score_percent + '%',
+          'الإجابات الصحيحة: ' + result.correct_answers + ' / ' + result.total_questions,
+          'نتيجة الاختبار: ' + (result.quiz_passed ? 'اجتياز' : 'لم يتحقق حد الاجتياز'),
+          'التطبيق العملي: ' + (result.practical_completed ? 'مكتمل' : 'غير مكتمل'),
+          'الوحدة: ' + (result.passed ? 'مكتملة' : 'غير مكتملة'),
+          'السيناريوهات المتبقية: ' + (result.practical_missing || []).join('، '),
+          result.module_completion_note,
+          'Attempt ID: ' + result.attempt_id,
+          'وقت التصحيح UTC: ' + result.graded_at,
+          '',
+          ...result.feedback.map((item,index) => (index+1)+'. '+(item.correct?'صحيح':'غير صحيح')+' — '+item.explanation),
+          '',
+          'الخطوة العملية التالية: ' + result.practical_scenarios.join('، '),
+          result.assessment_note
+        ];
+        output.textContent = lines.join('\n');
+        await loadAcademyProgress();
+      } catch (err) {
+        output.textContent = 'تعذر تصحيح التقييم: ' + err.message;
+      }
+    }
+
+    let lastCyberEvidenceReport = null;
+
+    function downloadCyberEvidenceReport() {
+      if (!lastCyberEvidenceReport) return;
+      const report = lastCyberEvidenceReport.evidence_report || {};
+      const blob = new Blob([JSON.stringify(lastCyberEvidenceReport, null, 2)], { type: 'application/json;charset=utf-8' });
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = objectUrl;
+      anchor.download = 'yemen-ai-cyber-evidence-' + (report.job_id || 'report') + '.json';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(objectUrl);
+    }
+
+    function downloadCyberEvidenceMarkdown() {
+      if (!lastCyberEvidenceReport) return;
+      const r = lastCyberEvidenceReport.evidence_report || {};
+      const lines = [
+        `# Yemen AI Cyber Defense Evidence Report`,
+        `- **Job ID:** \`${r.job_id || ''}\``,
+        `- **Scenario:** \`${r.scenario_id || ''}\``,
+        `- **Target:** \`${r.target_id || 'offline'}\``,
+        `- **Status:** \`${r.status || ''}\``,
+        `- **Started (UTC):** ${r.started_at || ''}`,
+        `- **Completed (UTC):** ${r.completed_at || ''}`,
+        `- **Evidence SHA-256:** \`${r.evidence_sha256 || ''}\``,
+        ``,
+        `## Commands Executed`,
+        ...(lastCyberEvidenceReport.commands || []).map(c =>
+          `### ${c.tool}\n- Command: \`${(c.argv || []).join(' ')}\`\n- Exit code: \`${c.exit_code}\` | Output SHA-256: \`${c.output_sha256}\`\n\n\`\`\`\n${c.stdout || ''}\n\`\`\``
+        ),
+        ``,
+        `> ${r.integrity_note || ''}`,
+      ];
+      const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'yemen-ai-cyber-evidence-' + (r.job_id || 'report') + '.md';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    async function loadExecutionReportHistory() {
+      const box = document.getElementById('executionReportHistory');
+      try {
+        const data = await api('/api/cyber/execution/reports');
+        if (!data.reports.length) {
+          box.textContent = 'لا توجد تقارير تنفيذ محفوظة لهذا الحساب حتى الآن.';
+          return;
+        }
+        box.innerHTML = data.reports.map(report => `
+          <div class="actions-row" style="border-bottom:1px solid var(--border);padding:8px 0">
+            <span class="pill">${esc(report.scenario_id)}</span>
+            <span class="muted">${esc(report.created_at)} UTC</span>
+            <span class="muted">${report.execution_ok ? 'اكتمل التشغيل' : 'لم يكتمل التشغيل'}</span>
+            <code>${esc(report.evidence_sha256.slice(0,16))}…</code>
+            <button class="btn btn-sm" type="button" onclick="viewCyberEvidenceReport('${esc(report.job_id)}')">فتح التقرير</button>
+          </div>`).join('');
+      } catch (err) {
+        box.textContent = 'تعذر تحميل سجل التقارير: ' + err.message;
+      }
+    }
+
+    async function viewCyberEvidenceReport(jobId) {
+      const card = document.getElementById('executionResultCard');
+      const output = document.getElementById('executionResult');
+      card.style.display = 'block';
+      output.textContent = 'جارٍ تحميل تقرير الأدلة...';
+      try {
+        const report = await api('/api/cyber/execution/reports/' + encodeURIComponent(jobId));
+        lastCyberEvidenceReport = {
+          evidence_report: report.evidence_report,
+          commands: report.commands || [],
+          execution_note: report.execution_note || '',
+        };
+        document.getElementById('downloadEvidenceBtn').disabled = false;
+        document.getElementById('downloadEvidenceMdBtn').disabled = false;
+        output.textContent = JSON.stringify(report, null, 2);
+      } catch (err) {
+        output.textContent = 'تعذر تحميل التقرير: ' + err.message;
+      }
+    }
+
+    async function loadExecutionScenarios() {
+      const box = document.getElementById('executionScenarioList');
+      try {
+        const data = await api('/api/cyber/execution/scenarios');
+        box.innerHTML = data.scenarios.map(s => `
+          <article class="card">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <span class="pill">${esc(s.track)}</span>
+              <span class="pill">${esc(s.difficulty)}</span>
+              <span class="muted">v${esc(s.version)}</span>
+            </div>
+            <h3 style="margin-top:10px">${esc(s.title_ar)} — ${esc(s.title)}</h3>
+            <p class="muted">${esc(s.objective)}</p>
+            <p class="muted"><strong>السلامة:</strong> ${esc(s.safety)}</p>
+            <details>
+              <summary style="cursor:pointer">عرض الأوامر التي ستُنفذ</summary>
+              <pre style="white-space:pre-wrap;overflow:auto;direction:ltr;text-align:left">${esc(s.commands.join('\n'))}</pre>
+            </details>
+            <button class="btn btn-primary" type="button" onclick="runCyberScenario('${esc(s.scenario_id)}')">مراجعة الموافقة وتشغيل الحالة</button>
+          </article>`).join('');
+      } catch (err) {
+        box.innerHTML = '<div class="card muted">تعذر تحميل الحالات: ' + esc(err.message) + '</div>';
+      }
+    }
+
+    async function runCyberScenario(scenarioId) {
+      const allowedIds = [
+        'python_sast_basics', 'python_sast_extended', 'linux_permissions_basics',
+        'log_detection_bruteforce', 'soc_auth_timeline', 'soc_web_attack_triage',
+        'webgoat_lab_readiness', 'webgoat_lesson_catalog_probe', 'webgoat_auth_lesson_probe',
+        'juice_shop_guided_sqli', 'juice_shop_rest_security_audit', 'juice_shop_guided_xss'
+      ];
+      if (!allowedIds.includes(scenarioId)) return;
+      const isActiveLab = scenarioId.startsWith('juice_shop_');
+      const isWebGoatLab = scenarioId.startsWith('webgoat_');
+      const isSocCase = scenarioId.startsWith('soc_');
+      const scopeText = isActiveLab
+        ? 'سيُرسل طلب تدريبي ثابت إلى مختبر OWASP Juice Shop محلي ومعزول فقط (lab:juice-shop-01). لا يمكن تحديد عنوان أو هدف أو حمولة أخرى، ولا يوجد اتصال بالإنترنت. هل توافق على هذا التشغيل؟'
+        : (isWebGoatLab ? 'سيُرسل طلب جاهزية HTTP ثابتاً إلى مختبر OWASP WebGoat الخاص (lab:webgoat-01) دون تسجيل دخول أو إرسال إجابات دروس أو حمولات اختبار. هل توافق على الفحص؟' : (isSocCase ? 'ستُحلل السجلات التدريبية الاصطناعية دون اتصال، وتُبنى قائمة أحداث وخط زمني ومؤشرات فرز أولي. لن يتم حظر أي عنوان أو تعديل أي حساب. هل توافق على التنفيذ؟' : 'ستُشغّل أوامر ثابتة ومحددة مسبقاً داخل عامل Offline معزول. لن يتم فحص أي موقع أو تشغيل كود العينة. هل توافق على التنفيذ؟'));
+      const accepted = window.confirm(scopeText);
+      if (!accepted) return;
+      const card = document.getElementById('executionResultCard');
+      const output = document.getElementById('executionResult');
+      lastCyberEvidenceReport = null;
+      document.getElementById('downloadEvidenceBtn').disabled = true;
+      document.getElementById('downloadEvidenceMdBtn').disabled = true;
+      card.style.display = 'block';
+      output.textContent = 'جارٍ إرسال الحالة إلى عامل التنفيذ المعزول...';
+      try {
+        const response = await api('/api/cyber/execution/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ scenario_id: scenarioId, confirm: true })
+        });
+        const result = response.result || {};
+        lastCyberEvidenceReport = result.evidence_report ? {
+          evidence_report: result.evidence_report,
+          commands: result.commands || [],
+          execution_note: result.execution_note || '',
+        } : null;
+        const downloadButton = document.getElementById('downloadEvidenceBtn');
+        downloadButton.disabled = !lastCyberEvidenceReport;
+        document.getElementById('downloadEvidenceMdBtn').disabled = !lastCyberEvidenceReport;
+        const lines = [
+          'الحالة: ' + result.status,
+          'Scenario: ' + result.scenario_id,
+          'Target: ' + (result.target_id || 'offline / no network target'),
+          'Job ID: ' + result.job_id,
+          'Evidence SHA-256: ' + result.evidence_sha256,
+          'Execution successful: ' + result.execution_ok,
+          'Integrity verified: ' + result.integrity_verified,
+          'Evidence schema: ' + ((lastCyberEvidenceReport && lastCyberEvidenceReport.evidence_report.schema_version) || 'unavailable'),
+          'Integrity: ' + ((lastCyberEvidenceReport && lastCyberEvidenceReport.evidence_report.integrity_note) || 'No evidence manifest returned'),
+          'Execution note: ' + (result.execution_note || ''),
+          'Started: ' + result.started_at,
+          'Completed: ' + result.completed_at,
+          ''
+        ];
+        (result.commands || []).forEach(item => {
+          lines.push('=== ' + item.tool + ' ===');
+          lines.push('Command: ' + (item.argv || []).join(' '));
+          lines.push('Exit code: ' + item.exit_code + ' | Status: ' + item.status + ' | Duration: ' + item.duration_ms + ' ms');
+          if (item.stdout) lines.push('STDOUT:\n' + item.stdout);
+          if (item.stderr) lines.push('STDERR:\n' + item.stderr);
+          lines.push('Output SHA-256: ' + item.output_sha256);
+          lines.push('');
+        });
+        lines.push(result.execution_note || '');
+        output.textContent = lines.join('\n');
+        await loadExecutionReportHistory();
+      } catch (err) {
+        lastCyberEvidenceReport = null;
+        document.getElementById('downloadEvidenceBtn').disabled = true;
+        document.getElementById('downloadEvidenceMdBtn').disabled = true;
+        output.textContent = 'لم تكتمل العملية: ' + err.message + '\nلم تُعرض أي نتيجة افتراضية أو مصطنعة.';
+      }
+    }
+
+    let uiLang = 'ar';
+    const _TAB_LABELS = {
+      ar: {
+        mentor: '🤖 المرشد السيبراني',
+        workbench: '🛠️ مختبر العمليات الحقيقية',
+        autonomous: '🧠 الذكاء المستقل والمهام',
+        execution: '⚙️ الحالات والأوامر التنفيذية',
+        academy: '🎓 المسارات والتقييم العملي',
+        roadmap: '📚 الخطة الدراسية',
+        labs: '🧪 تحديات CTF',
+        vault: '🗂️ ملاحظاتي ومكتبتي',
+        subscriptions: '🔑 إدارة الاشتراكات',
+      },
+      en: {
+        mentor: '🤖 Cyber Mentor',
+        workbench: '🛠️ Operations Workbench',
+        autonomous: '🧠 Autonomous Core & Missions',
+        execution: '⚙️ Execution & Evidence',
+        academy: '🎓 Academy & Quizzes',
+        roadmap: '📚 Study Roadmap',
+        labs: '🧪 CTF Challenges',
+        vault: '🗂️ Notes & Library',
+        subscriptions: '🔑 Subscriptions',
+      },
+    };
+
+    function toggleUiLanguage() {
+      uiLang = uiLang === 'ar' ? 'en' : 'ar';
+      document.documentElement.lang = uiLang;
+      document.documentElement.dir = uiLang === 'ar' ? 'rtl' : 'ltr';
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const key = btn.dataset.tab;
+        if (_TAB_LABELS[uiLang][key]) btn.textContent = _TAB_LABELS[uiLang][key];
+      });
+    }
+
+    async function runSastScan(e) {
+      e.preventDefault();
+      const out = document.getElementById('sastOutput');
+      out.style.display = 'block';
+      out.textContent = 'جارٍ الفحص الساكن...';
+      try {
+        const res = await api('/api/cyber/tools/sast', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ source: document.getElementById('sastInput').value, filename: 'snippet.py' }),
+        });
+        out.textContent = `Findings: ${res.findings_count}\n` + (res.findings.length
+          ? res.findings.map(f => `[${f.severity.toUpperCase()}] ${f.rule_id} (line ${f.line}): ${f.title}\n  Fix: ${f.remediation}`).join('\n')
+          : 'No AST security findings detected.');
+      } catch (err) { out.textContent = 'خطأ: ' + err.message; }
+    }
+
+    async function runDepAudit(e) {
+      e.preventDefault();
+      const out = document.getElementById('depOutput');
+      out.style.display = 'block';
+      out.textContent = 'جارٍ تدقيق الاعتماديات...';
+      try {
+        const res = await api('/api/cyber/tools/dependencies', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ requirements_text: document.getElementById('depInput').value }),
+        });
+        out.textContent = `Packages: ${res.total_packages} | Pinned: ${res.pinned_count} | Unpinned: ${res.unpinned_count}\n\n` +
+          (res.findings.length ? res.findings.map(f => `[${f.severity}] ${f.package} (line ${f.line}): ${f.issue}`).join('\n') : 'All packages are pinned cleanly.');
+      } catch (err) { out.textContent = 'خطأ: ' + err.message; }
+    }
+
+    async function runForensicsCheck(e) {
+      e.preventDefault();
+      const out = document.getElementById('forensicsOutput');
+      out.style.display = 'block';
+      out.textContent = 'جارٍ التحليل الجنائي...';
+      try {
+        const res = await api('/api/cyber/tools/forensics', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            case_label: document.getElementById('forensicsCase').value || 'IR-TRIAGE',
+            content: document.getElementById('forensicsInput').value,
+            filename: 'artifact.log',
+          }),
+        });
+        out.textContent = JSON.stringify(res, null, 2);
+      } catch (err) { out.textContent = 'خطأ: ' + err.message; }
+    }
+
+    async function runThreatIntelLookup(e) {
+      e.preventDefault();
+      const out = document.getElementById('intelOutput');
+      out.style.display = 'block';
+      out.textContent = 'جارٍ البحث في NVD / CISA KEV / MITRE / OWASP...';
+      try {
+        const q = encodeURIComponent(document.getElementById('intelQuery').value.trim());
+        const res = await api('/api/cyber/threat-intel/lookup?q=' + q);
+        out.textContent = JSON.stringify(res, null, 2);
+      } catch (err) { out.textContent = 'خطأ: ' + err.message; }
+    }
+
+    async function loadSocIncidents() {
+      const box = document.getElementById('socIncidentsList');
+      if (!box) return;
+      try {
+        const data = await api('/api/cyber/incidents');
+        if (!data.incidents.length) { box.textContent = 'لا توجد حوادث مسجلة بعد.'; return; }
+        box.innerHTML = data.incidents.map(inc => `
+          <div class="card">
+            <div class="actions-row">
+              <span class="pill crit">${esc(inc.severity)}</span>
+              <span class="pill">${esc(inc.status)}</span>
+              <code>${esc(inc.incident_id)}</code>
+              ${inc.source_ip ? `<span class="muted">IP: ${esc(inc.source_ip)}</span>` : ''}
+            </div>
+            <h4 style="margin:6px 0">${esc(inc.title)}</h4>
+            <p class="muted">${esc(inc.analyst_notes || '')}</p>
+            <div class="actions-row">
+              <button class="btn btn-sm" type="button" onclick="updateSocIncidentStatus('${esc(inc.incident_id)}','investigating')">قيد التحقيق</button>
+              <button class="btn btn-sm" type="button" onclick="updateSocIncidentStatus('${esc(inc.incident_id)}','contained')">تم الاحتواء</button>
+              <button class="btn btn-sm" type="button" onclick="updateSocIncidentStatus('${esc(inc.incident_id)}','resolved')">مغلق</button>
+            </div>
+          </div>`).join('');
+      } catch (err) { box.textContent = 'تعذر تحميل الحوادث: ' + err.message; }
+    }
+
+    async function createSocIncident(e) {
+      e.preventDefault();
+      await api('/api/cyber/incidents', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: document.getElementById('incTitle').value,
+          severity: document.getElementById('incSeverity').value,
+          source_ip: document.getElementById('incIp').value,
+          analyst_notes: document.getElementById('incNotes').value,
+        }),
+      });
+      e.target.reset();
+      await loadSocIncidents();
+    }
+
+    async function updateSocIncidentStatus(incidentId, status) {
+      await api('/api/cyber/incidents/' + encodeURIComponent(incidentId), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+      await loadSocIncidents();
+    }
+
+    async function loadToolFile(inputEl, targetId, filenameId) {
+      const file = inputEl.files && inputEl.files[0];
+      if (!file) return;
+      const text = await file.text();
+      document.getElementById(targetId).value = text.slice(0, 60000);
+      if (filenameId && document.getElementById(filenameId)) {
+        document.getElementById(filenameId).value = file.name;
+      }
+    }
+
+    async function runIacAudit(e) {
+      e.preventDefault();
+      const out = document.getElementById('iacOutput');
+      out.style.display = 'block';
+      out.textContent = 'جارٍ فحص ملف البنية التحتية...';
+      try {
+        const res = await api('/api/cyber/tools/iac', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            filename: document.getElementById('iacFilename').value || 'Dockerfile',
+            content: document.getElementById('iacInput').value,
+          }),
+        });
+        out.textContent = `Findings: ${res.findings_count} (${res.filename})\n` + (res.findings.length
+          ? res.findings.map(f => `[${f.severity.toUpperCase()}] ${f.rule_id} (line ${f.line}): ${f.issue}\n  Fix: ${f.remediation}`).join('\n')
+          : 'No IaC security issues detected.');
+      } catch (err) { out.textContent = 'خطأ: ' + err.message; }
+    }
+
+    async function loadWorkerStatus() {
+      const el = document.getElementById('workerStatusBadge');
+      if (!el) return;
+      try {
+        const st = await api('/api/cyber/execution/worker-status');
+        el.textContent = st.reachable
+          ? `حالة عامل التنفيذ المعزول: جاهز ومتصل (${st.worker_url})`
+          : (st.configured ? `حالة عامل التنفيذ المعزول: مهيأ لكن غير متاح حالياً (${st.status})` : 'حالة عامل التنفيذ المعزول: غير مهيأ بعد (عيّن CYBER_EXECUTOR_URL و CYBER_EXECUTOR_TOKEN)');
+      } catch (err) {
+        el.textContent = 'حالة عامل التنفيذ المعزول: تعذر التحقق.';
+      }
+    }
+
+    async function loadAutonomousData() {
+      try {
+        const [skillsRes, missionsRes, memRes, metricsRes] = await Promise.all([
+          api('/api/cyber/autonomous/skills'),
+          api('/api/cyber/missions'),
+          api('/api/cyber/autonomous/memory'),
+          api('/api/cyber/metrics'),
+        ]);
+        const mBox = document.getElementById('operationalMetricsBox');
+        if (mBox && metricsRes.skills) {
+          mBox.innerHTML = `<div class="actions-row">
+            <span class="pill done">Mastered Skills: ${metricsRes.skills.mastered} / ${metricsRes.skills.total} (${metricsRes.skills.mastery_rate_percent}%)</span>
+            <span class="pill">Executions: ${metricsRes.executions.succeeded} / ${metricsRes.executions.total}</span>
+            <span class="pill">Missions: ${metricsRes.missions.completed} completed / ${metricsRes.missions.total}</span>
+            <span class="pill prog">Open Incidents: ${metricsRes.incidents.open}</span>
+          </div>`;
+        }
+        const sBox = document.getElementById('skillsRegistryList');
+        if (sBox) {
+          sBox.innerHTML = (skillsRes.skills || []).map(sk => `
+            <div class="actions-row" style="border-bottom:1px solid var(--border);padding:8px 0;justify-content:space-between">
+              <div>
+                <span class="pill">${esc(sk.domain)}</span>
+                <span class="pill ${sk.status === 'MASTERED' ? 'done' : (sk.status === 'DEGRADED' ? 'crit' : 'prog')}">${esc(sk.status)}</span>
+                <strong>${esc(uiLang === 'en' ? sk.name : sk.name_ar)}</strong>
+                <span class="muted">(${Math.round((sk.confidence || 0) * 100)}% | ✓${sk.success_count} ✗${sk.failure_count})</span>
+              </div>
+              <code>${esc(sk.tool_name)}</code>
+            </div>`).join('');
+        }
+        const msnBox = document.getElementById('missionsList');
+        if (msnBox) {
+          msnBox.innerHTML = (missionsRes.missions || []).length
+            ? missionsRes.missions.map(m => `
+              <div class="card">
+                <div class="actions-row">
+                  <span class="pill">${esc(m.status)}</span>
+                  <code>${esc(m.mission_id)}</code>
+                </div>
+                <h4 style="margin:6px 0">${esc(m.title)}</h4>
+                <p class="muted">${esc(m.objective)}</p>
+                ${m.status !== 'CANCELLED' ? `<button class="btn btn-sm btn-danger" type="button" onclick="cancelAutonomousMission('${esc(m.mission_id)}')">إلغاء المهمة</button>` : ''}
+              </div>`).join('')
+            : 'لا توجد مهام مسجلة بعد.';
+        }
+        const memBox = document.getElementById('memoryList');
+        if (memBox) {
+          memBox.innerHTML = (memRes.memory || []).length
+            ? memRes.memory.slice(0, 10).map(mem => `
+              <div style="border-bottom:1px solid var(--border);padding:6px 0">
+                <span class="pill">${esc(mem.layer)}</span>
+                <strong>${esc(mem.title)}</strong>
+                <div class="muted">${esc(mem.content.slice(0, 140))}</div>
+              </div>`).join('')
+            : 'الذاكرة فارغة حالياً.';
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function routeAutonomousTask(e) {
+      e.preventDefault();
+      const out = document.getElementById('autoRouteOutput');
+      out.style.display = 'block';
+      out.textContent = 'جارٍ تصنيف المهمة...';
+      try {
+        const res = await api('/api/cyber/autonomous/route', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: document.getElementById('autoRouteInput').value }),
+        });
+        out.textContent = JSON.stringify(res, null, 2);
+        await loadAutonomousData();
+      } catch (err) { out.textContent = 'خطأ: ' + err.message; }
+    }
+
+    async function createAutonomousMission(e) {
+      e.preventDefault();
+      await api('/api/cyber/missions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: document.getElementById('msnTitle').value,
+          objective: document.getElementById('msnObj').value,
+          mode: document.getElementById('msnMode').value,
+        }),
+      });
+      e.target.reset();
+      await loadAutonomousData();
+    }
+
+    async function cancelAutonomousMission(missionId) {
+      await api('/api/cyber/missions/' + encodeURIComponent(missionId) + '/cancel', { method: 'POST' });
+      await loadAutonomousData();
+    }
+
     (async () => {
       await loadOverview();
       await loadChatHistory();
+      await loadExecutionScenarios();
+      await loadWorkerStatus();
+      await loadAcademyPaths();
+      await loadAcademyProgress();
+      await loadExecutionReportHistory();
+      await loadSocIncidents();
+      await loadAutonomousData();
     })();
   </script>
 </body>

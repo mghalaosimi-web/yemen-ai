@@ -1,0 +1,1 @@
+Training fixture: inspect this file's mode and ownership.

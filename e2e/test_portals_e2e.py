@@ -40,16 +40,35 @@ def _free_port() -> int:
         return int(sock.getsockname()[1])
 
 
-def _wait_health(base_url: str, timeout: float = 30.0) -> None:
+def _wait_health(base_url: str, proc: subprocess.Popen[str], timeout: float = 45.0) -> None:
     deadline = time.monotonic() + timeout
+    last_error = "health endpoint did not return HTTP 200"
     while time.monotonic() < deadline:
+        if proc.poll() is not None:
+            output = proc.communicate(timeout=2)[0] or ""
+            raise RuntimeError(
+                "Yemen AI test server exited before becoming healthy "
+                f"(exit={proc.returncode}). Startup output:\n{output[-12000:]}"
+            )
         try:
             with urllib.request.urlopen(f"{base_url}/api/health", timeout=2) as response:
                 if response.status == 200:
                     return
-        except Exception:
+                last_error = f"health endpoint returned HTTP {response.status}"
+        except Exception as exc:
+            last_error = f"{type(exc).__name__}: {exc}"
             time.sleep(0.3)
-    raise RuntimeError("Yemen AI test server did not become healthy")
+
+    proc.terminate()
+    try:
+        output = proc.communicate(timeout=8)[0] or ""
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        output = proc.communicate(timeout=5)[0] or ""
+    raise RuntimeError(
+        "Yemen AI test server did not become healthy "
+        f"({last_error}; exit={proc.returncode}). Startup output:\n{output[-12000:]}"
+    )
 
 
 @pytest.fixture(scope="module")
@@ -87,11 +106,12 @@ def live_server(tmp_path_factory):
     proc = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port)],
         env=env,
-        stdout=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
+        text=True,
     )
     try:
-        _wait_health(base_url)
+        _wait_health(base_url, proc)
         yield base_url
     finally:
         proc.terminate()

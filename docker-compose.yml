@@ -3,5 +3,101 @@ services:
     build: .
     ports:
       - "8000:8000"
+    environment:
+      CYBER_EXECUTOR_URL: http://cyber-executor:8080
+      CYBER_EXECUTOR_TOKEN: ${CYBER_EXECUTOR_TOKEN:?Set a long random CYBER_EXECUTOR_TOKEN before starting the stack}
     volumes:
       - ./data:/app/data
+    depends_on:
+      cyber-executor:
+        condition: service_healthy
+    networks:
+      - default
+      - cyber_internal
+
+  # Separate, non-root worker. It has no Internet route, no host mounts,
+  # no Docker socket, and only executes immutable scenario profiles.
+  cyber-executor:
+    build:
+      context: .
+      dockerfile: Dockerfile.cyber-executor
+    environment:
+      CYBER_EXECUTOR_TOKEN: ${CYBER_EXECUTOR_TOKEN:?Set a long random CYBER_EXECUTOR_TOKEN before starting the stack}
+    expose:
+      - "8080"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 64
+    init: true
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)"]
+      interval: 20s
+      timeout: 3s
+      retries: 3
+    networks:
+      - cyber_internal
+      - cyber_lab_internal
+
+  # OWASP WebGoat is opt-in for local practice only. The app is loopback-bound;
+  # WebGoat and WebWolf are never exposed on a public interface.
+  webgoat:
+    image: webgoat/webgoat:v2026.5
+    profiles: ["cyber-labs"]
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:9090:9090"
+    environment:
+      TZ: ${TZ:-UTC}
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1024m
+    cpus: 1.0
+    pids_limit: 128
+    init: true
+    restart: "no"
+    networks:
+      - cyber_lab_internal
+
+  # Disposable vulnerable target. It has no published host port, no persistent
+  # volume, and no route outside the two internal-only lab networks.
+  juice-shop:
+    image: bkimminich/juice-shop:v20.5.0
+    expose:
+      - "3000"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m
+      - /juice-shop/logs:rw,nosuid,nodev,size=32m,uid=65532,gid=0
+      - /juice-shop/ftp:rw,nosuid,nodev,size=32m,uid=65532,gid=0
+    # Anonymous Docker volume is initialized from the image (seed files remain),
+    # but SQLite can write its disposable database. Remove with: docker compose down -v
+    volumes:
+      - /juice-shop/data
+      - /juice-shop/frontend/dist/frontend/assets/public
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 128
+    init: true
+    restart: unless-stopped
+    networks:
+      - cyber_lab_internal
+
+networks:
+  cyber_internal:
+    internal: true
+  cyber_lab_internal:
+    internal: true
