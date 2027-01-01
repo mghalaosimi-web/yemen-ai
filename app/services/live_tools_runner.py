@@ -378,7 +378,7 @@ def _run_code_sast_scan(code: str) -> dict[str, Any]:
         with tempfile.TemporaryDirectory() as td:
             fp = Path(td) / "snippet.py"
             fp.write_text(src, encoding="utf-8")
-            proc = subprocess.run(
+            proc = subprocess.run(  # noqa: S603
                 [ruff_bin, "check", "--select", "S,B,E,F", "--output-format", "json", str(fp)],
                 check=False,
                 capture_output=True,
@@ -470,7 +470,7 @@ def _run_nmap_port_scan(target: str) -> dict[str, Any]:
     if not nmap_bin:
         raise ValueError("Nmap binary is not installed in this runtime.")
 
-    proc = subprocess.run(
+    proc = subprocess.run(  # noqa: S603
         [nmap_bin, "-F", "-Pn", "-T4", "--host-timeout", "20s", ip],
         check=False,
         capture_output=True,

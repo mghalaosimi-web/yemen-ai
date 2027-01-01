@@ -51,7 +51,7 @@ def run_safe_python(code: str, timeout_sec: float = 4.0) -> dict[str, Any]:
         script = Path(tmpdir) / "snippet.py"
         script.write_text(src, encoding="utf-8")
         try:
-            proc = subprocess.run(
+            proc = subprocess.run(  # noqa: S603
                 [sys.executable, "-I", str(script)],
                 check=False,
                 capture_output=True,
