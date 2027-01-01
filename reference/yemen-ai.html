@@ -914,8 +914,9 @@
       inset: 0;
       background: rgba(0, 0, 0, 0.55);
       z-index: 40;
+      pointer-events: none;
     }
-    .sb-backdrop.open { display: block; }
+    .sb-backdrop.open { display: block; pointer-events: auto; }
 
     .toast-host {
       position: fixed;
@@ -947,10 +948,12 @@
         width: 84vw;
         max-width: 320px;
         min-width: 0;
+        z-index: 55;
         transform: translateX(100%);
+        pointer-events: none;
       }
       html[dir="ltr"] .sidebar { transform: translateX(-100%); }
-      .sidebar.mobile-open { transform: translateX(0) !important; }
+      .sidebar.mobile-open { transform: translateX(0) !important; pointer-events: auto; }
       .sb-floating-foot { width: 100%; }
       .mobile-only { display: inline-flex; }
       .hide-sm { display: none; }
@@ -1011,9 +1014,8 @@
     </symbol>
   </svg>
 
-  <div class="sb-backdrop" id="sbBackdrop"></div>
-
   <div class="app-shell">
+    <div class="sb-backdrop" id="sbBackdrop"></div>
     <!-- ===== SIDEBAR (Exact Reference Order & Floating Bottom Bar) ===== -->
     <aside class="sidebar" id="sidebar">
       <div class="sb-head">
