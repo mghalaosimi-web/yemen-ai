@@ -241,38 +241,65 @@ let googleAuthAvailable = false;
       });
 
       const modeMap = { flash: 'fast', fast: 'fast', deep: 'deep', agent: 'agent' };
-      const chatPayload = JSON.stringify({
-        message: prompt || (state.lang === 'ar' ? 'حلل المستند المرفق واستخرج أهم النقاط.' : 'Analyze the attached document and extract key points.'),
-        session_id: String(chatId).replace(/[^A-Za-z0-9_.:-]/g, '-').slice(0, 120),
-        document_id: documentId,
-        retrieval_mode: 'automatic',
-        ai_mode: modeMap[chosenMode] || 'fast'
-      });
+      const rawMsg = prompt || (state.lang === 'ar' ? 'حلل المستند المرفق واستخرج أهم النقاط.' : 'Analyze the attached document and extract key points.');
+      const useCyberRoute = Boolean(window.__yaiCyberDefenseActive) || /^\/(cyber|sec)\b/i.test(rawMsg.trim());
+      const cleanCyberMsg = rawMsg.replace(/^\/(cyber|sec)\s*/i, '').trim() || rawMsg;
+
       let result;
-      try {
-        result = await apiRequest('/api/chat', {
+      if (useCyberRoute) {
+        patch(function (message) {
+          message.engine = 'Yemen AI Cyber Defense';
+          if (message.activity && message.activity.steps && message.activity.steps.length) {
+            message.activity.steps[message.activity.steps.length - 1].title = state.lang === 'ar' ? 'استشارة وكيل الدفاع السيبراني' : 'Consulting Cyber Defense Agent';
+          }
+        });
+        result = await apiRequest('/api/cyber/mentor', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: chatPayload
+          body: JSON.stringify({
+            message: cleanCyberMsg,
+            agent_role: window.__yaiCyberAgentRole || 'auto',
+            ai_mode: modeMap[chosenMode] || 'fast',
+            use_live_sources: true
+          })
         });
-      } catch (chatErr) {
-        if (chatErr && chatErr.status === 401 && !documentId) {
-          await recoverExpiredSession();
-          if (typeof showToast === 'function') {
-            showToast(state.lang === 'ar' ? 'انتهت الجلسة السابقة؛ تمت المتابعة كضيف.' : 'Previous session expired; continuing as guest.');
-          }
+      } else {
+        const chatPayload = JSON.stringify({
+          message: rawMsg,
+          session_id: String(chatId).replace(/[^A-Za-z0-9_.:-]/g, '-').slice(0, 120),
+          document_id: documentId,
+          retrieval_mode: 'automatic',
+          ai_mode: modeMap[chosenMode] || 'fast'
+        });
+        try {
           result = await apiRequest('/api/chat', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: chatPayload
           });
-        } else {
-          throw chatErr;
+        } catch (chatErr) {
+          if (chatErr && chatErr.status === 401 && !documentId) {
+            await recoverExpiredSession();
+            if (typeof showToast === 'function') {
+              showToast(state.lang === 'ar' ? 'انتهت الجلسة السابقة؛ تمت المتابعة كضيف.' : 'Previous session expired; continuing as guest.');
+            }
+            result = await apiRequest('/api/chat', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: chatPayload
+            });
+          } else {
+            throw chatErr;
+          }
         }
       }
 
       if (!result || !result.reply) throw new Error(state.lang === 'ar' ? 'لم يُرجع الخادم إجابة.' : 'The server returned no answer.');
       let answer = String(result.reply);
+      if (useCyberRoute && result.agent) {
+        const agentBadge = (state.lang === 'ar' ? '🛡️ **الوكيل السيبراني:** ' : '🛡️ **Cyber Agent:** ') + String(result.agent.label || result.agent.id || 'Cyber Mentor');
+        answer = agentBadge + '\n\n' + answer;
+      }
       const sources = Array.isArray(result.sources) ? result.sources : [];
       if (sources.length) {
         const sourceLines = sources.slice(0, 8).map(function (source, index) {
@@ -1625,6 +1652,130 @@ let googleAuthAvailable = false;
       }
     }
 
+    function openCyberWorkspaceDrawer(tabKey) {
+      var existing = document.getElementById('cyberWorkspaceDrawer');
+      if (existing) existing.remove();
+      var isAr = typeof state === 'undefined' || state.lang !== 'en';
+      var base = cyberStatus.portal_url || '/cybersecurity';
+      var targetUrl = tabKey ? (base + '#tab-' + encodeURIComponent(tabKey)) : base;
+      var drawer = document.createElement('div');
+      drawer.id = 'cyberWorkspaceDrawer';
+      drawer.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(4,9,20,0.88);backdrop-filter:blur(8px);display:flex;flex-direction:column;padding:10px;gap:8px;direction:' + (isAr ? 'rtl' : 'ltr') + ';';
+      var quickTabs = [
+        { k: 'mentor', ar: '🤖 المرشد', en: '🤖 Mentor' },
+        { k: 'workbench', ar: '🛠️ العمليات الحقيقية', en: '🛠️ Workbench' },
+        { k: 'autonomous', ar: '🧠 الذكاء المستقل', en: '🧠 Autonomous' },
+        { k: 'execution', ar: '⚙️ المختبرات المعزولة', en: '⚙️ Labs' },
+        { k: 'academy', ar: '🎓 الأكاديمية', en: '🎓 Academy' },
+        { k: 'settings', ar: '⚙️ الإعدادات', en: '⚙️ Settings' }
+      ];
+      drawer.innerHTML =
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#0e1729;border:1px solid rgba(34,211,238,0.28);border-radius:12px;padding:8px 12px;color:#e6eefb;">' +
+          '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+            '<img src="/static/pwa/icons/yemen-ai-192.png" alt="Yemen AI" style="width:24px;height:24px;border-radius:6px;" onerror="this.style.display=\'none\'">' +
+            '<strong style="color:#22d3ee;font-size:0.95rem;">🛡️ Yemen AI · Cyber Defense</strong>' +
+            '<div style="display:flex;gap:4px;flex-wrap:wrap;">' +
+              quickTabs.map(function (t) {
+                return '<button type="button" data-drawer-tab="' + t.k + '" style="background:#132038;border:1px solid rgba(56,189,248,0.22);color:#e6eefb;padding:4px 9px;border-radius:999px;font-size:0.78rem;cursor:pointer;">' + (isAr ? t.ar : t.en) + '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:8px;">' +
+            '<a href="' + base + '" target="_blank" rel="noopener" style="background:#132038;border:1px solid rgba(56,189,248,0.28);color:#38bdf8;padding:5px 10px;border-radius:8px;text-decoration:none;font-size:0.8rem;">' + (isAr ? 'فتح مستقل ↗' : 'Open Full ↗') + '</a>' +
+            '<button type="button" id="closeCyberDrawerBtn" style="background:rgba(244,63,94,0.18);border:1px solid rgba(244,63,94,0.45);color:#fda4af;padding:5px 11px;border-radius:8px;cursor:pointer;font-size:0.82rem;font-weight:600;">' + (isAr ? '✕ العودة للمحادثة' : '✕ Back to Chat') + '</button>' +
+          '</div>' +
+        '</div>' +
+        '<iframe id="cyberWorkspaceFrame" src="' + targetUrl + '" title="Yemen AI Cyber Defense" style="flex:1;width:100%;border:1px solid rgba(34,211,238,0.25);border-radius:12px;background:#070d1a;"></iframe>';
+      document.body.appendChild(drawer);
+      drawer.querySelector('#closeCyberDrawerBtn').addEventListener('click', function () { drawer.remove(); });
+      drawer.querySelectorAll('[data-drawer-tab]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var k = b.getAttribute('data-drawer-tab');
+          var frame = document.getElementById('cyberWorkspaceFrame');
+          if (frame) frame.src = base + '#tab-' + encodeURIComponent(k);
+        });
+      });
+    }
+
+    window.openYaiCyberWorkspace = openCyberWorkspaceDrawer;
+
+    function renderCyberInlineBar() {
+      var old = document.getElementById('yaiCyberInlineBar');
+      if (old) old.remove();
+      if (!window.__yaiCyberDefenseActive || !cyberStatus.has_access) return;
+      var form = document.querySelector('.composer-shell') || document.querySelector('.composer-wrap') || document.getElementById('composerInput')?.closest('form');
+      if (!form || !form.parentElement) return;
+      var isAr = typeof state === 'undefined' || state.lang !== 'en';
+      var bar = document.createElement('div');
+      bar.id = 'yaiCyberInlineBar';
+      bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 12px;margin:0 auto 8px;max-width:860px;width:100%;background:rgba(14,23,41,0.92);border:1px solid rgba(34,211,238,0.35);border-radius:12px;color:#e6eefb;font-size:0.8rem;direction:' + (isAr ? 'rtl' : 'ltr') + ';';
+      bar.innerHTML =
+        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+          '<strong style="color:#22d3ee;">🛡️ ' + (isAr ? 'وضع الدفاع السيبراني نشط' : 'Cyber Defense Active') + '</strong>' +
+          '<select id="yaiCyberInlineAgent" style="background:#132038;color:#e6eefb;border:1px solid rgba(56,189,248,0.25);border-radius:8px;padding:3px 7px;font-size:0.78rem;">' +
+            '<option value="auto">' + (isAr ? 'توجيه تلقائي (8 وكلاء)' : 'Auto Route (8 Agents)') + '</option>' +
+            '<option value="soc_analyst">SOC Analyst</option>' +
+            '<option value="appsec_sast">Code Security (SAST)</option>' +
+            '<option value="forensics_ir">Digital Forensics</option>' +
+            '<option value="threat_intel">Threat Intel (CVE/MITRE)</option>' +
+            '<option value="network_security">Network Security</option>' +
+            '<option value="cloud_security">Cloud Security</option>' +
+            '<option value="incident_response">Incident Response</option>' +
+            '<option value="lab_mentor">Cyber AI Mentor</option>' +
+          '</select>' +
+        '</div>' +
+        '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+          '<button type="button" data-open-cyber="workbench" style="background:linear-gradient(135deg,#0891b2,#0284c7);color:#fff;border:none;border-radius:8px;padding:4px 10px;cursor:pointer;font-size:0.78rem;font-weight:600;">🛠️ ' + (isAr ? 'الأدوات والمختبرات' : 'Tools & Labs') + '</button>' +
+          '<button type="button" data-open-cyber="autonomous" style="background:#132038;color:#38bdf8;border:1px solid rgba(56,189,248,0.3);border-radius:8px;padding:4px 9px;cursor:pointer;font-size:0.78rem;">🧠 ' + (isAr ? 'الذكاء المستقل' : 'Autonomous') + '</button>' +
+          '<button type="button" id="exitCyberInlineBtn" style="background:transparent;color:#93a7c6;border:1px solid rgba(148,163,184,0.25);border-radius:8px;padding:4px 8px;cursor:pointer;font-size:0.76rem;">✕</button>' +
+        '</div>';
+      form.parentElement.insertBefore(bar, form);
+      var sel = bar.querySelector('#yaiCyberInlineAgent');
+      if (sel) {
+        sel.value = window.__yaiCyberAgentRole || 'auto';
+        sel.addEventListener('change', function () { window.__yaiCyberAgentRole = sel.value; });
+      }
+      bar.querySelectorAll('[data-open-cyber]').forEach(function (btn) {
+        btn.addEventListener('click', function () { openCyberWorkspaceDrawer(btn.getAttribute('data-open-cyber')); });
+      });
+      var exitBtn = bar.querySelector('#exitCyberInlineBtn');
+      if (exitBtn) {
+        exitBtn.addEventListener('click', function () { activateCyberChatMode(false); });
+      }
+    }
+
+    function activateCyberChatMode(enabled) {
+      window.__yaiCyberDefenseActive = Boolean(enabled);
+      var badgeText = document.getElementById('topbarAgentText');
+      if (badgeText) {
+        badgeText.textContent = enabled ? '🛡️ Cyber Defense' : 'Yemen AI · Flash';
+      }
+      renderCyberInlineBar();
+      if (typeof showToast === 'function' && enabled) {
+        var isAr = typeof state === 'undefined' || state.lang !== 'en';
+        showToast(isAr ? 'تم تفعيل وضع Yemen AI Cyber Defense داخل المحادثة' : 'Yemen AI Cyber Defense activated in chat', 'info');
+      }
+    }
+
+    function appendCyberSidebarShortcut() {
+      var topActions = document.querySelector('.sidebar-top-actions');
+      if (!topActions) return;
+      var old = document.getElementById('sidebarCyberLauncher');
+      if (old) old.remove();
+      if (!cyberStatus.has_access) return;
+      var isAr = typeof state === 'undefined' || state.lang !== 'en';
+      var btn = document.createElement('button');
+      btn.id = 'sidebarCyberLauncher';
+      btn.type = 'button';
+      btn.className = 'new-chat-btn';
+      btn.style.cssText = 'margin-top:6px;background:linear-gradient(135deg,rgba(8,145,178,0.22),rgba(2,132,199,0.16));border-color:rgba(34,211,238,0.4);color:#22d3ee;';
+      btn.innerHTML = '<span>🛡️</span><span>' + (isAr ? 'مركز الدفاع السيبراني' : 'Cyber Defense Center') + '</span>';
+      btn.addEventListener('click', function () { openCyberWorkspaceDrawer('workbench'); });
+      var searchBox = topActions.querySelector('.search-box');
+      if (searchBox) topActions.insertBefore(btn, searchBox);
+      else topActions.appendChild(btn);
+    }
+
     function appendCyberMenuOption() {
       var menu = document.getElementById('composerAgentMenu');
       if (!menu) return;
@@ -1637,8 +1788,8 @@ let googleAuthAvailable = false;
       btn.setAttribute('data-cyber-lab', '1');
       if (cyberStatus.has_access) {
         btn.innerHTML =
-          '<div><div>🛡️ Yemen AI · Cyber Lab</div>' +
-          '<span class="dropdown-item-sub">' + (isAr ? 'خطة المختبر — الأمن السيبراني (مفتوح ↗)' : 'Cybersecurity Lab Plan (Unlocked ↗)') + '</span></div>';
+          '<div><div>🛡️ Yemen AI · Cyber Defense</div>' +
+          '<span class="dropdown-item-sub">' + (isAr ? 'تفعيل في المحادثة + فتح الواجهات الحقيقية' : 'Activate in chat + open live tools') + '</span></div>';
       } else {
         btn.innerHTML =
           '<div><div>🔒 Yemen AI · Cyber Lab</div>' +
@@ -1656,7 +1807,7 @@ let googleAuthAvailable = false;
         ev.stopPropagation();
         menuEl.classList.remove('open');
         if (cyberStatus.has_access) {
-          window.location.href = cyberStatus.portal_url || '/cybersecurity';
+          activateCyberChatMode(true);
         } else {
           showCyberSubscribeModal();
         }
@@ -1668,14 +1819,17 @@ let googleAuthAvailable = false;
       renderAgentLabels = function () {
         origRenderAgentLabels.apply(this, arguments);
         appendCyberMenuOption();
+        appendCyberSidebarShortcut();
       };
     }
     appendCyberMenuOption();
+    appendCyberSidebarShortcut();
 
     apiRequest('/api/cyber/access-status').then(function (st) {
       if (st && typeof st.has_access === 'boolean') {
         cyberStatus = st;
         appendCyberMenuOption();
+        appendCyberSidebarShortcut();
       }
     }).catch(function () {});
   })();
