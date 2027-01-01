@@ -1575,18 +1575,8 @@
 
   function runSreDiagnostic(topic) {
     const safeTopic = escapeHtml(topic);
-    const map = {
-      cyber: { q: 'تحليل سبب timeout في Cyber Worker (tr_7c20b11d)', a: '<strong>السبب الجذري:</strong> تجاوز <code>worker-cyber-02</code> مهلة 1000ms عند <code>1480ms</code> في المهمة <code>cyb_409</code>.<br><br><strong>الحل الهندسي:</strong><pre class="code-block" style="margin-top:8px">result = await asyncio.wait_for(run_mission(mid), timeout=2.5)</pre>' },
-      drive: { q: 'تشخيص أخطاء 429 في Google Drive Connector', a: '<strong>السبب الجذري:</strong> 6 استجابات <code>HTTP 429</code> خلال 5 دقائق دون تخزين مؤقت TTL.<br><br><strong>الحل المقترح:</strong><pre class="code-block" style="margin-top:8px">@lru_ttl_cache(seconds=60)\nasync def get_drive_status(): ...</pre>' },
-      sql: { q: 'تحسين أبطأ استعلامات PostgreSQL', a: '<strong>الاستعلام الأبطأ (184ms):</strong> فحص متسلسل (Seq Scan) على <code>knowledge_chunks</code>.<br><br><strong>أمر الفهرسة الآمن:</strong><pre class="code-block" style="margin-top:8px">CREATE INDEX CONCURRENTLY idx_chunks_domain_upd\nON knowledge_chunks (domain, updated_at DESC);</pre>' },
-      postmortem: { q: 'توليد تقرير Postmortem جاهز', a: '<strong>ملخص Postmortem — 2027-01-01:</strong><br>• التأثير: بطء مؤقت في <code>cyber-runner</code> وتقييد مؤقت في <code>drive-sync</code> (SLO متبقي 94.2%).<br>• الإجراء الفوري: Backoff 15s + إعادة تدوير العامل.<br>• الوقاية: فهرسة <code>knowledge_chunks</code> وتفعيل <code>adaptive_rate_limiting</code>.' }
-    };
-    const item = map[topic] || {
-      q: safeTopic,
-      a: 'تم فحص القياسات الحية لـ <strong>' + safeTopic + '</strong>: الجاهزية العامة <code>99.96%</code>، مع توصية بمتابعة <code>cyber-runner</code> وتطبيق فهرس <code>knowledge_chunks</code> لتقليص P95 بنسبة ~38%.'
-    };
-    addSreMessage('user', item.q);
-    setTimeout(() => addSreMessage('ai', item.a), 160);
+    addSreMessage('user', safeTopic);
+    addSreMessage('ai', 'لا تتوفر واجهة API لتشغيل تشخيص SRE فعلي. لم أجرِ تحليلاً أو أُنشئ نتائج.');
   }
 
   function renderWebhooks() {
@@ -1601,10 +1591,11 @@
         <td data-label="إجراء"><button class="btn btn-xs btn-primary" data-replay-wh="${w.id}" type="button">إعادة إرسال</button></td>
       </tr>
     `).join('');
-    tb.querySelectorAll('[data-replay-wh]').forEach(btn => btn.addEventListener('click', () => {
-      const wh = state.webhooks.find(x => x.id === btn.dataset.replayWh);
-      if (wh) { wh.code = 200; wh.ms = Math.round(70 + Math.random() * 60) + 'ms'; renderWebhooks(); showToast('تمت إعادة إرسال Webhook بنجاح (200 OK)'); }
-    }));
+    tb.querySelectorAll('[data-replay-wh]').forEach(btn => {
+      btn.disabled = true;
+      btn.setAttribute('aria-disabled', 'true');
+      btn.title = 'لا توجد واجهة API لإعادة إرسال Webhook';
+    });
   }
 
   function renderEnvVars() {
@@ -1632,10 +1623,11 @@
         <input type="range" min="5" max="200" step="5" value="${r.limit}" data-rpm-id="${r.id}" style="width:100%">
       </div>
     `).join('');
-    list.querySelectorAll('[data-rpm-id]').forEach(rng => rng.addEventListener('input', () => {
-      const rule = state.rpmRules.find(x => x.id === rng.dataset.rpmId);
-      if (rule) { rule.limit = Number(rng.value); document.getElementById('rpmVal-' + rule.id).textContent = rule.limit + ' req/min'; }
-    }));
+    list.querySelectorAll('[data-rpm-id]').forEach(control => {
+      control.disabled = true;
+      control.setAttribute('aria-disabled', 'true');
+      control.title = 'لا توجد واجهة API لتغيير حدود المعدل';
+    });
 
     const tb = document.getElementById('throttledTbody');
     tb.innerHTML = state.throttled.map(t => `
@@ -1646,10 +1638,11 @@
         <td data-label="تحكم"><button class="btn btn-xs ${t.blocked ? 'btn-green' : 'btn-danger'}" data-toggle-block="${t.id}" type="button">${t.blocked ? 'رفع الحظر' : 'حظر مؤقت'}</button></td>
       </tr>
     `).join('');
-    tb.querySelectorAll('[data-toggle-block]').forEach(btn => btn.addEventListener('click', () => {
-      const item = state.throttled.find(x => x.id === btn.dataset.toggleBlock);
-      if (item) { item.blocked = !item.blocked; renderRateLimits(); showToast(item.blocked ? 'تم فرض حظر مؤقت على ' + item.src : 'تم رفع الحظر عن ' + item.src); }
-    }));
+    tb.querySelectorAll('[data-toggle-block]').forEach(control => {
+      control.disabled = true;
+      control.setAttribute('aria-disabled', 'true');
+      control.title = 'لا توجد واجهة API لتغيير حالة الحظر';
+    });
   }
 
   function renderReleasesAndFlags() {
@@ -1662,13 +1655,11 @@
         <td data-label="تحكم">${r.status === 'Active' ? '<span style="font-size:11.5px;color:var(--green)">الإصدار الحالي</span>' : `<button class="btn btn-xs btn-amber" data-rollback="${r.ver}" type="button">تراجع آمن</button>`}</td>
       </tr>
     `).join('');
-    tb.querySelectorAll('[data-rollback]').forEach(btn => btn.addEventListener('click', () => {
-      const ver = btn.dataset.rollback;
-      openConfirm('تراجع آمن إلى ' + ver, 'سيتم تحويل حركة المرور تدريجياً إلى الإصدار ' + ver + '.', () => {
-        state.releases.forEach(x => x.status = x.ver === ver ? 'Active' : 'Previous');
-        renderReleasesAndFlags(); showToast('تم تفعيل الإصدار ' + ver);
-      });
-    }));
+    tb.querySelectorAll('[data-rollback]').forEach(btn => {
+      btn.disabled = true;
+      btn.setAttribute('aria-disabled', 'true');
+      btn.title = 'لا توجد واجهة API لتنفيذ rollback';
+    });
 
     const list = document.getElementById('flagsList');
     list.innerHTML = state.flags.map(f => `
@@ -1684,14 +1675,11 @@
         </div>
       </div>
     `).join('');
-    list.querySelectorAll('[data-flag-toggle]').forEach(inp => inp.addEventListener('change', () => {
-      const fl = state.flags.find(x => x.id === inp.dataset.flagToggle);
-      if (fl) { fl.on = inp.checked; showToast((fl.on ? 'تم تفعيل ' : 'تم تعطيل ') + fl.key); }
-    }));
-    list.querySelectorAll('[data-flag-range]').forEach(rng => rng.addEventListener('input', () => {
-      const fl = state.flags.find(x => x.id === rng.dataset.flagRange);
-      if (fl) { fl.rollout = Number(rng.value); document.getElementById('flagPct-' + fl.id).textContent = fl.rollout + '%'; }
-    }));
+    list.querySelectorAll('[data-flag-toggle], [data-flag-range]').forEach(control => {
+      control.disabled = true;
+      control.setAttribute('aria-disabled', 'true');
+      control.title = 'لا توجد واجهة API لتغيير Feature Flags';
+    });
   }
 
   function renderDatabase() {
@@ -1945,13 +1933,8 @@
     buildCharts();
   }));
 
-  document.getElementById('refreshAllBtn').addEventListener('click', () => { buildCharts(); showToast('تم تحديث جميع القياسات الهندسية'); });
-  document.getElementById('liveToggleBtn').addEventListener('click', () => {
-    state.live = !state.live;
-    document.getElementById('liveToggleBtn').classList.toggle('live-on', state.live);
-    document.getElementById('liveLabel').textContent = state.live ? (state.lang === 'ar' ? 'بث حي' : 'Live') : (state.lang === 'ar' ? 'متوقف' : 'Paused');
-    showToast(state.live ? 'تم تفعيل البث الحي' : 'تم إيقاف البث الحي مؤقتاً', state.live ? 'ok' : 'warn');
-  });
+  document.getElementById('refreshAllBtn').addEventListener('click', () => showToast('التحديث الفعلي يعتمد على اتصال runtime بالخادم.', 'warn'));
+  document.getElementById('liveToggleBtn').addEventListener('click', () => showToast('لا يوجد بث لحظي مستمر موصول.', 'warn'));
   document.getElementById('themeBtn').addEventListener('click', () => {
     state.theme = state.theme === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = state.theme;
@@ -1964,17 +1947,10 @@
     applyLang();
   });
 
-  document.getElementById('pingTopologyBtn').addEventListener('click', () => {
-    const c = state.topoNodes.find(n => n.id === 'cyber'); c.status = 'Healthy'; c.lat = '168 ms';
-    renderTopology(); showToast('تم فحص جميع روابط الطوبولوجيا — 6/6 سليمة');
-  });
+  document.getElementById('pingTopologyBtn').addEventListener('click', () => showToast('لا توجد واجهة API لفحص الطوبولوجيا.', 'warn'));
   document.getElementById('topoProbeOneBtn').addEventListener('click', () => showToast('لا توجد واجهة API لفحص الخدمة المحددة.', 'warn'));
-  document.getElementById('topoCircuitBtn').addEventListener('click', () => {
-    const n = state.topoNodes.find(x => x.id === state.selectedTopoId);
-    if (n) { n.status = 'Healthy'; renderTopology(); showToast('تمت إعادة ضبط Circuit Breaker لـ ' + n.label); }
-  });
-
-  document.querySelectorAll('[data-sre-preset]').forEach(btn => btn.addEventListener('click', () => runSreDiagnostic(btn.dataset.srePreset)));
+  document.getElementById('topoCircuitBtn').addEventListener('click', () => showToast('لا توجد واجهة API لإعادة ضبط Circuit Breaker.', 'warn'));
+  document.querySelectorAll('[data-sre-preset]')  document.querySelectorAll('[data-sre-preset]').forEach(btn => btn.addEventListener('click', () => runSreDiagnostic(btn.dataset.srePreset)));
   document.getElementById('sreForm').addEventListener('submit', e => {
     e.preventDefault(); const inp = document.getElementById('sreInput');
     if (!inp.value.trim()) return; runSreDiagnostic(inp.value.trim()); inp.value = '';
@@ -1994,11 +1970,7 @@
   document.getElementById('logServiceFilter').addEventListener('change', e => { state.logService = e.target.value; renderLogs(); });
   document.getElementById('logSearchInput').addEventListener('input', e => { state.logQuery = e.target.value; renderLogs(); });
   document.getElementById('injectTestLogBtn').addEventListener('click', () => showToast('لا توجد واجهة API لإضافة سجل تشخيصي إلى الخادم.', 'warn'));
-  document.getElementById('pauseLogStreamBtn').addEventListener('click', () => {
-    state.logStreamActive = !state.logStreamActive;
-    document.getElementById('pauseLogStreamBtn').textContent = state.logStreamActive ? 'إيقاف البث' : 'استئناف البث';
-    showToast(state.logStreamActive ? 'تم استئناف بث السجلات' : 'تم إيقاف بث السجلات مؤقتاً', 'warn');
-  });
+  document.getElementById('pauseLogStreamBtn').addEventListener('click', () => showToast('لا يوجد بث سجلات مستمر موصول لإيقافه أو استئنافه.', 'warn'));
   document.getElementById('clearLogsBtn').addEventListener('click', () => { state.logs = []; renderLogs(); showToast('تم مسح شاشة السجلات', 'warn'); });
   document.getElementById('downloadLogBtn').addEventListener('click', () => {
     const txt = state.logs.map(l => `[${l.ts}] [${l.lvl}] [${l.svc}] ${l.msg}`).join('\n');
@@ -2023,28 +1995,15 @@
   });
   document.getElementById('testModelBtn').addEventListener('click', () => showToast('لا توجد واجهة API مستقلة لاختبار النموذج من هذه اللوحة.', 'warn'));
   document.getElementById('copyEndpointBtn').addEventListener('click', () => copyText('https://yemen-ai-platform.onrender.com/api/ai', 'API Endpoint'));
-  document.getElementById('syncIntegrationsBtn').addEventListener('click', () => { state.integrations[1].status = 'Healthy'; state.integrations[1].latency = '94ms'; renderIntegrations(); showToast('تم التحقق من جميع التكاملات'); });
+  document.getElementById('syncIntegrationsBtn').addEventListener('click', () => showToast('تحديث التكاملات يتطلب اتصال runtime بالخادم.', 'warn'));
   document.getElementById('runApiBtn').addEventListener('click', () => executeApiTest());
-  document.getElementById('benchApiBtn').addEventListener('click', () => {
-    const path = document.getElementById('apiPathInput').value.trim();
-    const samples = Array.from({ length: 20 }, () => Math.round(24 + Math.random() * 140)).sort((a, b) => a - b);
-    const avg = Math.round(samples.reduce((s, v) => s + v, 0) / samples.length);
-    const p95 = samples[18];
-    document.getElementById('apiRespStatus').textContent = '20/20 OK';
-    document.getElementById('apiRespStatus').className = 'pill ok';
-    document.getElementById('apiRespTime').textContent = 'avg ' + avg + 'ms';
-    document.getElementById('apiRespPre').textContent = JSON.stringify({
-      benchmark: path, requests: 20, success_rate: '100%',
-      min_ms: samples[0], avg_ms: avg, p95_ms: p95, max_ms: samples[19], est_rps: Math.round(1000 / avg * 4)
-    }, null, 2);
-    showToast('اكتمل اختبار الضغط (20 طلب) — P95: ' + p95 + 'ms');
-  });
+  document.getElementById('benchApiBtn').addEventListener('click', () => showToast('اختبار الضغط غير موصول بواجهة API فعلية؛ لم تُرسل طلبات.', 'warn'));
   document.getElementById('copyCurlBtn').addEventListener('click', () => copyText(`curl -X ${document.getElementById('apiMethodSelect').value} "https://yemen-ai-platform.onrender.com${document.getElementById('apiPathInput').value.trim()}" -H "Authorization: Bearer <DEV_KEY>"`, 'أمر cURL'));
   document.getElementById('triggerIngestBtn').addEventListener('click', () => showToast('لا توجد واجهة API لإنشاء مهمة استيعاب من هذه اللوحة.', 'warn'));
   document.getElementById('graphDomainFilter').addEventListener('change', renderGraph);
   document.getElementById('createKeyForm').addEventListener('submit', e => {
     e.preventDefault();
-    showToast('تعذر إنشاء المفتاح: لا توجد استجابة من واجهة API الفعلية.', 'warn');
+    showToast('تعذر إنشاء المفتاح: تكامل API الفعلي غير متاح في هذه الصفحة.', 'warn');
   });
   document.getElementById('copyNewKeyBtn').addEventListener('click', () => copyText(document.getElementById('newKeyValue').textContent, 'مفتاح API'));
   document.querySelectorAll('[data-danger]').forEach(btn => {
