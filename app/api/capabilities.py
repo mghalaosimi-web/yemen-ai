@@ -9,9 +9,17 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.api.routes import get_optional_claims
+from app.services.code_sandbox import run_safe_python
 from app.services.cyber_autonomous_core import list_missions, record_memory
+from app.services.data_explorer import analyze_dataset
 from app.services.deep_research import run_deep_research
 from app.services.detection_lab import validate_and_test_detection_rule
+from app.services.mini_app_builder import build_mini_web_app
+from app.services.smart_watchers import (
+    add_user_watcher,
+    list_user_watchers,
+    run_watchers_check,
+)
 from app.services.unified_memory import build_memory_snapshot, save_memory_snapshot
 
 router = APIRouter(prefix="/api/capabilities", tags=["capabilities"])
@@ -140,5 +148,91 @@ def capabilities_catalog():
             {"id": "github_engineer", "command": "/repo-plan", "endpoint": "/api/github/repos/{owner}/{repo}/ai-plan", "title_ar": "تطوير مستودعات GitHub والرفع والدمج", "title_en": "GitHub Repo Engineer"},
             {"id": "detection_lab", "command": "/cyber", "endpoint": "/api/capabilities/detection-rule", "title_ar": "مختبر قواعد Sigma وYARA والأمن السيبراني", "title_en": "Sigma & YARA Detection Lab"},
             {"id": "unified_memory", "command": "/memory", "endpoint": "/api/capabilities/memory-snapshot", "title_ar": "الذاكرة الموحدة ومزامنة Google Drive", "title_en": "Unified Memory & Drive Sync"},
+            {"id": "code_sandbox", "command": "/run", "endpoint": "/api/capabilities/run-code", "title_ar": "بيئة تشغيل الأكواد الآمنة", "title_en": "Safe Code Sandbox"},
+            {"id": "data_explorer", "command": "/data", "endpoint": "/api/capabilities/analyze-data", "title_ar": "محلل البيانات والرسوم البيانية", "title_en": "CSV/JSON Data Explorer"},
+            {"id": "mini_app_builder", "command": "/build", "endpoint": "/api/capabilities/build-app", "title_ar": "مولّد صفحات الويب والتطبيقات", "title_en": "Instant Web App Builder"},
+            {"id": "smart_watchers", "command": "/watch", "endpoint": "/api/capabilities/watchers", "title_ar": "مراقب إشعارات GitHub وCVE", "title_en": "Smart Watchers"},
+            {"id": "doc_extractor", "command": "/extract", "endpoint": "/api/capabilities/extract-doc", "title_ar": "مستخرج النصوص والروابط من المستندات", "title_en": "Smart Document Extractor"},
         ]
+    }
+
+
+class RunCodeRequest(BaseModel):
+    code: str = Field(min_length=1, max_length=8000)
+    timeout_sec: float = Field(default=4.0, ge=1.0, le=8.0)
+
+
+class AnalyzeDataRequest(BaseModel):
+    raw_text: str = Field(min_length=2, max_length=50000)
+    title: str = Field(default="تحليل البيانات", max_length=120)
+
+
+class BuildAppRequest(BaseModel):
+    prompt: str = Field(min_length=2, max_length=1000)
+    template: str = Field(default="landing", max_length=24)
+
+
+class WatcherRequest(BaseModel):
+    kind: str = Field(default="cve_alert", max_length=24)
+    target: str = Field(min_length=2, max_length=200)
+
+
+class ExtractDocRequest(BaseModel):
+    content: str = Field(min_length=1, max_length=60000)
+
+
+@router.post("/run-code")
+def capabilities_run_code(req: RunCodeRequest):
+    try:
+        return run_safe_python(req.code, timeout_sec=req.timeout_sec)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/analyze-data")
+def capabilities_analyze_data(req: AnalyzeDataRequest):
+    try:
+        return analyze_dataset(req.raw_text, title=req.title)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/build-app")
+def capabilities_build_app(req: BuildAppRequest):
+    return build_mini_web_app(req.prompt, template=req.template)
+
+
+@router.get("/watchers")
+def capabilities_list_watchers(claims: dict[str, Any] | None = _OPTIONAL_CLAIMS):
+    return {"watchers": list_user_watchers(_actor(claims))}
+
+
+@router.post("/watchers")
+def capabilities_add_watcher(req: WatcherRequest, claims: dict[str, Any] | None = _OPTIONAL_CLAIMS):
+    try:
+        return {"status": "ok", "watcher": add_user_watcher(_actor(claims), kind=req.kind, target=req.target)}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/watchers/check")
+async def capabilities_check_watchers(claims: dict[str, Any] | None = _OPTIONAL_CLAIMS):
+    return {"watchers": await run_watchers_check(_actor(claims))}
+
+
+@router.post("/extract-doc")
+def capabilities_extract_doc(req: ExtractDocRequest):
+    import re
+
+    clean = re.sub(r"<[^>]+>", " ", req.content)
+    clean = re.sub(r"\s+", " ", clean).strip()
+    urls = list(dict.fromkeys(re.findall(r"https?://[^\s<>'\"]+", req.content)))[:20]
+    emails = list(dict.fromkeys(re.findall(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", req.content)))[:20]
+    words = clean.split()
+    return {
+        "char_count": len(clean),
+        "word_count": len(words),
+        "urls": urls,
+        "emails": emails,
+        "preview": clean[:800],
     }

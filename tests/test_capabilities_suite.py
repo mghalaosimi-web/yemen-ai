@@ -73,3 +73,38 @@ def test_six_capabilities_end_to_end(tmp_path, monkeypatch):
     assert r_lot.status_code == 200
     assert r_lot.json()["lottie"]["v"] == "5.7.4"
     assert len(r_lot.json()["lottie"]["layers"]) >= 3
+
+    # 5. Safe Code Sandbox (allows safe math, blocks subprocess/os)
+    r_ok_code = client.post("/api/capabilities/run-code", json={"code": "print(2 + 3 * 4)"})
+    assert r_ok_code.status_code == 200
+    assert r_ok_code.json()["ok"] is True
+    assert "14" in r_ok_code.json()["stdout"]
+
+    r_bad_code = client.post("/api/capabilities/run-code", json={"code": "import os\nprint(os.listdir('.'))"})
+    assert r_bad_code.status_code == 200
+    assert r_bad_code.json()["blocked"] is True
+
+    # 6. Data Explorer + SVG Chart
+    r_data = client.post("/api/capabilities/analyze-data", json={"raw_text": "name,score\nAli,95\nSara,88", "title": "Scores"})
+    assert r_data.status_code == 200
+    assert r_data.json()["rows_count"] == 2
+    assert r_data.json()["numeric_stats"]["score"]["max"] == 95.0
+    assert "<svg" in r_data.json()["svg_chart"]
+
+    # 7. Instant Web App Builder, Visual Asset, Doc Extractor, Watchers & Catalog
+    r_app = client.post("/api/capabilities/build-app", json={"prompt": "منصة تعليمية يمنية", "template": "landing"})
+    assert r_app.status_code == 200
+    assert "<!DOCTYPE html>" in r_app.json()["html_code"]
+
+    r_vis = client.post("/api/capabilities/visual-asset", json={"title": "Yemen AI Flow"})
+    assert r_vis.status_code == 200
+    assert "<svg" in r_vis.json()["svg_markup"]
+
+    r_doc = client.post("/api/capabilities/extract-doc", json={"content": "<h1>Hello</h1> Visit https://yemen-ai-platform.onrender.com or m.gh.alaosimi@gmail.com"})
+    assert r_doc.status_code == 200
+    assert r_doc.json()["word_count"] >= 4
+    assert "https://yemen-ai-platform.onrender.com" in r_doc.json()["urls"]
+
+    r_cat = client.get("/api/capabilities/catalog")
+    assert r_cat.status_code == 200
+    assert len(r_cat.json()["capabilities"]) >= 12

@@ -243,19 +243,56 @@ let googleAuthAvailable = false;
       const modeMap = { flash: 'fast', fast: 'fast', deep: 'deep', agent: 'agent' };
       const rawMsg = prompt || (state.lang === 'ar' ? 'حلل المستند المرفق واستخرج أهم النقاط.' : 'Analyze the attached document and extract key points.');
       const useResearchRoute = /^\/(research|بحث)\b/i.test(rawMsg.trim());
-      const useVisualRoute = !useResearchRoute && /^\/(diagram|poster|مخطط)\b/i.test(rawMsg.trim());
-      const useStoryboardRoute = !useResearchRoute && !useVisualRoute && /^\/storyboard\b/i.test(rawMsg.trim());
-      const useRepoPlanRoute = !useResearchRoute && !useVisualRoute && !useStoryboardRoute && /^\/repo-plan\b/i.test(rawMsg.trim());
-      const useAnimationRoute = !useResearchRoute && !useVisualRoute && !useStoryboardRoute && !useRepoPlanRoute && (Boolean(window.__yaiAnimationActive) || /^\/(animate|anim)\b/i.test(rawMsg.trim()));
-      const useGitHubRoute = !useResearchRoute && !useVisualRoute && !useStoryboardRoute && !useRepoPlanRoute && !useAnimationRoute && (Boolean(window.__yaiGithubActive) || /^\/(repo|github)\b/i.test(rawMsg.trim()));
-      const useCyberRoute = !useResearchRoute && !useVisualRoute && !useStoryboardRoute && !useRepoPlanRoute && !useAnimationRoute && !useGitHubRoute && (Boolean(window.__yaiCyberDefenseActive) || /^\/(cyber|sec)\b/i.test(rawMsg.trim()));
+      const useRunRoute = !useResearchRoute && /^\/run\b/i.test(rawMsg.trim());
+      const useDataRoute = !useResearchRoute && !useRunRoute && /^\/data\b/i.test(rawMsg.trim());
+      const useBuildRoute = !useResearchRoute && !useRunRoute && !useDataRoute && /^\/build\b/i.test(rawMsg.trim());
+      const useVisualRoute = !useResearchRoute && !useRunRoute && !useDataRoute && !useBuildRoute && /^\/(diagram|poster|مخطط)\b/i.test(rawMsg.trim());
+      const useStoryboardRoute = !useResearchRoute && !useRunRoute && !useDataRoute && !useBuildRoute && !useVisualRoute && /^\/storyboard\b/i.test(rawMsg.trim());
+      const useRepoPlanRoute = !useResearchRoute && !useRunRoute && !useDataRoute && !useBuildRoute && !useVisualRoute && !useStoryboardRoute && /^\/repo-plan\b/i.test(rawMsg.trim());
+      const useAnimationRoute = !useResearchRoute && !useRunRoute && !useDataRoute && !useBuildRoute && !useVisualRoute && !useStoryboardRoute && !useRepoPlanRoute && (Boolean(window.__yaiAnimationActive) || /^\/(animate|anim)\b/i.test(rawMsg.trim()));
+      const useGitHubRoute = !useResearchRoute && !useRunRoute && !useDataRoute && !useBuildRoute && !useVisualRoute && !useStoryboardRoute && !useRepoPlanRoute && !useAnimationRoute && (Boolean(window.__yaiGithubActive) || /^\/(repo|github)\b/i.test(rawMsg.trim()));
+      const useCyberRoute = !useResearchRoute && !useRunRoute && !useDataRoute && !useBuildRoute && !useVisualRoute && !useStoryboardRoute && !useRepoPlanRoute && !useAnimationRoute && !useGitHubRoute && (Boolean(window.__yaiCyberDefenseActive) || /^\/(cyber|sec)\b/i.test(rawMsg.trim()));
       const cleanCyberMsg = rawMsg.replace(/^\/(cyber|sec)\s*/i, '').trim() || rawMsg;
       const cleanAnimMsg = rawMsg.replace(/^\/(animate|anim|storyboard)\s*/i, '').trim() || rawMsg;
       const cleanRepoMsg = rawMsg.replace(/^\/(repo|github|repo-plan)\s*/i, '').trim() || rawMsg;
 
       let result;
       let generatedSvg = null;
-      if (useVisualRoute) {
+      if (useRunRoute) {
+        const code = rawMsg.replace(/^\/run\s*/i, '').trim() || 'print("Yemen AI Sandbox OK")';
+        const rRes = await apiRequest('/api/capabilities/run-code', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code })
+        });
+        result = {
+          reply: '💻 **نتيجة التنفيذ المعزول** (`exit ' + rRes.exit_code + '`):\n```text\n' + (rRes.stdout || rRes.stderr || '(no output)') + '\n```',
+          sources: []
+        };
+      } else if (useDataRoute) {
+        const rawData = rawMsg.replace(/^\/data\s*/i, '').trim();
+        const dRes = await apiRequest('/api/capabilities/analyze-data', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ raw_text: rawData, title: 'تحليل البيانات' })
+        });
+        generatedSvg = dRes.svg_chart || null;
+        result = {
+          reply: '📊 **تحليل البيانات** (`' + dRes.format + '` — `' + dRes.rows_count + '` صفوف):\n```json\n' + JSON.stringify(dRes.numeric_stats, null, 2) + '\n```',
+          sources: []
+        };
+      } else if (useBuildRoute) {
+        const appPrompt = rawMsg.replace(/^\/build\s*/i, '').trim() || 'تطبيق Yemen AI';
+        const bRes = await apiRequest('/api/capabilities/build-app', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: appPrompt, template: 'landing' })
+        });
+        result = {
+          reply: '🌐 **تم بناء الصفحة الكاملة:** `' + bRes.title + '` (' + bRes.size_bytes + ' bytes)\n```html\n' + bRes.html_code.slice(0, 2200) + '\n```',
+          sources: []
+        };
+      } else if (useVisualRoute) {
         const title = rawMsg.replace(/^\/(diagram|poster|مخطط)\s*/i, '').trim() || 'مخطط Yemen AI';
         const vRes = await apiRequest('/api/capabilities/visual-asset', {
           method: 'POST',
