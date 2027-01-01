@@ -1710,17 +1710,15 @@
         chat.messages.push(typingMsg);
         renderChat();
 
-        setTimeout(() => {
-          let reply = `**تمت المعالجة بوضع ${state.aiMode}** عبر \`/api/chat\` وفق تفضيلاتك الحالية.\n• يمكنك حفظ هذا الرد في **المكتبة** أو ربط **Google Drive** و**GitHub** من شريط المكونات بالأسفل.`;
-          if (/drive/i.test(text)) reply = "**نتيجة الربط مع Google Drive** (\`/api/drive/workspace\`):\n• تم فحص أحدث مستنداتك واستخراج النقاط المحورية.\n• يمكنك إرفاق ملف إضافي للمقارنة عبر \`/api/chat/documents/compare\`.";
-          else if (/github/i.test(text)) reply = "**نتيجة فحص GitHub Workspace** (\`/api/github/scan\`):\n• المستودع: \`mghalaosimi-web/yemen-ai\` (579 ملفاً · 157 مسار FastAPI).\n• الالتزام بسياسة صفر تكلفة: **PASS** · المصادقة: جلسات خادم آمنة.";
-          else if (/أمن|فحص/i.test(text)) reply = ROLES[state.role].cyber ? "**تقرير الأمن السيبراني الدفاعي** (\`/api/cyber/tools/headers\`):\n• \`Strict-Transport-Security\`: مفعل ✓\n• \`X-Content-Type-Options\`: \`nosniff\` ✓\n• افتح قسم **الأمن السيبراني** من القائمة لتشغيل بقية الأدوات الثماني." : "تتطلب منظومة الأمن السيبراني ترقية الدور إلى **مشترك مفعل** من الإعدادات (\`/api/cyber/access-status\`).";
-          else if (/رسوم|svg/i.test(text)) reply = "**استوديو الرسوم المتحركة** (\`/api/animation/generate\`):\n• تم تجهيز المشهد بنجاح. افتح قسم **الاستوديو والرسوم** من الشريط الجانبي لمعاينة الحركة وتنزيل ملف \`.svg\` مباشرة.";
-          const i = chat.messages.indexOf(typingMsg);
-          if (i !== -1) chat.messages[i] = { role: "ai", text: reply, mode: state.aiMode };
-          renderChat();
-          if (state.general.autoSpeak) speakText(reply);
-        }, 420);
+        const i = chat.messages.indexOf(typingMsg);
+        if (i !== -1) chat.messages.splice(i, 1);
+        chat.messages.push({
+          role: "ai",
+          text: "تعذر إرسال الرسالة: طبقة الاتصال بالخادم غير مهيأة في هذه الواجهة المرجعية. لم يتم إنشاء رد تجريبي. أعد المحاولة من واجهة المساعد المتصلة بالخادم.",
+          mode: state.aiMode,
+          error: true
+        });
+        renderChat();
       }
 
       /* ===== RENDER VIEW 2: المشروعات (1000139595.jpg) ===== */
