@@ -242,11 +242,39 @@ let googleAuthAvailable = false;
 
       const modeMap = { flash: 'fast', fast: 'fast', deep: 'deep', agent: 'agent' };
       const rawMsg = prompt || (state.lang === 'ar' ? 'حلل المستند المرفق واستخرج أهم النقاط.' : 'Analyze the attached document and extract key points.');
-      const useCyberRoute = Boolean(window.__yaiCyberDefenseActive) || /^\/(cyber|sec)\b/i.test(rawMsg.trim());
+      const useAnimationRoute = Boolean(window.__yaiAnimationActive) || /^\/(animate|anim)\b/i.test(rawMsg.trim());
+      const useCyberRoute = !useAnimationRoute && (Boolean(window.__yaiCyberDefenseActive) || /^\/(cyber|sec)\b/i.test(rawMsg.trim()));
       const cleanCyberMsg = rawMsg.replace(/^\/(cyber|sec)\s*/i, '').trim() || rawMsg;
+      const cleanAnimMsg = rawMsg.replace(/^\/(animate|anim)\s*/i, '').trim() || rawMsg;
 
       let result;
-      if (useCyberRoute) {
+      let generatedSvg = null;
+      if (useAnimationRoute) {
+        patch(function (message) {
+          message.engine = 'Yemen AI Animation Studio';
+          if (message.activity && message.activity.steps && message.activity.steps.length) {
+            message.activity.steps[message.activity.steps.length - 1].title = state.lang === 'ar' ? 'توليد مشهد رسوم متحركة' : 'Generating animated scene';
+          }
+        });
+        const animRes = await apiRequest('/api/animation/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            prompt: cleanAnimMsg,
+            style: window.__yaiAnimStyle || 'vibrant',
+            duration_sec: 4.0,
+            fps: 30
+          })
+        });
+        const sc = (animRes && animRes.scene) || {};
+        generatedSvg = sc.svg_markup || null;
+        result = {
+          reply: state.lang === 'ar'
+            ? ('🎬 **تم توليد المشهد المتحرك:** ' + (sc.title || cleanAnimMsg) + '\n- الطبقات: `' + ((sc.layers || []).length) + '` | المدة: `' + (sc.duration_sec || 4) + 's` | السرعة: `' + (sc.fps || 30) + ' FPS`\n- المهارة المطبقة: `' + (sc.skill_id || 'squash_stretch') + '`')
+            : ('🎬 **Animated Scene Generated:** ' + (sc.title || cleanAnimMsg) + '\n- Layers: `' + ((sc.layers || []).length) + '` | Duration: `' + (sc.duration_sec || 4) + 's` | FPS: `' + (sc.fps || 30) + '`'),
+          sources: []
+        };
+      } else if (useCyberRoute) {
         patch(function (message) {
           message.engine = 'Yemen AI Cyber Defense';
           if (message.activity && message.activity.steps && message.activity.steps.length) {
@@ -313,13 +341,14 @@ let googleAuthAvailable = false;
       }
       patch(function (message) {
         message.content = answer;
+        if (generatedSvg) message.svgMarkup = generatedSvg;
         message.activity = message.activity || { steps: [] };
         message.activity.status = 'completed';
         message.activity.summary = state.lang === 'ar' ? 'تم التنفيذ' : 'Done';
         const steps = message.activity.steps || [];
         steps.forEach(function (step) { if (step.status === 'running') step.status = 'completed'; });
         message.sources = sources;
-        message.engine = 'Yemen AI';
+        message.engine = useAnimationRoute ? 'Yemen AI Animation Studio' : (useCyberRoute ? 'Yemen AI Cyber Defense' : 'Yemen AI');
       });
       saveState();
       if (typeof window.__yemenDriveAutoSync === 'function') window.__yemenDriveAutoSync();
@@ -1832,5 +1861,132 @@ let googleAuthAvailable = false;
         appendCyberSidebarShortcut();
       }
     }).catch(function () {});
+  })();
+
+  // 5th Agent Option: Yemen AI Animation Studio (Available to all users)
+  (function initAnimationStudioOption() {
+    function openAnimationDrawer() {
+      var existing = document.getElementById('animStudioDrawer');
+      if (existing) existing.remove();
+      var isAr = typeof state === 'undefined' || state.lang !== 'en';
+      var drawer = document.createElement('div');
+      drawer.id = 'animStudioDrawer';
+      drawer.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(4,9,20,0.9);backdrop-filter:blur(8px);display:flex;flex-direction:column;padding:10px;gap:8px;direction:' + (isAr ? 'rtl' : 'ltr') + ';';
+      drawer.innerHTML =
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#0e1729;border:1px solid rgba(168,85,247,0.35);border-radius:12px;padding:8px 12px;color:#e6eefb;">' +
+          '<div style="display:flex;align-items:center;gap:8px;">' +
+            '<img src="/static/pwa/icons/yemen-ai-192.png" alt="Yemen AI" style="width:24px;height:24px;border-radius:6px;" onerror="this.style.display=\'none\'">' +
+            '<strong style="color:#c084fc;font-size:0.95rem;">🎬 Yemen AI · Animation Studio</strong>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:8px;">' +
+            '<a href="/animation" target="_blank" rel="noopener" style="background:#132038;border:1px solid rgba(168,85,247,0.35);color:#c084fc;padding:5px 10px;border-radius:8px;text-decoration:none;font-size:0.8rem;">' + (isAr ? 'فتح مستقل ↗' : 'Open Full ↗') + '</a>' +
+            '<button type="button" id="closeAnimDrawerBtn" style="background:rgba(244,63,94,0.18);border:1px solid rgba(244,63,94,0.45);color:#fda4af;padding:5px 11px;border-radius:8px;cursor:pointer;font-size:0.82rem;font-weight:600;">' + (isAr ? '✕ العودة للمحادثة' : '✕ Back to Chat') + '</button>' +
+          '</div>' +
+        '</div>' +
+        '<iframe src="/animation" title="Yemen AI Animation Studio" style="flex:1;width:100%;border:1px solid rgba(168,85,247,0.28);border-radius:12px;background:#070d1a;"></iframe>';
+      document.body.appendChild(drawer);
+      drawer.querySelector('#closeAnimDrawerBtn').addEventListener('click', function () { drawer.remove(); });
+    }
+
+    window.openYaiAnimationStudio = openAnimationDrawer;
+
+    function renderAnimInlineBar() {
+      var old = document.getElementById('yaiAnimInlineBar');
+      if (old) old.remove();
+      if (!window.__yaiAnimationActive) return;
+      var form = document.querySelector('.composer-shell') || document.querySelector('.composer-wrap') || document.getElementById('composerInput')?.closest('form');
+      if (!form || !form.parentElement) return;
+      var isAr = typeof state === 'undefined' || state.lang !== 'en';
+      var bar = document.createElement('div');
+      bar.id = 'yaiAnimInlineBar';
+      bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 12px;margin:0 auto 8px;max-width:860px;width:100%;background:rgba(14,23,41,0.92);border:1px solid rgba(168,85,247,0.4);border-radius:12px;color:#e6eefb;font-size:0.8rem;direction:' + (isAr ? 'rtl' : 'ltr') + ';';
+      bar.innerHTML =
+        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+          '<strong style="color:#c084fc;">🎬 ' + (isAr ? 'استوديو الرسوم المتحركة نشط' : 'Animation Studio Active') + '</strong>' +
+          '<select id="yaiAnimInlineStyle" style="background:#132038;color:#e6eefb;border:1px solid rgba(168,85,247,0.3);border-radius:8px;padding:3px 7px;font-size:0.78rem;">' +
+            '<option value="vibrant">' + (isAr ? 'أسلوب متوهج' : 'Vibrant') + '</option>' +
+            '<option value="yemen_heritage">' + (isAr ? 'تراث يمني' : 'Yemen Heritage') + '</option>' +
+            '<option value="tech">' + (isAr ? 'تقني' : 'Tech') + '</option>' +
+            '<option value="cartoon">' + (isAr ? 'كرتوني' : 'Cartoon') + '</option>' +
+          '</select>' +
+        '</div>' +
+        '<div style="display:flex;align-items:center;gap:6px;">' +
+          '<button type="button" id="openFullAnimStudioBtn" style="background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;border:none;border-radius:8px;padding:4px 10px;cursor:pointer;font-size:0.78rem;font-weight:600;">🎞️ ' + (isAr ? 'فتح الاستوديو والمهارات' : 'Open Studio & Skills') + '</button>' +
+          '<button type="button" id="exitAnimInlineBtn" style="background:transparent;color:#93a7c6;border:1px solid rgba(148,163,184,0.25);border-radius:8px;padding:4px 8px;cursor:pointer;font-size:0.76rem;">✕</button>' +
+        '</div>';
+      form.parentElement.insertBefore(bar, form);
+      var sel = bar.querySelector('#yaiAnimInlineStyle');
+      if (sel) {
+        sel.value = window.__yaiAnimStyle || 'vibrant';
+        sel.addEventListener('change', function () { window.__yaiAnimStyle = sel.value; });
+      }
+      bar.querySelector('#openFullAnimStudioBtn').addEventListener('click', openAnimationDrawer);
+      bar.querySelector('#exitAnimInlineBtn').addEventListener('click', function () { activateAnimationChatMode(false); });
+    }
+
+    function activateAnimationChatMode(enabled) {
+      window.__yaiAnimationActive = Boolean(enabled);
+      if (enabled) window.__yaiCyberDefenseActive = false;
+      var badgeText = document.getElementById('topbarAgentText');
+      if (badgeText) badgeText.textContent = enabled ? '🎬 Animation Studio' : 'Yemen AI · Flash';
+      renderAnimInlineBar();
+    }
+
+    function appendAnimMenuOption() {
+      var menu = document.getElementById('composerAgentMenu');
+      if (!menu) return;
+      var old = menu.querySelector('[data-anim-studio="1"]');
+      if (old) old.remove();
+      var isAr = typeof state === 'undefined' || state.lang !== 'en';
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'dropdown-item';
+      btn.setAttribute('data-anim-studio', '1');
+      btn.innerHTML =
+        '<div><div>🎬 Yemen AI · Animation Studio</div>' +
+        '<span class="dropdown-item-sub">' + (isAr ? 'إنشاء رسوم متحركة + 16 مهارة + 12 مصدر' : 'Create animations + 16 skills + 12 sources') + '</span></div>';
+      menu.appendChild(btn);
+    }
+
+    function appendAnimSidebarShortcut() {
+      var topActions = document.querySelector('.sidebar-top-actions');
+      if (!topActions) return;
+      var old = document.getElementById('sidebarAnimLauncher');
+      if (old) old.remove();
+      var isAr = typeof state === 'undefined' || state.lang !== 'en';
+      var btn = document.createElement('button');
+      btn.id = 'sidebarAnimLauncher';
+      btn.type = 'button';
+      btn.className = 'new-chat-btn';
+      btn.style.cssText = 'margin-top:6px;background:linear-gradient(135deg,rgba(124,58,237,0.22),rgba(37,99,235,0.16));border-color:rgba(168,85,247,0.4);color:#c084fc;';
+      btn.innerHTML = '<span>🎬</span><span>' + (isAr ? 'استوديو الرسوم المتحركة' : 'Animation Studio') + '</span>';
+      btn.addEventListener('click', openAnimationDrawer);
+      var searchBox = topActions.querySelector('.search-box');
+      if (searchBox) topActions.insertBefore(btn, searchBox);
+      else topActions.appendChild(btn);
+    }
+
+    var menuEl = document.getElementById('composerAgentMenu');
+    if (menuEl) {
+      menuEl.addEventListener('click', function (ev) {
+        var animBtn = ev.target.closest('[data-anim-studio="1"]');
+        if (!animBtn) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        menuEl.classList.remove('open');
+        activateAnimationChatMode(true);
+      }, true);
+    }
+
+    if (typeof renderAgentLabels === 'function') {
+      var prevRender = renderAgentLabels;
+      renderAgentLabels = function () {
+        prevRender.apply(this, arguments);
+        appendAnimMenuOption();
+        appendAnimSidebarShortcut();
+      };
+    }
+    appendAnimMenuOption();
+    appendAnimSidebarShortcut();
   })();
 })();

@@ -3673,6 +3673,7 @@
                 '<div class="msg-assistant-body">' +
                   renderActivityCard(msg) +
                   (msg.content ? '<div class="msg-bubble-assistant"><div class="msg-content">' + renderMarkdown(msg.content) + '</div></div>' : '') +
+                  (msg.svgMarkup ? '<div class="msg-bubble-assistant" style="margin-top:8px;padding:10px;">' + msg.svgMarkup + '<div class="msg-actions" style="margin-top:8px;"><button class="msg-act-btn" type="button" onclick="if(window.openYaiAnimationStudio)window.openYaiAnimationStudio()">🎬 ' + (state.lang === 'en' ? 'Open in Studio' : 'فتح في الاستوديو') + '</button></div></div>' : '') +
                   (msg.content ? (
                     '<div class="msg-actions">' +
                       '<button class="msg-act-btn" type="button" data-copy-msg="' + msg.id + '">' + t('copy') + '</button>' +
