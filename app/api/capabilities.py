@@ -274,10 +274,14 @@ class ProjectChatSaveRequest(BaseModel):
 
 @router.get("/plugins")
 def capabilities_list_plugins(request: Request, claims: dict[str, Any] | None = _OPTIONAL_CLAIMS):
+    from app.services.github_workspace import get_github_status
+
+    actor = _actor(claims)
     gdrive_connected = bool(request.cookies.get("yemen_ai_gdrive_token", "").strip())
-    gh_connected = bool(request.cookies.get("yemen_ai_gh_token", "").strip())
+    gh_status = get_github_status(actor)
+    gh_connected = bool(gh_status.get("connected")) or bool(request.cookies.get("yemen_ai_gh_token", "").strip())
     plugins = get_plugins_hub(
-        _actor(claims),
+        actor,
         gdrive_connected=gdrive_connected,
         github_connected=gh_connected,
     )

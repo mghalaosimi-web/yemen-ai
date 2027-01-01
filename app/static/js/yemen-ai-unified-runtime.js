@@ -110,6 +110,15 @@
     } catch (_) {}
 
     try {
+      var ghRes = await fetch("/api/github/status", { credentials: "include" });
+      if (ghRes.ok) {
+        var ghData = await ghRes.json();
+        var ghExt = state.extensions.find(function (e) { return e.id === "github"; });
+        if (ghExt) ghExt.linked = Boolean(ghData.connected);
+      }
+    } catch (_) {}
+
+    try {
       var pl = await fetch("/api/capabilities/plugins", { credentials: "include" });
       if (pl.ok) {
         var pData = await pl.json();
@@ -541,6 +550,170 @@
       B.openModule("studio");
       return;
     }
+    var PROVIDER_AUTH_URLS = {
+      github: {
+        title: "تفويض GitHub Workspace بالتوكن الرسمي",
+        authUrl: "https://github.com/settings/tokens/new?scopes=repo,read:user&description=Yemen%20AI%20Workspace",
+        authLabel: "↗ فتح GitHub لإنشاء توكن الصلاحية (repo)",
+        fineUrl: "https://github.com/settings/personal-access-tokens/new",
+        fineLabel: "↗ أو اختيار مستودعات محددة (Fine-grained)",
+        placeholder: "ghp_... أو github_pat_...",
+        endpointPlaceholder: ""
+      },
+      vercel: {
+        title: "تفويض Vercel بالتوكن الرسمي",
+        authUrl: "https://vercel.com/account/tokens",
+        authLabel: "↗ فتح Vercel لإنشاء API Token",
+        placeholder: "أدخل توكن Vercel الحقيقي...",
+        endpointPlaceholder: "اسم المشروع أو رابط النشر (اختياري)"
+      },
+      render: {
+        title: "تفويض Render بالتوكن الرسمي",
+        authUrl: "https://dashboard.render.com/u/settings#api-keys",
+        authLabel: "↗ فتح Render لإنشاء API Key",
+        placeholder: "rnd_...",
+        endpointPlaceholder: "اسم الخدمة أو رابطها (اختياري)"
+      },
+      cloudflare: {
+        title: "تفويض Cloudflare بالتوكن الرسمي",
+        authUrl: "https://dash.cloudflare.com/profile/api-tokens",
+        authLabel: "↗ فتح Cloudflare لإنشاء API Token",
+        placeholder: "أدخل Cloudflare API Token...",
+        endpointPlaceholder: "اسم النطاق أو المشروع (اختياري)"
+      },
+      supabase: {
+        title: "تفويض Supabase بالتوكن الرسمي",
+        authUrl: "https://supabase.com/dashboard/account/tokens",
+        authLabel: "↗ فتح Supabase لإنشاء Access Token",
+        placeholder: "sbp_...",
+        endpointPlaceholder: "رابط مشروع Supabase (اختياري)"
+      }
+    };
+
+    function openRealAuthModal(extId, currentInfo) {
+      var cfg = PROVIDER_AUTH_URLS[extId];
+      if (!cfg) return;
+      var old = document.getElementById("yaiRealAuthModal");
+      if (old) old.remove();
+      var connected = Boolean(currentInfo && currentInfo.connected);
+      var ov = document.createElement("div");
+      ov.id = "yaiRealAuthModal";
+      ov.dir = "rtl";
+      ov.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px;";
+      ov.innerHTML =
+        "<div style='width:100%;max-width:440px;background:#1c1c1e;color:#fff;border:1px solid #2c2c2e;border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 50px rgba(0,0,0,.6);'>" +
+          "<div style='display:flex;align-items:center;justify-content:space-between;gap:8px;'>" +
+            "<strong style='font-size:15px;'>" + esc(cfg.title) + "</strong>" +
+            "<button type='button' id='yaiAuthClose' style='background:#2c2c2e;color:#fff;border:0;border-radius:8px;width:30px;height:30px;cursor:pointer;'>✕</button>" +
+          "</div>" +
+          (connected
+            ? "<div style='background:rgba(52,199,89,.14);border:1px solid rgba(52,199,89,.35);color:#86efac;padding:10px;border-radius:12px;font-size:12.5px;'>متصل فعلياً ✓ " + esc(currentInfo.repo || currentInfo.login || currentInfo.project_name || extId) + "</div>" +
+              (extId === "github"
+                ? "<div id='yaiGhReposBox' style='max-height:180px;overflow:auto;display:flex;flex-direction:column;gap:6px;font-size:12px;'></div>" +
+                  "<button type='button' id='yaiGhUseBtn' style='background:#2563eb;color:#fff;border:0;border-radius:10px;padding:10px;font-weight:700;cursor:pointer;'>استخدام @GitHub Workspace في المحادثة</button>"
+                : "") +
+              "<button type='button' id='yaiAuthDisconnect' style='background:#dc2626;color:#fff;border:0;border-radius:10px;padding:10px;font-weight:700;cursor:pointer;'>فصل الربط وحذف التوكن</button>"
+            : "<div style='font-size:12.5px;color:#d1d1d6;line-height:1.6;'>اضغط الرابط المباشر لإنشاء توكن الصلاحية من الموقع الرسمي، ثم الصقه هنا ليتم التحقق منه فعلياً عبر الخادم (لن يُعرض «مربوط» إلا بعد نجاح التحقق).</div>" +
+              "<a href='" + cfg.authUrl + "' target='_blank' rel='noopener noreferrer' style='background:#2563eb;color:#fff;text-decoration:none;text-align:center;border-radius:10px;padding:10px;font-size:12.5px;font-weight:700;'>" + esc(cfg.authLabel) + "</a>" +
+              (cfg.fineUrl ? "<a href='" + cfg.fineUrl + "' target='_blank' rel='noopener noreferrer' style='background:#2c2c2e;color:#fff;text-decoration:none;text-align:center;border-radius:10px;padding:8px;font-size:12px;font-weight:600;'>" + esc(cfg.fineLabel) + "</a>" : "") +
+              "<input id='yaiAuthTokenInp' type='password' autocomplete='off' placeholder='" + esc(cfg.placeholder) + "' style='width:100%;background:#111;color:#fff;border:1px solid #3a3a3c;border-radius:10px;padding:10px;font-size:13px;direction:ltr;' />" +
+              (cfg.endpointPlaceholder ? "<input id='yaiAuthProjInp' type='text' placeholder='" + esc(cfg.endpointPlaceholder) + "' style='width:100%;background:#111;color:#fff;border:1px solid #3a3a3c;border-radius:10px;padding:10px;font-size:13px;' />" : "") +
+              (extId === "github" ? "<label style='display:flex;align-items:center;gap:8px;font-size:12px;color:#d1d1d6;'><input type='checkbox' id='yaiGhWriteChk' /> تفعيل صلاحية الكتابة والتطوير (Branches / Commits / PRs)</label>" : "") +
+              "<div id='yaiAuthErr' style='color:#ff6961;font-size:12px;min-height:16px;'></div>" +
+              "<button type='button' id='yaiAuthSubmit' style='background:#34c759;color:#052e16;border:0;border-radius:10px;padding:10px;font-weight:800;cursor:pointer;'>تحقق واربط الآن</button>"
+          ) +
+        "</div>";
+      document.body.appendChild(ov);
+      ov.addEventListener("click", function (e) { if (e.target === ov) ov.remove(); });
+      ov.querySelector("#yaiAuthClose").addEventListener("click", function () { ov.remove(); });
+
+      if (connected) {
+        if (extId === "github") {
+          api("/api/github/repos").then(function (r) {
+            var box = ov.querySelector("#yaiGhReposBox");
+            if (!box) return;
+            var list = (r && r.repos) || [];
+            if (!list.length) { box.textContent = "لا توجد مستودعات ظاهرة لهذا التوكن."; return; }
+            box.innerHTML = list.slice(0, 12).map(function (repo) {
+              var fn = repo.full_name || repo.name || "";
+              return "<button type='button' data-repo='" + esc(fn) + "' style='text-align:right;background:#2c2c2e;color:#fff;border:0;border-radius:8px;padding:7px 10px;cursor:pointer;direction:ltr;'>" + esc(fn) + "</button>";
+            }).join("");
+            box.querySelectorAll("[data-repo]").forEach(function (rb) {
+              rb.addEventListener("click", function () {
+                var full = rb.getAttribute("data-repo");
+                state.attachedChips.push({ label: "@GitHub:" + full, icon: "ico-github" });
+                B.renderChips();
+                ov.remove();
+                B.switchView("chat");
+                toast("تم إرفاق المستودع " + full + " ✓");
+              });
+            });
+          }).catch(function () {});
+          var useBtn = ov.querySelector("#yaiGhUseBtn");
+          if (useBtn) useBtn.addEventListener("click", function () {
+            state.attachedChips.push({ label: "@GitHub Workspace", icon: "ico-github" });
+            B.renderChips();
+            ov.remove();
+            B.switchView("chat");
+          });
+        }
+        ov.querySelector("#yaiAuthDisconnect").addEventListener("click", async function () {
+          try {
+            if (extId === "github") await api("/api/github/disconnect", { method: "POST" });
+            else await api("/api/capabilities/plugins/disconnect", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plugin_id: extId }) });
+            await hydrateSession();
+            B.renderExtensions();
+            ov.remove();
+            toast("تم فصل الربط وحذف التوكن ✓");
+          } catch (err) {
+            toast("تعذر الفصل: " + err.message);
+          }
+        });
+      } else {
+        ov.querySelector("#yaiAuthSubmit").addEventListener("click", async function () {
+          var tok = (ov.querySelector("#yaiAuthTokenInp").value || "").trim();
+          var errBox = ov.querySelector("#yaiAuthErr");
+          var submitBtn = ov.querySelector("#yaiAuthSubmit");
+          errBox.textContent = "";
+          if (tok.length < 10) {
+            errBox.textContent = "يرجى لصق توكن حقيقي لا يقل عن 10 أحرف.";
+            return;
+          }
+          submitBtn.disabled = true;
+          submitBtn.textContent = "⏳ جاري التحقق من التوكن...";
+          try {
+            if (extId === "github") {
+              var writeOn = Boolean(ov.querySelector("#yaiGhWriteChk").checked);
+              await api("/api/github/connect", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ token: tok, write_enabled: writeOn })
+              });
+            } else {
+              var projEl = ov.querySelector("#yaiAuthProjInp");
+              await api("/api/capabilities/plugins/connect", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  plugin_id: extId,
+                  token: tok,
+                  project_name: projEl ? (projEl.value || "").trim() : ""
+                })
+              });
+            }
+            await hydrateSession();
+            B.renderExtensions();
+            ov.remove();
+            toast("تم التفويض والربط الفعلي بالتوكن ✓");
+          } catch (err) {
+            errBox.textContent = "فشل التحقق: " + (err.message || "توكن غير صالح");
+            submitBtn.disabled = false;
+            submitBtn.textContent = "تحقق واربط الآن";
+          }
+        });
+      }
+    }
+
     if (extId === "gdrive") {
       try {
         var st = await api("/api/drive/status");
@@ -557,52 +730,17 @@
       return;
     }
     if (extId === "github") {
-      try {
-        var gh = await api("/api/github/status");
-        if (gh.connected) {
-          state.attachedChips.push({ label: "@GitHub Workspace", icon: "ico-github" });
-          B.renderChips();
-          B.switchView("chat");
-          toast("GitHub متصل: " + (gh.repo || "جاهز"));
-        } else {
-          toast("يرجى تفويض ربط GitHub أولاً من مدير المستودعات أو المكونات الإضافية.");
-          B.switchView("extensions");
-        }
-      } catch (_) {
-        toast("GitHub غير مربوط حالياً — يرجى إتمام التفويض.");
-        B.switchView("extensions");
-      }
+      var ghInfo = { connected: false };
+      try { ghInfo = await api("/api/github/status"); } catch (_) {}
+      openRealAuthModal("github", ghInfo);
       return;
     }
     if (["vercel", "render", "cloudflare", "supabase"].indexOf(extId) !== -1) {
       var ext = state.extensions.find(function (x) { return x.id === extId; });
-      if (ext && ext.linked) {
-        if (window.confirm("هل تريد فصل ربط " + ext.name + "؟")) {
-          await api("/api/capabilities/plugins/disconnect", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ plugin_id: extId })
-          }).catch(function () {});
-          await hydrateSession();
-          B.renderExtensions();
-          toast("تم فصل " + ext.name + " ✓");
-        }
-      } else {
-        var projName = window.prompt("لتفويض وربط " + extId + "، أدخل اسم المشروع أو رابط الخدمة:", "");
-        if (projName && projName.trim()) {
-          await api("/api/capabilities/plugins/connect", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ plugin_id: extId, project_name: projName.trim() })
-          }).catch(function () {});
-          await hydrateSession();
-          B.renderExtensions();
-          toast("تم تفويض وربط " + extId + " بنجاح ✓");
-        }
-      }
+      openRealAuthModal(extId, { connected: Boolean(ext && ext.linked), project_name: ext ? ext.name : extId });
       return;
     }
-    toast("هذا المكون يتطلب تفويضاً وربطاً من الخادم قبل تشغيله.");
+    toast("هذا المكون يتطلب تفويضاً وربطاً بالتوكن الرسمي قبل تشغيله.");
   };
 
   var gAuthBtn = $("accGoogleBtn");

@@ -411,12 +411,13 @@ def connect_external_plugin(
     pid = (plugin_id or "").strip().lower()
     if pid not in EXTERNAL_CONNECTOR_IDS:
         raise ValueError(f"Unsupported external plugin: {plugin_id}")
-    if not (token or endpoint or project_name).strip():
-        raise ValueError("Provide a project name, endpoint URL, or API token.")
+    clean_token = (token or "").strip()
+    if len(clean_token) < 10:
+        raise ValueError("A real provider authorization token (at least 10 characters) is required.")
     cfg = {
         "project_name": (project_name or "").strip()[:120],
         "endpoint": (endpoint or "").strip()[:300],
-        "token_masked": _mask_secret(token),
+        "token_masked": _mask_secret(clean_token),
     }
     now = _now_iso()
     with connect() as conn:
