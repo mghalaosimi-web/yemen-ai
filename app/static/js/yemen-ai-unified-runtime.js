@@ -706,7 +706,17 @@
             ov.remove();
             toast("تم التفويض والربط الفعلي بالتوكن ✓");
           } catch (err) {
-            errBox.textContent = "فشل التحقق: " + (err.message || "توكن غير صالح");
+            var msg = String(err && err.message || "");
+            if (/authentication required|401/i.test(msg)) {
+              errBox.innerHTML =
+                "يجب تسجيل الدخول إلى حسابك في <strong>Yemen AI</strong> أولاً لحفظ التوكن باسم حسابك بأمان.<br/>" +
+                "<div style='display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;'>" +
+                  "<a href='/api/auth/google/login?next=/assistant' style='background:#2563eb;color:#fff;text-decoration:none;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;'>↗ الدخول بـ Google</a>" +
+                  "<a href='/login' style='background:#2c2c2e;color:#fff;text-decoration:none;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;'>↗ صفحة الدخول</a>" +
+                "</div>";
+            } else {
+              errBox.textContent = "فشل التحقق: " + (msg || "توكن غير صالح");
+            }
             submitBtn.disabled = false;
             submitBtn.textContent = "تحقق واربط الآن";
           }
