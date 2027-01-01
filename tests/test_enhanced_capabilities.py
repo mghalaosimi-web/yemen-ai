@@ -254,9 +254,9 @@ def test_admin_access_logs_audit_and_rbac():
 
     admin_html = client.get("/administration")
     assert admin_html.status_code == 200
-    assert 'id="access-log-section"' in admin_html.text
-    assert 'id="kpiLoginsToday"' in admin_html.text
-    assert 'id="kpiLogoutsToday"' in admin_html.text
+    assert 'id="view-logs"' in admin_html.text
+    assert 'id="view-overview"' in admin_html.text
+    assert 'admin-command-runtime.js' in admin_html.text
 
 
 
