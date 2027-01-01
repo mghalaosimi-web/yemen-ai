@@ -2307,13 +2307,18 @@
                   <option value="1.2" ${state.voiceSpeed==="1.2"?"selected":""}>سريع (1.2x)</option>
                 </select>
               </div>
+              <button class="g-row" id="vStartCallBtn" style="background:rgba(52,199,89,0.12);">
+                <div class="g-row-start"><span>📞</span><span class="g-row-title" style="color:#34c759;font-weight:800;">بدء اتصال صوتي مباشر الآن</span></div>
+                <span class="g-chevron">‹</span>
+              </button>
               <button class="g-row" id="vTestBtn">
                 <div class="g-row-start"><span>🔊</span><span class="g-row-title">تجربة الصوت الآن</span></div>
                 <span class="g-chevron">‹</span>
               </button>
             </div>`;
           host.querySelector("#vAutoSw").addEventListener("click", () => { state.general.autoSpeak = !state.general.autoSpeak; persistState(); openModule("voice"); });
-          host.querySelector("#vSpeedSel").addEventListener("change", (e) => { state.voiceSpeed = e.target.value; persistState(); toast("تم تحديث سرعة النطق"); });
+          host.querySelector("#vSpeedSel").addEventListener("change", (e) => { state.voiceSpeed = e.target.value; try { localStorage.setItem("yai_voice_rate", e.target.value); } catch (_) {} persistState(); toast("تم تحديث سرعة النطق"); });
+          host.querySelector("#vStartCallBtn").addEventListener("click", () => { if (window.__YAI_OPEN_LIVE_CALL) window.__YAI_OPEN_LIVE_CALL(); });
           host.querySelector("#vTestBtn").addEventListener("click", () => speakText("مرحباً بك في منصة يمن إيه آي، نظام الصوت يعمل بنجاح."));
         }
         else if (mod === "security") {
@@ -2333,8 +2338,12 @@
                 <span class="g-chevron">‹</span>
               </button>
             </div>`;
-          host.querySelector("#secGAuthSw").addEventListener("click", () => { state.googleLinked = !state.googleLinked; openModule("security"); toast(state.googleLinked ? "تم ربط مصادقة Google" : "تم فصل مصادقة Google"); });
-          host.querySelector("#secLogoutBtn").addEventListener("click", () => toast("تم إنهاء الجلسة بأمان عبر /api/auth/logout"));
+          host.querySelector("#secGAuthSw").addEventListener("click", () => { window.location.href = "/api/auth/google/login?next=/assistant"; });
+          host.querySelector("#secLogoutBtn").addEventListener("click", async () => {
+            try { await fetch("/api/auth/logout", { method: "POST", credentials: "include" }); } catch (_) {}
+            try { sessionStorage.removeItem("yai_view_as_user"); } catch (_) {}
+            window.location.replace("/login");
+          });
         }
         else if (mod === "dev") {
           $("moduleTitle").textContent = "مفاتيح API والمطور";

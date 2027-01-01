@@ -928,13 +928,314 @@
     }, { passive: true });
   })();
 
-  /* ── Direct Live Voice Call button ─────────────────────────────────── */
+  /* ── Direct Live Voice Call (Real back-and-forth voice conversation) ── */
+  function getSavedVoiceRate() {
+    var v = Number(localStorage.getItem("yai_voice_rate") || state.voiceSpeed || "1.15");
+    return isFinite(v) && v >= 0.7 && v <= 2.0 ? v : 1.15;
+  }
+
+  function pickPreferredVoice(langCode) {
+    if (!window.speechSynthesis) return null;
+    var voices = window.speechSynthesis.getVoices() || [];
+    var savedUri = localStorage.getItem("yai_voice_uri") || "";
+    if (savedUri) {
+      var found = voices.find(function (v) { return v.voiceURI === savedUri || v.name === savedUri; });
+      if (found) return found;
+    }
+    var prefix = (langCode || "ar").slice(0, 2).toLowerCase();
+    return voices.find(function (v) { return String(v.lang || "").toLowerCase().indexOf(prefix) === 0; }) || voices[0] || null;
+  }
+
+  function stripForSpeech(text) {
+    return String(text || "")
+      .replace(/```[\s\S]*?```/g, " يوجد كود برمجي في المحادثة. ")
+      .replace(/`([^`]+)`/g, "$1")
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+      .replace(/[#*_~>|]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 900);
+  }
+
+  function openLiveVoiceCall() {
+    var old = document.getElementById("yaiVoiceCallOverlay");
+    if (old) old.remove();
+
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var callActive = true;
+    var muted = false;
+    var busy = false;
+    var recog = null;
+    var callLang = localStorage.getItem("yai_call_lang") || "ar-SA";
+
+    var ov = document.createElement("div");
+    ov.id = "yaiVoiceCallOverlay";
+    ov.dir = "rtl";
+    ov.style.cssText = "position:fixed;inset:0;z-index:99998;background:#050811;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(20px + env(safe-area-inset-top,0px)) 20px calc(24px + env(safe-area-inset-bottom,0px));";
+    ov.innerHTML =
+      "<style>@keyframes yaiOrbPulse{0%,100%{transform:scale(1);box-shadow:0 0 40px rgba(59,130,246,.35)}50%{transform:scale(1.09);box-shadow:0 0 70px rgba(52,199,89,.55)}}</style>" +
+      "<div style='width:100%;max-width:480px;display:flex;align-items:center;justify-content:space-between;gap:10px;'>" +
+        "<div style='display:flex;align-items:center;gap:8px;'><span style='width:10px;height:10px;border-radius:50%;background:#34c759;display:inline-block;'></span><strong style='font-size:15px;'>اتصال صوتي مباشر · Yemen AI</strong></div>" +
+        "<button type='button' id='vcSettingsToggle' style='background:#1c1c1e;color:#fff;border:1px solid #2c2c2e;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;'>⚙️ الصوت</button>" +
+      "</div>" +
+      "<div id='vcSettingsPanel' style='display:none;width:100%;max-width:480px;background:#141824;border:1px solid #263048;border-radius:16px;padding:12px;flex-direction:column;gap:10px;'>" +
+        "<label style='font-size:12px;color:#cbd5e1;display:flex;flex-direction:column;gap:4px;'>اختيار الصوت" +
+          "<select id='vcVoiceSel' style='background:#0b1220;color:#fff;border:1px solid #334155;border-radius:10px;padding:8px;font-size:13px;'></select>" +
+        "</label>" +
+        "<div style='display:flex;gap:8px;'>" +
+          "<label style='flex:1;font-size:12px;color:#cbd5e1;display:flex;flex-direction:column;gap:4px;'>السرعة" +
+            "<select id='vcSpeedSel' style='background:#0b1220;color:#fff;border:1px solid #334155;border-radius:10px;padding:8px;font-size:13px;'>" +
+              "<option value='0.95'>هادئ (0.95x)</option>" +
+              "<option value='1.05'>طبيعي (1.05x)</option>" +
+              "<option value='1.15'>سريع (1.15x)</option>" +
+              "<option value='1.3'>سريع جداً (1.3x)</option>" +
+              "<option value='1.45'>خاطف (1.45x)</option>" +
+            "</select>" +
+          "</label>" +
+          "<label style='flex:1;font-size:12px;color:#cbd5e1;display:flex;flex-direction:column;gap:4px;'>لغة الاستماع" +
+            "<select id='vcLangSel' style='background:#0b1220;color:#fff;border:1px solid #334155;border-radius:10px;padding:8px;font-size:13px;'>" +
+              "<option value='ar-SA'>العربية</option>" +
+              "<option value='ar-YE'>العربية (اليمن)</option>" +
+              "<option value='en-US'>English</option>" +
+            "</select>" +
+          "</label>" +
+        "</div>" +
+      "</div>" +
+      "<div style='display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center;max-width:440px;width:100%;'>" +
+        "<button type='button' id='vcOrb' title='اضغط للمقاطعة والتحدث' style='width:156px;height:156px;border-radius:50%;border:0;cursor:pointer;background:radial-gradient(circle at 35% 30%,#60a5fa,#1d4ed8 55%,#0b1220);animation:yaiOrbPulse 2s ease-in-out infinite;display:flex;align-items:center;justify-content:center;font-size:44px;color:#fff;'>🎙️</button>" +
+        "<div id='vcStatus' style='font-size:18px;font-weight:800;'>جاري الاتصال...</div>" +
+        "<div id='vcTranscript' style='min-height:48px;max-height:130px;overflow-y:auto;font-size:14px;color:#cbd5e1;line-height:1.6;padding:0 8px;'>ابدأ بالكلام مباشرة — سأستمع لك وأرد عليك فوراً كالمكالمة الحقيقية.</div>" +
+      "</div>" +
+      "<div style='width:100%;max-width:420px;display:flex;align-items:center;justify-content:space-around;gap:12px;'>" +
+        "<button type='button' id='vcMuteBtn' style='min-width:64px;height:56px;padding:0 16px;border-radius:999px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:13px;font-weight:700;cursor:pointer;'>🎤 كتم</button>" +
+        "<button type='button' id='vcInterruptBtn' style='min-width:64px;height:56px;padding:0 16px;border-radius:999px;border:1px solid #3b82f6;background:rgba(59,130,246,.2);color:#93c5fd;font-size:13px;font-weight:700;cursor:pointer;'>✋ قاطع</button>" +
+        "<button type='button' id='vcEndBtn' style='min-width:74px;height:56px;padding:0 20px;border-radius:999px;border:0;background:#dc2626;color:#fff;font-size:14px;font-weight:800;cursor:pointer;'>إنهاء</button>" +
+      "</div>";
+    document.body.appendChild(ov);
+
+    var statusEl = ov.querySelector("#vcStatus");
+    var trEl = ov.querySelector("#vcTranscript");
+    var orbEl = ov.querySelector("#vcOrb");
+    var voiceSel = ov.querySelector("#vcVoiceSel");
+    var speedSel = ov.querySelector("#vcSpeedSel");
+    var langSel = ov.querySelector("#vcLangSel");
+    var settingsPanel = ov.querySelector("#vcSettingsPanel");
+
+    speedSel.value = String(getSavedVoiceRate());
+    if (!speedSel.value) speedSel.value = "1.15";
+    langSel.value = callLang;
+
+    function fillVoices() {
+      if (!window.speechSynthesis) {
+        voiceSel.innerHTML = "<option value=''>المتصفح لا يدعم النطق الصوتي</option>";
+        return;
+      }
+      var voices = window.speechSynthesis.getVoices() || [];
+      var sorted = voices.slice().sort(function (a, b) {
+        var aAr = String(a.lang || "").toLowerCase().indexOf("ar") === 0 ? 0 : 1;
+        var bAr = String(b.lang || "").toLowerCase().indexOf("ar") === 0 ? 0 : 1;
+        return aAr - bAr;
+      });
+      var saved = localStorage.getItem("yai_voice_uri") || "";
+      voiceSel.innerHTML = sorted.length
+        ? sorted.map(function (v) {
+            var sel = (v.voiceURI === saved || v.name === saved) ? " selected" : "";
+            return "<option value='" + esc(v.voiceURI) + "'" + sel + ">" + esc(v.name) + " (" + esc(v.lang) + ")</option>";
+          }).join("")
+        : "<option value=''>الصوت الافتراضي للجهاز</option>";
+    }
+    fillVoices();
+    if (window.speechSynthesis && "onvoiceschanged" in window.speechSynthesis) {
+      window.speechSynthesis.onvoiceschanged = fillVoices;
+    }
+
+    voiceSel.addEventListener("change", function () {
+      try { localStorage.setItem("yai_voice_uri", voiceSel.value); } catch (_) {}
+      speakReply("تم اختيار هذا الصوت بنجاح.", false);
+    });
+    speedSel.addEventListener("change", function () {
+      try {
+        localStorage.setItem("yai_voice_rate", speedSel.value);
+        state.voiceSpeed = speedSel.value;
+      } catch (_) {}
+    });
+    langSel.addEventListener("change", function () {
+      callLang = langSel.value;
+      try { localStorage.setItem("yai_call_lang", callLang); } catch (_) {}
+      stopListening();
+      if (!busy && !muted) startListening();
+    });
+    ov.querySelector("#vcSettingsToggle").addEventListener("click", function () {
+      settingsPanel.style.display = settingsPanel.style.display === "flex" ? "none" : "flex";
+    });
+
+    function setVisual(mode, text) {
+      statusEl.textContent = text;
+      if (mode === "listen") {
+        orbEl.style.background = "radial-gradient(circle at 35% 30%,#4ade80,#15803d 55%,#052e16)";
+        orbEl.textContent = "🎙️";
+      } else if (mode === "think") {
+        orbEl.style.background = "radial-gradient(circle at 35% 30%,#fbbf24,#b45309 55%,#1c1917)";
+        orbEl.textContent = "⏳";
+      } else if (mode === "speak") {
+        orbEl.style.background = "radial-gradient(circle at 35% 30%,#60a5fa,#1d4ed8 55%,#0b1220)";
+        orbEl.textContent = "🔊";
+      } else {
+        orbEl.style.background = "radial-gradient(circle at 35% 30%,#64748b,#334155 55%,#0f172a)";
+        orbEl.textContent = "🔇";
+      }
+    }
+
+    function stopListening() {
+      if (recog) {
+        try { recog.onend = null; recog.stop(); } catch (_) {}
+        recog = null;
+      }
+    }
+
+    function speakReply(text, resumeListenAfter) {
+      if (!callActive) return;
+      var clean = stripForSpeech(text);
+      if (!clean || !window.speechSynthesis) {
+        busy = false;
+        if (resumeListenAfter && callActive && !muted) startListening();
+        return;
+      }
+      try { window.speechSynthesis.cancel(); } catch (_) {}
+      var u = new SpeechSynthesisUtterance(clean);
+      u.lang = callLang.indexOf("en") === 0 ? "en-US" : "ar-SA";
+      u.rate = getSavedVoiceRate();
+      var chosen = pickPreferredVoice(u.lang);
+      if (chosen) u.voice = chosen;
+      setVisual("speak", "يتحدث الآن...");
+      u.onend = function () {
+        busy = false;
+        if (callActive && resumeListenAfter && !muted) startListening();
+      };
+      u.onerror = function () {
+        busy = false;
+        if (callActive && resumeListenAfter && !muted) startListening();
+      };
+      try {
+        window.speechSynthesis.speak(u);
+      } catch (_) {
+        busy = false;
+        if (callActive && resumeListenAfter && !muted) startListening();
+      }
+    }
+
+    async function handleUserTurn(transcript) {
+      if (!callActive || !transcript || busy) return;
+      busy = true;
+      stopListening();
+      trEl.textContent = "أنت: " + transcript;
+      setVisual("think", "جاري التفكير...");
+      try {
+        var chat = B.getActiveChat();
+        var sid = String(chat.id || "voice").replace(/[^A-Za-z0-9_.:-]/g, "-").slice(0, 120);
+        chat.messages.push({ role: "user", text: transcript });
+        var data = await api("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            session_id: sid,
+            message: "[مكالمة صوتية مباشرة — أجب بإيجاز وبطريقة طبيعية ومحاوِرة كالمكالمة]\n" + transcript,
+            mode: "fast"
+          })
+        });
+        var reply = (data && (data.reply || data.answer)) || "لم أتمكن من الرد الآن.";
+        chat.messages.push({ role: "ai", text: reply, mode: "voice" });
+        B.renderChat();
+        trEl.textContent = reply;
+        speakReply(reply, true);
+      } catch (err) {
+        trEl.textContent = "تعذر الاتصال بالخادم: " + (err.message || "");
+        busy = false;
+        if (callActive && !muted) setTimeout(startListening, 900);
+      }
+    }
+
+    function startListening() {
+      if (!callActive || muted || busy) return;
+      if (!SR) {
+        setVisual("muted", "المتصفح لا يدعم المايك");
+        trEl.textContent = "هذا المتصفح لا يدعم التعرف المباشر على الصوت (جرّب Chrome على الجوال).";
+        return;
+      }
+      stopListening();
+      try {
+        recog = new SR();
+        recog.lang = callLang;
+        recog.continuous = false;
+        recog.interimResults = true;
+        var finalText = "";
+        setVisual("listen", "أستمع لك الآن...");
+        recog.onresult = function (e) {
+          var interim = "";
+          for (var i = e.resultIndex; i < e.results.length; i++) {
+            var res = e.results[i];
+            if (res.isFinal) finalText += " " + res[0].transcript;
+            else interim += res[0].transcript;
+          }
+          var shown = (finalText + " " + interim).trim();
+          if (shown) trEl.textContent = "أنت: " + shown;
+        };
+        recog.onerror = function () {
+          if (callActive && !muted && !busy) {
+            setTimeout(startListening, 600);
+          }
+        };
+        recog.onend = function () {
+          var spoken = finalText.trim();
+          if (spoken) {
+            handleUserTurn(spoken);
+          } else if (callActive && !muted && !busy) {
+            setTimeout(startListening, 350);
+          }
+        };
+        recog.start();
+      } catch (_) {
+        setVisual("muted", "اسمح باستخدام الميكروفون");
+      }
+    }
+
+    function interruptAndListen() {
+      try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (_) {}
+      busy = false;
+      muted = false;
+      ov.querySelector("#vcMuteBtn").textContent = "🎤 كتم";
+      startListening();
+    }
+
+    function endCall() {
+      callActive = false;
+      stopListening();
+      try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (_) {}
+      ov.remove();
+    }
+
+    orbEl.addEventListener("click", interruptAndListen);
+    ov.querySelector("#vcInterruptBtn").addEventListener("click", interruptAndListen);
+    ov.querySelector("#vcMuteBtn").addEventListener("click", function (ev) {
+      muted = !muted;
+      ev.currentTarget.textContent = muted ? "🔇 تشغيل" : "🎤 كتم";
+      if (muted) {
+        stopListening();
+        setVisual("muted", "الميكروفون مكتوم");
+      } else {
+        startListening();
+      }
+    });
+    ov.querySelector("#vcEndBtn").addEventListener("click", endCall);
+
+    startListening();
+  }
+
   var liveCallBtn = $("liveVoiceCallBtn");
   if (liveCallBtn) {
-    liveCallBtn.addEventListener("click", function () {
-      if (B.openModule) B.openModule("voice");
-    });
+    liveCallBtn.addEventListener("click", openLiveVoiceCall);
   }
+  window.__YAI_OPEN_LIVE_CALL = openLiveVoiceCall;
 
   /* ── Mobile/Browser Back Button stays inside the app -> returns to main chat ── */
   (function initBackToHomeGuard() {
