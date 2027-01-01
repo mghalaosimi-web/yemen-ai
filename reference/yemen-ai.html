@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl" data-theme="light" data-font="md">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Yemen AI</title>
   <style>
     /* =====================================================================
@@ -69,6 +69,7 @@
       height: 100%;
       width: 100%;
       overflow: hidden;
+      overscroll-behavior: none;
       background: var(--bg);
       color: var(--text);
       font-family: 'Segoe UI', Tahoma, -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
@@ -101,10 +102,12 @@
       width: 100%;
       max-width: 100vw;
       height: 100vh;
-      height: 100dvh;
+      height: var(--app-height, 100dvh);
+      max-height: var(--app-height, 100dvh);
       overflow: hidden;
       background: var(--bg);
-      position: relative;
+      position: fixed;
+      inset: 0;
     }
 
     /* Sidebar */
@@ -376,8 +379,8 @@
     }
 
     .topbar {
-      height: var(--topbar-h);
-      padding: 0 14px;
+      height: calc(var(--topbar-h) + env(safe-area-inset-top, 0px));
+      padding: env(safe-area-inset-top, 0px) 14px 0;
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
@@ -1456,7 +1459,7 @@
     .composer-shell {
       flex-shrink: 0;
       width: 100%;
-      padding: 8px 12px 12px;
+      padding: 8px 12px max(14px, env(safe-area-inset-bottom, 0px));
       background: var(--bg);
       border-top: 1px solid var(--border);
     }
@@ -2848,7 +2851,10 @@
         if (!navigationReady || navigationLock) return;
         try {
           const payload = currentNavigationState();
-          if (replace) history.replaceState(payload, '', location.href);
+          const isHome = payload.view === 'chat' && !payload.chatId;
+          const cur = history.state && history.state.yemenAI ? history.state : null;
+          const curIsHome = !cur || (cur.view === 'chat' && !cur.chatId);
+          if (replace || isHome || !curIsHome) history.replaceState(payload, '', location.href);
           else history.pushState(payload, '', location.href);
         } catch (e) {}
       }
@@ -4657,16 +4663,32 @@
             if (e.target === modal) modal.classList.remove('open');
           });
         });
-        window.addEventListener('popstate', function (e) {
-          renderNavigationState(e.state && e.state.yemenAI ? e.state : { view: 'chat', chatId: null });
+        window.addEventListener('popstate', function () {
+          renderNavigationState({ yemenAI: true, view: 'chat', chatId: null });
         });
+        const syncViewportHeight = function () {
+          const h = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+          if (h > 0) document.documentElement.style.setProperty('--app-height', h + 'px');
+        };
+        syncViewportHeight();
+        if (window.visualViewport) {
+          window.visualViewport.addEventListener('resize', syncViewportHeight);
+        }
         window.addEventListener('resize', function () {
+          syncViewportHeight();
           if (window.innerWidth > 820) el.appShell.classList.remove('mobile-sidebar-open');
           else el.appShell.classList.remove('sidebar-collapsed');
         });
         window.addEventListener('pagehide', function () {
+          saveState();
           clearSimTimers();
           stopVoiceEngine();
+        });
+        window.addEventListener('beforeunload', function () {
+          saveState();
+        });
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'hidden') saveState();
         });
 
         // PWA install prompt & online/offline status

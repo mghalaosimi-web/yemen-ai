@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>أكاديمية الأمن السيبراني (اشتراك خاص) — Yemen AI</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
   <style>
@@ -20,12 +20,14 @@
       --radius: 14px;
     }
     * { box-sizing: border-box; }
-    body {
+    html, body {
       margin: 0;
+      overflow-x: hidden;
       font-family: "Cairo", "Tajawal", system-ui, -apple-system, sans-serif;
       background: radial-gradient(circle at top right, rgba(34, 211, 238, 0.1), transparent 40%), var(--bg);
       color: var(--text);
-      min-height: 100vh;
+      min-height: 100dvh;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
     }
     a { color: var(--cyan); text-decoration: none; }
     .topbar {
@@ -156,8 +158,14 @@
     .msg { max-width: 85%; padding: 11px 14px; border-radius: 12px; line-height: 1.65; white-space: pre-wrap; font-size: 0.92rem; }
     .msg.user { align-self: flex-start; background: #143252; border: 1px solid rgba(34, 211, 238, 0.3); }
     .msg.assistant { align-self: flex-end; background: var(--panel-2); border: 1px solid var(--border); }
-    .chat-input-row { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--border); background: #0a1220; }
-    .chat-input-row input { margin-bottom: 0; flex: 1; }
+    .chat-input-row { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-top: 1px solid var(--border); background: #0a1220; }
+    .chat-input-row input { margin-bottom: 0; flex: 1 1 180px; min-width: 0; }
+    @media (max-width: 600px) {
+      .chat-input-row select { flex: 1 1 45%; width: auto !important; }
+      .chat-input-row input { flex: 1 1 100%; }
+      .chat-input-row button { flex: 1 1 100%; }
+      .chat-box { height: 420px; }
+    }
     .quick-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
     .chip {
       background: var(--panel-2);
@@ -819,7 +827,7 @@
     function loadSampleLogs() {
       document.getElementById('logInput').value =
         '203.0.113.45 - - [30/Dec/2026:12:01:02 +0000] "GET /products?id=1 UNION SELECT username,password FROM users HTTP/1.1" 500 512 "-" "sqlmap/1.7"\n' +
-        '203.0.113.45 - - [30/Dec/2026:12:01:05 +0000] "GET /search?q=<script>alert(1)</script> HTTP/1.1" 200 1024\n' +
+        '203.0.113.45 - - [30/Dec/2026:12:01:05 +0000] "GET /search?q=<script>alert(1)<\/script> HTTP/1.1" 200 1024\n' +
         '198.51.100.22 - - [30/Dec/2026:12:02:10 +0000] "GET /../../etc/passwd HTTP/1.1" 403 210\n' +
         '198.51.100.22 sshd[4412]: Failed password for invalid user admin from 198.51.100.22 port 55210 ssh2';
     }

@@ -60,8 +60,8 @@ let googleAuthAvailable = false;
           mode: 'flash', isDemo: false, pinned: false, messages: [], updatedAt: row.updated_at
         };
       });
-      if (!state.activeChatId || !state.conversations.some(function (item) { return item.id === state.activeChatId; })) {
-        state.activeChatId = state.conversations.length ? state.conversations[0].id : null;
+      if (state.activeChatId && !state.conversations.some(function (item) { return item.id === state.activeChatId; })) {
+        state.activeChatId = null;
       }
       saveState();
       renderSidebar();
