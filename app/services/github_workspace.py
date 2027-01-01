@@ -572,3 +572,51 @@ async def ai_develop_repo(
         "sast_findings": scan["scan"].get("findings_count", 0),
         "reply": ai_reply,
     }
+
+
+async def ai_plan_multi_file_repo(
+    actor_id: str,
+    owner: str,
+    repo: str,
+    *,
+    instruction: str,
+    paths: list[str] | None = None,
+    ref: str = "main",
+) -> dict[str, Any]:
+    o, r = _validate_repo(owner, repo)
+    tree = await get_repo_tree(actor_id, o, r, ref)
+    chosen = [p.strip() for p in (paths or []) if p.strip()][:5]
+    if not chosen:
+        priority = [f["path"] for f in tree if f["path"].endswith((".py", ".js", ".ts", "requirements.txt", "README.md"))]
+        chosen = priority[:4] or [f["path"] for f in tree[:3]]
+
+    file_reports = []
+    total_findings = 0
+    for fp in chosen:
+        try:
+            sc = await scan_repo_file(actor_id, o, r, fp, ref)
+            cnt = int(sc["scan"].get("findings_count", 0))
+            total_findings += cnt
+            file_reports.append({"path": fp, "sha": sc["file"]["sha"], "findings_count": cnt})
+        except (ValueError, RuntimeError) as exc:
+            file_reports.append({"path": fp, "error": str(exc), "findings_count": 0})
+
+    _record_audit(actor_id, "ai_multi_plan", f"{o}/{r}@{ref}", f"{len(file_reports)} files, {total_findings} findings")
+    plan_lines = [
+        f"### خطة التطوير متعددة الملفات لمستودع `{o}/{r}` (`{ref}`)",
+        f"- **الهدف:** {instruction.strip()}",
+        f"- **الملفات المفحوصة ({len(file_reports)}):** " + ", ".join(f"`{x['path']}`" for x in file_reports),
+        f"- **إجمالي ملاحظات SAST:** `{total_findings}`",
+        "",
+        "#### الخطوات التنفيذية:",
+        "1. إنشاء فرع تطوير معزول (`feat/...`).",
+        "2. معالجة الملفات ذات الملاحظات الأمنية أو التعديل المطلوب.",
+        "3. تنفيذ `Commit & Push` ثم فتح `Pull Request` ودمجه بعد المراجعة.",
+    ]
+    return {
+        "repo": f"{o}/{r}",
+        "ref": ref,
+        "files_analyzed": file_reports,
+        "total_findings": total_findings,
+        "plan_markdown": "\n".join(plan_lines),
+    }

@@ -1,0 +1,75 @@
+"""Tests for all 6 Yemen AI capability upgrades."""
+
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+
+def test_six_capabilities_end_to_end(tmp_path, monkeypatch):
+    import app.services.deep_research as dr_mod
+    import app.services.unified_memory as mem_mod
+
+    monkeypatch.setattr(mem_mod, "_MEM_PATH", tmp_path / "unified_mem.json")
+
+    async def _fake_wiki(_q: str):
+        return [{"source": "Wikipedia", "title": "Cybersecurity", "summary": "Info", "url": "https://en.wikipedia.org/wiki/Computer_security", "reliability": "community_encyclopedia"}]
+
+    async def _fake_empty(_q: str):
+        return []
+
+    monkeypatch.setattr(dr_mod, "_fetch_wikipedia", _fake_wiki)
+    monkeypatch.setattr(dr_mod, "_fetch_arxiv", _fake_empty)
+    monkeypatch.setattr(dr_mod, "_fetch_github_projects", _fake_empty)
+
+    client = TestClient(app)
+
+    # 1. Live Deep Research
+    r_dr = client.post("/api/capabilities/deep-research", json={"query": "SQL injection", "include_security": True})
+    assert r_dr.status_code == 200
+    assert r_dr.json()["sources_count"] >= 1
+
+    # 2. Unified Memory Snapshot
+    r_mem_save = client.post(
+        "/api/capabilities/memory-snapshot",
+        json={"preferences": {"lang": "ar", "theme": "dark"}, "notes": ["Test note"]},
+    )
+    assert r_mem_save.status_code == 200
+    assert r_mem_save.json()["schema"] == "yemen-ai.unified-memory.v1"
+    assert "Test note" in r_mem_save.json()["notes"]
+
+    # 3. Sigma & YARA Detection Rule Lab
+    sigma_rule = (
+        "title: Suspicious SQLi Probe\n"
+        "logsource:\n  category: webserver\n"
+        "detection:\n  selection:\n    cs-uri-query|contains: 'UNION SELECT'\n  condition: selection\n"
+        "level: high\n"
+    )
+    r_sig = client.post(
+        "/api/capabilities/detection-rule",
+        json={"rule_type": "sigma", "rule_text": sigma_rule, "sample_text": 'GET /search?q=1 UNION SELECT 1,2 HTTP/1.1'},
+    )
+    assert r_sig.status_code == 200
+    assert r_sig.json()["valid"] is True
+    assert r_sig.json()["matched"] is True
+
+    yara_rule = 'rule SuspiciousShell { strings: $a = "subprocess.run" condition: $a }'
+    r_yara = client.post(
+        "/api/capabilities/detection-rule",
+        json={"rule_type": "yara", "rule_text": yara_rule, "sample_text": "subprocess.run('id', shell=True)"},
+    )
+    assert r_yara.status_code == 200
+    assert r_yara.json()["valid"] is True
+    assert r_yara.json()["matched"] is True
+
+    # 4. Animation Storyboard & Lottie JSON Export
+    r_sb = client.post("/api/animation/storyboard", json={"prompt": "رحلة صاروخ", "scenes_count": 3, "style": "vibrant"})
+    assert r_sb.status_code == 200
+    sb = r_sb.json()["storyboard"]
+    assert sb["scenes_count"] == 3
+
+    r_lot = client.post("/api/animation/export/lottie", json={"scene": sb["scenes"][0]})
+    assert r_lot.status_code == 200
+    assert r_lot.json()["lottie"]["v"] == "5.7.4"
+    assert len(r_lot.json()["lottie"]["layers"]) >= 3

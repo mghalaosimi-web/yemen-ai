@@ -1,0 +1,144 @@
+"""Unified Capabilities API: Live Deep Research, Unified Memory Snapshot, Checkpointed Missions, and Sigma/YARA Lab."""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from app.api.routes import get_optional_claims
+from app.services.cyber_autonomous_core import list_missions, record_memory
+from app.services.deep_research import run_deep_research
+from app.services.detection_lab import validate_and_test_detection_rule
+from app.services.unified_memory import build_memory_snapshot, save_memory_snapshot
+
+router = APIRouter(prefix="/api/capabilities", tags=["capabilities"])
+_OPTIONAL_CLAIMS = Depends(get_optional_claims)
+
+
+def _actor(claims: dict[str, Any] | None) -> str:
+    if claims and claims.get("sub"):
+        return str(claims["sub"])
+    return "guest"
+
+
+class DeepResearchRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=400)
+    include_security: bool = True
+
+
+class MemorySnapshotRequest(BaseModel):
+    preferences: dict[str, Any] | None = None
+    notes: list[str] | None = None
+
+
+class DetectionRuleRequest(BaseModel):
+    rule_type: str = Field(default="sigma", max_length=16)
+    rule_text: str = Field(min_length=5, max_length=10000)
+    sample_text: str = Field(default="", max_length=20000)
+
+
+class MissionAdvanceRequest(BaseModel):
+    mission_id: str = Field(min_length=3, max_length=80)
+    checkpoint_note: str = Field(default="", max_length=400)
+
+
+@router.post("/deep-research")
+async def capabilities_deep_research(req: DeepResearchRequest):
+    try:
+        return await run_deep_research(req.query, include_security=req.include_security)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/memory-snapshot")
+def capabilities_get_memory(claims: dict[str, Any] | None = _OPTIONAL_CLAIMS):
+    return build_memory_snapshot(_actor(claims))
+
+
+@router.post("/memory-snapshot")
+def capabilities_save_memory(req: MemorySnapshotRequest, claims: dict[str, Any] | None = _OPTIONAL_CLAIMS):
+    return save_memory_snapshot(_actor(claims), preferences=req.preferences, notes=req.notes)
+
+
+@router.post("/detection-rule")
+def capabilities_detection_rule(req: DetectionRuleRequest):
+    try:
+        return validate_and_test_detection_rule(
+            rule_type=req.rule_type,
+            rule_text=req.rule_text,
+            sample_text=req.sample_text,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/mission-advance")
+def capabilities_advance_mission(req: MissionAdvanceRequest, claims: dict[str, Any] | None = _OPTIONAL_CLAIMS):
+    actor = _actor(claims)
+    missions = list_missions(actor, limit=50)
+    mission = next((m for m in missions if m.get("mission_id") == req.mission_id), None)
+    if not mission:
+        raise HTTPException(status_code=404, detail="Mission not found.")
+    note = req.checkpoint_note.strip() or f"Checkpoint recorded at {dt.datetime.now(dt.UTC).isoformat()}"
+    mem = record_memory(
+        actor_id=actor,
+        layer="execution",
+        title=f"Mission Checkpoint: {req.mission_id}",
+        content=note,
+        source="mission_control",
+        verification_status="verified",
+        related_skill=str(mission.get("mode") or "autonomous"),
+    )
+    return {"status": "ok", "mission_id": req.mission_id, "checkpoint": mem}
+
+
+class VisualAssetRequest(BaseModel):
+    title: str = Field(min_length=2, max_length=120)
+    kind: str = Field(default="diagram", max_length=24)
+    nodes: list[str] = Field(default_factory=list, max_length=8)
+
+
+@router.post("/visual-asset")
+def capabilities_visual_asset(req: VisualAssetRequest):
+    import html as _html
+
+    nodes = [str(n)[:32] for n in (req.nodes or ["المدخلات", "الذكاء المركزي", "الأدوات والبحث", "النتيجة"])[:6]]
+    title_esc = _html.escape(req.title[:60])
+    step_w = 175
+    width = max(760, 80 + len(nodes) * step_w)
+    boxes = []
+    for idx, label in enumerate(nodes):
+        x = 50 + idx * step_w
+        boxes.append(
+            f'<rect x="{x}" y="130" width="140" height="70" rx="12" fill="#132038" stroke="#22d3ee" stroke-width="2"/>'
+            f'<text x="{x + 70}" y="170" text-anchor="middle" fill="#e6eefb" font-size="14" font-weight="700" font-family="sans-serif">{_html.escape(label)}</text>'
+        )
+        if idx < len(nodes) - 1:
+            ax1 = x + 140
+            ax2 = x + step_w
+            boxes.append(f'<line x1="{ax1}" y1="165" x2="{ax2}" y2="165" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="5,4"/>')
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} 280" width="{width}" height="280" style="max-width:100%;height:auto;border-radius:12px;background:#070d1a;">'
+        f'<text x="{width // 2}" y="58" text-anchor="middle" fill="#22d3ee" font-size="20" font-weight="800" font-family="sans-serif">{title_esc}</text>'
+        + "".join(boxes)
+        + "</svg>"
+    )
+    return {"status": "ok", "kind": req.kind, "svg_markup": svg}
+
+
+@router.get("/catalog")
+def capabilities_catalog():
+    return {
+        "capabilities": [
+            {"id": "deep_research", "command": "/research", "endpoint": "/api/capabilities/deep-research", "title_ar": "البحث العميق الحي", "title_en": "Live Deep Research"},
+            {"id": "visual_asset", "command": "/diagram", "endpoint": "/api/capabilities/visual-asset", "title_ar": "توليد المخططات والصور المتجهة", "title_en": "Visual Diagrams & Posters"},
+            {"id": "animation_studio", "command": "/animate", "endpoint": "/api/animation/generate", "title_ar": "استوديو الرسوم المتحركة (16 مهارة + 12 مصدر)", "title_en": "Animation Studio"},
+            {"id": "storyboard", "command": "/storyboard", "endpoint": "/api/animation/storyboard", "title_ar": "القصص المصورة وتصدير Lottie", "title_en": "Storyboard & Lottie Export"},
+            {"id": "github_engineer", "command": "/repo-plan", "endpoint": "/api/github/repos/{owner}/{repo}/ai-plan", "title_ar": "تطوير مستودعات GitHub والرفع والدمج", "title_en": "GitHub Repo Engineer"},
+            {"id": "detection_lab", "command": "/cyber", "endpoint": "/api/capabilities/detection-rule", "title_ar": "مختبر قواعد Sigma وYARA والأمن السيبراني", "title_en": "Sigma & YARA Detection Lab"},
+            {"id": "unified_memory", "command": "/memory", "endpoint": "/api/capabilities/memory-snapshot", "title_ar": "الذاكرة الموحدة ومزامنة Google Drive", "title_en": "Unified Memory & Drive Sync"},
+        ]
+    }

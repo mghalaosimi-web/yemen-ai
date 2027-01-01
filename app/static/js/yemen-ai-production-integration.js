@@ -242,16 +242,58 @@ let googleAuthAvailable = false;
 
       const modeMap = { flash: 'fast', fast: 'fast', deep: 'deep', agent: 'agent' };
       const rawMsg = prompt || (state.lang === 'ar' ? 'حلل المستند المرفق واستخرج أهم النقاط.' : 'Analyze the attached document and extract key points.');
-      const useAnimationRoute = Boolean(window.__yaiAnimationActive) || /^\/(animate|anim)\b/i.test(rawMsg.trim());
-      const useGitHubRoute = !useAnimationRoute && (Boolean(window.__yaiGithubActive) || /^\/(repo|github)\b/i.test(rawMsg.trim()));
-      const useCyberRoute = !useAnimationRoute && !useGitHubRoute && (Boolean(window.__yaiCyberDefenseActive) || /^\/(cyber|sec)\b/i.test(rawMsg.trim()));
+      const useResearchRoute = /^\/(research|بحث)\b/i.test(rawMsg.trim());
+      const useVisualRoute = !useResearchRoute && /^\/(diagram|poster|مخطط)\b/i.test(rawMsg.trim());
+      const useStoryboardRoute = !useResearchRoute && !useVisualRoute && /^\/storyboard\b/i.test(rawMsg.trim());
+      const useRepoPlanRoute = !useResearchRoute && !useVisualRoute && !useStoryboardRoute && /^\/repo-plan\b/i.test(rawMsg.trim());
+      const useAnimationRoute = !useResearchRoute && !useVisualRoute && !useStoryboardRoute && !useRepoPlanRoute && (Boolean(window.__yaiAnimationActive) || /^\/(animate|anim)\b/i.test(rawMsg.trim()));
+      const useGitHubRoute = !useResearchRoute && !useVisualRoute && !useStoryboardRoute && !useRepoPlanRoute && !useAnimationRoute && (Boolean(window.__yaiGithubActive) || /^\/(repo|github)\b/i.test(rawMsg.trim()));
+      const useCyberRoute = !useResearchRoute && !useVisualRoute && !useStoryboardRoute && !useRepoPlanRoute && !useAnimationRoute && !useGitHubRoute && (Boolean(window.__yaiCyberDefenseActive) || /^\/(cyber|sec)\b/i.test(rawMsg.trim()));
       const cleanCyberMsg = rawMsg.replace(/^\/(cyber|sec)\s*/i, '').trim() || rawMsg;
-      const cleanAnimMsg = rawMsg.replace(/^\/(animate|anim)\s*/i, '').trim() || rawMsg;
-      const cleanRepoMsg = rawMsg.replace(/^\/(repo|github)\s*/i, '').trim() || rawMsg;
+      const cleanAnimMsg = rawMsg.replace(/^\/(animate|anim|storyboard)\s*/i, '').trim() || rawMsg;
+      const cleanRepoMsg = rawMsg.replace(/^\/(repo|github|repo-plan)\s*/i, '').trim() || rawMsg;
 
       let result;
       let generatedSvg = null;
-      if (useAnimationRoute) {
+      if (useVisualRoute) {
+        const title = rawMsg.replace(/^\/(diagram|poster|مخطط)\s*/i, '').trim() || 'مخطط Yemen AI';
+        const vRes = await apiRequest('/api/capabilities/visual-asset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title, kind: 'diagram' })
+        });
+        generatedSvg = vRes.svg_markup || null;
+        result = { reply: '🖼️ **تم إنشاء المخطط البصري:** ' + title, sources: [] };
+      } else if (useResearchRoute) {
+        const q = rawMsg.replace(/^\/(research|بحث)\s*/i, '').trim() || rawMsg;
+        const rRes = await apiRequest('/api/capabilities/deep-research', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: q, include_security: true })
+        });
+        result = { reply: rRes.markdown_report || '', sources: rRes.findings || [] };
+      } else if (useStoryboardRoute) {
+        const sbRes = await apiRequest('/api/animation/storyboard', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: cleanAnimMsg, scenes_count: 3, style: window.__yaiAnimStyle || 'vibrant' })
+        });
+        const sb = (sbRes && sbRes.storyboard) || {};
+        const scenes = sb.scenes || [];
+        generatedSvg = scenes[0] ? scenes[0].svg_markup : null;
+        result = {
+          reply: '🎞️ **تم توليد القصة المصورة (Storyboard):** ' + (sb.title || cleanAnimMsg) + '\n- عدد المشاهد: `' + scenes.length + '` | المدة الإجمالية: `' + (sb.total_duration_sec || 10.5) + 's`',
+          sources: []
+        };
+      } else if (useRepoPlanRoute) {
+        const repoSlug = (window.__yaiActiveRepo || 'mghalaosimi-web/yemen-ai').split('/');
+        const pRes = await apiRequest('/api/github/repos/' + encodeURIComponent(repoSlug[0] || 'mghalaosimi-web') + '/' + encodeURIComponent(repoSlug[1] || 'yemen-ai') + '/ai-plan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ instruction: cleanRepoMsg, ref: window.__yaiActiveRepoBranch || 'main' })
+        });
+        result = { reply: pRes.plan_markdown || '', sources: [] };
+      } else if (useAnimationRoute) {
         patch(function (message) {
           message.engine = 'Yemen AI Animation Studio';
           if (message.activity && message.activity.steps && message.activity.steps.length) {

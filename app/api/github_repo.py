@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from app.api.routes import get_claims, get_optional_claims
 from app.services.github_workspace import (
     ai_develop_repo,
+    ai_plan_multi_file_repo,
     commit_file_change,
     connect_github,
     create_branch,
@@ -281,6 +282,29 @@ async def github_ai_develop(owner: str, repo: str, req: AIDevelopRequest, claims
             repo,
             instruction=req.instruction,
             path=req.path,
+            ref=req.ref,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+class AIMultiPlanRequest(BaseModel):
+    instruction: str = Field(min_length=2, max_length=2000)
+    paths: list[str] | None = None
+    ref: str = Field(default="main", max_length=120)
+
+
+@router.post("/repos/{owner}/{repo}/ai-plan")
+async def github_ai_plan(owner: str, repo: str, req: AIMultiPlanRequest, claims: dict[str, Any] | None = _OPTIONAL_CLAIMS_DEP):
+    try:
+        return await ai_plan_multi_file_repo(
+            _actor(claims),
+            owner,
+            repo,
+            instruction=req.instruction,
+            paths=req.paths,
             ref=req.ref,
         )
     except ValueError as exc:

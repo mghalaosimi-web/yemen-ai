@@ -729,3 +729,84 @@ async def train_all_animation_skills() -> dict[str, Any]:
         "average_score": avg_score,
         "overview": get_studio_overview(),
     }
+
+
+def generate_storyboard(prompt: str, scenes_count: int = 3, style: str = "vibrant") -> dict[str, Any]:
+    count = max(2, min(6, int(scenes_count)))
+    base = (prompt or "قصة تقنية متحركة").strip()
+    beats = [
+        ("المشهد 1: البداية والتمهيد", "anticipation_follow"),
+        ("المشهد 2: ذروة الحركة والتفاعل", "squash_stretch"),
+        ("المشهد 3: النتيجة والختام البصري", "kinetic_typography"),
+        ("المشهد 4: العرض البياني", "data_motion"),
+        ("المشهد 5: التحول الهندسي", "svg_morphing"),
+        ("المشهد 6: الإضاءة النهائية", "staging_lighting"),
+    ]
+    scenes = []
+    for idx in range(count):
+        label, skill_id = beats[idx]
+        sc = generate_animation_scene(
+            prompt=f"{base} — {label}",
+            skill_id=skill_id,
+            style=style,
+            duration_sec=3.5,
+            fps=30,
+        )
+        scenes.append(sc)
+    return {
+        "storyboard_id": f"sb-{uuid.uuid4().hex[:8]}",
+        "title": base[:80],
+        "style": style,
+        "scenes_count": len(scenes),
+        "total_duration_sec": round(sum(s["duration_sec"] for s in scenes), 1),
+        "scenes": scenes,
+    }
+
+
+def export_scene_to_lottie(scene: dict[str, Any]) -> dict[str, Any]:
+    fps = int(scene.get("fps", 30))
+    dur = float(scene.get("duration_sec", 4.0))
+    op = max(1, round(fps * dur))
+    w = int(scene.get("width", 800))
+    h = int(scene.get("height", 450))
+    lottie_layers = []
+    for idx, layer in enumerate(scene.get("layers", [])):
+        kfs = layer.get("keyframes") or [{"t": 0.0, "x": layer.get("x", 0), "y": layer.get("y", 0), "scaleX": 1, "scaleY": 1, "rotate": 0, "opacity": 1}]
+        pos_kfs = [
+            {"t": round(float(k.get("t", 0)) * op), "s": [float(k.get("x", 0)), float(k.get("y", 0)), 0]}
+            for k in kfs
+        ]
+        op_kfs = [
+            {"t": round(float(k.get("t", 0)) * op), "s": [round(float(k.get("opacity", 1)) * 100, 1)]}
+            for k in kfs
+        ]
+        lottie_layers.append(
+            {
+                "ddd": 0,
+                "ind": idx + 1,
+                "ty": 4,
+                "nm": str(layer.get("name") or layer.get("id") or f"Layer {idx + 1}"),
+                "sr": 1,
+                "ks": {
+                    "o": {"a": 1, "k": op_kfs},
+                    "p": {"a": 1, "k": pos_kfs},
+                    "a": {"a": 0, "k": [0, 0, 0]},
+                    "s": {"a": 0, "k": [100, 100, 100]},
+                },
+                "ip": 0,
+                "op": op,
+                "st": 0,
+            }
+        )
+    return {
+        "v": "5.7.4",
+        "fr": fps,
+        "ip": 0,
+        "op": op,
+        "w": w,
+        "h": h,
+        "nm": str(scene.get("title") or "Yemen AI Animation"),
+        "ddd": 0,
+        "assets": [],
+        "layers": lottie_layers,
+    }

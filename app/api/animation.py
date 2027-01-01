@@ -13,7 +13,9 @@ from app.services.animation_sources import (
     sync_animation_source,
 )
 from app.services.animation_studio import (
+    export_scene_to_lottie,
     generate_animation_scene,
+    generate_storyboard,
     get_studio_overview,
     list_animation_skills,
     list_projects,
@@ -119,3 +121,19 @@ def animation_projects():
 def animation_save_project(req: ExportSvgRequest):
     saved = save_project(req.scene)
     return {"status": "ok", "project": saved}
+
+
+class StoryboardRequest(BaseModel):
+    prompt: str = Field(min_length=2, max_length=600)
+    scenes_count: int = Field(default=3, ge=2, le=6)
+    style: str = Field(default="vibrant", max_length=32)
+
+
+@router.post("/storyboard")
+def animation_storyboard(req: StoryboardRequest):
+    return {"status": "ok", "storyboard": generate_storyboard(req.prompt, scenes_count=req.scenes_count, style=req.style)}
+
+
+@router.post("/export/lottie")
+def animation_export_lottie(req: ExportSvgRequest):
+    return {"status": "ok", "lottie": export_scene_to_lottie(req.scene)}
