@@ -1,0 +1,64 @@
+name: Yemen AI Container Build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Dockerfile"
+      - "Dockerfile.cyber-executor"
+      - ".dockerignore"
+      - "requirements.txt"
+      - "app/**"
+      - "backend/**"
+      - "cyber_executor/**"
+      - "scripts/**"
+      - ".github/workflows/container-build.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "Dockerfile"
+      - "Dockerfile.cyber-executor"
+      - ".dockerignore"
+      - "requirements.txt"
+      - "app/**"
+      - "backend/**"
+      - "cyber_executor/**"
+      - "scripts/**"
+      - ".github/workflows/container-build.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: yemen-ai-container-build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build production and isolated executor images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Build application image
+        run: docker build --pull --tag yemen-ai-ci:${{ github.sha }} .
+
+      - name: Verify application image metadata
+        run: |
+          set -euo pipefail
+          docker image inspect --format='id={{.Id}} size_bytes={{.Size}} layers={{len .RootFS.Layers}}' yemen-ai-ci:${{ github.sha }}
+
+      - name: Build isolated cyber executor image
+        run: docker build --pull --file Dockerfile.cyber-executor --tag yemen-ai-cyber-executor-ci:${{ github.sha }} .
+
+      - name: Verify executor image metadata
+        run: |
+          set -euo pipefail
+          docker image inspect --format='id={{.Id}} size_bytes={{.Size}} layers={{len .RootFS.Layers}}' yemen-ai-cyber-executor-ci:${{ github.sha }}
