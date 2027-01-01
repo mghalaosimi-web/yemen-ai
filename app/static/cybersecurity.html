@@ -1226,7 +1226,7 @@
         <section class="view-section" id="view-plan">
           <div class="grid-2">
             <div class="card">
-              <div class="kpi-label"><span>حالة الوصول الحالية</span><span class="badge b-blue" id="planRoleBadge">Admin</span></div>
+              <div class="kpi-label"><span>حالة الوصول الحالية</span><span class="badge b-blue" id="planRoleBadge">—</span></div>
               <h3 style="font-size:17px;font-weight:700;margin:6px 0;" id="planTitle">صلاحية المالك والإدارة الكاملة</h3>
               <p style="font-size:13px;color:var(--text-secondary);line-height:1.6;" id="planDesc">وصول كامل لجميع الأدوات العشر، غرفة Mission Control، وإدارة اشتراكات المستخدمين وفق سياسة التكلفة الصفرية.</p>
               <div class="divider"></div>
@@ -2317,11 +2317,10 @@
         });
       });
 
-      // Topbar Controls
+      // Topbar Controls — role is server-authoritative and cannot be spoofed client-side
       document.getElementById('roleSwitcher').addEventListener('change', e => {
-        state.role = e.target.value;
-        renderRoleGate();
-        toast('تم التبديل إلى صلاحية: ' + state.role);
+        e.target.value = state.role;
+        toast('الصلاحية تُحدَّد من الخادم فقط ولا يمكن تغييرها من المتصفح.');
       });
 
       document.getElementById('themeToggleBtn').addEventListener('click', () => {

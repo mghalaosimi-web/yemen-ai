@@ -40,24 +40,54 @@
   }
 
   async function hydrateCyberPlatform() {
-    // 1. Real user role & cyber access
-    try {
-      var me = await api("/api/auth/me");
-      var role = String(me.role || "").toLowerCase();
-      if (role === "admin" || role === "developer") state.role = "admin";
-      else if (role === "trainer") state.role = "analyst";
-      else state.role = "subscriber";
-    } catch (_) {
-      state.role = "viewer";
-    }
+    // 1. Authoritative server-side role & cyber access check (never trust client role)
+    var isOwner = false;
+    var hasAccess = false;
     try {
       var acc = await api("/api/cyber/access-status");
-      if (acc.is_owner) state.role = "admin";
-      else if (acc.allowed && state.role === "viewer") state.role = "subscriber";
-    } catch (_) {}
+      isOwner = Boolean(acc.is_owner);
+      hasAccess = Boolean(acc.has_access || acc.is_owner);
+    } catch (_) {
+      isOwner = false;
+      hasAccess = false;
+    }
 
-    // 2. Real overview, incidents, agents, missions, scenarios, academy, subscriptions
-    var res = await Promise.allSettled([
+    if (isOwner) state.role = "admin";
+    else if (hasAccess) state.role = "subscriber";
+    else state.role = "free";
+
+    // Lock the UI role switcher permanently so users cannot spoof roles client-side
+    var roleSwitcher = document.getElementById("roleSwitcher");
+    if (roleSwitcher) {
+      roleSwitcher.value = state.role;
+      roleSwitcher.disabled = true;
+      roleSwitcher.title = "الصلاحية تُحدَّد من الخادم فقط ولا يمكن تغييرها من المتصفح";
+      roleSwitcher.style.opacity = "0.7";
+      roleSwitcher.style.cursor = "not-allowed";
+    }
+
+    B.renderRoleGate();
+
+    if (!hasAccess) {
+      state.incidents = [];
+      state.agents = [];
+      state.missions = [];
+      state.scenarios = [];
+      state.academyPaths = [];
+      state.vaultItems = [];
+      state.subscriptions = [];
+      B.switchView("plan");
+      B.renderSocAndIncidents();
+      B.renderMissions();
+      B.renderExecution();
+      B.renderAcademy();
+      B.renderVault();
+      B.renderAdmin();
+      return;
+    }
+
+    // 2. Fetch authorized endpoints only; /api/cyber/subscriptions is owner-only
+    var requests = [
       api("/api/cyber/overview"),
       api("/api/cyber/incidents"),
       api("/api/cyber/agents"),
@@ -65,9 +95,10 @@
       api("/api/cyber/metrics"),
       api("/api/cyber/execution/scenarios"),
       api("/api/cyber/academy/paths"),
-      api("/api/cyber/academy/progress"),
-      api("/api/cyber/subscriptions")
-    ]);
+      api("/api/cyber/academy/progress")
+    ];
+    if (isOwner) requests.push(api("/api/cyber/subscriptions"));
+    var res = await Promise.allSettled(requests);
 
     if (res[0].status === "fulfilled") {
       var ov = res[0].value;
@@ -162,7 +193,7 @@
       });
     }
 
-    if (res[8].status === "fulfilled") {
+    if (isOwner && res[8] && res[8].status === "fulfilled") {
       state.subscriptions = (res[8].value.subscriptions || []).map(function (s) {
         return {
           username: s.username,
@@ -171,6 +202,8 @@
           status: s.status || "active"
         };
       });
+    } else {
+      state.subscriptions = [];
     }
 
     B.renderRoleGate();
