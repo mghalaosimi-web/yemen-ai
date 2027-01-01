@@ -434,7 +434,7 @@ def test_admin_and_devops_do_not_report_local_simulated_success_or_unverified_me
     assert "w.cpu = 14" not in devops_html
     assert "w.queue = 0" not in devops_html
     assert "job.progress = 100" not in devops_html
-    assert 'data-retry-job="\${j.id}" type="button" disabled' in devops_html
+    assert 'data-retry-job="${j.id}" type="button" disabled' in devops_html
     assert 'progress: j.status === "completed" ? 100 : 50' not in devops_runtime
     assert "progress_percent ?? j.progress" in devops_runtime
     assert "99.98%" not in admin_html
