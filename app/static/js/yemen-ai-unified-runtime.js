@@ -35,7 +35,7 @@
       "<span>👁️ وضع المعاينة (أدمن): تشاهد الواجهة الآن كـ <u>" + label + "</u></span>" +
       "<button type='button' data-va='user_free' style='background:#0f172a;color:#fff;border:0;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:11px;font-weight:700;" + (mode === "user_free" ? "outline:2px solid #fff;" : "") + "'>مجاني</button>" +
       "<button type='button' data-va='user_sub' style='background:#0f172a;color:#fff;border:0;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:11px;font-weight:700;" + (mode === "user_sub" ? "outline:2px solid #fff;" : "") + "'>مشترك</button>" +
-      (page !== "cyber" ? "<a href='/cybersecurity?view_as=" + mode + "' style='background:#1e3a8a;color:#fff;text-decoration:none;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;'>الأمن السيبراني</a>" : "<a href='/?view_as=" + mode + "' style='background:#1e3a8a;color:#fff;text-decoration:none;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;'>الرئيسية</a>") +
+      (page !== "cyber" ? "<a href='/cybersecurity?view_as=" + mode + "' style='background:#1e3a8a;color:#fff;text-decoration:none;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;'>الأمن السيبراني</a>" : "<a href='/assistant?view_as=" + mode + "' style='background:#1e3a8a;color:#fff;text-decoration:none;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;'>الرئيسية</a>") +
       "<button type='button' id='yaiExitViewAs' style='background:#dc2626;color:#fff;border:0;border-radius:6px;padding:3px 10px;cursor:pointer;font-size:11px;font-weight:700;'>✕ العودة للإدارة</button>";
     document.body.appendChild(bar);
     document.body.style.paddingTop = (bar.offsetHeight || 36) + "px";

@@ -530,9 +530,14 @@
             <div class="profile-role">صلاحية شاملة · Super Admin</div>
           </div>
         </div>
-        <button class="ctrl-btn" id="viewAsUserSideBtn" style="width:100%;margin-top:8px;justify-content:center;" title="معاينة المنصة كما يراها المستخدم العادي">
-          <span>👤 دخول كمستخدم (معاينة)</span>
-        </button>
+        <div style="display:flex;gap:6px;margin-top:8px;">
+          <button class="ctrl-btn" id="viewAsUserSideBtn" style="flex:1;justify-content:center;" title="معاينة المنصة كما يراها المستخدم العادي">
+            <span>👤 دخول كمستخدم</span>
+          </button>
+          <button class="ctrl-btn" id="logoutSideBtn" style="justify-content:center;color:var(--danger);border-color:rgba(239,68,68,.35);" title="تسجيل الخروج">
+            <span>خروج</span>
+          </button>
+        </div>
       </div>
     </aside>
 
@@ -546,6 +551,7 @@
         <div class="topbar-right">
           <input type="text" class="global-search" id="globalSearchInput" placeholder="بحث سريع في المستخدمين..." />
           <button class="ctrl-btn" id="viewAsUserTopBtn" title="معاينة المنصة كما يراها المستخدم العادي"><span>👤 دخول كمستخدم</span></button>
+          <button class="ctrl-btn" id="logoutTopBtn" style="color:var(--danger);border-color:rgba(239,68,68,.35);" title="تسجيل الخروج"><span>تسجيل الخروج</span></button>
           <button class="ctrl-btn hide-mobile" id="openExecReportBtn"><svg class="ic"><use href="#ic-printer"></use></svg><span>تقرير تنفيذي</span></button>
           <button class="ctrl-btn hide-mobile" id="quickBroadcastTopBtn"><svg class="ic"><use href="#ic-megaphone"></use></svg><span>تعميم</span></button>
           <button class="ctrl-btn" id="langBtn" aria-label="تبديل اللغة">EN</button>

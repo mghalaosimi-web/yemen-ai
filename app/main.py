@@ -339,6 +339,9 @@ def _auth_entry_response(request: Request):
                     'user': '/assistant',
                 }
                 destination = role_home.get(live_claims.get('role'))
+                view_as = request.query_params.get('view_as')
+                if live_claims.get('role') == 'admin' and view_as in {'user_free', 'user_sub'}:
+                    destination = f'/assistant?view_as={view_as}'
                 if destination:
                     redirect = RedirectResponse(destination, status_code=303)
                     refresh_persistent_session_if_needed(redirect, live_claims)

@@ -288,11 +288,23 @@
     try {
       sessionStorage.setItem("yai_view_as_user", "user_free");
     } catch (_) {}
-    window.location.href = "/?view_as=user_free";
+    window.location.href = "/assistant?view_as=user_free";
   }
   ["viewAsUserTopBtn", "viewAsUserSideBtn"].forEach(function (id) {
     var btn = document.getElementById(id);
     if (btn) btn.addEventListener("click", enterUserPreview);
+  });
+
+  async function doLogout() {
+    try {
+      sessionStorage.removeItem("yai_view_as_user");
+      await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+    } catch (_) {}
+    window.location.href = "/login";
+  }
+  ["logoutTopBtn", "logoutSideBtn"].forEach(function (id) {
+    var btn = document.getElementById(id);
+    if (btn) btn.addEventListener("click", doLogout);
   });
 
   hydrateAdminCommand();
