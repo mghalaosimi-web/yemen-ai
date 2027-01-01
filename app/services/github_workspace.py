@@ -429,3 +429,146 @@ async def create_pull_request(
 
     _record_audit(actor_id, "create_pr", f"{o}/{r}", f"#{data.get('number')} {head} -> {base}")
     return {"number": data.get("number"), "html_url": data.get("html_url"), "state": data.get("state")}
+
+
+async def search_github_repos(actor_id: str, query: str, limit: int = 12) -> list[dict[str, Any]]:
+    q = query.strip()
+    if not q:
+        raise ValueError("Search query cannot be empty.")
+    headers = _get_headers(actor_id, require_auth=False)
+    async with httpx.AsyncClient(timeout=8.0) as client:
+        resp = await client.get(
+            f"{_GITHUB_API}/search/repositories",
+            params={"q": q, "sort": "stars", "order": "desc", "per_page": max(1, min(25, limit))},
+            headers=headers,
+        )
+        if resp.status_code != 200:
+            raise RuntimeError(f"GitHub search failed ({resp.status_code}).")
+        items = resp.json().get("items", [])
+    _record_audit(actor_id, "search_repos", q, f"{len(items)} results")
+    return [
+        {
+            "full_name": r.get("full_name"),
+            "description": (r.get("description") or "")[:180],
+            "stars": r.get("stargazers_count", 0),
+            "language": r.get("language") or "—",
+            "default_branch": r.get("default_branch") or "main",
+            "html_url": r.get("html_url"),
+        }
+        for r in items
+    ]
+
+
+async def list_pull_requests(actor_id: str, owner: str, repo: str, state: str = "open") -> list[dict[str, Any]]:
+    o, r = _validate_repo(owner, repo)
+    st = state if state in {"open", "closed", "all"} else "open"
+    headers = _get_headers(actor_id, require_auth=False)
+    async with httpx.AsyncClient(timeout=8.0) as client:
+        resp = await client.get(
+            f"{_GITHUB_API}/repos/{o}/{r}/pulls",
+            params={"state": st, "per_page": 20},
+            headers=headers,
+        )
+        if resp.status_code != 200:
+            raise RuntimeError(f"Failed to list Pull Requests ({resp.status_code}).")
+        return [
+            {
+                "number": p.get("number"),
+                "title": p.get("title"),
+                "state": p.get("state"),
+                "head": ((p.get("head") or {}).get("ref")),
+                "base": ((p.get("base") or {}).get("ref")),
+                "html_url": p.get("html_url"),
+                "user": ((p.get("user") or {}).get("login")),
+            }
+            for p in resp.json()
+        ]
+
+
+async def merge_pull_request(
+    actor_id: str,
+    owner: str,
+    repo: str,
+    pull_number: int,
+    *,
+    merge_method: str = "squash",
+    commit_title: str | None = None,
+    confirm: bool = False,
+) -> dict[str, Any]:
+    if not confirm:
+        raise PermissionError("Explicit confirmation (confirm=true) is required to merge a Pull Request.")
+    o, r = _validate_repo(owner, repo)
+    headers = _require_write_permission(actor_id)
+    method = merge_method if merge_method in {"merge", "squash", "rebase"} else "squash"
+    payload: dict[str, Any] = {"merge_method": method}
+    if commit_title:
+        payload["commit_title"] = commit_title.strip()[:200]
+
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        resp = await client.put(
+            f"{_GITHUB_API}/repos/{o}/{r}/pulls/{int(pull_number)}/merge",
+            headers=headers,
+            json=payload,
+        )
+        if resp.status_code not in {200, 201}:
+            raise RuntimeError(f"Failed to merge Pull Request #{pull_number} ({resp.status_code}).")
+        data = resp.json()
+
+    _record_audit(actor_id, "merge_pr", f"{o}/{r}", f"#{pull_number} ({method})")
+    return {"merged": bool(data.get("merged", True)), "sha": data.get("sha"), "message": data.get("message")}
+
+
+async def ai_develop_repo(
+    actor_id: str,
+    owner: str,
+    repo: str,
+    *,
+    instruction: str,
+    path: str | None = None,
+    ref: str = "main",
+) -> dict[str, Any]:
+    from app.services.ai_service import ai_service
+
+    o, r = _validate_repo(owner, repo)
+    tree = await get_repo_tree(actor_id, o, r, ref)
+    target_path = path.strip() if path else (tree[0]["path"] if tree else "README.md")
+    file_data = await read_repo_file(actor_id, o, r, target_path, ref)
+    scan = await scan_repo_file(actor_id, o, r, target_path, ref)
+
+    tree_sample = "\n".join(f"- {item['path']}" for item in tree[:40])
+    prompt = (
+        f"أنت مطور برمجيات خبير داخل Yemen AI تعمل على مستودع `{o}/{r}` (الفرع `{ref}`).\n"
+        f"طلب المستخدم:\n{instruction.strip()}\n\n"
+        f"عينة من ملفات المستودع:\n{tree_sample}\n\n"
+        f"الملف المستهدف ({target_path}):\n```\n{file_data['content'][:3500]}\n```\n\n"
+        f"نتائج الفحص الأمني للملف: {scan['scan'].get('findings_count', 0)} ملاحظة.\n"
+        "قدّم خطة التطوير والتعديل المقترح بوضوح مع الكود الجاهز للتطبيق."
+    )
+    ai_reply = ""
+    try:
+        res = ai_service.respond(prompt, session_id=f"gh-{o}-{r}", ai_mode="deep")
+        if isinstance(res, dict):
+            ai_reply = str(res.get("reply") or res.get("answer") or "")
+        else:
+            ai_reply = str(res or "")
+    except (RuntimeError, ValueError, OSError) as exc:
+        logger.info("AI repo develop fallback used: %s", exc)
+
+    if not ai_reply.strip():
+        ai_reply = (
+            f"### تحليل وتطوير `{o}/{r}` (`{target_path}`)\n"
+            f"- **الفرع:** `{ref}` | **عدد الملفات المفحوصة في الشجرة:** {len(tree)}\n"
+            f"- **نتائج الفحص الأمني SAST:** {scan['scan'].get('findings_count', 0)} ملاحظة\n"
+            f"- **التوصية:** راجع التعديل المطلوب (`{instruction.strip()}`), ثم أنشئ فرعاً جديداً وارفعه عبر Commit وافتح Pull Request."
+        )
+
+    _record_audit(actor_id, "ai_develop", f"{o}/{r}@{ref}", f"{target_path}: {instruction[:80]}")
+    return {
+        "repo": f"{o}/{r}",
+        "ref": ref,
+        "target_path": target_path,
+        "file_sha": file_data.get("sha"),
+        "tree_count": len(tree),
+        "sast_findings": scan["scan"].get("findings_count", 0),
+        "reply": ai_reply,
+    }

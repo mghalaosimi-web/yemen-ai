@@ -43,6 +43,12 @@ def test_github_workspace_security_and_workflow(tmp_path, monkeypatch):
                 return FakeResp(200, {"login": "dev-yemen", "avatar_url": "https://example.com/a.png"}, {"x-oauth-scopes": "repo"})
             if url.endswith("/user/repos"):
                 return FakeResp(200, [{"full_name": "dev-yemen/demo", "name": "demo", "owner": {"login": "dev-yemen"}, "default_branch": "main"}])
+            if url.endswith("/search/repositories"):
+                return FakeResp(200, {"items": [{"full_name": "mghalaosimi-web/yemen-ai", "description": "Yemen AI", "stargazers_count": 42, "language": "Python", "default_branch": "main", "html_url": "https://github.com/mghalaosimi-web/yemen-ai"}]})
+            if "/git/trees/" in url:
+                return FakeResp(200, {"tree": [{"path": "app.py", "type": "blob", "size": 42}]})
+            if url.endswith("/pulls"):
+                return FakeResp(200, [{"number": 7, "title": "Fix shell=True", "state": "open", "head": {"ref": "feat/fix"}, "base": {"ref": "main"}, "html_url": "https://github.com/dev-yemen/demo/pull/7", "user": {"login": "dev-yemen"}}])
             if "/contents/" in url:
                 raw = base64.b64encode(b"import subprocess\nsubprocess.run('ls', shell=True)\n").decode("ascii")
                 return FakeResp(200, {"sha": "abc123", "size": 42, "content": raw, "html_url": "https://github.com/dev-yemen/demo/blob/main/app.py"})
@@ -58,6 +64,8 @@ def test_github_workspace_security_and_workflow(tmp_path, monkeypatch):
             return FakeResp(200, {})
 
         async def put(self, url, headers=None, json=None):
+            if url.endswith("/merge"):
+                return FakeResp(200, {"merged": True, "sha": "merge999", "message": "Pull Request successfully merged"})
             return FakeResp(201, {"commit": {"sha": "commit777"}})
 
     monkeypatch.setattr(gh_mod.httpx, "AsyncClient", FakeClient)
@@ -123,7 +131,41 @@ def test_github_workspace_security_and_workflow(tmp_path, monkeypatch):
     assert r_pr.status_code == 200
     assert r_pr.json()["number"] == 7
 
-    # 7. Disconnect revokes token
+    # 7. Search GitHub projects & AI-assisted repo development
+    r_search = client.get("/api/github/search", params={"q": "yemen ai"})
+    assert r_search.status_code == 200
+    assert r_search.json()["items"][0]["full_name"] == "mghalaosimi-web/yemen-ai"
+
+    r_aidev = client.post(
+        "/api/github/repos/dev-yemen/demo/ai-develop",
+        cookies=cookies,
+        json={"instruction": "Fix shell=True security issue", "path": "app.py", "ref": "main"},
+    )
+    assert r_aidev.status_code == 200
+    assert r_aidev.json()["sast_findings"] >= 1
+    assert r_aidev.json()["reply"]
+
+    # 8. List & merge Pull Request (confirmation required)
+    r_pulls = client.get("/api/github/repos/dev-yemen/demo/pulls", cookies=cookies)
+    assert r_pulls.status_code == 200
+    assert r_pulls.json()["pulls"][0]["number"] == 7
+
+    r_merge_unconf = client.post(
+        "/api/github/repos/dev-yemen/demo/pulls/7/merge",
+        cookies=cookies,
+        json={"merge_method": "squash", "confirm": False},
+    )
+    assert r_merge_unconf.status_code == 403
+
+    r_merge = client.post(
+        "/api/github/repos/dev-yemen/demo/pulls/7/merge",
+        cookies=cookies,
+        json={"merge_method": "squash", "confirm": True},
+    )
+    assert r_merge.status_code == 200
+    assert r_merge.json()["merged"] is True
+
+    # 9. Disconnect revokes token
     r_disc = client.post("/api/github/disconnect", cookies=cookies)
     assert r_disc.status_code == 200
     assert r_disc.json()["github"]["connected"] is False

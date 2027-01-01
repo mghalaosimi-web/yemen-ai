@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.api.routes import get_claims, get_optional_claims
 from app.services.github_workspace import (
+    ai_develop_repo,
     commit_file_change,
     connect_github,
     create_branch,
@@ -18,9 +19,12 @@ from app.services.github_workspace import (
     get_repo_tree,
     list_branches,
     list_commits,
+    list_pull_requests,
     list_user_repos,
+    merge_pull_request,
     read_repo_file,
     scan_repo_file,
+    search_github_repos,
 )
 
 router = APIRouter(prefix="/api/github", tags=["github"])
@@ -207,6 +211,78 @@ async def github_create_pr(owner: str, repo: str, req: CreatePRRequest, claims: 
         }
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+class MergePRRequest(BaseModel):
+    merge_method: str = Field(default="squash", max_length=20)
+    commit_title: str | None = Field(default=None, max_length=200)
+    confirm: bool = False
+
+
+class AIDevelopRequest(BaseModel):
+    instruction: str = Field(min_length=2, max_length=2000)
+    path: str | None = Field(default=None, max_length=500)
+    ref: str = Field(default="main", max_length=120)
+
+
+@router.get("/search")
+async def github_search(q: str, limit: int = 12, claims: dict[str, Any] | None = _OPTIONAL_CLAIMS_DEP):
+    try:
+        return {"items": await search_github_repos(_actor(claims), q, limit=limit)}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@router.get("/repos/{owner}/{repo}/pulls")
+async def github_list_pulls(owner: str, repo: str, state: str = "open", claims: dict[str, Any] | None = _OPTIONAL_CLAIMS_DEP):
+    try:
+        return {"pulls": await list_pull_requests(_actor(claims), owner, repo, state=state)}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@router.post("/repos/{owner}/{repo}/pulls/{pull_number}/merge")
+async def github_merge_pr(owner: str, repo: str, pull_number: int, req: MergePRRequest, claims: dict[str, Any] = _CLAIMS_DEP):
+    try:
+        return {
+            "status": "ok",
+            **(await merge_pull_request(
+                _actor(claims),
+                owner,
+                repo,
+                pull_number,
+                merge_method=req.merge_method,
+                commit_title=req.commit_title,
+                confirm=req.confirm,
+            )),
+        }
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@router.post("/repos/{owner}/{repo}/ai-develop")
+async def github_ai_develop(owner: str, repo: str, req: AIDevelopRequest, claims: dict[str, Any] | None = _OPTIONAL_CLAIMS_DEP):
+    try:
+        return await ai_develop_repo(
+            _actor(claims),
+            owner,
+            repo,
+            instruction=req.instruction,
+            path=req.path,
+            ref=req.ref,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
