@@ -1,276 +1,2212 @@
-<!doctype html>
-<html lang="ar" dir="rtl" data-theme="light">
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<script>try{var t=localStorage.getItem('yai_theme')||'light';document.documentElement.dataset.theme=t;var l=localStorage.getItem('yai_lang')||'ar';document.documentElement.lang=l;document.documentElement.dir=l==='en'?'ltr':'rtl';}catch(e){}</script>
-<title>Yemen AI | بوابة المطورين والعمليات</title>
-<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-<link rel="stylesheet" href="/static/css/tokens.css">
-<link rel="stylesheet" href="/static/css/shell.css">
-<link rel="stylesheet" href="/static/css/components.css">
-<link rel="stylesheet" href="/static/css/portal-fixes.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>YEMEN AI | مركز عمليات المطور والهندسة (Developer Operations OS)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
-  .brand-mark{background:transparent;padding:0;overflow:hidden;border:0;flex:0 0 40px}
-  .brand-mark svg{display:block;width:40px;height:40px}
-  .env-pill{display:inline-flex;align-items:center;margin-top:4px;padding:1px 8px;border-radius:var(--radius-pill);background:var(--accent-amber-soft);border:1px solid var(--status-warn-border);color:var(--status-warn-text);font:700 10px var(--font-en);letter-spacing:.03em;text-transform:lowercase}
-  .btn-sm{min-height:34px;padding:5px 11px;font-size:12px}
-  .mono-pre{font-family:var(--font-mono);font-size:11.5px;direction:ltr;text-align:left;white-space:pre-wrap;word-break:break-word;margin:0}
-  .log-pills{display:inline-flex;gap:4px;flex-wrap:wrap}
-  .log-pill{min-height:28px;padding:0 10px;border-radius:var(--radius-pill);border:1px solid var(--log-border);background:transparent;color:var(--log-text);font:600 11px var(--font-en)}
-  .log-pill.active{background:var(--accent-primary);border-color:var(--accent-primary);color:#fff}
-  .log-search{height:30px;min-width:170px;padding:0 10px;border:1px solid var(--log-border);border-radius:var(--radius-xs);background:var(--log-bg);color:var(--log-text);font-size:11.5px}
-  .log-viewer .list{gap:0}
-  .log-viewer .list-row{background:transparent;border:0;border-bottom:1px solid rgba(148,163,184,.08);border-radius:0;color:var(--log-text);padding:6px 12px}
-  .log-viewer .list-row.log-error .log-level{background:rgba(239,68,68,.24);color:#FCA5A5}
-  .log-viewer .list-row.log-warn .log-level{background:rgba(245,158,11,.24);color:#FCD34D}
-  .log-viewer .list-row.log-info .log-level{background:rgba(59,130,246,.22);color:#93C5FD}
-  .log-viewer .empty{background:transparent;border:0;color:var(--log-text);opacity:.75;direction:rtl;text-align:center}
-  .danger-zone.amber-danger{border-color:var(--status-warn-border);background:var(--accent-amber-soft)}
-  .danger-zone.amber-danger h2{color:var(--status-warn-text)}
-  .graph-node{cursor:pointer}
-  .graph-node text{fill:var(--text-primary)}
+  :root {
+    --bg: #0B1220;
+    --surface: #111A2E;
+    --elevated: #17233D;
+    --elevated-2: #1D2C4D;
+    --border: rgba(148, 163, 184, 0.14);
+    --border-strong: rgba(148, 163, 184, 0.25);
+    --text: #F1F5F9;
+    --text-muted: #94A3B8;
+    --text-dim: #64748B;
+    --primary: #3B82F6;
+    --primary-soft: rgba(59, 130, 246, 0.16);
+    --accent: #F59E0B;
+    --accent-soft: rgba(245, 158, 11, 0.15);
+    --green: #10B981;
+    --green-soft: rgba(16, 185, 129, 0.15);
+    --red: #EF4444;
+    --red-soft: rgba(239, 68, 68, 0.16);
+    --purple: #8B5CF6;
+    --purple-soft: rgba(139, 92, 246, 0.16);
+    --cyan: #06B6D4;
+    --cyan-soft: rgba(6, 182, 212, 0.15);
+    --code-bg: #070C17;
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    --radius: 14px;
+    --radius-sm: 10px;
+    --radius-xs: 7px;
+    --sidebar-w: 266px;
+    --topbar-h: 60px;
+    --bottom-nav-h: 66px;
+    --font-ar: 'Cairo', 'Inter', system-ui, sans-serif;
+    --font-en: 'Inter', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  [data-theme="light"] {
+    --bg: #F4F7FB;
+    --surface: #FFFFFF;
+    --elevated: #F8FAFC;
+    --elevated-2: #EEF2F7;
+    --border: rgba(15, 41, 88, 0.11);
+    --border-strong: rgba(15, 41, 88, 0.22);
+    --text: #0F172A;
+    --text-muted: #475569;
+    --text-dim: #64748B;
+    --primary: #1E3A8A;
+    --primary-soft: rgba(30, 58, 138, 0.10);
+    --accent: #D97706;
+    --accent-soft: rgba(217, 119, 6, 0.12);
+    --green: #059669;
+    --green-soft: rgba(5, 150, 105, 0.11);
+    --red: #DC2626;
+    --red-soft: rgba(220, 38, 38, 0.11);
+    --purple: #7C3AED;
+    --purple-soft: rgba(124, 58, 237, 0.11);
+    --cyan: #0891B2;
+    --cyan-soft: rgba(8, 145, 178, 0.11);
+    --code-bg: #0F172A;
+    --shadow: 0 8px 24px rgba(15, 41, 88, 0.08);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; min-height: 100dvh; background: var(--bg); color: var(--text);
+    font-family: var(--font-ar); font-size: 14px; line-height: 1.55;
+    overscroll-behavior-y: none; overflow-x: hidden; -webkit-font-smoothing: antialiased;
+  }
+  html[dir="ltr"] body { font-family: var(--font-en); }
+  button, input, select, textarea { font-family: inherit; color: inherit; }
+  button { cursor: pointer; }
+  code, pre, .mono { font-family: var(--font-mono); direction: ltr; unicode-bidi: embed; }
+  svg { flex-shrink: 0; }
+
+  .app-shell { display: flex; min-height: 100dvh; width: 100%; overflow-x: hidden; }
+
+  /* Sidebar */
+  .sidebar {
+    position: fixed; top: 0; bottom: 0; inset-inline-start: 0; width: var(--sidebar-w);
+    background: var(--surface); border-inline-end: 1px solid var(--border);
+    display: flex; flex-direction: column; z-index: 60; transition: transform 0.25s ease;
+  }
+  .brand { display: flex; align-items: center; gap: 11px; padding: 15px 15px 13px; border-bottom: 1px solid var(--border); }
+  .brand-mark { width: 38px; height: 38px; border-radius: 10px; overflow: hidden; display: grid; place-items: center; flex-shrink: 0; }
+  .brand-info { min-width: 0; }
+  .brand-info strong { display: block; font-size: 15px; font-weight: 800; letter-spacing: 0.02em; line-height: 1.2; }
+  .brand-info small { display: block; font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .env-badge {
+    display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; padding: 1px 8px;
+    border-radius: 999px; background: var(--green-soft); color: var(--green);
+    font-family: var(--font-mono); font-size: 10px; font-weight: 600;
+  }
+  .pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: pulse 1.8s infinite; }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+    70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+  }
+
+  .side-nav { flex: 1; overflow-y: auto; padding: 8px 10px 14px; display: flex; flex-direction: column; gap: 2px; }
+  .nav-group-label {
+    font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--text-dim); padding: 10px 10px 4px;
+  }
+  .nav-btn {
+    width: 100%; display: flex; align-items: center; gap: 9px; padding: 8px 10px;
+    border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent;
+    color: var(--text-muted); font-size: 12.6px; font-weight: 600; text-align: start; transition: all 0.15s ease;
+  }
+  .nav-btn:hover { background: var(--elevated); color: var(--text); }
+  .nav-btn.active { background: var(--primary-soft); border-color: rgba(59, 130, 246, 0.32); color: var(--primary); }
+  [data-theme="dark"] .nav-btn.active { color: #93C5FD; }
+  .nav-btn .badge {
+    margin-inline-start: auto; padding: 1px 7px; border-radius: 999px;
+    font-size: 10px; font-family: var(--font-mono); font-weight: 700;
+    background: var(--elevated-2); color: var(--text-muted);
+  }
+  .nav-btn .badge.crit { background: var(--red-soft); color: var(--red); }
+  .nav-btn .badge.ok { background: var(--green-soft); color: var(--green); }
+  .nav-btn .badge.ai { background: var(--purple-soft); color: var(--purple); }
+  .nav-btn .badge.warn { background: var(--accent-soft); color: var(--accent); }
+
+  .side-footer { padding: 11px 14px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 10px; }
+  .dev-avatar {
+    width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(135deg, #1E3A8A, #3B82F6);
+    color: #fff; display: grid; place-items: center; font-family: var(--font-mono); font-size: 12px; font-weight: 700;
+  }
+  .dev-meta { min-width: 0; flex: 1; }
+  .dev-meta strong { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dev-meta small { display: block; font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
+
+  .drawer-backdrop {
+    display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.62);
+    backdrop-filter: blur(2px); z-index: 55; border: 0; padding: 0;
+  }
+  .drawer-backdrop.open { display: block; }
+
+  /* Main Area */
+  .app-main { flex: 1; margin-inline-start: var(--sidebar-w); min-width: 0; display: flex; flex-direction: column; }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 40; height: var(--topbar-h);
+    background: rgba(17, 26, 46, 0.90); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border); padding: 0 16px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  [data-theme="light"] .topbar { background: rgba(255, 255, 255, 0.92); }
+  .top-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .menu-toggle {
+    display: none; width: 36px; height: 36px; border-radius: 9px;
+    border: 1px solid var(--border); background: var(--elevated); place-items: center;
+  }
+  .top-heading { min-width: 0; }
+  .top-heading strong { display: block; font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top-heading small { display: block; font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .top-controls { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+  .range-group { display: inline-flex; background: var(--elevated); border: 1px solid var(--border); border-radius: 9px; padding: 2px; }
+  .range-btn {
+    border: 0; background: transparent; color: var(--text-muted);
+    font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 7px;
+  }
+  .range-btn.active { background: var(--primary); color: #fff; }
+  .icon-btn {
+    height: 34px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border);
+    background: var(--elevated); color: var(--text); display: inline-flex;
+    align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 600; transition: 0.15s;
+  }
+  .icon-btn:hover { border-color: var(--border-strong); background: var(--elevated-2); }
+  .icon-btn.live-on { border-color: rgba(16, 185, 129, 0.45); background: var(--green-soft); color: var(--green); }
+  .kbd {
+    font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 5px;
+    background: var(--elevated-2); border: 1px solid var(--border); color: var(--text-muted);
+    direction: ltr; unicode-bidi: isolate;
+  }
+
+  .content { padding: 16px 18px 34px; width: 100%; max-width: 1540px; margin: 0 auto; }
+  .view { display: none; animation: fadeIn 0.18s ease; }
+  .view.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  .mobile-range-bar {
+    display: none; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 10px; padding: 7px 10px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 10px;
+  }
+
+  .telemetry-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .t-group {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .t-group-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; color: var(--text-muted); }
+  .t-metrics { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .t-metric span { display: block; font-size: 10.5px; color: var(--text-dim); }
+  .t-metric strong { display: block; font-family: var(--font-mono); font-size: 18px; font-weight: 700; line-height: 1.2; margin-top: 2px; }
+  .t-metric strong.crit { color: var(--red); }
+  .t-metric strong.warn { color: var(--accent); }
+  .t-metric strong.ok { color: var(--green); }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 15px 16px; margin-bottom: 14px; min-width: 0;
+  }
+  .grid-2 .card, .grid-3 .card, .grid-4 .card { margin-bottom: 0; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .card-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .card-title h2, .card-title h3 { margin: 0; font-size: 14px; font-weight: 700; }
+  .card-sub { font-size: 11.5px; color: var(--text-muted); margin: 2px 0 0; }
+  .legend-inline { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 11px; font-family: var(--font-mono); color: var(--text-muted); }
+  .leg-item { display: inline-flex; align-items: center; gap: 5px; }
+  .leg-dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+
+  .chart-box { position: relative; width: 100%; height: 205px; }
+  .chart-box.sm { height: 170px; }
+  .chart-box.lg { height: 235px; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 34px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--border);
+    background: var(--elevated); color: var(--text); font-size: 12.5px; font-weight: 600;
+    transition: 0.15s; white-space: nowrap;
+  }
+  .btn:hover { background: var(--elevated-2); border-color: var(--border-strong); }
+  .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .btn-primary:hover { filter: brightness(1.08); background: var(--primary); }
+  .btn-amber { background: var(--accent-soft); border-color: rgba(245, 158, 11, 0.45); color: var(--accent); }
+  .btn-danger { background: var(--red-soft); border-color: rgba(239, 68, 68, 0.45); color: var(--red); }
+  .btn-green { background: var(--green-soft); border-color: rgba(16, 185, 129, 0.45); color: var(--green); }
+  .btn-purple { background: var(--purple-soft); border-color: rgba(139, 92, 246, 0.45); color: var(--purple); }
+  .btn-xs { height: 28px; padding: 0 9px; font-size: 11.5px; border-radius: 7px; }
+
+  .input, .select, .textarea {
+    width: 100%; height: 36px; padding: 0 11px; border-radius: 9px;
+    border: 1px solid var(--border); background: var(--elevated); color: var(--text);
+    font-size: 13px; outline: none; transition: border-color 0.15s;
+  }
+  .textarea { height: auto; padding: 10px 12px; font-family: var(--font-mono); font-size: 12px; direction: ltr; text-align: left; }
+  .input:focus, .select:focus, .textarea:focus { border-color: var(--primary); }
+
+  .switch { position: relative; display: inline-block; width: 40px; height: 22px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; cursor: pointer; inset: 0; background: var(--elevated-2);
+    border: 1px solid var(--border-strong); transition: 0.2s; border-radius: 999px;
+  }
+  .slider::before {
+    content: ""; position: absolute; height: 16px; width: 16px; left: 2px; bottom: 2px;
+    background: #fff; transition: 0.2s; border-radius: 50%;
+  }
+  .switch input:checked + .slider { background: var(--green); border-color: var(--green); }
+  .switch input:checked + .slider::before { transform: translateX(18px); }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px;
+    border-radius: 999px; font-size: 11px; font-weight: 700; font-family: var(--font-mono); white-space: nowrap;
+  }
+  .pill.ok { background: var(--green-soft); color: var(--green); }
+  .pill.warn { background: var(--accent-soft); color: var(--accent); }
+  .pill.crit { background: var(--red-soft); color: var(--red); }
+  .pill.info { background: var(--primary-soft); color: #60A5FA; }
+  [data-theme="light"] .pill.info { color: var(--primary); }
+  .pill.purple { background: var(--purple-soft); color: var(--purple); }
+
+  .method-tag {
+    display: inline-block; padding: 2px 7px; border-radius: 6px;
+    font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; min-width: 48px; text-align: center;
+  }
+  .m-GET { background: var(--green-soft); color: var(--green); }
+  .m-POST { background: var(--primary-soft); color: #60A5FA; }
+  .m-DELETE { background: var(--red-soft); color: var(--red); }
+
+  .table-wrap { width: 100%; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: start; padding: 9px 10px; font-size: 11px; font-weight: 700; color: var(--text-muted); border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { padding: 10px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tbody tr:hover { background: rgba(59, 130, 246, 0.05); }
+  tbody tr.clickable { cursor: pointer; }
+  tbody tr.selected { background: var(--primary-soft); }
+
+  .waterfall-box { background: var(--elevated); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px; margin-top: 12px; }
+  .span-row { display: grid; grid-template-columns: 190px 1fr 68px; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--border); font-size: 12px; }
+  .span-row:last-child { border-bottom: 0; }
+  .span-track { position: relative; height: 16px; background: rgba(148, 163, 184, 0.09); border-radius: 4px; overflow: hidden; }
+  .span-bar { position: absolute; top: 2px; bottom: 2px; border-radius: 3px; min-width: 6px; }
+
+  .log-console { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; color: #E2E8F0; }
+  .log-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 10px 12px; background: rgba(255, 255, 255, 0.03); border-bottom: 1px solid rgba(148, 163, 184, 0.14); }
+  .filter-pills { display: flex; gap: 5px; flex-wrap: wrap; }
+  .f-pill { border: 1px solid rgba(148, 163, 184, 0.22); background: transparent; color: #CBD5E1; font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 999px; }
+  .f-pill.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .log-stream { max-height: 410px; overflow-y: auto; font-family: var(--font-mono); font-size: 11.5px; direction: ltr; text-align: left; }
+  .log-line { display: grid; grid-template-columns: 76px 58px 118px 1fr; gap: 10px; padding: 7px 12px; border-bottom: 1px solid rgba(148, 163, 184, 0.08); align-items: start; cursor: pointer; }
+  .log-line:hover { background: rgba(255, 255, 255, 0.04); }
+  .log-lvl { display: inline-block; text-align: center; padding: 1px 6px; border-radius: 4px; font-weight: 700; font-size: 10px; }
+  .lvl-ERROR { background: rgba(239, 68, 68, 0.25); color: #FCA5A5; }
+  .lvl-WARN { background: rgba(245, 158, 11, 0.25); color: #FCD34D; }
+  .lvl-INFO { background: rgba(59, 130, 246, 0.22); color: #93C5FD; }
+  .lvl-DEBUG { background: rgba(148, 163, 184, 0.18); color: #CBD5E1; }
+
+  .code-block {
+    background: var(--code-bg); color: #E2E8F0; border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 12px 14px; font-family: var(--font-mono);
+    font-size: 11.5px; direction: ltr; text-align: left; overflow-x: auto; white-space: pre-wrap; word-break: break-word; margin: 0;
+  }
+
+  .bar-bg { height: 7px; border-radius: 999px; background: var(--elevated-2); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; transition: width 0.3s ease; }
+
+  .graph-stage { background: var(--elevated); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px; overflow: hidden; }
+  .graph-svg { width: 100%; height: 290px; display: block; }
+  .g-node { cursor: pointer; transition: opacity 0.15s; }
+  .g-node:hover rect, .g-node:hover circle { stroke-width: 2.8; }
+
+  .sre-chat {
+    display: flex; flex-direction: column; gap: 10px; max-height: 360px; overflow-y: auto;
+    padding: 12px; background: var(--elevated); border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 12px;
+  }
+  .sre-msg { padding: 11px 13px; border-radius: 11px; font-size: 13px; max-width: 92%; }
+  .sre-msg.ai { background: var(--surface); border: 1px solid var(--border-strong); align-self: flex-start; }
+  .sre-msg.user { background: var(--primary-soft); border: 1px solid rgba(59, 130, 246, 0.35); align-self: flex-end; }
+  .preset-chips { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 10px; }
+
+  .danger-card {
+    border: 1px solid rgba(239, 68, 68, 0.32); background: linear-gradient(180deg, rgba(239, 68, 68, 0.06), transparent);
+    border-radius: var(--radius); padding: 15px 16px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 12px;
+  }
+  .danger-card.amber { border-color: rgba(245, 158, 11, 0.35); background: linear-gradient(180deg, rgba(245, 158, 11, 0.06), transparent); }
+
+  .modal-overlay {
+    display: none; position: fixed; inset: 0; z-index: 90;
+    background: rgba(2, 6, 23, 0.72); backdrop-filter: blur(4px); place-items: center; padding: 16px;
+  }
+  .modal-overlay.open { display: grid; }
+  .modal-box {
+    width: 100%; max-width: 460px; background: var(--surface);
+    border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow);
+  }
+  .modal-box h3 { margin: 0 0 8px; font-size: 16px; }
+  .modal-box p { margin: 0 0 14px; color: var(--text-muted); font-size: 13px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+  .cmd-list { max-height: 290px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
+  .cmd-item {
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 9px 11px; border-radius: 9px; border: 1px solid transparent; background: var(--elevated);
+    text-align: start; font-size: 12.5px; font-weight: 600;
+  }
+  .cmd-item:hover { border-color: var(--primary); background: var(--primary-soft); }
+
+  .toast-wrap { position: fixed; bottom: 20px; inset-inline-end: 20px; z-index: 100; display: flex; flex-direction: column; gap: 8px; max-width: 340px; }
+  .toast {
+    background: var(--elevated); border: 1px solid var(--border-strong); color: var(--text);
+    padding: 10px 14px; border-radius: 10px; font-size: 12.5px; font-weight: 600; box-shadow: var(--shadow);
+  }
+  .toast.ok { border-inline-start: 4px solid var(--green); }
+  .toast.warn { border-inline-start: 4px solid var(--accent); }
+  .toast.crit { border-inline-start: 4px solid var(--red); }
+
+  .mobile-bottom-nav {
+    display: none; position: fixed; bottom: 0; inset-inline: 0; height: var(--bottom-nav-h);
+    background: var(--surface); border-top: 1px solid var(--border); z-index: 50;
+    padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); grid-template-columns: repeat(5, 1fr); align-items: center;
+  }
+  .m-nav-btn {
+    border: 0; background: transparent; color: var(--text-muted); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 3px; font-size: 10.5px; font-weight: 700; padding: 5px 2px; border-radius: 9px;
+  }
+  .m-nav-btn.active { color: var(--primary); }
+  [data-theme="dark"] .m-nav-btn.active { color: #60A5FA; }
+
+  @media (max-width: 1180px) {
+    .telemetry-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 960px) {
+    .sidebar { transform: translateX(100%); }
+    html[dir="ltr"] .sidebar { transform: translateX(-100%); }
+    .sidebar.open { transform: translateX(0); }
+    .app-main { margin-inline-start: 0; }
+    .menu-toggle { display: grid; }
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .mobile-bottom-nav { display: grid; }
+    .content { padding: 12px 12px calc(var(--bottom-nav-h) + 22px); }
+    .toast-wrap { bottom: calc(var(--bottom-nav-h) + 12px); inset-inline: 12px; max-width: none; }
+  }
+  @media (max-width: 720px) {
+    .telemetry-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .telemetry-strip .t-group:last-child { grid-column: 1 / -1; }
+    .grid-4 { grid-template-columns: 1fr; }
+    .topbar { padding: 0 10px; gap: 6px; }
+    .top-heading small, .range-group, .hide-sm { display: none !important; }
+    .mobile-range-bar { display: flex; }
+    .span-row { grid-template-columns: 1fr 62px; }
+    .span-track { grid-column: 1 / -1; }
+    .log-line { grid-template-columns: 64px 54px 1fr; gap: 6px; }
+    .log-line .log-svc { display: none; }
+
+    .table-wrap.mobile-cards { overflow-x: visible; }
+    .table-wrap.mobile-cards thead { display: none; }
+    .table-wrap.mobile-cards table, .table-wrap.mobile-cards tbody, .table-wrap.mobile-cards tr, .table-wrap.mobile-cards td { display: block; width: 100%; }
+    .table-wrap.mobile-cards tr {
+      background: var(--elevated); border: 1px solid var(--border); border-radius: var(--radius-sm);
+      padding: 10px 12px; margin-bottom: 9px;
+    }
+    .table-wrap.mobile-cards td {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 5px 0; border-bottom: 1px dashed var(--border); text-align: end;
+    }
+    .table-wrap.mobile-cards td:last-child { border-bottom: 0; padding-top: 8px; }
+    .table-wrap.mobile-cards td::before {
+      content: attr(data-label); font-size: 11px; font-weight: 700; color: var(--text-muted); text-align: start; flex-shrink: 0;
+    }
+  }
 </style>
 </head>
-<body data-page="operations">
+<body>
 <div class="app-shell">
-  <aside class="sidebar" id="sidebar" aria-label="التنقل الرئيسي">
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar" aria-label="التنقل الهندسي">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40">
+        <svg viewBox="0 0 40 40" width="38" height="38">
           <rect width="40" height="40" rx="10" fill="#1E3A8A"/>
           <path d="M9 13.5c3.5-1 7.2-.4 10.2 1.8V28c-3-1.9-6.6-2.4-10.2-1.5V13.5Z" fill="#FFFFFF"/>
-          <path d="M31 13.5c-3.5-1-7.2-.4-10.2 1.8V28c3-1.9 6.6-2.4 10.2-1.5V13.5Z" fill="#E5850A"/>
-          <path d="M19.8 15.2v13.2" stroke="#1E3A8A" stroke-width="1.2" stroke-linecap="round"/>
-          <circle cx="20" cy="10.2" r="2.2" fill="#E5850A"/>
+          <path d="M31 13.5c-3.5-1-7.2-.4-10.2 1.8V28c3-1.9 6.6-2.4 10.2-1.5V13.5Z" fill="#F59E0B"/>
+          <circle cx="20" cy="10" r="2.2" fill="#F59E0B"/>
         </svg>
       </span>
-      <div>
-        <strong>Yemen AI</strong>
-        <small>بوابة المطورين والعمليات</small>
-        <span class="env-pill">production</span>
+      <div class="brand-info">
+        <strong>YEMEN AI</strong>
+        <small data-i18n="brandSub">مركز عمليات المطور والهندسة</small>
+        <span class="env-badge"><span class="pulse-dot"></span>production • v2.4.1</span>
       </div>
     </div>
 
-    <nav class="side-nav" aria-label="أقسام المطورين والعمليات">
-      <a class="active" href="#health"><span class="nav-icon">⌂</span>صحة النظام</a>
-      <a href="#models"><span class="nav-icon">✦</span>إعدادات النماذج</a>
-      <a href="#events"><span class="nav-icon">▤</span>السجلات والأحداث</a>
-      <a href="#graph"><span class="nav-icon">◈</span>الرسم المعرفي</a>
-      <a href="#keys"><span class="nav-icon">⌘</span>مفاتيح API</a>
-      <a href="#danger"><span class="nav-icon">⚠</span>منطقة الخطر</a>
-      <a href="/docs" target="_blank" rel="noopener"><span class="nav-icon">↗</span>توثيق API</a>
+    <nav class="side-nav" id="sideNav">
+      <div class="nav-group-label" data-i18n="grpObs">المراقبة والتشخيص (Observability)</div>
+      <button class="nav-btn active" data-view="overview" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+        <span data-i18n="navOverview">نظرة عامة للمراقبة</span>
+        <span class="badge ok">LIVE</span>
+      </button>
+      <button class="nav-btn" data-view="topology" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5m0 0H5v5m7-5h7v5"/></svg>
+        <span data-i18n="navTopology">طوبولوجيا الخدمات الحية</span>
+        <span class="badge ok">6</span>
+      </button>
+      <button class="nav-btn" data-view="tracing" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <span data-i18n="navTracing">التتبع الموزع (Tracing)</span>
+        <span class="badge" id="navTraceCount">6</span>
+      </button>
+      <button class="nav-btn" data-view="logs" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        <span data-i18n="navLogs">السجلات الحية (Logging)</span>
+        <span class="badge" id="navLogCount">9</span>
+      </button>
+      <button class="nav-btn" data-view="alerts" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span data-i18n="navAlerts">التنبيهات والفحوصات</span>
+        <span class="badge crit" id="navAlertCount">2</span>
+      </button>
+
+      <div class="nav-group-label" data-i18n="grpSre">الذكاء الهندسي والنشر (SRE &amp; CI/CD)</div>
+      <button class="nav-btn" data-view="sre-ai" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a4 4 0 0 1 4 4v2h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2V6a4 4 0 0 1 4-4z"/><circle cx="9" cy="14" r="1"/><circle cx="15" cy="14" r="1"/></svg>
+        <span data-i18n="navSreAi">مهندس الأعطال الذكي (AI SRE)</span>
+        <span class="badge ai">AI</span>
+      </button>
+      <button class="nav-btn" data-view="releases" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg>
+        <span data-i18n="navReleases">النشر ومفاتيح الميزات</span>
+      </button>
+      <button class="nav-btn" data-view="webhooks" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        <span data-i18n="navWebhooks">الويب هوكس و CI/CD</span>
+      </button>
+      <button class="nav-btn" data-view="database" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        <span data-i18n="navDatabase">قاعدة البيانات والاستعلامات</span>
+      </button>
+
+      <div class="nav-group-label" data-i18n="grpPlat">الهندسة والتشغيل (Platform)</div>
+      <button class="nav-btn" data-view="models" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        <span data-i18n="navModels">النماذج والتكاملات</span>
+      </button>
+      <button class="nav-btn" data-view="api" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        <span data-i18n="navApi">مستكشف API والضغط</span>
+      </button>
+      <button class="nav-btn" data-view="workers" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/></svg>
+        <span data-i18n="navWorkers">العمال والبيئة السيبرانية</span>
+      </button>
+      <button class="nav-btn" data-view="graph" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+        <span data-i18n="navGraph">الرسم المعرفي والفهرس</span>
+      </button>
+
+      <div class="nav-group-label" data-i18n="grpSec">الأمان والبيئة (Security &amp; Ops)</div>
+      <button class="nav-btn" data-view="env" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <span data-i18n="navEnv">متغيرات البيئة والأسرار</span>
+        <span class="badge warn" id="navEnvWarn">1</span>
+      </button>
+      <button class="nav-btn" data-view="ratelimit" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span data-i18n="navRateLimit">تقييد المعدل وحماية الحافة</span>
+      </button>
+      <button class="nav-btn" data-view="keys" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+        <span data-i18n="navKeys">مفاتيح API للمطورين</span>
+        <span class="badge" id="navKeyCount">4</span>
+      </button>
+      <button class="nav-btn" data-view="danger" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <span data-i18n="navDanger">منطقة العمليات الحساسة</span>
+      </button>
     </nav>
 
-    <div class="side-bottom">
-      <div class="profile-mini">
-        <span class="avatar" aria-hidden="true">YA</span>
-        <div>
-          <b data-profile>جلسة المستخدم</b>
-          <small data-role>—</small>
-        </div>
+    <div class="side-footer">
+      <div class="dev-avatar">SRE</div>
+      <div class="dev-meta">
+        <strong data-i18n="devRoleName">مهندس المنصة</strong>
+        <small>/developer • FastAPI</small>
       </div>
-      <button class="logout" id="logoutBtn" type="button">تسجيل الخروج</button>
     </div>
   </aside>
-  <button class="mobile-drawer-backdrop" id="sidebarBackdrop" type="button" aria-label="إغلاق القائمة الجانبية"></button>
+  <button class="drawer-backdrop" id="drawerBackdrop" type="button" aria-label="إغلاق القائمة"></button>
 
+  <!-- Main Workspace -->
   <div class="app-main">
     <header class="topbar">
-      <button class="mobile-menu" id="menuToggle" type="button" aria-label="فتح القائمة" aria-expanded="false" aria-controls="sidebar">☰</button>
-      <div class="top-title">
-        <strong>صحة النظام والعمليات</strong>
-        <small>Yemen AI / Developer Operations</small>
-      </div>
-      <div class="top-actions">
-        <span class="status-pill info" id="apiStatusBadge" aria-live="polite">متصل • مستقر</span>
-        <button class="icon-button notif-bell" id="notifBell" type="button" aria-label="الإشعارات" aria-expanded="false" aria-controls="notifDrawer">
-          🔔<span class="notif-badge" id="notifBadge" aria-live="polite" hidden>0</span>
+      <div class="top-left">
+        <button class="menu-toggle" id="menuToggle" type="button" aria-label="القائمة">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
         </button>
-        <button class="icon-button lang-toggle" id="langToggle" type="button">AR / EN</button>
-        <button class="icon-button" id="themeToggle" type="button" aria-label="تبديل المظهر">◐</button>
+        <div class="top-heading">
+          <strong id="pageTitle">نظرة عامة للمراقبة والقياس</strong>
+          <small id="pageSubtitle">YEMEN AI / Developer Operations &amp; Engineering Control Center</small>
+        </div>
+      </div>
+
+      <div class="top-controls">
+        <button class="icon-btn" id="cmdOpenBtn" type="button" title="لوحة الأوامر السريعة">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <span class="hide-sm" data-i18n="btnCmd">أوامر</span>
+          <span class="kbd hide-sm" dir="ltr">⌘K</span>
+        </button>
+        <div class="range-group" role="group" aria-label="المدى الزمني">
+          <button class="range-btn active" data-range="30m" type="button">30m</button>
+          <button class="range-btn" data-range="1h" type="button">1h</button>
+          <button class="range-btn" data-range="6h" type="button">6h</button>
+          <button class="range-btn" data-range="24h" type="button">24h</button>
+        </div>
+        <button class="icon-btn live-on" id="liveToggleBtn" type="button" title="بث القياسات الحية">
+          <span class="pulse-dot"></span>
+          <span class="hide-sm" id="liveLabel" data-i18n="btnLive">بث حي</span>
+        </button>
+        <button class="icon-btn" id="refreshAllBtn" type="button" title="تحديث فوري">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        </button>
+        <button class="icon-btn" id="langBtn" type="button">EN</button>
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="تبديل المظهر">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>
+        </button>
       </div>
     </header>
 
-    <nav class="tabs" aria-label="أقسام سريعة">
-      <a href="#health">صحة النظام</a>
-      <a href="#models">النماذج</a>
-      <a href="#graph">الرسم المعرفي</a>
-      <a href="#events">الأحداث</a>
-      <a href="#keys">مفاتيح API</a>
-      <a href="#danger">منطقة الخطر</a>
-    </nav>
-
     <main class="content">
-      <header class="page-heading">
-        <div>
-          <span class="eyebrow">YEMEN AI • OPERATIONS CONSOLE</span>
-          <h1>المطورون والعمليات</h1>
-          <p class="muted">مراقبة صحة الخدمة وإعدادات النموذج النشط والرسم المعرفي والسجلات التشخيصية ومفاتيح API.</p>
-        </div>
-        <a href="/docs" target="_blank" rel="noopener" class="btn-secondary btn-sm">↗ فتح توثيق FastAPI</a>
-      </header>
-
-      <section id="health" class="kpi-grid" aria-label="مؤشرات صحة النظام">
-        <div class="kpi">
-          <small>API Health</small>
-          <strong id="apiHealth">—</strong>
-        </div>
-        <div class="kpi">
-          <small>إصدار المنصة</small>
-          <strong id="version">—</strong>
-        </div>
-        <div class="kpi">
-          <small>بيئة التشغيل / Python</small>
-          <strong id="runtimeEnv">—</strong>
-        </div>
-        <div class="kpi">
-          <small>معرف البناء / PID</small>
-          <strong id="runtimeBuild">—</strong>
-        </div>
-      </section>
-
-      <section class="grid-2">
-        <article id="models" class="card">
-          <div class="card-head">
-            <h2>إعدادات النموذج النشط</h2>
-            <button class="btn-primary btn-sm" id="testDevModelBtn" type="button">اختبار الاتصال</button>
+      <!-- ==================== VIEW 1: OVERVIEW ==================== -->
+      <section class="view active" id="view-overview">
+        <div class="mobile-range-bar">
+          <span style="font-size:11.5px;font-weight:700;color:var(--text-muted)" data-i18n="lblRange">المدى الزمني:</span>
+          <div style="display:flex;gap:4px">
+            <button class="range-btn active" data-range="30m" type="button">30m</button>
+            <button class="range-btn" data-range="1h" type="button">1h</button>
+            <button class="range-btn" data-range="6h" type="button">6h</button>
+            <button class="range-btn" data-range="24h" type="button">24h</button>
           </div>
-          <div class="model-config-card">
-            <div class="masked-key-row">
-              <span>API Endpoint</span>
-              <button class="btn-secondary btn-sm" id="copyEndpointBtn" type="button">نسخ Endpoint</button>
+        </div>
+
+        <div class="telemetry-strip">
+          <div class="t-group">
+            <div class="t-group-head"><span data-i18n="tgServices">مراقبة الخدمات</span><span class="pill ok">Apdex 0.96</span></div>
+            <div class="t-metrics">
+              <div class="t-metric"><span>Services</span><strong id="kpiServices">12</strong></div>
+              <div class="t-metric"><span>Operations</span><strong id="kpiOps">48</strong></div>
             </div>
-            <div class="masked-key-row">
-              <span>Secret Key</span>
-              <code aria-label="المفتاح السري مخفي لأغراض الأمان">sk-••••••••••••</code>
+          </div>
+          <div class="t-group">
+            <div class="t-group-head"><span data-i18n="tgRuntime">البيئة والعمال</span><span class="pill info">Render</span></div>
+            <div class="t-metrics">
+              <div class="t-metric"><span>Workers</span><strong class="ok" id="kpiWorkers">4/4</strong></div>
+              <div class="t-metric"><span>Python PID</span><strong id="kpiPid">1842</strong></div>
             </div>
-            <pre id="modelConfig" class="notice mono-pre">جارٍ التحميل...</pre>
           </div>
-          <p class="muted" id="devModelTestResult" style="margin-top:10px">لا يتم عرض مفاتيح API أو أسرار البيئة في الواجهة.</p>
-        </article>
-
-        <article id="graph" class="card">
-          <div class="card-head">
-            <h2>مستكشف الرسم المعرفي</h2>
+          <div class="t-group">
+            <div class="t-group-head"><span data-i18n="tgAlerts">فحوصات التنبيه</span><span class="pill crit" id="kpiAlertPill">تنبيه</span></div>
+            <div class="t-metrics">
+              <div class="t-metric"><span>Critical</span><strong class="crit" id="kpiCrit">2</strong></div>
+              <div class="t-metric"><span>Degraded</span><strong class="warn" id="kpiDegraded">2</strong></div>
+            </div>
           </div>
-          <div class="graph-inspector">
-            <svg id="graphSvg" class="graph-svg" viewBox="0 0 520 260" role="img" aria-label="مخطط الرسم المعرفي التفاعلي">
-              <text x="260" y="132" text-anchor="middle" font-size="12" fill="#64748B">جارٍ تحميل الرسم المعرفي...</text>
-            </svg>
-            <div class="notice" id="graphStats" style="padding:10px 12px">جارٍ تحميل الرسم المعرفي...</div>
-            <p class="muted" id="graphNodeCaption">اضغط على أي عقدة في الرسم لعرض تسميتها.</p>
+          <div class="t-group">
+            <div class="t-group-head"><span data-i18n="tgVolume">حجم القياسات</span><span class="mono" style="font-size:10px;color:var(--text-dim)" id="kpiRangeTag">30m</span></div>
+            <div class="t-metrics">
+              <div class="t-metric"><span>Spans</span><strong id="kpiSpans">378K</strong></div>
+              <div class="t-metric"><span>Logs</span><strong id="kpiLogs">35.4K</strong></div>
+            </div>
           </div>
-        </article>
-      </section>
-
-      <section id="events" class="card">
-        <div class="card-head">
-          <h2>عارض السجلات التشخيصية</h2>
+          <div class="t-group">
+            <div class="t-group-head"><span data-i18n="tgCost">تكلفة التشغيل</span><span class="pill purple">AI + Ops</span></div>
+            <div class="t-metrics">
+              <div class="t-metric"><span>AI Tokens</span><strong id="kpiAiCost">$1.48</strong></div>
+              <div class="t-metric"><span>Telemetry</span><strong id="kpiTelCost">$0.34</strong></div>
+            </div>
+          </div>
         </div>
-        <div class="log-viewer">
-          <div class="log-toolbar">
-            <div class="log-pills" role="group" aria-label="تصفية حسب مستوى السجل">
-              <button type="button" class="log-pill active" data-log-level="all">الكل</button>
-              <button type="button" class="log-pill" data-log-level="warn">WARN</button>
-              <button type="button" class="log-pill" data-log-level="error">ERROR</button>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><circle cx="7.5" cy="7.5" r="2.5"/><circle cx="17.5" cy="12.5" r="2.5"/><circle cx="10.5" cy="17.5" r="2.5"/></svg>
+              <div>
+                <h2 data-i18n="chOutliers">القيم الشاذة وزمن الاستجابة (Outliers &amp; Latency Scatter)</h2>
+                <p class="card-sub" data-i18n="chOutliersSub">توزيع زمن الاستجابة لكل طلب (ms) مع إبراز الأخطاء والطفرات فوق P99</p>
+              </div>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-              <input type="search" class="log-search" id="logSearch" placeholder="بحث في السجلات..." aria-label="بحث في السجلات">
-              <button type="button" class="btn-secondary btn-sm" id="copyLogsJsonBtn">نسخ بصيغة JSON</button>
+              <div class="legend-inline">
+                <span class="leg-item"><span class="leg-dot" style="background:#EF4444"></span>ERROR</span>
+                <span class="leg-item"><span class="leg-dot" style="background:#38BDF8"></span>OK &amp; UNSET</span>
+              </div>
+              <button class="btn btn-xs btn-purple" data-jump="sre-ai" type="button" data-i18n="btnAskSre">تحليل الأخطاء بـ AI SRE</button>
+              <button class="btn btn-xs" data-jump="tracing" type="button" data-i18n="btnOpenTrace">فتح Tracing</button>
             </div>
           </div>
-          <div id="systemEvents" class="list log-body"></div>
+          <div class="chart-box lg"><canvas id="chartOutliers"></canvas></div>
+        </div>
+
+        <div class="grid-3">
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title"><h3>Span Count</h3></div>
+              <div class="legend-inline">
+                <span class="leg-item"><span class="leg-dot" style="background:#EF4444"></span>ERR</span>
+                <span class="leg-item"><span class="leg-dot" style="background:#64748B"></span>OK</span>
+              </div>
+            </div>
+            <div class="chart-box sm"><canvas id="chartSpans"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title"><h3>Error Percentage (%)</h3></div>
+              <span class="pill ok" id="errPctPill">0.42%</span>
+            </div>
+            <div class="chart-box sm"><canvas id="chartErrorPct"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title"><h3>Duration (Avg / p95 / p50)</h3></div>
+              <span class="mono" style="font-size:11px;color:var(--text-muted)" id="p95Pill">p95: 184ms</span>
+            </div>
+            <div class="chart-box sm"><canvas id="chartDuration"></canvas></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title"><h3 data-i18n="chLogCount">توزيع السجلات حسب المستوى (Log Count)</h3></div>
+              <button class="btn btn-xs" data-jump="logs" type="button" data-i18n="btnViewLogs">عرض السجلات</button>
+            </div>
+            <div class="chart-box"><canvas id="chartLogCount"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title"><h3 data-i18n="chFailedChecks">الفحوصات الفاشلة والتدهور (Failed Checks)</h3></div>
+              <button class="btn btn-xs" data-jump="alerts" type="button" data-i18n="btnManageAlerts">إدارة التنبيهات</button>
+            </div>
+            <div class="chart-box"><canvas id="chartFailedChecks"></canvas></div>
+          </div>
         </div>
       </section>
 
-      <section id="keys" class="card">
-        <div class="card-head">
-          <h2>مفاتيح API للمطورين</h2>
+      <!-- ==================== VIEW 2: SERVICE TOPOLOGY ==================== -->
+      <section class="view" id="view-topology">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title"><h2 data-i18n="hTopo">خريطة اعتماديات الخدمات الحية (Service Dependency Map)</h2></div>
+              <button class="btn btn-xs btn-primary" id="pingTopologyBtn" type="button">فحص كل الروابط</button>
+            </div>
+            <div class="graph-stage">
+              <svg class="graph-svg" id="topologySvg" viewBox="0 0 600 300" role="img" aria-label="طوبولوجيا الخدمات"></svg>
+            </div>
+            <p class="card-sub" style="margin-top:8px">اضغط على أي خدمة في الخريطة لعرض معدل الطلبات (RPS)، نسبة الخطأ، والكمون أو إعادة ضبط Circuit Breaker.</p>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title"><h2 id="topoNodeTitle">FastAPI Core Gateway</h2></div>
+              <span class="pill ok" id="topoNodeStatus">Healthy</span>
+            </div>
+            <div class="grid-3" style="margin-bottom:12px">
+              <div style="padding:10px;background:var(--elevated);border-radius:10px;border:1px solid var(--border)">
+                <small style="color:var(--text-muted)">الطلبات / ثانية</small>
+                <strong class="mono" id="topoRps" style="display:block;font-size:18px;margin-top:2px">142 rps</strong>
+              </div>
+              <div style="padding:10px;background:var(--elevated);border-radius:10px;border:1px solid var(--border)">
+                <small style="color:var(--text-muted)">زمن الاستجابة P95</small>
+                <strong class="mono" id="topoLat" style="display:block;font-size:18px;margin-top:2px">48 ms</strong>
+              </div>
+              <div style="padding:10px;background:var(--elevated);border-radius:10px;border:1px solid var(--border)">
+                <small style="color:var(--text-muted)">نسبة الأخطاء</small>
+                <strong class="mono" id="topoErr" style="display:block;font-size:18px;margin-top:2px;color:var(--green)">0.12%</strong>
+              </div>
+            </div>
+            <pre class="code-block" id="topoDetailsPre"></pre>
+            <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+              <button class="btn btn-xs btn-primary" id="topoProbeOneBtn" type="button">إرسال Ping تشخيصي</button>
+              <button class="btn btn-xs btn-amber" id="topoCircuitBtn" type="button">إعادة ضبط Circuit Breaker</button>
+            </div>
+          </div>
         </div>
-        <form id="devKeyForm" class="grid-2" style="margin-bottom:12px">
-          <div class="field" style="margin-bottom:0">
-            <label for="devKeyName">اسم المفتاح</label>
-            <input id="devKeyName" required minlength="2" maxlength="64" placeholder="مثال: production-cli">
-          </div>
-          <div class="field" style="align-self:end;margin-bottom:0">
-            <button class="btn-primary btn-sm" type="submit">إنشاء مفتاح جديد</button>
-          </div>
-        </form>
-        <div id="devKeyCreated" class="dev-key-created" hidden></div>
-        <div id="devKeysList" class="list"></div>
       </section>
 
-      <section id="danger" class="danger-zone amber-danger" aria-labelledby="dangerHeading">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
-          <div style="max-width:680px">
-            <h2 id="dangerHeading">⚠ إعادة بناء الفهرس (Rebuild Vector Index)</h2>
-            <p class="muted">عملية تشغيلية حساسة تعيد فهرسة جميع مقاطع المعرفة وتحديث المتجهات. يتطلب تأكيداً قبل التنفيذ.</p>
+      <!-- ==================== VIEW 3: DISTRIBUTED TRACING ==================== -->
+      <section class="view" id="view-tracing">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><h2 data-i18n="hTracing">التتبع الموزع وتحليل المسارات (Distributed Tracing)</h2></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <input class="input" id="traceSearch" style="width:210px" placeholder="بحث بالمسار أو Trace ID...">
+              <select class="select" id="traceStatusFilter" style="width:130px">
+                <option value="all">كل الحالات</option>
+                <option value="OK">OK (2xx)</option>
+                <option value="ERROR">ERROR (4xx/5xx)</option>
+              </select>
+            </div>
           </div>
-          <button class="btn-amber" id="rebuildIndex" type="button">إعادة بناء الفهرس</button>
+          <div class="table-wrap mobile-cards">
+            <table>
+              <thead><tr><th>Trace ID</th><th>العملية / المسار</th><th>الخدمة</th><th>الحالة</th><th>الزمن (ms)</th><th>Spans</th><th>الوقت</th></tr></thead>
+              <tbody id="tracesTbody"></tbody>
+            </table>
+          </div>
+          <div class="waterfall-box" id="traceInspector">
+            <div class="card-head" style="margin-bottom:8px">
+              <div class="card-title">
+                <strong class="mono" id="inspTraceId">—</strong>
+                <span class="pill info" id="inspTraceRoute">POST /api/ai/chat</span>
+              </div>
+              <span class="mono" style="font-size:12px;color:var(--text-muted)" id="inspTraceTotal">246 ms</span>
+            </div>
+            <div id="waterfallRows"></div>
+          </div>
         </div>
       </section>
 
-      <section class="card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-        <div>
-          <h2 style="margin-bottom:4px">توثيق API</h2>
-          <p class="muted">افتح واجهة التوثيق التفاعلي FastAPI / OpenAPI لاستعراض المسارات واختبارها.</p>
+      <!-- ==================== VIEW 4: STRUCTURED LIVE LOGS (UPGRADED) ==================== -->
+      <section class="view" id="view-logs">
+        <div class="card" style="padding:0;overflow:hidden">
+          <div class="log-console" style="border:0;border-radius:0">
+            <div class="log-toolbar">
+              <div class="filter-pills" id="logLevelPills">
+                <button class="f-pill active" data-lvl="ALL" type="button">ALL</button>
+                <button class="f-pill" data-lvl="ERROR" type="button">ERROR</button>
+                <button class="f-pill" data-lvl="WARN" type="button">WARN</button>
+                <button class="f-pill" data-lvl="INFO" type="button">INFO</button>
+                <button class="f-pill" data-lvl="DEBUG" type="button">DEBUG</button>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                <select class="select" id="logServiceFilter" style="width:130px;height:30px;font-size:11.5px;background:#0F172A;color:#F1F5F9;border-color:rgba(148,163,184,0.25)">
+                  <option value="ALL">كل الخدمات</option>
+                  <option value="ai-gateway">ai-gateway</option>
+                  <option value="cyber-runner">cyber-runner</option>
+                  <option value="drive-sync">drive-sync</option>
+                  <option value="ingest-svc">ingest-svc</option>
+                  <option value="core-api">core-api</option>
+                  <option value="key-vault">key-vault</option>
+                </select>
+                <input class="input" id="logSearchInput" style="width:165px;height:30px;background:#0F172A;color:#F1F5F9;border-color:rgba(148,163,184,0.25)" placeholder="بحث في السجلات...">
+                <button class="btn btn-xs btn-green" id="injectTestLogBtn" type="button">+ سجل</button>
+                <button class="btn btn-xs" id="pauseLogStreamBtn" type="button">إيقاف البث</button>
+                <button class="btn btn-xs" id="downloadLogBtn" type="button">تنزيل .log</button>
+                <button class="btn btn-xs" id="copyLogsBtn" type="button">نسخ JSON</button>
+                <button class="btn btn-xs btn-danger" id="clearLogsBtn" type="button">مسح</button>
+              </div>
+            </div>
+            <div class="log-stream" id="logStream"></div>
+          </div>
         </div>
-        <a href="/docs" target="_blank" rel="noopener" class="btn-secondary btn-sm">↗ فتح توثيق FastAPI</a>
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><h3>تفاصيل السجل المحدد (Structured JSON Payload)</h3></div>
+            <span class="mono" style="font-size:11px;color:var(--text-muted)">اضغط على أي سطر في السجلات لعرض حمولته الكاملة</span>
+          </div>
+          <pre class="code-block" id="logPayloadView">{ "hint": "Select any log line above to inspect structured metadata, trace_id, and host context." }</pre>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 5: ALERTS & RULE BUILDER (UPGRADED) ==================== -->
+      <section class="view" id="view-alerts">
+        <div class="grid-4">
+          <div class="card">
+            <small style="color:var(--text-muted)">ميزانية الأخطاء (SLO 99.9%)</small>
+            <strong class="mono" style="display:block;font-size:22px;margin:4px 0 8px;color:var(--green)">94.2% متبقي</strong>
+            <div class="bar-bg"><div class="bar-fill" style="width:94.2%;background:var(--green)"></div></div>
+          </div>
+          <div class="card">
+            <small style="color:var(--text-muted)">التنبيهات الحرجة النشطة</small>
+            <strong class="mono" style="display:block;font-size:22px;margin:4px 0 8px;color:var(--red)" id="alertCritBox">2</strong>
+            <div class="bar-bg"><div class="bar-fill" style="width:28%;background:var(--red)"></div></div>
+          </div>
+          <div class="card">
+            <small style="color:var(--text-muted)">فحوصات متدهورة نشطة</small>
+            <strong class="mono" style="display:block;font-size:22px;margin:4px 0 8px;color:var(--accent)" id="alertDegBox">2</strong>
+            <div class="bar-bg"><div class="bar-fill" style="width:36%;background:var(--accent)"></div></div>
+          </div>
+          <div class="card">
+            <small style="color:var(--text-muted)">متوسط زمن المعالجة (MTTR)</small>
+            <strong class="mono" style="display:block;font-size:22px;margin:4px 0 8px;color:var(--primary)">4m 18s</strong>
+            <div class="bar-bg"><div class="bar-fill" style="width:76%;background:var(--primary)"></div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><h2>إنشاء قاعدة تنبيه جديدة (Alert Rule Builder)</h2></div>
+          </div>
+          <form id="createAlertRuleForm" class="grid-4" style="align-items:end">
+            <div>
+              <label style="display:block;font-size:11.5px;color:var(--text-muted);margin-bottom:4px" for="ruleNameInput">اسم القاعدة</label>
+              <input class="input" id="ruleNameInput" required placeholder="مثال: High P95 Latency">
+            </div>
+            <div>
+              <label style="display:block;font-size:11.5px;color:var(--text-muted);margin-bottom:4px" for="ruleSvcSelect">الخدمة المستهدفة</label>
+              <select class="select" id="ruleSvcSelect">
+                <option value="ai-gateway">ai-gateway</option>
+                <option value="cyber-runner">cyber-runner</option>
+                <option value="core-api">core-api</option>
+                <option value="postgres-db">postgres-db</option>
+              </select>
+            </div>
+            <div>
+              <label style="display:block;font-size:11.5px;color:var(--text-muted);margin-bottom:4px" for="ruleCondInput">الشرط / العتبة</label>
+              <input class="input mono" id="ruleCondInput" required placeholder="p95 > 400ms (5m)">
+            </div>
+            <div>
+              <button class="btn btn-primary" style="width:100%" type="submit">+ إضافة قاعدة تنبيه</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><h2>فحوصات الصحة والتنبيهات الهندسية</h2></div>
+            <button class="btn btn-primary btn-xs" id="runHealthProbeBtn" type="button">تشغيل فحص شامل الآن</button>
+          </div>
+          <div class="table-wrap mobile-cards">
+            <table>
+              <thead><tr><th>الفحص / القاعدة</th><th>الخدمة</th><th>الشدة</th><th>القيمة المرصودة</th><th>الحالة</th><th>إجراء</th></tr></thead>
+              <tbody id="alertsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 6: AI SRE DEBUGGER ==================== -->
+      <section class="view" id="view-sre-ai">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--purple)" stroke-width="2"><path d="M12 2a4 4 0 0 1 4 4v2h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2V6a4 4 0 0 1 4-4z"/></svg>
+              <div>
+                <h2>مهندس الأعطال الذكي (AI SRE Root-Cause Debugger)</h2>
+                <p class="card-sub">يقرأ التتبع والسجلات والتنبيهات الحالية ليقترح السبب الجذري والحل البرمجي المباشر</p>
+              </div>
+            </div>
+            <span class="pill purple">متصل بالقياسات الحية</span>
+          </div>
+          <div class="preset-chips">
+            <button class="btn btn-xs btn-purple" data-sre-preset="cyber" type="button">تحليل سبب timeout في Cyber Worker</button>
+            <button class="btn btn-xs btn-purple" data-sre-preset="drive" type="button">تشخيص أخطاء 429 في Google Drive</button>
+            <button class="btn btn-xs btn-purple" data-sre-preset="sql" type="button">تحسين أبطأ استعلامات PostgreSQL</button>
+            <button class="btn btn-xs btn-purple" data-sre-preset="postmortem" type="button">توليد تقرير Postmortem جاهز</button>
+          </div>
+          <div class="sre-chat" id="sreChatBox"></div>
+          <form id="sreForm" style="display:flex;gap:8px;flex-wrap:wrap">
+            <input class="input" id="sreInput" style="flex:1;min-width:200px" placeholder="اسأل المهندس الذكي عن أي خطأ، Trace ID، أو تحسين أداء...">
+            <button class="btn btn-primary" type="submit">تحليل فوري</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 7: RELEASES & FEATURE FLAGS ==================== -->
+      <section class="view" id="view-releases">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title"><h2>سجل الإصدارات والنشر (Deployments &amp; Rollback)</h2></div>
+              <span class="pill ok">main • d02cca7</span>
+            </div>
+            <div class="table-wrap mobile-cards">
+              <table>
+                <thead><tr><th>الإصدار</th><th>Commit</th><th>البيئة</th><th>الحالة</th><th>تحكم</th></tr></thead>
+                <tbody id="releasesTbody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title"><h2>مفاتيح الميزات والتحكم التدريجي (Feature Flags)</h2></div>
+              <span class="pill info">Live Runtime</span>
+            </div>
+            <div id="flagsList" style="display:flex;flex-direction:column;gap:10px"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 8: WEBHOOKS & CI/CD PIPELINES (NEW) ==================== -->
+      <section class="view" id="view-webhooks">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><h2>مراقب الويب هوكس وخطوط النشر (Webhooks &amp; CI/CD)</h2></div>
+            <button class="btn btn-primary btn-xs" id="sendTestWebhookBtn" type="button">إرسال Webhook تجريبي</button>
+          </div>
+          <div class="table-wrap mobile-cards">
+            <table>
+              <thead><tr><th>الحدث</th><th>المصدر</th><th>الاستجابة</th><th>الزمن</th><th>التوقيت</th><th>إجراء</th></tr></thead>
+              <tbody id="webhooksTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 9: DATABASE & SLOW QUERIES ==================== -->
+      <section class="view" id="view-database">
+        <div class="grid-4">
+          <div class="card">
+            <small style="color:var(--text-muted)">مجمع الاتصالات (PG Pool)</small>
+            <strong class="mono" id="dbPoolVal" style="display:block;font-size:21px;margin:4px 0 8px;color:var(--primary)">18 / 50</strong>
+            <div class="bar-bg"><div class="bar-fill" id="dbPoolBar" style="width:36%;background:var(--primary)"></div></div>
+          </div>
+          <div class="card">
+            <small style="color:var(--text-muted)">Cache Hit Ratio</small>
+            <strong class="mono" style="display:block;font-size:21px;margin:4px 0 8px;color:var(--green)">98.4%</strong>
+            <div class="bar-bg"><div class="bar-fill" style="width:98.4%;background:var(--green)"></div></div>
+          </div>
+          <div class="card">
+            <small style="color:var(--text-muted)">اتصالات خاملة (Idle)</small>
+            <strong class="mono" id="dbIdleVal" style="display:block;font-size:21px;margin:4px 0 8px;color:var(--accent)">7</strong>
+            <div class="bar-bg"><div class="bar-fill" style="width:14%;background:var(--accent)"></div></div>
+          </div>
+          <div class="card">
+            <small style="color:var(--text-muted)">حجم التخزين النشط</small>
+            <strong class="mono" style="display:block;font-size:21px;margin:4px 0 8px">4.82 GB</strong>
+            <div class="bar-bg"><div class="bar-fill" style="width:48%;background:var(--purple)"></div></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><h2>محلل الاستعلامات البطيئة (Slow Query Profiler)</h2></div>
+            <button class="btn btn-xs btn-amber" id="killIdleBtn" type="button">إنهاء الاتصالات الخاملة</button>
+          </div>
+          <div class="table-wrap mobile-cards">
+            <table>
+              <thead><tr><th>الاستعلام</th><th>المتوسط (ms)</th><th>الاستدعاءات/د</th><th>توصية الفهرسة</th><th>فحص</th></tr></thead>
+              <tbody id="sqlTbody"></tbody>
+            </table>
+          </div>
+          <pre class="code-block" id="sqlExplainBox" style="margin-top:12px">-- اضغط على "EXPLAIN" بجانب أي استعلام لعرض خطة التنفيذ المقترحة والفهرس الموصى به.</pre>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 10: MODELS & INTEGRATIONS ==================== -->
+      <section class="view" id="view-models">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title"><h2>إعدادات نموذج الذكاء الاصطناعي النشط</h2></div>
+              <button class="btn btn-primary btn-xs" id="testModelBtn" type="button">اختبار الاتصال</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:12px">
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:var(--elevated);border-radius:9px;border:1px solid var(--border);gap:8px;flex-wrap:wrap">
+                <span style="font-size:12px;color:var(--text-muted)">Primary Endpoint</span>
+                <div style="display:flex;align-items:center;gap:8px">
+                  <code style="font-size:11px">https://yemen-ai-platform.onrender.com/api/ai</code>
+                  <button class="btn btn-xs" id="copyEndpointBtn" type="button">نسخ</button>
+                </div>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:var(--elevated);border-radius:9px;border:1px solid var(--border)">
+                <span style="font-size:12px;color:var(--text-muted)">Provider Secret</span>
+                <code style="font-size:11.5px;color:var(--accent)">sk-yem-••••••••••••••••9a4f</code>
+              </div>
+            </div>
+            <pre class="code-block" id="modelConfigPre">{
+  "provider": "google-gemini-router",
+  "primary_model": "gemini-2.5-flash",
+  "fallback_model": "gemini-2.0-flash-lite",
+  "embedding_model": "text-embedding-004",
+  "max_output_tokens": 4096,
+  "temperature": 0.35,
+  "streaming": true,
+  "timeout_sec": 30
+}</pre>
+            <p class="card-sub" id="modelTestOut" style="margin-top:10px">آخر فحص اتصال: 142ms • الحالة HTTP 200 OK</p>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title"><h2>مصفوفة التكاملات والخدمات المرتبطة</h2></div>
+              <button class="btn btn-xs" id="syncIntegrationsBtn" type="button">فحص التكاملات</button>
+            </div>
+            <div class="table-wrap mobile-cards">
+              <table>
+                <thead><tr><th>التكامل</th><th>المسار</th><th>الحالة</th><th>الكمون</th></tr></thead>
+                <tbody id="integrationsTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 11: INTERACTIVE API EXPLORER & BENCHMARK (UPGRADED) ==================== -->
+      <section class="view" id="view-api">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title"><h2>مسارات FastAPI الحقيقية في المنصة</h2></div>
+              <span class="pill info">OpenAPI 3.1</span>
+            </div>
+            <div id="endpointList" style="display:flex;flex-direction:column;gap:6px"></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title"><h2>منفذ اختبارات API وقياس الضغط</h2></div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button class="btn btn-xs btn-purple" id="benchApiBtn" type="button">اختبار ضغط (20 طلب)</button>
+                <button class="btn btn-xs" id="copyCurlBtn" type="button">نسخ cURL</button>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+              <select class="select" id="apiMethodSelect" style="width:100px">
+                <option value="GET">GET</option>
+                <option value="POST">POST</option>
+                <option value="DELETE">DELETE</option>
+              </select>
+              <input class="input mono" id="apiPathInput" style="flex:1;min-width:170px" value="/api/health">
+              <button class="btn btn-primary" id="runApiBtn" type="button">تنفيذ الطلب</button>
+            </div>
+            <div style="margin-bottom:10px">
+              <label style="display:block;font-size:11.5px;color:var(--text-muted);margin-bottom:4px">Request Body (JSON — يتم فحص الصياغة تلقائياً)</label>
+              <textarea class="textarea" id="apiBodyInput" rows="3">{}</textarea>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+              <span style="font-size:12px;font-weight:700">الاستجابة (Response)</span>
+              <div style="display:flex;gap:8px;align-items:center">
+                <span class="pill ok" id="apiRespStatus">200 OK</span>
+                <span class="mono" style="font-size:11.5px;color:var(--text-muted)" id="apiRespTime">38 ms</span>
+              </div>
+            </div>
+            <pre class="code-block" id="apiRespPre" style="min-height:190px">{
+  "status": "healthy",
+  "service": "yemen-ai-platform",
+  "version": "2.4.1",
+  "uptime_sec": 482910,
+  "workers_ready": 4
+}</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 12: WORKERS (UPGRADED WITH INDIVIDUAL CONTROLS) ==================== -->
+      <section class="view" id="view-workers">
+        <div class="grid-4" id="workerCardsGrid"></div>
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><h2>طابور المهام الخلفية وبيئة التنفيذ السيبراني</h2></div>
+            <button class="btn btn-primary btn-xs" id="triggerIngestBtn" type="button">+ جدولة فحص استيعاب</button>
+          </div>
+          <div class="table-wrap mobile-cards">
+            <table>
+              <thead><tr><th>معرف المهمة</th><th>النوع</th><th>العامل</th><th>التقدم</th><th>الحالة</th><th>تحكم</th></tr></thead>
+              <tbody id="jobsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 13: KNOWLEDGE GRAPH ==================== -->
+      <section class="view" id="view-graph">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title"><h2>مستكشف الرسم المعرفي التفاعلي</h2></div>
+              <select class="select" id="graphDomainFilter" style="width:155px;height:30px;font-size:12px">
+                <option value="all">جميع المجالات</option>
+                <option value="cyber">الأمن السيبراني</option>
+                <option value="ai">الذكاء الاصطناعي</option>
+                <option value="core">البرمجة والأنظمة</option>
+              </select>
+            </div>
+            <div class="graph-stage">
+              <svg class="graph-svg" id="knowledgeGraphSvg" viewBox="0 0 560 270" role="img" aria-label="الرسم المعرفي"></svg>
+            </div>
+            <p class="card-sub" style="margin-top:8px">اضغط على أي عقدة لاستعراض حجم المتجهات والروابط الدلالية الخاصة بها.</p>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title"><h2>بيانات العقدة والفهرس المتجهي</h2></div>
+              <span class="pill ok">Index Ready</span>
+            </div>
+            <div class="grid-2" style="margin-bottom:12px">
+              <div style="padding:10px;background:var(--elevated);border-radius:10px;border:1px solid var(--border)">
+                <small style="color:var(--text-muted)">إجمالي المقاطع المفهرسة</small>
+                <strong class="mono" style="display:block;font-size:19px;margin-top:2px">142,860</strong>
+              </div>
+              <div style="padding:10px;background:var(--elevated);border-radius:10px;border:1px solid var(--border)">
+                <small style="color:var(--text-muted)">نسبة إصابة الذاكرة المؤقتة</small>
+                <strong class="mono" style="display:block;font-size:19px;margin-top:2px;color:var(--green)">91.4%</strong>
+              </div>
+            </div>
+            <pre class="code-block" id="graphNodeInfo">{
+  "node": "YEMEN AI Core Graph",
+  "domain": "all",
+  "vectors": 142860,
+  "dimensions": 768,
+  "avg_similarity_ms": 14.2,
+  "last_sync": "2027-01-01T19:35:00Z"
+}</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 14: ENV & SECRETS AUDIT (NEW) ==================== -->
+      <section class="view" id="view-env">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><h2>مصفوفة متغيرات البيئة والأسرار المقنّعة (Env &amp; Secrets Audit)</h2></div>
+            <button class="btn btn-primary btn-xs" id="auditEnvBtn" type="button">فحص جاهزية البيئة قبل النشر</button>
+          </div>
+          <div class="table-wrap mobile-cards">
+            <table>
+              <thead><tr><th>المتغير</th><th>النطاق</th><th>البصمة المقنّعة</th><th>آخر تدوير</th><th>الحالة</th></tr></thead>
+              <tbody id="envTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 15: RATE LIMIT & EDGE SECURITY (NEW) ==================== -->
+      <section class="view" id="view-ratelimit">
+        <div class="grid-3">
+          <div class="card">
+            <small style="color:var(--text-muted)">طلبات مقيدة (HTTP 429 / 24h)</small>
+            <strong class="mono" style="display:block;font-size:22px;margin-top:4px;color:var(--accent)">148</strong>
+          </div>
+          <div class="card">
+            <small style="color:var(--text-muted)">محاولات مرفوضة (HTTP 403 / 24h)</small>
+            <strong class="mono" style="display:block;font-size:22px;margin-top:4px;color:var(--red)">27</strong>
+          </div>
+          <div class="card">
+            <small style="color:var(--text-muted)">حماية الحافة (WAF &amp; Throttling)</small>
+            <strong class="mono" style="display:block;font-size:22px;margin-top:4px;color:var(--green)">Active • Strict</strong>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head"><div class="card-title"><h2>حدود الطلبات في الدقيقة (RPM Limits)</h2></div></div>
+            <div id="rpmLimitsList" style="display:flex;flex-direction:column;gap:10px"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div class="card-title"><h2>العناوين والمفاتيح المقيّدة حالياً</h2></div></div>
+            <div class="table-wrap mobile-cards">
+              <table>
+                <thead><tr><th>المصدر</th><th>المسار</th><th>السبب</th><th>تحكم</th></tr></thead>
+                <tbody id="throttledTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 16: DEVELOPER API KEYS ==================== -->
+      <section class="view" id="view-keys">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><h2>إنشاء مفتاح API جديد للمطورين</h2></div>
+            <span class="pill warn">يُعرض المفتاح مرة واحدة فقط</span>
+          </div>
+          <form id="createKeyForm" class="grid-3" style="align-items:end">
+            <div>
+              <label style="display:block;font-size:12px;color:var(--text-muted);margin-bottom:5px" for="keyNameInput">اسم المفتاح</label>
+              <input class="input" id="keyNameInput" required minlength="2" maxlength="48" placeholder="مثال: ci-deploy-runner">
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;color:var(--text-muted);margin-bottom:5px" for="keyScopeSelect">نطاق الصلاحية (Scope)</label>
+              <select class="select" id="keyScopeSelect">
+                <option value="read:telemetry">read:telemetry (قراءة المراقبة)</option>
+                <option value="write:ingestion">write:ingestion (فهرسة واستيعاب)</option>
+                <option value="cyber:exec">cyber:exec (تشغيل بيئة الأمن السيبراني)</option>
+                <option value="full:developer">full:developer (صلاحية مطور كاملة)</option>
+              </select>
+            </div>
+            <div><button class="btn btn-primary" style="width:100%" type="submit">توليد مفتاح جديد</button></div>
+          </form>
+          <div id="newKeyBanner" style="display:none;margin-top:12px;padding:12px;border-radius:10px;background:var(--green-soft);border:1px solid rgba(16,185,129,0.4)">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+              <div>
+                <strong style="font-size:12.5px;color:var(--green);display:block">تم إنشاء المفتاح بنجاح — انسخه الآن قبل الإغلاق:</strong>
+                <code id="newKeyValue" style="font-size:13px;font-weight:700"></code>
+              </div>
+              <button class="btn btn-xs btn-green" id="copyNewKeyBtn" type="button">نسخ المفتاح</button>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><h2>المفاتيح النشطة</h2></div>
+            <span class="mono" style="font-size:12px;color:var(--text-muted)" id="keysSummaryCount">4 مفاتيح</span>
+          </div>
+          <div class="table-wrap mobile-cards">
+            <table>
+              <thead><tr><th>الاسم</th><th>البادئة</th><th>النطاق</th><th>آخر استخدام</th><th>الطلبات (24h)</th><th>إجراء</th></tr></thead>
+              <tbody id="keysTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 17: DANGER ZONE ==================== -->
+      <section class="view" id="view-danger">
+        <div class="danger-card amber">
+          <div>
+            <h3 style="margin:0 0 4px;color:var(--accent)">إعادة بناء الفهرس المتجهي (Rebuild Vector Index)</h3>
+            <p class="card-sub">يعيد فهرسة جميع مقاطع المعرفة وتحديث المتجهات الدلالية في الخلفية دون إيقاف القراءة.</p>
+          </div>
+          <button class="btn btn-amber" data-danger="rebuild" type="button">إعادة بناء الفهرس</button>
+        </div>
+        <div class="danger-card amber">
+          <div>
+            <h3 style="margin:0 0 4px;color:var(--accent)">تفريغ الذاكرة المؤقتة (Flush Response &amp; Route Cache)</h3>
+            <p class="card-sub">يمسح الذاكرة المؤقتة للنماذج والاستعلامات لإجبار تحديث البيانات الفوري.</p>
+          </div>
+          <button class="btn btn-amber" data-danger="cache" type="button">تفريغ الكاش</button>
+        </div>
+        <div class="danger-card">
+          <div>
+            <h3 style="margin:0 0 4px;color:var(--red)">إعادة تشغيل عمال الخلفية (Restart Worker Pool)</h3>
+            <p class="card-sub">إعادة تدوير جميع عمال الاستيعاب وبيئة التنفيذ السيبراني بشكل متدرج (Rolling Restart).</p>
+          </div>
+          <button class="btn btn-danger" data-danger="workers" type="button">إعادة تشغيل العمال</button>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><h3>تصدير حزمة التشخيص الهندسي (Diagnostics Bundle)</h3></div>
+            <button class="btn btn-primary btn-xs" id="exportDiagBtn" type="button">تصدير JSON التشخيصي</button>
+          </div>
+          <p class="card-sub">ينشئ تقريراً هندسياً آمناً (منزوع الأسرار والمفاتيح) يحتوي على حالة العمال، مؤشرات الأداء، الفحوصات، وآخر السجلات.</p>
+        </div>
       </section>
     </main>
   </div>
 </div>
 
-<!-- Notifications Drawer -->
-<aside class="notif-drawer" id="notifDrawer" hidden aria-label="الإشعارات">
-  <div class="notif-drawer-head">
-    <strong>الإشعارات</strong>
-    <div class="notif-drawer-actions">
-      <button class="btn-secondary notif-read-all" id="notifReadAllBtn" type="button">تحديد الكل كمقروء</button>
-      <button class="chat-icon-button" id="notifDrawerClose" type="button" aria-label="إغلاق الإشعارات">×</button>
-    </div>
-  </div>
-  <div class="notif-list" id="notifList"></div>
-</aside>
-
-<!-- Accessible Confirm Dialog -->
-<dialog class="confirm-dialog" id="confirmDialog" aria-labelledby="confirmTitle">
-  <h3 id="confirmTitle">تأكيد العملية</h3>
-  <p id="confirmMessage" class="muted"></p>
-  <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
-    <button type="button" class="btn-secondary btn-sm" id="confirmCancelBtn">إلغاء</button>
-    <button type="button" class="btn-amber btn-sm" id="confirmOkBtn">تأكيد</button>
-  </div>
-</dialog>
-
-<!-- Mobile Bottom Navigation -->
-<nav class="bottom-nav" aria-label="التنقل السفلي">
-  <a href="#health" class="active"><b>⌂</b>الصحة</a>
-  <a href="#models"><b>✦</b>النماذج</a>
-  <a href="#graph"><b>◈</b>الرسم</a>
-  <a href="#events"><b>▤</b>السجلات</a>
-  <a href="#keys"><b>⌘</b>المفاتيح</a>
+<!-- Mobile Fixed Bottom Navigation -->
+<nav class="mobile-bottom-nav" aria-label="التنقل السريع على الهاتف">
+  <button class="m-nav-btn active" data-view="overview" type="button">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+    <span data-i18n="mobObs">المراقبة</span>
+  </button>
+  <button class="m-nav-btn" data-view="topology" type="button">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5m0 0H5v5m7-5h7v5"/></svg>
+    <span data-i18n="mobTopo">الخدمات</span>
+  </button>
+  <button class="m-nav-btn" data-view="sre-ai" type="button">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a4 4 0 0 1 4 4v2h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2V6a4 4 0 0 1 4-4z"/></svg>
+    <span>AI SRE</span>
+  </button>
+  <button class="m-nav-btn" data-view="api" type="button">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+    <span>API</span>
+  </button>
+  <button class="m-nav-btn" id="mobileMoreBtn" type="button">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    <span data-i18n="mobMore">المزيد</span>
+  </button>
 </nav>
 
-<script src="/static/js/portal-v2.js" defer></script>
+<!-- Command Palette Modal -->
+<div class="modal-overlay" id="cmdModal" role="dialog" aria-modal="true" aria-label="لوحة الأوامر السريعة">
+  <div class="modal-box" style="max-width:520px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+      <strong style="font-size:14px">لوحة الأوامر السريعة (Command Palette)</strong>
+      <button class="btn btn-xs" id="cmdCloseBtn" type="button">إغلاق</button>
+    </div>
+    <input class="input" id="cmdSearchInput" placeholder="ابحث عن قسم، مسار API، أو إجراء هندسي...">
+    <div class="cmd-list" id="cmdList"></div>
+  </div>
+</div>
+
+<!-- Confirmation Modal -->
+<div class="modal-overlay" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal-box">
+    <h3 id="modalTitle">تأكيد العملية الهندسية</h3>
+    <p id="modalDesc"></p>
+    <div class="modal-actions">
+      <button class="btn" id="modalCancelBtn" type="button">إلغاء</button>
+      <button class="btn btn-danger" id="modalConfirmBtn" type="button">تأكيد التنفيذ</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
 <script>
-(() => {
+(function () {
   'use strict';
-  const $ = s => document.querySelector(s);
-  $('#graphSvg')?.addEventListener('click', e => {
-    const node = e.target.closest('.graph-node');
-    if (!node) return;
-    const label = node.querySelector('title')?.textContent || node.querySelector('text')?.textContent || 'عقدة';
-    const cap = $('#graphNodeCaption');
-    if (cap) cap.textContent = 'العقدة المحددة: ' + label;
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+  }
+
+  function loadPref(key, fallback) {
+    try { return localStorage.getItem('yai_dev_' + key) || fallback; } catch (e) { return fallback; }
+  }
+  function savePref(key, val) {
+    try { localStorage.setItem('yai_dev_' + key, val); } catch (e) {}
+  }
+
+  const i18n = {
+    ar: {
+      brandSub: 'مركز عمليات المطور والهندسة', grpObs: 'المراقبة والتشخيص (Observability)',
+      navOverview: 'نظرة عامة للمراقبة', navTopology: 'طوبولوجيا الخدمات الحية', navTracing: 'التتبع الموزع (Tracing)',
+      navLogs: 'السجلات الحية (Logging)', navAlerts: 'التنبيهات والفحوصات', grpSre: 'الذكاء الهندسي والنشر (SRE & CI/CD)',
+      navSreAi: 'مهندس الأعطال الذكي (AI SRE)', navReleases: 'النشر ومفاتيح الميزات', navWebhooks: 'الويب هوكس و CI/CD',
+      navDatabase: 'قاعدة البيانات والاستعلامات', grpPlat: 'الهندسة والتشغيل (Platform)', navModels: 'النماذج والتكاملات',
+      navApi: 'مستكشف API والضغط', navWorkers: 'العمال والبيئة السيبرانية', navGraph: 'الرسم المعرفي والفهرس',
+      grpSec: 'الأمان والبيئة (Security & Ops)', navEnv: 'متغيرات البيئة والأسرار', navRateLimit: 'تقييد المعدل وحماية الحافة',
+      navKeys: 'مفاتيح API للمطورين', navDanger: 'منطقة العمليات الحساسة', devRoleName: 'مهندس المنصة',
+      btnCmd: 'أوامر', btnLive: 'بث حي', lblRange: 'المدى الزمني:', tgServices: 'مراقبة الخدمات',
+      tgRuntime: 'البيئة والعمال', tgAlerts: 'فحوصات التنبيه', tgVolume: 'حجم القياسات', tgCost: 'تكلفة التشغيل',
+      chOutliers: 'القيم الشاذة وزمن الاستجابة (Outliers & Latency Scatter)',
+      chOutliersSub: 'توزيع زمن الاستجابة لكل طلب (ms) مع إبراز الأخطاء والطفرات فوق P99',
+      btnAskSre: 'تحليل الأخطاء بـ AI SRE', btnOpenTrace: 'فتح Tracing',
+      chLogCount: 'توزيع السجلات حسب المستوى (Log Count)', btnViewLogs: 'عرض السجلات',
+      chFailedChecks: 'الفحوصات الفاشلة والتدهور (Failed Checks)', btnManageAlerts: 'إدارة التنبيهات',
+      hTopo: 'خريطة اعتماديات الخدمات الحية (Service Dependency Map)', hTracing: 'التتبع الموزع وتحليل المسارات (Distributed Tracing)',
+      mobObs: 'المراقبة', mobTopo: 'الخدمات', mobMore: 'المزيد'
+    },
+    en: {
+      brandSub: 'Developer Operations Center', grpObs: 'Observability & Telemetry',
+      navOverview: 'Observability Overview', navTopology: 'Service Topology Map', navTracing: 'Distributed Tracing',
+      navLogs: 'Live Structured Logs', navAlerts: 'Alerts & Health Checks', grpSre: 'SRE, Releases & Data',
+      navSreAi: 'AI SRE Debugger', navReleases: 'Deployments & Flags', navWebhooks: 'Webhooks & CI/CD',
+      navDatabase: 'Database & Slow Queries', grpPlat: 'Platform Engineering', navModels: 'AI Models & Integrations',
+      navApi: 'API Explorer & Load', navWorkers: 'Workers & Cyber Engine', navGraph: 'Knowledge Graph & Index',
+      grpSec: 'Security & Maintenance', navEnv: 'Env & Secrets Audit', navRateLimit: 'Rate-Limit & Edge WAF',
+      navKeys: 'Developer API Keys', navDanger: 'Maintenance & Danger Zone', devRoleName: 'Platform SRE',
+      btnCmd: 'Commands', btnLive: 'Live', lblRange: 'Time Window:', tgServices: 'Service Monitoring',
+      tgRuntime: 'Runtime & Workers', tgAlerts: 'Alerting Checks', tgVolume: 'Telemetry Volume', tgCost: 'Ops & AI Cost',
+      chOutliers: 'Outliers & Latency Scatter',
+      chOutliersSub: 'Request latency distribution (ms) highlighting errors and P99 spikes',
+      btnAskSre: 'Diagnose with AI SRE', btnOpenTrace: 'Open Tracing',
+      chLogCount: 'Log Count by Severity', btnViewLogs: 'View Logs',
+      chFailedChecks: 'Failed & Degraded Checks', btnManageAlerts: 'Manage Alerts',
+      hTopo: 'Live Service Dependency Map', hTracing: 'Distributed Tracing & Waterfall',
+      mobObs: 'Monitor', mobTopo: 'Topology', mobMore: 'More'
+    }
+  };
+
+  const state = {
+    view: 'overview',
+    range: loadPref('range', '30m'),
+    live: true,
+    logStreamActive: true,
+    lang: loadPref('lang', 'ar'),
+    theme: loadPref('theme', 'dark'),
+    logLevel: 'ALL',
+    logService: 'ALL',
+    logQuery: '',
+    selectedTraceId: '',
+    selectedTopoId: 'core',
+    liveTimer: null,
+    pendingConfirm: null,
+    dbIdle: 7,
+
+    topoNodes: [],
+    traces: [],
+    logs: [],
+    alerts: [],
+    releases: [],
+    flags: [],
+    webhooks: [],
+    envVars: [],
+    rpmRules: [],
+    throttled: [],
+    slowQueries: [],
+    integrations: [],
+    endpoints: [
+      { method: 'GET', path: '/api/health', desc: 'فحص صحة الخدمة ووقت التشغيل', sample: {} },
+      { method: 'GET', path: '/api/admin/runtime', desc: 'بيئة التشغيل ونسخة Python والذاكرة', sample: {} },
+      { method: 'GET', path: '/api/ingestion/jobs', desc: 'حالة مهام الاستيعاب والفهرسة', sample: {} },
+      { method: 'GET', path: '/api/cyber/execution/worker-status', desc: 'جاهزية عمال بيئة الأمن السيبراني', sample: {} },
+      { method: 'GET', path: '/api/cyber/metrics', desc: 'مقاييس حوادث ومهام الأمن السيبراني', sample: {} },
+      { method: 'GET', path: '/api/developer/keys', desc: 'قائمة مفاتيح API للمطورين', sample: {} },
+      { method: 'GET', path: '/api/system/events', desc: 'أحدث الأحداث التشخيصية للنظام', sample: {} },
+      { method: 'GET', path: '/api/github/status', desc: 'حالة الربط مع مستودع GitHub', sample: {} }
+    ],
+    workers: [],
+    jobs: [],
+    graphNodes: [],
+    keys: []
+  };
+
+  const viewMeta = {
+    overview: { ar: 'نظرة عامة للمراقبة والقياس', en: 'Observability & Telemetry Overview' },
+    topology: { ar: 'طوبولوجيا اعتماديات الخدمات الحية', en: 'Live Service Dependency Map' },
+    tracing: { ar: 'التتبع الموزع وتحليل المسارات', en: 'Distributed Tracing & Span Waterfall' },
+    logs: { ar: 'عارض السجلات التشخيصية الحية', en: 'Structured Live Logging Console' },
+    alerts: { ar: 'التنبيهات وفحوصات الصحة (SLO)', en: 'Alerting & Failed Health Checks' },
+    'sre-ai': { ar: 'مهندس الأعطال الذكي (AI SRE Debugger)', en: 'AI SRE Root-Cause Debugger' },
+    releases: { ar: 'بوابة النشر ومفاتيح الميزات', en: 'Deployments, Rollbacks & Feature Flags' },
+    webhooks: { ar: 'مراقب الويب هوكس وخطوط CI/CD', en: 'Webhooks & CI/CD Delivery Inspector' },
+    database: { ar: 'مراقب قاعدة البيانات والاستعلامات البطيئة', en: 'Database & Slow Query Profiler' },
+    models: { ar: 'النماذج الذكية والتكاملات', en: 'AI Models & Platform Integrations' },
+    api: { ar: 'مستكشف FastAPI التفاعلي واختبار الضغط', en: 'Interactive FastAPI Explorer & Load Bench' },
+    workers: { ar: 'العمال والمهام والبيئة السيبرانية', en: 'Workers, Jobs & Cyber Engine' },
+    graph: { ar: 'مستكشف الرسم المعرفي والفهرس', en: 'Knowledge Graph & Vector Index' },
+    env: { ar: 'مصفوفة متغيرات البيئة والأسرار المقنّعة', en: 'Environment Variables & Secrets Audit' },
+    ratelimit: { ar: 'تقييد المعدل وحماية الحافة (WAF)', en: 'Rate-Limiting & Edge Security' },
+    keys: { ar: 'إدارة مفاتيح API للمطورين', en: 'Developer API Keys Management' },
+    danger: { ar: 'منطقة العمليات الحساسة والصيانة', en: 'Maintenance & Danger Zone' }
+  };
+
+  const charts = {};
+
+  function applyLang() {
+    document.documentElement.lang = state.lang;
+    document.documentElement.dir = state.lang === 'ar' ? 'rtl' : 'ltr';
+    document.getElementById('langBtn').textContent = state.lang === 'ar' ? 'EN' : 'AR';
+    document.getElementById('pageTitle').textContent = viewMeta[state.view][state.lang];
+    const dict = i18n[state.lang];
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const key = el.getAttribute('data-i18n');
+      if (dict[key]) el.textContent = dict[key];
+    });
+  }
+
+  function showToast(msg, type = 'ok') {
+    const wrap = document.getElementById('toastWrap');
+    const el = document.createElement('div');
+    el.className = 'toast ' + type;
+    el.textContent = msg;
+    wrap.appendChild(el);
+    setTimeout(() => el.remove(), 3200);
+  }
+
+  function copyText(text, label) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => showToast('تم النسخ: ' + label)).catch(() => fallbackCopy(text, label));
+    } else { fallbackCopy(text, label); }
+  }
+  function fallbackCopy(text, label) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); showToast('تم النسخ: ' + label); } catch (e) { showToast('تعذر النسخ', 'warn'); }
+    ta.remove();
+  }
+
+  function openConfirm(title, desc, onConfirm) {
+    document.getElementById('modalTitle').textContent = title;
+    document.getElementById('modalDesc').textContent = desc;
+    state.pendingConfirm = onConfirm;
+    document.getElementById('confirmModal').classList.add('open');
+  }
+  function closeConfirm() { document.getElementById('confirmModal').classList.remove('open'); state.pendingConfirm = null; }
+  function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); document.getElementById('drawerBackdrop').classList.remove('open'); }
+  function openSidebar() { document.getElementById('sidebar').classList.add('open'); document.getElementById('drawerBackdrop').classList.add('open'); }
+
+  function switchView(viewId) {
+    if (!viewMeta[viewId]) return;
+    state.view = viewId;
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + viewId));
+    document.querySelectorAll('.nav-btn[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === viewId));
+    document.querySelectorAll('.m-nav-btn[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === viewId));
+    document.getElementById('pageTitle').textContent = viewMeta[viewId][state.lang];
+    closeSidebar();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /* ==================== CHARTS ==================== */
+  function genRangeData(range) {
+    const mult = range === '30m' ? 1 : range === '1h' ? 2 : range === '6h' ? 8 : 24;
+    const labels = Array.from({ length: 24 }, (_, i) => {
+      const m = (i * (range === '30m' ? 1 : range === '1h' ? 2 : 15)) % 60;
+      return (22 - Math.floor((24 - i) / 12)) + ':' + String(m).padStart(2, '0');
+    });
+    const okPts = [], errPts = [];
+    for (let i = 0; i < 65; i++) okPts.push({ x: +(Math.random() * 23).toFixed(2), y: Math.round(45 + Math.random() * 210 + (Math.random() > 0.9 ? Math.random() * 380 : 0)) });
+    for (let i = 0; i < 12; i++) errPts.push({ x: +(Math.random() * 23).toFixed(2), y: Math.round(420 + Math.random() * 1100) });
+    const spanOk = labels.map(() => Math.round((240 + Math.random() * 140) * mult));
+    const spanErr = labels.map(() => Math.round((Math.random() > 0.6 ? 4 + Math.random() * 14 : 1) * mult));
+    const errPct = spanOk.map((ok, i) => +((spanErr[i] / (ok + spanErr[i])) * 100).toFixed(2));
+    const p50 = labels.map(() => Math.round(58 + Math.random() * 24));
+    const p95 = p50.map(v => Math.round(v * 2.4 + Math.random() * 45));
+    const avg = p50.map((v, i) => Math.round((v + p95[i]) / 2.2));
+    const logInfo = labels.map(() => Math.round(120 + Math.random() * 90));
+    const logDebug = labels.map(() => Math.round(40 + Math.random() * 50));
+    const logWarn = labels.map(() => Math.round(8 + Math.random() * 18));
+    const logErr = labels.map(() => Math.round(Math.random() > 0.65 ? 3 + Math.random() * 9 : 0));
+    const chkDeg = labels.map(() => Math.round(1 + Math.random() * 3));
+    const chkCrit = labels.map(() => Math.round(Math.random() > 0.7 ? 1 + Math.random() * 2 : 0));
+
+    document.getElementById('kpiRangeTag').textContent = range;
+    document.getElementById('kpiSpans').textContent = Math.round(378 * (mult === 1 ? 1 : mult * 0.65)) + 'K';
+    document.getElementById('kpiLogs').textContent = (35.4 * (mult === 1 ? 1 : mult * 0.55)).toFixed(1) + 'K';
+    document.getElementById('kpiAiCost').textContent = '$' + (1.48 * (mult === 1 ? 1 : mult * 0.5)).toFixed(2);
+    document.getElementById('kpiTelCost').textContent = '$' + (0.34 * (mult === 1 ? 1 : mult * 0.45)).toFixed(2);
+    document.getElementById('errPctPill').textContent = errPct[errPct.length - 1] + '%';
+    document.getElementById('p95Pill').textContent = 'p95: ' + p95[p95.length - 1] + 'ms';
+    return { labels, okPts, errPts, spanOk, spanErr, errPct, p50, p95, avg, logInfo, logDebug, logWarn, logErr, chkDeg, chkCrit };
+  }
+
+  function buildCharts() {
+    if (typeof Chart === 'undefined') return;
+    Object.values(charts).forEach(c => c && c.destroy());
+    const d = genRangeData(state.range);
+    const isLight = document.documentElement.dataset.theme === 'light';
+    const grid = isLight ? 'rgba(15,41,88,0.08)' : 'rgba(148,163,184,0.10)';
+    const tick = isLight ? '#475569' : '#94A3B8';
+    const baseOpts = {
+      responsive: true, maintainAspectRatio: false, animation: { duration: 240 },
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: tick, maxTicksLimit: 7, font: { size: 10, family: 'JetBrains Mono' } } },
+        y: { grid: { color: grid }, ticks: { color: tick, font: { size: 10, family: 'JetBrains Mono' } } }
+      }
+    };
+
+    charts.outliers = new Chart(document.getElementById('chartOutliers'), {
+      type: 'scatter',
+      data: { datasets: [{ label: 'OK & UNSET', data: d.okPts, backgroundColor: 'rgba(56,189,248,0.75)', pointRadius: 3.5 }, { label: 'ERROR', data: d.errPts, backgroundColor: '#EF4444', pointRadius: 5 }] },
+      options: { ...baseOpts, scales: { x: { type: 'linear', min: 0, max: 23, grid: { color: grid }, ticks: { color: tick, callback: v => d.labels[Math.round(v)] || '' } }, y: { grid: { color: grid }, ticks: { color: tick, callback: v => v + 'ms' } } } }
+    });
+    charts.spans = new Chart(document.getElementById('chartSpans'), {
+      type: 'bar',
+      data: { labels: d.labels, datasets: [{ label: 'OK', data: d.spanOk, backgroundColor: 'rgba(100,116,139,0.55)', stack: 's' }, { label: 'ERR', data: d.spanErr, backgroundColor: '#EF4444', stack: 's' }] },
+      options: baseOpts
+    });
+    charts.errPct = new Chart(document.getElementById('chartErrorPct'), {
+      type: 'line',
+      data: { labels: d.labels, datasets: [{ label: 'Error %', data: d.errPct, borderColor: '#EF4444', backgroundColor: 'rgba(239,68,68,0.16)', fill: true, tension: 0.3, pointRadius: 0, borderWidth: 2 }] },
+      options: { ...baseOpts, scales: { ...baseOpts.scales, y: { ...baseOpts.scales.y, ticks: { color: tick, callback: v => v + '%' } } } }
+    });
+    charts.duration = new Chart(document.getElementById('chartDuration'), {
+      type: 'line',
+      data: { labels: d.labels, datasets: [{ label: 'p95', data: d.p95, borderColor: '#F59E0B', tension: 0.3, pointRadius: 0, borderWidth: 2 }, { label: 'Avg', data: d.avg, borderColor: '#3B82F6', tension: 0.3, pointRadius: 0, borderWidth: 2 }, { label: 'p50', data: d.p50, borderColor: '#10B981', tension: 0.3, pointRadius: 0, borderWidth: 1.5 }] },
+      options: baseOpts
+    });
+    charts.logs = new Chart(document.getElementById('chartLogCount'), {
+      type: 'bar',
+      data: { labels: d.labels, datasets: [{ label: 'ERROR', data: d.logErr, backgroundColor: '#EF4444', stack: 'l' }, { label: 'WARN', data: d.logWarn, backgroundColor: '#F59E0B', stack: 'l' }, { label: 'INFO', data: d.logInfo, backgroundColor: '#3B82F6', stack: 'l' }, { label: 'DEBUG', data: d.logDebug, backgroundColor: '#475569', stack: 'l' }] },
+      options: { ...baseOpts, plugins: { legend: { display: true, labels: { color: tick, boxWidth: 10, font: { size: 10 } } } } }
+    });
+    charts.checks = new Chart(document.getElementById('chartFailedChecks'), {
+      type: 'bar',
+      data: { labels: d.labels, datasets: [{ label: 'Critical', data: d.chkCrit, backgroundColor: '#EF4444', stack: 'c' }, { label: 'Degraded', data: d.chkDeg, backgroundColor: '#F59E0B', stack: 'c' }] },
+      options: { ...baseOpts, plugins: { legend: { display: true, labels: { color: tick, boxWidth: 10, font: { size: 10 } } } } }
+    });
+  }
+
+  /* ==================== RENDERERS ==================== */
+  function renderTopology() {
+    const svg = document.getElementById('topologySvg');
+    let edges = '';
+    state.topoNodes.forEach(n => n.deps.forEach(depId => {
+      const t = state.topoNodes.find(x => x.id === depId);
+      if (t) edges += `<line x1="${n.x}" y1="${n.y + 22}" x2="${t.x}" y2="${t.y - 22}" stroke="${t.status === 'Degraded' ? '#EF4444' : 'rgba(59,130,246,0.55)'}" stroke-width="2" stroke-dasharray="5 3"/>`;
+    }));
+    const nodes = state.topoNodes.map(n => `
+      <g class="g-node" data-topo="${n.id}">
+        <rect x="${n.x - 62}" y="${n.y - 22}" width="124" height="44" rx="10" fill="${n.color}" fill-opacity="${n.id === state.selectedTopoId ? '0.26' : '0.13'}" stroke="${n.color}" stroke-width="${n.id === state.selectedTopoId ? '2.6' : '1.5'}"/>
+        <text x="${n.x}" y="${n.y - 2}" text-anchor="middle" fill="currentColor" font-size="11" font-weight="700">${n.label}</text>
+        <text x="${n.x}" y="${n.y + 13}" text-anchor="middle" fill="${n.status === 'Degraded' ? '#FCA5A5' : '#94A3B8'}" font-size="9.5" font-family="JetBrains Mono">${n.rps} • ${n.lat}</text>
+      </g>
+    `).join('');
+    svg.innerHTML = edges + nodes;
+    svg.querySelectorAll('[data-topo]').forEach(g => g.addEventListener('click', () => { state.selectedTopoId = g.dataset.topo; renderTopology(); }));
+    const cur = state.topoNodes.find(x => x.id === state.selectedTopoId) || state.topoNodes[1];
+    document.getElementById('topoNodeTitle').textContent = cur.label;
+    const stEl = document.getElementById('topoNodeStatus');
+    stEl.textContent = cur.status;
+    stEl.className = 'pill ' + (cur.status === 'Healthy' ? 'ok' : 'crit');
+    document.getElementById('topoRps').textContent = cur.rps;
+    document.getElementById('topoLat').textContent = cur.lat;
+    document.getElementById('topoErr').textContent = cur.err;
+    document.getElementById('topoDetailsPre').textContent = JSON.stringify({
+      service_id: cur.id, name: cur.label, status: cur.status, rps: cur.rps, p95_latency: cur.lat, error_rate: cur.err, circuit_breaker: cur.status === 'Healthy' ? 'CLOSED' : 'HALF_OPEN'
+    }, null, 2);
+  }
+
+  function addSreMessage(sender, html) {
+    const box = document.getElementById('sreChatBox');
+    const div = document.createElement('div');
+    div.className = 'sre-msg ' + sender;
+    div.innerHTML = html;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function runSreDiagnostic(topic) {
+    const safeTopic = escapeHtml(topic);
+    const map = {
+      cyber: { q: 'تحليل سبب timeout في Cyber Worker (tr_7c20b11d)', a: '<strong>السبب الجذري:</strong> تجاوز <code>worker-cyber-02</code> مهلة 1000ms عند <code>1480ms</code> في المهمة <code>cyb_409</code>.<br><br><strong>الحل الهندسي:</strong><pre class="code-block" style="margin-top:8px">result = await asyncio.wait_for(run_mission(mid), timeout=2.5)</pre>' },
+      drive: { q: 'تشخيص أخطاء 429 في Google Drive Connector', a: '<strong>السبب الجذري:</strong> 6 استجابات <code>HTTP 429</code> خلال 5 دقائق دون تخزين مؤقت TTL.<br><br><strong>الحل المقترح:</strong><pre class="code-block" style="margin-top:8px">@lru_ttl_cache(seconds=60)\nasync def get_drive_status(): ...</pre>' },
+      sql: { q: 'تحسين أبطأ استعلامات PostgreSQL', a: '<strong>الاستعلام الأبطأ (184ms):</strong> فحص متسلسل (Seq Scan) على <code>knowledge_chunks</code>.<br><br><strong>أمر الفهرسة الآمن:</strong><pre class="code-block" style="margin-top:8px">CREATE INDEX CONCURRENTLY idx_chunks_domain_upd\nON knowledge_chunks (domain, updated_at DESC);</pre>' },
+      postmortem: { q: 'توليد تقرير Postmortem جاهز', a: '<strong>ملخص Postmortem — 2027-01-01:</strong><br>• التأثير: بطء مؤقت في <code>cyber-runner</code> وتقييد مؤقت في <code>drive-sync</code> (SLO متبقي 94.2%).<br>• الإجراء الفوري: Backoff 15s + إعادة تدوير العامل.<br>• الوقاية: فهرسة <code>knowledge_chunks</code> وتفعيل <code>adaptive_rate_limiting</code>.' }
+    };
+    const item = map[topic] || {
+      q: safeTopic,
+      a: 'تم فحص القياسات الحية لـ <strong>' + safeTopic + '</strong>: الجاهزية العامة <code>99.96%</code>، مع توصية بمتابعة <code>cyber-runner</code> وتطبيق فهرس <code>knowledge_chunks</code> لتقليص P95 بنسبة ~38%.'
+    };
+    addSreMessage('user', item.q);
+    setTimeout(() => addSreMessage('ai', item.a), 160);
+  }
+
+  function renderWebhooks() {
+    const tb = document.getElementById('webhooksTbody');
+    tb.innerHTML = state.webhooks.map(w => `
+      <tr>
+        <td data-label="الحدث"><code>${escapeHtml(w.event)}</code></td>
+        <td data-label="المصدر">${escapeHtml(w.source)}</td>
+        <td data-label="الاستجابة"><span class="pill ${w.code === 200 ? 'ok' : 'crit'}">HTTP ${w.code}</span></td>
+        <td data-label="الزمن" class="mono">${w.ms}</td>
+        <td data-label="التوقيت" class="mono">${w.time}</td>
+        <td data-label="إجراء"><button class="btn btn-xs btn-primary" data-replay-wh="${w.id}" type="button">إعادة إرسال</button></td>
+      </tr>
+    `).join('');
+    tb.querySelectorAll('[data-replay-wh]').forEach(btn => btn.addEventListener('click', () => {
+      const wh = state.webhooks.find(x => x.id === btn.dataset.replayWh);
+      if (wh) { wh.code = 200; wh.ms = Math.round(70 + Math.random() * 60) + 'ms'; renderWebhooks(); showToast('تمت إعادة إرسال Webhook بنجاح (200 OK)'); }
+    }));
+  }
+
+  function renderEnvVars() {
+    const missing = state.envVars.filter(e => e.status === 'Missing').length;
+    document.getElementById('navEnvWarn').textContent = missing;
+    document.getElementById('envTbody').innerHTML = state.envVars.map(e => `
+      <tr>
+        <td data-label="المتغير"><code>${e.key}</code></td>
+        <td data-label="النطاق">${e.scope}</td>
+        <td data-label="البصمة"><code style="color:var(--text-muted)">${e.mask}</code></td>
+        <td data-label="آخر تدوير" class="mono">${e.rotated}</td>
+        <td data-label="الحالة"><span class="pill ${e.status === 'Set' ? 'ok' : 'warn'}">${e.status}</span></td>
+      </tr>
+    `).join('');
+  }
+
+  function renderRateLimits() {
+    const list = document.getElementById('rpmLimitsList');
+    list.innerHTML = state.rpmRules.map(r => `
+      <div style="padding:10px 12px;background:var(--elevated);border:1px solid var(--border);border-radius:10px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <code style="font-size:12px;font-weight:700">${r.route}</code>
+          <span class="pill info" id="rpmVal-${r.id}">${r.limit} req/min</span>
+        </div>
+        <input type="range" min="5" max="200" step="5" value="${r.limit}" data-rpm-id="${r.id}" style="width:100%">
+      </div>
+    `).join('');
+    list.querySelectorAll('[data-rpm-id]').forEach(rng => rng.addEventListener('input', () => {
+      const rule = state.rpmRules.find(x => x.id === rng.dataset.rpmId);
+      if (rule) { rule.limit = Number(rng.value); document.getElementById('rpmVal-' + rule.id).textContent = rule.limit + ' req/min'; }
+    }));
+
+    const tb = document.getElementById('throttledTbody');
+    tb.innerHTML = state.throttled.map(t => `
+      <tr>
+        <td data-label="المصدر"><code>${t.src}</code></td>
+        <td data-label="المسار"><code>${t.route}</code></td>
+        <td data-label="السبب">${t.reason}</td>
+        <td data-label="تحكم"><button class="btn btn-xs ${t.blocked ? 'btn-green' : 'btn-danger'}" data-toggle-block="${t.id}" type="button">${t.blocked ? 'رفع الحظر' : 'حظر مؤقت'}</button></td>
+      </tr>
+    `).join('');
+    tb.querySelectorAll('[data-toggle-block]').forEach(btn => btn.addEventListener('click', () => {
+      const item = state.throttled.find(x => x.id === btn.dataset.toggleBlock);
+      if (item) { item.blocked = !item.blocked; renderRateLimits(); showToast(item.blocked ? 'تم فرض حظر مؤقت على ' + item.src : 'تم رفع الحظر عن ' + item.src); }
+    }));
+  }
+
+  function renderReleasesAndFlags() {
+    const tb = document.getElementById('releasesTbody');
+    tb.innerHTML = state.releases.map(r => `
+      <tr>
+        <td data-label="الإصدار"><strong>${r.ver}</strong></td><td data-label="Commit"><code>${r.commit}</code></td>
+        <td data-label="البيئة"><span class="pill info">${r.env}</span></td>
+        <td data-label="الحالة"><span class="pill ${r.status === 'Active' ? 'ok' : 'warn'}">${r.status}</span></td>
+        <td data-label="تحكم">${r.status === 'Active' ? '<span style="font-size:11.5px;color:var(--green)">الإصدار الحالي</span>' : `<button class="btn btn-xs btn-amber" data-rollback="${r.ver}" type="button">تراجع آمن</button>`}</td>
+      </tr>
+    `).join('');
+    tb.querySelectorAll('[data-rollback]').forEach(btn => btn.addEventListener('click', () => {
+      const ver = btn.dataset.rollback;
+      openConfirm('تراجع آمن إلى ' + ver, 'سيتم تحويل حركة المرور تدريجياً إلى الإصدار ' + ver + '.', () => {
+        state.releases.forEach(x => x.status = x.ver === ver ? 'Active' : 'Previous');
+        renderReleasesAndFlags(); showToast('تم تفعيل الإصدار ' + ver);
+      });
+    }));
+
+    const list = document.getElementById('flagsList');
+    list.innerHTML = state.flags.map(f => `
+      <div style="padding:10px 12px;background:var(--elevated);border:1px solid var(--border);border-radius:10px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <div><code style="font-size:12px;font-weight:700;color:var(--primary)">${f.key}</code><div style="font-size:11.5px;color:var(--text-muted)">${f.desc}</div></div>
+          <label class="switch"><input type="checkbox" data-flag-toggle="${f.id}" ${f.on ? 'checked' : ''}><span class="slider"></span></label>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:8px">
+          <span style="font-size:11px;color:var(--text-dim)">Canary Rollout:</span>
+          <input type="range" min="0" max="100" step="5" value="${f.rollout}" data-flag-range="${f.id}" style="flex:1">
+          <span class="mono" style="font-size:11px;min-width:34px;text-align:end" id="flagPct-${f.id}">${f.rollout}%</span>
+        </div>
+      </div>
+    `).join('');
+    list.querySelectorAll('[data-flag-toggle]').forEach(inp => inp.addEventListener('change', () => {
+      const fl = state.flags.find(x => x.id === inp.dataset.flagToggle);
+      if (fl) { fl.on = inp.checked; showToast((fl.on ? 'تم تفعيل ' : 'تم تعطيل ') + fl.key); }
+    }));
+    list.querySelectorAll('[data-flag-range]').forEach(rng => rng.addEventListener('input', () => {
+      const fl = state.flags.find(x => x.id === rng.dataset.flagRange);
+      if (fl) { fl.rollout = Number(rng.value); document.getElementById('flagPct-' + fl.id).textContent = fl.rollout + '%'; }
+    }));
+  }
+
+  function renderDatabase() {
+    document.getElementById('dbIdleVal').textContent = state.dbIdle;
+    const tb = document.getElementById('sqlTbody');
+    tb.innerHTML = state.slowQueries.map(q => `
+      <tr>
+        <td data-label="الاستعلام"><code style="font-size:11px">${escapeHtml(q.sql)}</code></td>
+        <td data-label="المتوسط" class="mono" style="color:${q.avg > 120 ? 'var(--red)' : 'var(--accent)'}">${q.avg} ms</td>
+        <td data-label="الاستدعاءات" class="mono">${q.calls}/m</td>
+        <td data-label="التوصية" style="font-size:12px">${q.tip}</td>
+        <td data-label="فحص"><button class="btn btn-xs btn-primary" data-explain="${q.id}" type="button">EXPLAIN</button></td>
+      </tr>
+    `).join('');
+    tb.querySelectorAll('[data-explain]').forEach(btn => btn.addEventListener('click', () => {
+      const q = state.slowQueries.find(x => x.id === btn.dataset.explain);
+      if (q) document.getElementById('sqlExplainBox').textContent = q.plan;
+    }));
+  }
+
+  function renderTraces() {
+    const q = (document.getElementById('traceSearch').value || '').toLowerCase();
+    const st = document.getElementById('traceStatusFilter').value;
+    const rows = state.traces.filter(t => (st === 'all' || t.status === st) && (!q || (t.id + ' ' + t.route + ' ' + t.service).toLowerCase().includes(q)));
+    document.getElementById('navTraceCount').textContent = state.traces.length;
+    const tb = document.getElementById('tracesTbody');
+    tb.innerHTML = rows.map(t => `
+      <tr class="clickable ${t.id === state.selectedTraceId ? 'selected' : ''}" data-trace="${t.id}">
+        <td data-label="Trace ID"><code style="color:var(--primary)">${t.id}</code></td>
+        <td data-label="المسار"><code style="font-size:12px">${t.route}</code></td>
+        <td data-label="الخدمة">${t.service}</td>
+        <td data-label="الحالة"><span class="pill ${t.status === 'OK' ? 'ok' : 'crit'}">${t.code} ${t.status}</span></td>
+        <td data-label="الزمن" class="mono">${t.ms} ms</td>
+        <td data-label="Spans" class="mono">${t.spans}</td>
+        <td data-label="الوقت" class="mono">${t.time}</td>
+      </tr>
+    `).join('');
+    tb.querySelectorAll('tr[data-trace]').forEach(tr => tr.addEventListener('click', () => { state.selectedTraceId = tr.dataset.trace; renderTraces(); }));
+    const active = state.traces.find(t => t.id === state.selectedTraceId) || state.traces[0];
+    if (active) {
+      document.getElementById('inspTraceId').textContent = active.id;
+      document.getElementById('inspTraceRoute').textContent = active.route;
+      document.getElementById('inspTraceTotal').textContent = active.ms + ' ms total';
+      document.getElementById('waterfallRows').innerHTML = active.children.map(sp => {
+        const left = Math.min(95, (sp.start / active.ms) * 100);
+        const width = Math.max(3, (sp.dur / active.ms) * 100);
+        return `<div class="span-row"><div><strong class="mono" style="font-size:11.5px">${sp.name}</strong> <span style="color:var(--text-dim);font-size:10.5px">(${sp.svc})</span></div><div class="span-track"><div class="span-bar" style="left:${left}%;width:${width}%;background:${sp.color}"></div></div><div class="mono" style="text-align:end;font-size:11.5px">${sp.dur}ms</div></div>`;
+      }).join('');
+    }
+  }
+
+  function renderLogs() {
+    const q = state.logQuery.toLowerCase();
+    const list = state.logs.filter(l =>
+      (state.logLevel === 'ALL' || l.lvl === state.logLevel) &&
+      (state.logService === 'ALL' || l.svc === state.logService) &&
+      (!q || (l.msg + ' ' + l.svc + ' ' + l.lvl).toLowerCase().includes(q))
+    );
+    document.getElementById('navLogCount').textContent = state.logs.length;
+    const box = document.getElementById('logStream');
+    box.innerHTML = list.map((l, idx) => `<div class="log-line" data-log-idx="${idx}"><span style="color:#64748B">${l.ts}</span><span><span class="log-lvl lvl-${l.lvl}">${l.lvl}</span></span><span class="log-svc" style="color:#93C5FD">${escapeHtml(l.svc)}</span><span>${escapeHtml(l.msg)}</span></div>`).join('') || '<div style="padding:20px;text-align:center;color:#64748B">لا توجد سجلات مطابقة.</div>';
+    box.querySelectorAll('.log-line').forEach((el, i) => el.addEventListener('click', () => { document.getElementById('logPayloadView').textContent = JSON.stringify(list[i], null, 2); }));
+  }
+
+  function renderAlerts() {
+    const crit = state.alerts.filter(a => a.sev === 'Critical' && a.status === 'Active').length;
+    const deg = state.alerts.filter(a => a.sev === 'Degraded' && a.status === 'Active').length;
+    document.getElementById('navAlertCount').textContent = crit;
+    document.getElementById('kpiCrit').textContent = crit;
+    document.getElementById('kpiDegraded').textContent = deg;
+    document.getElementById('alertCritBox').textContent = crit;
+    document.getElementById('alertDegBox').textContent = deg;
+    const tb = document.getElementById('alertsTbody');
+    tb.innerHTML = state.alerts.map(a => `
+      <tr>
+        <td data-label="الفحص"><strong>${escapeHtml(a.name)}</strong></td>
+        <td data-label="الخدمة" class="mono">${escapeHtml(a.svc)}</td>
+        <td data-label="الشدة"><span class="pill ${a.sev === 'Critical' ? 'crit' : 'warn'}">${a.sev}</span></td>
+        <td data-label="القيمة" class="mono">${escapeHtml(a.val)}</td>
+        <td data-label="الحالة"><span class="pill ${a.status === 'Resolved' ? 'ok' : a.status.startsWith('Silenced') ? 'info' : 'crit'}">${a.status}</span></td>
+        <td data-label="إجراء">
+          <div style="display:flex;gap:5px;justify-content:flex-end;flex-wrap:wrap">
+            ${a.status === 'Active' ? `<button class="btn btn-xs btn-amber" data-silence-alert="${a.id}" type="button">كتم 1h</button>` : ''}
+            ${a.status !== 'Resolved' ? `<button class="btn btn-xs btn-green" data-resolve-alert="${a.id}" type="button">حل</button>` : '<span style="font-size:11.5px;color:var(--green)">تم الحل</span>'}
+          </div>
+        </td>
+      </tr>
+    `).join('');
+    tb.querySelectorAll('[data-resolve-alert]').forEach(btn => btn.addEventListener('click', () => {
+      const item = state.alerts.find(x => x.id === btn.dataset.resolveAlert);
+      if (item) { item.status = 'Resolved'; renderAlerts(); showToast('تم تأكيد حل التنبيه'); }
+    }));
+    tb.querySelectorAll('[data-silence-alert]').forEach(btn => btn.addEventListener('click', () => {
+      const item = state.alerts.find(x => x.id === btn.dataset.silenceAlert);
+      if (item) { item.status = 'Silenced (1h)'; renderAlerts(); showToast('تم كتم التنبيه لمدة ساعة أثناء الصيانة', 'warn'); }
+    }));
+  }
+
+  function renderIntegrations() {
+    document.getElementById('integrationsTbody').innerHTML = state.integrations.map(i => `
+      <tr><td data-label="التكامل"><strong>${i.name}</strong></td><td data-label="المسار"><code>${i.path}</code></td><td data-label="الحالة"><span class="pill ${i.status === 'Healthy' ? 'ok' : 'warn'}">${i.status}</span></td><td data-label="الكمون" class="mono">${i.latency}</td></tr>
+    `).join('');
+  }
+
+  function renderEndpoints() {
+    const list = document.getElementById('endpointList');
+    list.innerHTML = state.endpoints.map((e, i) => `
+      <button type="button" class="btn" data-ep="${i}" style="justify-content:space-between;height:auto;padding:9px 12px;width:100%">
+        <span style="display:flex;align-items:center;gap:8px;min-width:0"><span class="method-tag m-${e.method}">${e.method}</span><code style="font-size:12px;overflow:hidden;text-overflow:ellipsis">${e.path}</code></span>
+        <span style="font-size:11.5px;color:var(--text-muted)">${e.desc}</span>
+      </button>
+    `).join('');
+    list.querySelectorAll('[data-ep]').forEach(btn => btn.addEventListener('click', () => {
+      const ep = state.endpoints[Number(btn.dataset.ep)];
+      document.getElementById('apiMethodSelect').value = ep.method;
+      document.getElementById('apiPathInput').value = ep.path;
+      executeApiTest(ep);
+    }));
+  }
+
+  function executeApiTest(epObj) {
+    const rawBody = document.getElementById('apiBodyInput').value.trim();
+    const statusPill = document.getElementById('apiRespStatus');
+    if (rawBody) {
+      try { JSON.parse(rawBody); }
+      catch (err) {
+        statusPill.textContent = '400 Bad Request';
+        statusPill.className = 'pill crit';
+        document.getElementById('apiRespTime').textContent = '2 ms';
+        document.getElementById('apiRespPre').textContent = JSON.stringify({ error: 'Invalid JSON Request Body', detail: err.message }, null, 2);
+        showToast('خطأ في صياغة JSON داخل Request Body', 'crit');
+        return;
+      }
+    }
+    const path = document.getElementById('apiPathInput').value.trim();
+    const matched = epObj || state.endpoints.find(e => e.path === path);
+    const ms = Math.round(22 + Math.random() * 68);
+    statusPill.textContent = '200 OK';
+    statusPill.className = 'pill ok';
+    document.getElementById('apiRespTime').textContent = ms + ' ms';
+    document.getElementById('apiRespPre').textContent = JSON.stringify(matched ? matched.sample : { ok: true, endpoint: path, timestamp: new Date().toISOString() }, null, 2);
+    showToast('تم تنفيذ الطلب ' + path + ' (' + ms + 'ms)');
+  }
+
+  function renderWorkersAndJobs() {
+    const grid = document.getElementById('workerCardsGrid');
+    grid.innerHTML = state.workers.map(w => `
+      <div class="card">
+        <div class="card-head" style="margin-bottom:8px"><strong style="font-size:13px">${w.name}</strong><span class="pill ok">${w.status}</span></div>
+        <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px">${w.role} • Queue: <b class="mono">${w.queue}</b></div>
+        <div style="font-size:11px;display:flex;justify-content:space-between;margin-bottom:3px"><span>CPU</span><span class="mono">${w.cpu}%</span></div>
+        <div class="bar-bg" style="margin-bottom:8px"><div class="bar-fill" style="width:${w.cpu}%;background:var(--primary)"></div></div>
+        <div style="font-size:11px;display:flex;justify-content:space-between;margin-bottom:3px"><span>RAM</span><span class="mono">${w.ram}%</span></div>
+        <div class="bar-bg" style="margin-bottom:10px"><div class="bar-fill" style="width:${w.ram}%;background:var(--purple)"></div></div>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-xs" style="flex:1" data-restart-w="${w.id}" type="button">إعادة تشغيل</button>
+          <button class="btn btn-xs btn-amber" style="flex:1" data-drain-w="${w.id}" type="button">تفريغ الطابور</button>
+        </div>
+      </div>
+    `).join('');
+    grid.querySelectorAll('[data-restart-w]').forEach(btn => btn.addEventListener('click', () => {
+      const w = state.workers.find(x => x.id === btn.dataset.restartW);
+      if (w) { w.cpu = 14; w.ram = 28; renderWorkersAndJobs(); showToast('تمت إعادة تشغيل ' + w.name); }
+    }));
+    grid.querySelectorAll('[data-drain-w]').forEach(btn => btn.addEventListener('click', () => {
+      const w = state.workers.find(x => x.id === btn.dataset.drainW);
+      if (w) { w.queue = 0; renderWorkersAndJobs(); showToast('تم تفريغ طابور ' + w.name); }
+    }));
+
+    const tb = document.getElementById('jobsTbody');
+    tb.innerHTML = state.jobs.map(j => `
+      <tr>
+        <td data-label="المعرف"><code>${j.id}</code></td><td data-label="النوع"><strong>${j.type}</strong></td><td data-label="العامل" class="mono">${j.worker}</td>
+        <td data-label="التقدم" style="min-width:110px"><div class="bar-bg"><div class="bar-fill" style="width:${j.progress}%;background:${j.status === 'Retrying' ? 'var(--accent)' : 'var(--green)'}"></div></div></td>
+        <td data-label="الحالة"><span class="pill ${j.status === 'Completed' ? 'ok' : j.status === 'Retrying' ? 'warn' : 'info'}">${j.status}</span></td>
+        <td data-label="تحكم"><button class="btn btn-xs" data-retry-job="${j.id}" type="button">إعادة تشغيل</button></td>
+      </tr>
+    `).join('');
+    tb.querySelectorAll('[data-retry-job]').forEach(btn => btn.addEventListener('click', () => {
+      const job = state.jobs.find(x => x.id === btn.dataset.retryJob);
+      if (job) { job.progress = 100; job.status = 'Completed'; renderWorkersAndJobs(); showToast('تم إكمال المهمة ' + job.id); }
+    }));
+  }
+
+  function renderGraph() {
+    const dom = document.getElementById('graphDomainFilter').value;
+    const svg = document.getElementById('knowledgeGraphSvg');
+    const nodes = state.graphNodes.filter(n => dom === 'all' || n.domain === dom || n.id === 'core');
+    const core = nodes.find(n => n.id === 'core') || nodes[0];
+    const edges = nodes.filter(n => n.id !== core.id).map(n => `<line x1="${core.x}" y1="${core.y}" x2="${n.x}" y2="${n.y}" stroke="rgba(148,163,184,0.35)" stroke-width="1.6" stroke-dasharray="4 3"/>`).join('');
+    const circles = nodes.map(n => `<g class="g-node" data-node="${n.id}"><circle cx="${n.x}" cy="${n.y}" r="${n.r}" fill="${n.color}" fill-opacity="0.22" stroke="${n.color}" stroke-width="2"/><text x="${n.x}" y="${n.y + 4}" text-anchor="middle" fill="currentColor" font-size="11" font-weight="700">${n.label}</text></g>`).join('');
+    svg.innerHTML = edges + circles;
+    svg.querySelectorAll('.g-node').forEach(g => g.addEventListener('click', () => {
+      const node = state.graphNodes.find(x => x.id === g.dataset.node);
+      if (node) document.getElementById('graphNodeInfo').textContent = JSON.stringify({ node: node.label, domain: node.domain, indexed_vectors: node.vectors, dimensions: 768, status: 'synced' }, null, 2);
+    }));
+  }
+
+  function renderKeys() {
+    document.getElementById('navKeyCount').textContent = state.keys.length;
+    document.getElementById('keysSummaryCount').textContent = state.keys.length + ' مفاتيح نشطة';
+    const tb = document.getElementById('keysTbody');
+    tb.innerHTML = state.keys.map(k => `
+      <tr>
+        <td data-label="الاسم"><strong>${escapeHtml(k.name)}</strong></td><td data-label="البادئة"><code>${escapeHtml(k.prefix)}</code></td>
+        <td data-label="النطاق"><span class="pill info">${escapeHtml(k.scope)}</span></td><td data-label="آخر استخدام">${k.lastUsed}</td>
+        <td data-label="الطلبات" class="mono">${k.reqs}</td>
+        <td data-label="إجراء"><button class="btn btn-xs btn-danger" data-del-key="${k.id}" type="button">إلغاء المفتاح</button></td>
+      </tr>
+    `).join('');
+    tb.querySelectorAll('[data-del-key]').forEach(btn => btn.addEventListener('click', () => {
+      const key = state.keys.find(x => x.id === btn.dataset.delKey);
+      if (!key) return;
+      openConfirm('إلغاء مفتاح API', 'سيتم تعطيل المفتاح "' + key.name + '" فوراً.', () => {
+        state.keys = state.keys.filter(x => x.id !== key.id); renderKeys(); showToast('تم إلغاء المفتاح ' + key.name, 'warn');
+      });
+    }));
+  }
+
+  /* ==================== COMMAND PALETTE ==================== */
+  const cmdItems = [
+    ...Object.entries(viewMeta).map(([id, t]) => ({ label: t.ar + ' — ' + t.en, tag: 'قسم', action: () => switchView(id) })),
+    { label: 'فحص جاهزية متغيرات البيئة قبل النشر', tag: 'فحص', action: () => { switchView('env'); document.getElementById('auditEnvBtn').click(); } },
+    { label: 'اختبار ضغط API (20 طلب)', tag: 'اختبار', action: () => { switchView('api'); document.getElementById('benchApiBtn').click(); } },
+    { label: 'تصدير حزمة التشخيص الهندسي JSON', tag: 'تصدير', action: () => document.getElementById('exportDiagBtn').click() }
+  ];
+
+  function renderCmdList(query = '') {
+    const q = query.toLowerCase();
+    const filtered = cmdItems.filter(c => c.label.toLowerCase().includes(q) || c.tag.includes(q));
+    const list = document.getElementById('cmdList');
+    list.innerHTML = filtered.map((c, i) => `<button class="cmd-item" data-cmd-idx="${i}" type="button"><span>${escapeHtml(c.label)}</span><span class="pill info">${c.tag}</span></button>`).join('');
+    list.querySelectorAll('[data-cmd-idx]').forEach(btn => btn.addEventListener('click', () => {
+      filtered[Number(btn.dataset.cmdIdx)].action();
+      document.getElementById('cmdModal').classList.remove('open');
+    }));
+  }
+
+  function openCmdPalette() {
+    document.getElementById('cmdModal').classList.add('open');
+    const inp = document.getElementById('cmdSearchInput');
+    inp.value = ''; renderCmdList(''); setTimeout(() => inp.focus(), 50);
+  }
+
+  /* ==================== EVENTS ==================== */
+  document.querySelectorAll('.nav-btn[data-view], .m-nav-btn[data-view]').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
+  document.querySelectorAll('[data-jump]').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.jump)));
+  document.getElementById('menuToggle').addEventListener('click', openSidebar);
+  document.getElementById('mobileMoreBtn').addEventListener('click', openSidebar);
+  document.getElementById('drawerBackdrop').addEventListener('click', closeSidebar);
+
+  document.getElementById('cmdOpenBtn').addEventListener('click', openCmdPalette);
+  document.getElementById('cmdCloseBtn').addEventListener('click', () => document.getElementById('cmdModal').classList.remove('open'));
+  document.getElementById('cmdSearchInput').addEventListener('input', e => renderCmdList(e.target.value));
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmdPalette(); }
+    if (e.key === 'Escape') { document.getElementById('cmdModal').classList.remove('open'); closeConfirm(); }
   });
-  $('#sidebarBackdrop')?.addEventListener('click', () => {
-    document.body.classList.remove('menu-open');
-    $('#menuToggle')?.setAttribute('aria-expanded', 'false');
+
+  document.querySelectorAll('.range-btn').forEach(btn => btn.addEventListener('click', () => {
+    const r = btn.dataset.range; state.range = r; savePref('range', r);
+    document.querySelectorAll('.range-btn').forEach(b => b.classList.toggle('active', b.dataset.range === r));
+    buildCharts();
+  }));
+
+  document.getElementById('refreshAllBtn').addEventListener('click', () => { buildCharts(); showToast('تم تحديث جميع القياسات الهندسية'); });
+  document.getElementById('liveToggleBtn').addEventListener('click', () => {
+    state.live = !state.live;
+    document.getElementById('liveToggleBtn').classList.toggle('live-on', state.live);
+    document.getElementById('liveLabel').textContent = state.live ? (state.lang === 'ar' ? 'بث حي' : 'Live') : (state.lang === 'ar' ? 'متوقف' : 'Paused');
+    showToast(state.live ? 'تم تفعيل البث الحي' : 'تم إيقاف البث الحي مؤقتاً', state.live ? 'ok' : 'warn');
   });
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = state.theme;
+    savePref('theme', state.theme);
+    buildCharts();
+  });
+  document.getElementById('langBtn').addEventListener('click', () => {
+    state.lang = state.lang === 'ar' ? 'en' : 'ar';
+    savePref('lang', state.lang);
+    applyLang();
+  });
+
+  document.getElementById('pingTopologyBtn').addEventListener('click', () => {
+    const c = state.topoNodes.find(n => n.id === 'cyber'); c.status = 'Healthy'; c.lat = '168 ms';
+    renderTopology(); showToast('تم فحص جميع روابط الطوبولوجيا — 6/6 سليمة');
+  });
+  document.getElementById('topoProbeOneBtn').addEventListener('click', () => showToast('Ping ناجح للخدمة المحددة (18ms)'));
+  document.getElementById('topoCircuitBtn').addEventListener('click', () => {
+    const n = state.topoNodes.find(x => x.id === state.selectedTopoId);
+    if (n) { n.status = 'Healthy'; renderTopology(); showToast('تمت إعادة ضبط Circuit Breaker لـ ' + n.label); }
+  });
+
+  document.querySelectorAll('[data-sre-preset]').forEach(btn => btn.addEventListener('click', () => runSreDiagnostic(btn.dataset.srePreset)));
+  document.getElementById('sreForm').addEventListener('submit', e => {
+    e.preventDefault(); const inp = document.getElementById('sreInput');
+    if (!inp.value.trim()) return; runSreDiagnostic(inp.value.trim()); inp.value = '';
+  });
+
+  document.getElementById('sendTestWebhookBtn').addEventListener('click', () => {
+    state.webhooks.unshift({ id: 'wh_' + Date.now(), event: 'synthetic.ping', source: 'Developer Console', code: 200, ms: '64ms', time: new Date().toTimeString().slice(0, 8) });
+    renderWebhooks(); showToast('تم إرسال Webhook تجريبي واستلام 200 OK');
+  });
+
+  document.getElementById('auditEnvBtn').addEventListener('click', () => {
+    const missing = state.envVars.filter(e => e.status === 'Missing').length;
+    showToast(missing ? 'جاهز مع تنبيه: متغير واحد غير مضبوط (SENTRY_DSN)' : 'جميع متغيرات البيئة مضبوطة بنجاح', missing ? 'warn' : 'ok');
+  });
+
+  document.getElementById('createAlertRuleForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const name = document.getElementById('ruleNameInput').value.trim();
+    const svc = document.getElementById('ruleSvcSelect').value;
+    const cond = document.getElementById('ruleCondInput').value.trim();
+    if (!name || !cond) return;
+    state.alerts.unshift({ id: 'al_' + Date.now(), name, svc, sev: 'Degraded', val: cond, status: 'Active' });
+    document.getElementById('ruleNameInput').value = '';
+    document.getElementById('ruleCondInput').value = '';
+    renderAlerts(); showToast('تمت إضافة قاعدة التنبيه الجديدة');
+  });
+
+  document.getElementById('killIdleBtn').addEventListener('click', () => {
+    state.dbIdle = 0; document.getElementById('dbPoolVal').textContent = '11 / 50';
+    document.getElementById('dbPoolBar').style.width = '22%'; renderDatabase();
+    showToast('تم إنهاء جميع الاتصالات الخاملة بنجاح');
+  });
+
+  document.getElementById('traceSearch').addEventListener('input', renderTraces);
+  document.getElementById('traceStatusFilter').addEventListener('change', renderTraces);
+
+  document.querySelectorAll('#logLevelPills .f-pill').forEach(p => p.addEventListener('click', () => {
+    document.querySelectorAll('#logLevelPills .f-pill').forEach(x => x.classList.remove('active'));
+    p.classList.add('active'); state.logLevel = p.dataset.lvl; renderLogs();
+  }));
+  document.getElementById('logServiceFilter').addEventListener('change', e => { state.logService = e.target.value; renderLogs(); });
+  document.getElementById('logSearchInput').addEventListener('input', e => { state.logQuery = e.target.value; renderLogs(); });
+  document.getElementById('injectTestLogBtn').addEventListener('click', () => {
+    state.logs.unshift({ ts: new Date().toTimeString().slice(0, 8), lvl: 'INFO', svc: 'core-api', msg: 'Manual diagnostic probe executed (200 OK in 19ms)', meta: { latency_ms: 19, ok: true } });
+    renderLogs(); showToast('تمت إضافة سجل اختبار جديد');
+  });
+  document.getElementById('pauseLogStreamBtn').addEventListener('click', () => {
+    state.logStreamActive = !state.logStreamActive;
+    document.getElementById('pauseLogStreamBtn').textContent = state.logStreamActive ? 'إيقاف البث' : 'استئناف البث';
+    showToast(state.logStreamActive ? 'تم استئناف بث السجلات' : 'تم إيقاف بث السجلات مؤقتاً', 'warn');
+  });
+  document.getElementById('clearLogsBtn').addEventListener('click', () => { state.logs = []; renderLogs(); showToast('تم مسح شاشة السجلات', 'warn'); });
+  document.getElementById('downloadLogBtn').addEventListener('click', () => {
+    const txt = state.logs.map(l => `[${l.ts}] [${l.lvl}] [${l.svc}] ${l.msg}`).join('\n');
+    const blob = new Blob([txt], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'yemen-ai-runtime.log'; a.click(); URL.revokeObjectURL(url);
+    showToast('تم تنزيل ملف السجلات .log');
+  });
+  document.getElementById('copyLogsBtn').addEventListener('click', () => copyText(JSON.stringify(state.logs, null, 2), 'سجلات JSON'));
+  document.getElementById('runHealthProbeBtn').addEventListener('click', () => showToast('تم تنفيذ فحص شامل على 12 خدمة'));
+  document.getElementById('testModelBtn').addEventListener('click', () => {
+    const ms = Math.round(110 + Math.random() * 65);
+    document.getElementById('modelTestOut').textContent = 'نجح اختبار الاتصال بـ gemini-2.5-flash في ' + ms + 'ms • HTTP 200 OK';
+    showToast('الاتصال بالنموذج سليم (' + ms + 'ms)');
+  });
+  document.getElementById('copyEndpointBtn').addEventListener('click', () => copyText('https://yemen-ai-platform.onrender.com/api/ai', 'API Endpoint'));
+  document.getElementById('syncIntegrationsBtn').addEventListener('click', () => { state.integrations[1].status = 'Healthy'; state.integrations[1].latency = '94ms'; renderIntegrations(); showToast('تم التحقق من جميع التكاملات'); });
+  document.getElementById('runApiBtn').addEventListener('click', () => executeApiTest());
+  document.getElementById('benchApiBtn').addEventListener('click', () => {
+    const path = document.getElementById('apiPathInput').value.trim();
+    const samples = Array.from({ length: 20 }, () => Math.round(24 + Math.random() * 140)).sort((a, b) => a - b);
+    const avg = Math.round(samples.reduce((s, v) => s + v, 0) / samples.length);
+    const p95 = samples[18];
+    document.getElementById('apiRespStatus').textContent = '20/20 OK';
+    document.getElementById('apiRespStatus').className = 'pill ok';
+    document.getElementById('apiRespTime').textContent = 'avg ' + avg + 'ms';
+    document.getElementById('apiRespPre').textContent = JSON.stringify({
+      benchmark: path, requests: 20, success_rate: '100%',
+      min_ms: samples[0], avg_ms: avg, p95_ms: p95, max_ms: samples[19], est_rps: Math.round(1000 / avg * 4)
+    }, null, 2);
+    showToast('اكتمل اختبار الضغط (20 طلب) — P95: ' + p95 + 'ms');
+  });
+  document.getElementById('copyCurlBtn').addEventListener('click', () => copyText(`curl -X ${document.getElementById('apiMethodSelect').value} "https://yemen-ai-platform.onrender.com${document.getElementById('apiPathInput').value.trim()}" -H "Authorization: Bearer <DEV_KEY>"`, 'أمر cURL'));
+  document.getElementById('triggerIngestBtn').addEventListener('click', () => {
+    const id = 'job_' + (420 + state.jobs.length);
+    state.jobs.unshift({ id, type: 'Incremental Knowledge Sync', worker: 'w-ingest-01', progress: 35, status: 'Running' });
+    renderWorkersAndJobs(); showToast('تمت جدولة مهمة استيعاب ' + id);
+  });
+  document.getElementById('graphDomainFilter').addEventListener('change', renderGraph);
+  document.getElementById('createKeyForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const name = document.getElementById('keyNameInput').value.trim();
+    const scope = document.getElementById('keyScopeSelect').value;
+    if (!name) return;
+    const fullKey = 'yai_dev_' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
+    state.keys.unshift({ id: 'k_' + Date.now(), name, prefix: fullKey.slice(0, 12) + '••••', scope, lastUsed: 'الآن', reqs: '0' });
+    document.getElementById('newKeyValue').textContent = fullKey;
+    document.getElementById('newKeyBanner').style.display = 'block';
+    document.getElementById('keyNameInput').value = '';
+    renderKeys(); showToast('تم توليد مفتاح API جديد');
+  });
+  document.getElementById('copyNewKeyBtn').addEventListener('click', () => copyText(document.getElementById('newKeyValue').textContent, 'مفتاح API'));
+  document.querySelectorAll('[data-danger]').forEach(btn => btn.addEventListener('click', () => {
+    const map = {
+      rebuild: ['إعادة بناء الفهرس المتجهي', 'سيتم بدء مهمة خلفية لإعادة فهرسة 142,860 مقطعاً معرفياً.', 'تم إطلاق إعادة بناء الفهرس'],
+      cache: ['تفريغ الذاكرة المؤقتة', 'سيتم مسح جميع استجابات الكاش الحالية.', 'تم تفريغ الكاش بنجاح'],
+      workers: ['إعادة تشغيل عمال الخلفية', 'سيتم تنفيذ Rolling Restart لجميع العمال الأربعة.', 'تمت إعادة تشغيل العمال بنجاح']
+    };
+    const cfg = map[btn.dataset.danger];
+    openConfirm(cfg[0], cfg[1], () => showToast(cfg[2], 'ok'));
+  }));
+  document.getElementById('exportDiagBtn').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), env: 'production', workers: state.workers, alerts: state.alerts, flags: state.flags, env_audit: state.envVars }, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'yemen-ai-diagnostics.json'; a.click(); URL.revokeObjectURL(url);
+    showToast('تم تنزيل حزمة التشخيص الهندسي');
+  });
+  document.getElementById('modalCancelBtn').addEventListener('click', closeConfirm);
+  document.getElementById('modalConfirmBtn').addEventListener('click', () => { if (state.pendingConfirm) state.pendingConfirm(); closeConfirm(); });
+
+  /* Restore Persisted Preferences & Init */
+  document.documentElement.dataset.theme = state.theme;
+  document.querySelectorAll('.range-btn').forEach(b => b.classList.toggle('active', b.dataset.range === state.range));
+  applyLang();
+
+  window.__DEVOPS_BRIDGE = {
+    state,
+    showToast,
+    renderTopology,
+    renderTraces,
+    renderLogs,
+    renderAlerts,
+    renderReleasesAndFlags,
+    renderWebhooks,
+    renderDatabase,
+    renderIntegrations,
+    renderEndpoints,
+    renderWorkersAndJobs,
+    renderGraph,
+    renderEnvVars,
+    renderRateLimits,
+    renderKeys,
+    buildCharts,
+    addSreMessage
+  };
+
+  renderTopology();
+  renderTraces();
+  renderLogs();
+  renderAlerts();
+  renderReleasesAndFlags();
+  renderWebhooks();
+  renderDatabase();
+  renderIntegrations();
+  renderEndpoints();
+  renderWorkersAndJobs();
+  renderGraph();
+  renderEnvVars();
+  renderRateLimits();
+  renderKeys();
+  window.addEventListener('load', buildCharts);
 })();
 </script>
+<script src="/static/js/dev-ops-runtime.js" defer></script>
 </body>
 </html>

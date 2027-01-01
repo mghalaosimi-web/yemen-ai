@@ -129,8 +129,9 @@ class UnifiedPlansIntegrationTests(unittest.TestCase):
 
         r_ops = self.client.get("/operations", headers={"Cookie": f"yemen_ai_token={self.dev_token}"})
         self.assertEqual(r_ops.status_code, 200)
-        self.assertIn('id="devKeyForm"', r_ops.text)
-        self.assertIn('href="#keys"', r_ops.text)
+        self.assertIn('id="view-keys"', r_ops.text)
+        self.assertIn('data-view="keys"', r_ops.text)
+        self.assertIn('dev-ops-runtime.js', r_ops.text)
 
 
 if __name__ == "__main__":
