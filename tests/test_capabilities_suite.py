@@ -149,3 +149,30 @@ def test_six_capabilities_end_to_end(tmp_path, monkeypatch):
     r_pdel = client.delete(f"/api/capabilities/projects/{pid}")
     assert r_pdel.status_code == 200
 
+    # 10. Live Open-Source Tools Runner
+    r_tcat = client.get("/api/capabilities/tools/catalog")
+    assert r_tcat.status_code == 200
+    assert len(r_tcat.json()["tools"]) >= 7
+
+    r_sast = client.post(
+        "/api/capabilities/tools/run",
+        json={"tool_id": "code_sast_scan", "content": "api_key = 'sk-test-1234567890'\neval(user_input)", "authorized": True},
+    )
+    assert r_sast.status_code == 200
+    assert r_sast.json()["status"] == "completed"
+    assert len(r_sast.json()["findings"]) >= 2
+
+    r_ioc = client.post(
+        "/api/capabilities/tools/run",
+        json={"tool_id": "hash_ioc_inspect", "content": "Check https://example.com and IP 8.8.8.8"},
+    )
+    assert r_ioc.status_code == 200
+    assert "1" in r_ioc.json()["summary"]
+
+    r_ssrf = client.post(
+        "/api/capabilities/tools/run",
+        json={"tool_id": "web_security_scan", "target": "http://127.0.0.1:8000", "authorized": True},
+    )
+    assert r_ssrf.status_code == 400
+
+

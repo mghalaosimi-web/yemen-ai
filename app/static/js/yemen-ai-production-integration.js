@@ -3348,5 +3348,321 @@ let googleAuthAvailable = false;
     loadPlugins();
     loadProjects();
   })();
+
+  /* =====================================================================
+     LIVE OPEN-SOURCE TOOLS RUNNER (URL, SEO, DNS/SSL, SAST, OSV, Nmap, IOC)
+     ===================================================================== */
+  (function initLiveToolsRunnerUI() {
+    if (typeof window === 'undefined' || window.__yaiLiveToolsInit) return;
+    window.__yaiLiveToolsInit = true;
+
+    var toolsCatalog = [];
+    var selectedToolId = 'web_security_scan';
+    var lastReport = null;
+
+    function isArLang() {
+      return typeof state === 'undefined' || state.lang !== 'en';
+    }
+    function esc(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function ensureLiveToolsStyles() {
+      if (document.getElementById('yaiLiveToolsStyles')) return;
+      var st = document.createElement('style');
+      st.id = 'yaiLiveToolsStyles';
+      st.textContent = [
+        '.yai-tools-split{display:grid;grid-template-columns:250px 1fr;gap:14px;min-height:420px;}',
+        '@media(max-width:760px){.yai-tools-split{grid-template-columns:1fr;}}',
+        '.yai-tool-list{display:flex;flex-direction:column;gap:6px;}',
+        '.yai-tool-btn{display:flex;flex-direction:column;gap:2px;padding:9px 11px;border-radius:11px;border:1px solid var(--border);background:var(--surface-2,rgba(255,255,255,0.02));color:var(--text);text-align:start;cursor:pointer;font-family:inherit;transition:border-color .15s,background .15s;}',
+        '.yai-tool-btn:hover,.yai-tool-btn.active{border-color:var(--navy);background:var(--navy-soft);}',
+        '.yai-wait-box{border:1px solid var(--border);border-radius:14px;padding:16px;background:color-mix(in srgb,var(--navy) 7%,var(--surface));display:flex;flex-direction:column;gap:10px;}',
+        '.yai-progress-track{height:8px;border-radius:999px;background:rgba(148,163,184,0.2);overflow:hidden;}',
+        '.yai-progress-bar{height:100%;width:35%;border-radius:999px;background:linear-gradient(90deg,var(--navy),#10b981);animation:yaiIndeterminate 1.4s ease-in-out infinite;}',
+        '@keyframes yaiIndeterminate{0%{transform:translateX(-110%);}100%{transform:translateX(320%);}}',
+        '.yai-step-row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);}',
+        '.yai-step-row.active{color:var(--text);font-weight:700;}',
+        '.yai-step-row.done{color:#10b981;}',
+        '.yai-report-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:var(--surface-2,rgba(255,255,255,0.03));}',
+        '.yai-score-badge{font-size:18px;font-weight:800;padding:6px 14px;border-radius:12px;background:rgba(16,185,129,0.16);color:#10b981;}',
+        '.yai-finding{border-inline-start:3px solid #64748b;border-radius:10px;padding:10px 12px;background:var(--surface-2,rgba(255,255,255,0.02));border-top:1px solid var(--border);border-bottom:1px solid var(--border);border-inline-end:1px solid var(--border);}',
+        '.yai-finding.critical,.yai-finding.high{border-inline-start-color:#ef4444;}',
+        '.yai-finding.medium{border-inline-start-color:#f59e0b;}',
+        '.yai-finding.low{border-inline-start-color:#3b82f6;}'
+      ].join('');
+      document.head.appendChild(st);
+    }
+
+    function ensureSidebarLiveToolsButton() {
+      var topActions = document.querySelector('.sidebar-top-actions');
+      if (!topActions) return;
+      var old = document.getElementById('sidebarLiveToolsLauncher');
+      if (old) old.remove();
+      var isAr = isArLang();
+      var btn = document.createElement('button');
+      btn.id = 'sidebarLiveToolsLauncher';
+      btn.type = 'button';
+      btn.className = 'yai-sb-pill';
+      btn.title = isAr
+        ? 'تشغيل أدوات الفحص المفتوحة المصدر مباشرة (أمن الويب، SEO، DNS، SAST، OSV، Nmap)'
+        : 'Run live open-source tools directly (Web Security, SEO, DNS, SAST, OSV, Nmap)';
+      btn.innerHTML =
+        '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>' +
+        '<div style="min-width:0;flex:1;">' +
+          '<div>' + (isAr ? 'الأدوات المباشرة' : 'Live Tools Runner') + '</div>' +
+          '<span class="yai-pill-sub">' + (isAr ? 'فحص المواقع · SAST · OSV · Nmap' : 'Web · SEO · SAST · OSV · Nmap') + '</span>' +
+        '</div>' +
+        '<span class="yai-sb-badge">7+</span>';
+      btn.addEventListener('click', openLiveToolsModal);
+      var pluginsBtn = document.getElementById('sidebarPluginsLauncher');
+      if (pluginsBtn && pluginsBtn.nextSibling) topActions.insertBefore(btn, pluginsBtn.nextSibling);
+      else topActions.appendChild(btn);
+    }
+
+    async function loadToolsCatalog() {
+      try {
+        var res = await fetch('/api/capabilities/tools/catalog', { credentials: 'include' });
+        if (res.ok) toolsCatalog = (await res.json()).tools || [];
+      } catch (_) {}
+    }
+
+    function openLiveToolsModal() {
+      ensureLiveToolsStyles();
+      var old = document.getElementById('yaiLiveToolsDialog');
+      if (old) old.remove();
+      var isAr = isArLang();
+      var dlg = document.createElement('dialog');
+      dlg.id = 'yaiLiveToolsDialog';
+      dlg.className = 'yai-modal';
+      dlg.style.maxWidth = '960px';
+      dlg.dir = isAr ? 'rtl' : 'ltr';
+      dlg.innerHTML =
+        '<div class="yai-modal-head">' +
+          '<div>' +
+            '<strong style="font-size:16px;">🧰 ' + (isAr ? 'مركز الأدوات المفتوحة المصدر المباشرة' : 'Live Open-Source Tools Runner') + '</strong>' +
+            '<div style="font-size:12px;color:var(--muted);margin-top:2px;">' + (isAr ? 'أدخل الرابط أو الدومين أو الكود، وستعمل الأداة فعلياً مع متابعة حالة الانتظار وعرض التقرير الكامل.' : 'Enter a URL, domain, or code to run the open-source tool live and view the report.') + '</div>' +
+          '</div>' +
+          '<button type="button" id="yaiCloseLiveToolsBtn" class="icon-btn" aria-label="إغلاق">✕</button>' +
+        '</div>' +
+        '<div class="yai-modal-body">' +
+          '<div class="yai-tools-split">' +
+            '<div id="yaiLiveToolsList" class="yai-tool-list"></div>' +
+            '<div id="yaiLiveToolsWorkspace" style="display:flex;flex-direction:column;gap:12px;"></div>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(dlg);
+      dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+      dlg.addEventListener('close', function () { dlg.remove(); });
+      dlg.querySelector('#yaiCloseLiveToolsBtn').onclick = function () { dlg.close(); };
+      dlg.showModal();
+
+      loadToolsCatalog().then(function () {
+        renderToolList();
+        renderToolWorkspace();
+      });
+    }
+
+    function renderToolList() {
+      var listEl = document.getElementById('yaiLiveToolsList');
+      if (!listEl) return;
+      var isAr = isArLang();
+      listEl.innerHTML = toolsCatalog.map(function (t) {
+        var active = t.id === selectedToolId;
+        return (
+          '<button type="button" class="yai-tool-btn ' + (active ? 'active' : '') + '" data-pick-tool="' + esc(t.id) + '">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">' +
+              '<strong style="font-size:12.5px;">' + esc(isAr ? t.name_ar : t.name_en) + '</strong>' +
+              '<span style="font-size:10px;color:' + (t.available ? '#10b981' : '#f59e0b') + ';">' + (t.available ? '●' : '○') + '</span>' +
+            '</div>' +
+            '<span style="font-size:11px;color:var(--muted);line-height:1.3;">' + esc(isAr ? t.desc_ar : t.desc_en) + '</span>' +
+          '</button>'
+        );
+      }).join('');
+      listEl.onclick = function (ev) {
+        var b = ev.target.closest('[data-pick-tool]');
+        if (!b) return;
+        selectedToolId = b.getAttribute('data-pick-tool');
+        lastReport = null;
+        renderToolList();
+        renderToolWorkspace();
+      };
+    }
+
+    function renderToolWorkspace() {
+      var ws = document.getElementById('yaiLiveToolsWorkspace');
+      if (!ws) return;
+      var isAr = isArLang();
+      var tool = toolsCatalog.find(function (t) { return t.id === selectedToolId; }) || toolsCatalog[0];
+      if (!tool) { ws.innerHTML = '<p style="color:var(--muted);">Loading tools...</p>'; return; }
+
+      var inputHtml = tool.input_type === 'code'
+        ? '<textarea id="yaiToolContentInp" class="yai-field" rows="5" placeholder="' + esc(tool.placeholder_ar || '') + '"></textarea>'
+        : '<input id="yaiToolTargetInp" class="yai-field" type="text" placeholder="' + esc(tool.placeholder_ar || '') + '" />';
+
+      var authHtml = tool.requires_auth_confirm
+        ? '<label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);cursor:pointer;">' +
+            '<input id="yaiToolAuthChk" type="checkbox" checked />' +
+            '<span>' + (isAr ? 'أؤكد أنني أملك صلاحية فحص هذا الهدف المصرح به (حماية SSRF مفعّلة).' : 'I confirm authorization to scan this target.') + '</span>' +
+          '</label>'
+        : '';
+
+      ws.innerHTML =
+        '<div style="border:1px solid var(--border);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;">' +
+          '<strong style="font-size:14.5px;">' + esc(isAr ? tool.name_ar : tool.name_en) + '</strong>' +
+          '<p style="margin:0;font-size:12px;color:var(--muted);">' + esc(isAr ? tool.desc_ar : tool.desc_en) + '</p>' +
+          inputHtml +
+          authHtml +
+          '<div style="display:flex;gap:8px;align-items:center;">' +
+            '<button type="button" id="yaiRunLiveToolBtn" class="yai-mini-btn primary">▶ ' + (isAr ? 'تشغيل الفحص الآن' : 'Run Scan Now') + '</button>' +
+          '</div>' +
+        '</div>' +
+        '<div id="yaiToolStatusZone"></div>' +
+        '<div id="yaiToolReportZone"></div>';
+
+      ws.querySelector('#yaiRunLiveToolBtn').onclick = function () { runSelectedLiveTool(tool); };
+    }
+
+    async function runSelectedLiveTool(tool) {
+      var isAr = isArLang();
+      var targetEl = document.getElementById('yaiToolTargetInp');
+      var contentEl = document.getElementById('yaiToolContentInp');
+      var authEl = document.getElementById('yaiToolAuthChk');
+      var statusZone = document.getElementById('yaiToolStatusZone');
+      var reportZone = document.getElementById('yaiToolReportZone');
+      var runBtn = document.getElementById('yaiRunLiveToolBtn');
+
+      var target = targetEl ? targetEl.value.trim() : '';
+      var content = contentEl ? contentEl.value.trim() : '';
+      var authorized = authEl ? Boolean(authEl.checked) : true;
+
+      if (!target && !content) {
+        statusZone.innerHTML = '<div style="color:#ef4444;font-size:12.5px;">' + (isAr ? 'يرجى إدخال الرابط أو البيانات المطلوبة أولاً.' : 'Please enter a target or input first.') + '</div>';
+        return;
+      }
+
+      runBtn.disabled = true;
+      reportZone.innerHTML = '';
+      var startTs = Date.now();
+      statusZone.innerHTML =
+        '<div class="yai-wait-box">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+            '<strong>⏳ ' + (isAr ? 'جاري تشغيل الأداة المفتوحة المصدر...' : 'Running open-source tool...') + '</strong>' +
+            '<span id="yaiWaitTimer" style="font-size:12px;color:var(--muted);">0.0s</span>' +
+          '</div>' +
+          '<div class="yai-progress-track"><div class="yai-progress-bar"></div></div>' +
+          '<div id="yaiWaitSteps" style="display:flex;flex-direction:column;gap:4px;">' +
+            '<div class="yai-step-row active" data-step="1">1. ' + (isAr ? 'التحقق الأمني من الهدف ومنع SSRF...' : 'Validating target & SSRF safety...') + '</div>' +
+            '<div class="yai-step-row" data-step="2">2. ' + (isAr ? 'تنفيذ الفحص الفعلي وجمع الأدلة...' : 'Executing tool & collecting evidence...') + '</div>' +
+            '<div class="yai-step-row" data-step="3">3. ' + (isAr ? 'تحليل النتائج وبناء التقرير المنظم...' : 'Analyzing findings & building report...') + '</div>' +
+          '</div>' +
+        '</div>';
+
+      var timerId = setInterval(function () {
+        var elapsed = ((Date.now() - startTs) / 1000).toFixed(1);
+        var tNode = document.getElementById('yaiWaitTimer');
+        if (tNode) tNode.textContent = elapsed + 's';
+        var s1 = statusZone.querySelector('[data-step="1"]');
+        var s2 = statusZone.querySelector('[data-step="2"]');
+        if (Number(elapsed) > 0.6 && s1 && s2) {
+          s1.className = 'yai-step-row done';
+          s2.className = 'yai-step-row active';
+        }
+      }, 150);
+
+      try {
+        var res = await fetch('/api/capabilities/tools/run', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tool_id: tool.id, target: target, content: content, authorized: authorized })
+        });
+        var data = await res.json();
+        clearInterval(timerId);
+        runBtn.disabled = false;
+        if (!res.ok) {
+          statusZone.innerHTML = '<div class="yai-wait-box" style="border-color:#ef4444;color:#ef4444;">❌ ' + esc(data.detail || 'Tool error') + '</div>';
+          return;
+        }
+        statusZone.innerHTML = '<div style="color:#10b981;font-size:12.5px;font-weight:700;">✅ ' + (isAr ? 'اكتمل الفحص بنجاح خلال ' : 'Completed in ') + (data.duration_ms || 0) + ' ms</div>';
+        lastReport = data;
+        renderToolReport(data, tool);
+      } catch (err) {
+        clearInterval(timerId);
+        runBtn.disabled = false;
+        statusZone.innerHTML = '<div class="yai-wait-box" style="border-color:#ef4444;color:#ef4444;">❌ ' + esc(err && err.message ? err.message : 'Network error') + '</div>';
+      }
+    }
+
+    function renderToolReport(data, tool) {
+      var reportZone = document.getElementById('yaiToolReportZone');
+      if (!reportZone) return;
+      var isAr = isArLang();
+      var findings = data.findings || [];
+      var findingsHtml = findings.length
+        ? findings.map(function (f) {
+            var sev = String(f.severity || 'info').toLowerCase();
+            return (
+              '<div class="yai-finding ' + esc(sev) + '">' +
+                '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">' +
+                  '<strong style="font-size:13px;">' + esc(f.title) + '</strong>' +
+                  '<span style="font-size:10.5px;text-transform:uppercase;font-weight:700;">' + esc(sev) + '</span>' +
+                '</div>' +
+                '<div style="font-size:11.5px;color:var(--muted);margin-top:3px;word-break:break-word;"><code>' + esc(f.evidence) + '</code></div>' +
+                '<div style="font-size:12px;margin-top:5px;">💡 ' + esc(f.remediation) + '</div>' +
+              '</div>'
+            );
+          }).join('')
+        : '<div style="padding:12px;border-radius:10px;background:rgba(16,185,129,0.12);color:#10b981;font-size:12.5px;">✅ ' + (isAr ? 'لم يتم رصد أي مشاكل في هذا الفحص.' : 'No issues detected.') + '</div>';
+
+      reportZone.innerHTML =
+        '<div style="display:flex;flex-direction:column;gap:10px;">' +
+          '<div class="yai-report-head">' +
+            '<div style="min-width:0;flex:1;">' +
+              '<strong style="font-size:13.5px;">📊 ' + esc(data.summary || '') + '</strong>' +
+            '</div>' +
+            '<div class="yai-score-badge">' + esc(data.score) + '/100 · ' + esc(data.grade) + '</div>' +
+          '</div>' +
+          findingsHtml +
+          '<details style="font-size:12px;">' +
+            '<summary style="cursor:pointer;color:var(--muted);">' + (isAr ? 'عرض المخرجات الخام (Raw Output)' : 'View Raw Output') + '</summary>' +
+            '<pre style="max-height:180px;overflow:auto;background:rgba(0,0,0,0.28);padding:10px;border-radius:9px;margin-top:6px;">' + esc(data.raw_output || '') + '</pre>' +
+          '</details>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            '<button type="button" id="yaiSendReportToChatBtn" class="yai-mini-btn primary">💬 ' + (isAr ? 'إرسال التقرير للمحادثة' : 'Send Report to Chat') + '</button>' +
+          '</div>' +
+        '</div>';
+
+      reportZone.querySelector('#yaiSendReportToChatBtn').onclick = function () {
+        var inp = document.getElementById('composerInput');
+        var dlg = document.getElementById('yaiLiveToolsDialog');
+        if (dlg) dlg.close();
+        if (inp && lastReport) {
+          var md = 'اشرح لي نتائج هذا الفحص واقترح خطة الإصلاح:\n' +
+            '- الأداة: ' + (isAr ? tool.name_ar : tool.name_en) + '\n' +
+            '- النتيجة: ' + lastReport.score + '/100 (' + lastReport.grade + ')\n' +
+            '- الملخص: ' + lastReport.summary + '\n' +
+            '- الملاحظات: ' + (lastReport.findings || []).map(function (x) { return '[' + x.severity + '] ' + x.title; }).join(' | ');
+          inp.value = md;
+          inp.focus();
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      };
+    }
+
+    if (typeof renderAgentLabels === 'function') {
+      var prevRenderLT = renderAgentLabels;
+      renderAgentLabels = function () {
+        prevRenderLT.apply(this, arguments);
+        ensureSidebarLiveToolsButton();
+      };
+    }
+    ensureSidebarLiveToolsButton();
+  })();
 })();
+
 

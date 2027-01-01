@@ -14,6 +14,7 @@ from app.services.cyber_autonomous_core import list_missions, record_memory
 from app.services.data_explorer import analyze_dataset
 from app.services.deep_research import run_deep_research
 from app.services.detection_lab import validate_and_test_detection_rule
+from app.services.live_tools_runner import execute_live_tool, get_live_tools_catalog
 from app.services.mini_app_builder import build_mini_web_app
 from app.services.projects_plugins import (
     connect_external_plugin,
@@ -368,4 +369,32 @@ def capabilities_delete_project_chat(
     if not deleted:
         raise HTTPException(status_code=404, detail="Project chat not found.")
     return {"status": "ok", "deleted": True}
+
+
+class LiveToolRunRequest(BaseModel):
+    tool_id: str = Field(min_length=2, max_length=64)
+    target: str = Field(default="", max_length=500)
+    content: str = Field(default="", max_length=40000)
+    authorized: bool = False
+
+
+@router.get("/tools/catalog")
+def capabilities_live_tools_catalog():
+    return {"tools": get_live_tools_catalog()}
+
+
+@router.post("/tools/run")
+async def capabilities_run_live_tool(req: LiveToolRunRequest):
+    try:
+        return await execute_live_tool(
+            req.tool_id,
+            target=req.target,
+            content=req.content,
+            authorized=req.authorized,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Tool execution failed: {exc}") from exc
+
 
