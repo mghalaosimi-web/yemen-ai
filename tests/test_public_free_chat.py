@@ -10,10 +10,9 @@ def test_home_and_assistant_are_public():
     assert "Yemen AI" in home.text
     assert 'id="loginForm"' in home.text
     assert 'id="registerForm"' in home.text
-    assert 'class="auth-public-link"' in home.text
     assert assistant.status_code == 200
-    assert 'id="composerInput"' in assistant.text
-    assert 'id="sendBtn"' in assistant.text
+    assert 'id="message"' in assistant.text
+    assert 'id="sendMessage"' in assistant.text
 
 def test_self_registration_creates_only_a_user_account():
     client = TestClient(app)

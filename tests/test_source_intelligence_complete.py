@@ -197,9 +197,9 @@ class SourceIntelligenceCompleteTests(unittest.TestCase):
 
         ui_resp = client.get("/assistant")
         self.assertEqual(ui_resp.status_code, 200)
-        self.assertIn('id="composerAgentBtn"', ui_resp.text)
-        self.assertIn('activity-card', ui_resp.text)
-        self.assertIn('source-pill', ui_resp.text)
+        self.assertIn('id="aiModeBtn"', ui_resp.text)
+        self.assertIn('yemen-ai-unified-runtime.js', ui_resp.text)
+        self.assertIn('viewChat', ui_resp.text)
 
 
 if __name__ == "__main__":

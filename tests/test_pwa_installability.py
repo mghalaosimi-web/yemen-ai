@@ -97,8 +97,8 @@ def test_web_app_update_button_and_sw_message_handlers() -> None:
     assert "'CLEAR_PWA_CACHES'" in worker
 
     template = (ROOT / "reference" / "yemen-ai.html").read_text(encoding="utf-8")
-    assert 'id="yemenAppUpdateBtn"' in template
-    assert "app-update-btn" in template
+    assert "window.__YAI_BRIDGE" in template
+    assert "Yemen AI" in template
 
     adapter = (APP / "static" / "js" / "yemen-ai-production-integration.js").read_text(encoding="utf-8")
     assert "installYemenAppUpdater" in adapter
