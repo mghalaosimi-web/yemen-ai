@@ -289,7 +289,7 @@ def test_reference_chat_never_fabricates_a_successful_server_reply(browser_page)
     page = browser_page
     page.locator("#message").fill("اختبار عدم اختلاق الرد")
     page.locator("#sendMessage").click()
-    failure = page.locator("#messagesList .msg-body-ai")
+    failure = page.locator("#messagesList .msg-row.ai .msg-body-ai > div[style*='white-space']")
     failure.wait_for(state="visible")
     assert "طبقة الاتصال بالخادم غير مهيأة" in failure.inner_text()
     assert "لم يتم إنشاء رد تجريبي" in failure.inner_text()
@@ -324,14 +324,23 @@ def test_document_upload_attaches_the_selected_real_file_name(browser_page):
 
 def test_voice_recording_exposes_accessible_state_and_can_be_cancelled(browser_page):
     page = browser_page
+    page.add_init_script("""
+        class MockSpeechRecognition {
+            start() {}
+            stop() {}
+        }
+        window.SpeechRecognition = MockSpeechRecognition;
+    """)
+    page.reload(wait_until="networkidle")
     button = page.locator("#voiceRecordButton")
     button.click()
     assert button.get_attribute("aria-pressed") == "true"
-    assert page.locator("#voiceBar").evaluate("(el) => el.classList.contains('active')")
-    page.locator("#voiceCancelBtn").click()
+    assert button.get_attribute("aria-label") == "إيقاف التسجيل الصوتي"
+    assert page.locator("#yaiRecBar").is_visible()
+    page.locator("#yaiRecCancel").click()
     assert button.get_attribute("aria-pressed") == "false"
-    assert not page.locator("#voiceBar").evaluate("(el) => el.classList.contains('active')")
-    assert page.locator("#textInputWrap").is_visible()
+    assert button.get_attribute("aria-label") == "تسجيل صوتي"
+    assert page.locator("#yaiRecBar").count() == 0
 
 
 @pytest.mark.parametrize("width", [320, 360, 390, 430, 768, 1280])
@@ -372,14 +381,61 @@ def test_mobile_navigation_updates_expanded_state_and_closes_on_backdrop(browser
 
 def test_project_creation_opens_a_real_project_workspace(browser_page):
     page = browser_page
+    requests = []
+
+    def projects_handler(route):
+        if route.request.method == "POST":
+            payload = json.loads(route.request.post_data or "{}")
+            requests.append(payload)
+            route.fulfill(
+                status=201,
+                content_type="application/json",
+                body=json.dumps({
+                    "project": {
+                        "id": "e2e-project-1",
+                        "name": payload["name"],
+                        "description": payload.get("description", ""),
+                    }
+                }),
+            )
+        else:
+            route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps({
+                    "projects": [{
+                        "id": "e2e-project-1",
+                        "name": "مشروع اختبار الواجهة",
+                        "description": "اختبار إنشاء مشروع من الواجهة المرجعية",
+                        "created_at": "2027-01-02T00:00:00Z",
+                    }]
+                }),
+            )
+
+    page.route("**/api/capabilities/projects", projects_handler)
+    page.route(
+        "**/api/capabilities/projects/*/chats",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({"chats": []}),
+        ),
+    )
     page.locator('[data-nav="projects"]').click()
     page.locator("#projAddBtn").click()
     page.locator("#newProjName").fill("مشروع اختبار الواجهة")
     page.locator("#newProjDesc").fill("اختبار إنشاء مشروع من الواجهة المرجعية")
     page.locator("#saveProjectBtn").click()
+    page.locator("#projectsListCard").get_by_text("مشروع اختبار الواجهة").wait_for(state="visible")
+    assert requests == [{
+        "name": "مشروع اختبار الواجهة",
+        "description": "اختبار إنشاء مشروع من الواجهة المرجعية",
+        "system_prompt": "",
+    }]
+    assert page.locator("#projectModal").evaluate("(el) => !el.classList.contains('open')")
+    page.locator("#projectsListCard .g-row").click()
     assert page.locator("#viewProjectDetail").is_visible()
     assert page.locator("#pdTitle").inner_text() == "مشروع اختبار الواجهة"
-    assert page.locator("#sbPinnedProjects").get_by_text("مشروع اختبار الواجهة").is_visible()
 
 
 def test_settings_and_personalization_navigation_remain_operable(browser_page):

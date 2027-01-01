@@ -1453,6 +1453,8 @@
       isRecording = false;
       recBtn.style.background = "";
       recBtn.style.color = "";
+      recBtn.setAttribute("aria-pressed", "false");
+      recBtn.setAttribute("aria-label", "تسجيل صوتي");
       if (barEl) { barEl.remove(); barEl = null; }
     }
 
@@ -1491,6 +1493,8 @@
       recSegments = [];
       recInterim = "";
       isRecording = true;
+      recBtn.setAttribute("aria-pressed", "true");
+      recBtn.setAttribute("aria-label", "إيقاف التسجيل الصوتي");
 
       recBtn.style.background = "#dc2626";
       recBtn.style.color = "#fff";
