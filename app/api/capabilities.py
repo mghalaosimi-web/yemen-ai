@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app.api.routes import get_optional_claims
@@ -15,6 +15,17 @@ from app.services.data_explorer import analyze_dataset
 from app.services.deep_research import run_deep_research
 from app.services.detection_lab import validate_and_test_detection_rule
 from app.services.mini_app_builder import build_mini_web_app
+from app.services.projects_plugins import (
+    connect_external_plugin,
+    create_project,
+    delete_project,
+    delete_project_chat,
+    disconnect_external_plugin,
+    get_plugins_hub,
+    list_project_chats,
+    list_projects,
+    save_project_chat,
+)
 from app.services.smart_watchers import (
     add_user_watcher,
     list_user_watchers,
@@ -236,3 +247,125 @@ def capabilities_extract_doc(req: ExtractDocRequest):
         "emails": emails,
         "preview": clean[:800],
     }
+
+
+class PluginConnectRequest(BaseModel):
+    plugin_id: str = Field(min_length=2, max_length=40)
+    project_name: str = Field(default="", max_length=120)
+    endpoint: str = Field(default="", max_length=300)
+    token: str = Field(default="", max_length=300)
+
+
+class ProjectCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=500)
+    system_prompt: str = Field(default="", max_length=2000)
+    icon: str = Field(default="folder", max_length=32)
+    color: str = Field(default="#1E3A8A", max_length=24)
+    linked_repo: str = Field(default="", max_length=200)
+
+
+class ProjectChatSaveRequest(BaseModel):
+    chat_id: str | None = Field(default=None, max_length=80)
+    title: str = Field(default="محادثة مشروع", max_length=160)
+    messages: list[dict[str, Any]] = Field(default_factory=list)
+
+
+@router.get("/plugins")
+def capabilities_list_plugins(request: Request, claims: dict[str, Any] | None = _OPTIONAL_CLAIMS):
+    gdrive_connected = bool(request.cookies.get("yemen_ai_gdrive_token", "").strip())
+    gh_connected = bool(request.cookies.get("yemen_ai_gh_token", "").strip())
+    plugins = get_plugins_hub(
+        _actor(claims),
+        gdrive_connected=gdrive_connected,
+        github_connected=gh_connected,
+    )
+    return {"plugins": plugins}
+
+
+@router.post("/plugins/connect")
+def capabilities_connect_plugin(req: PluginConnectRequest, claims: dict[str, Any] | None = _OPTIONAL_CLAIMS):
+    try:
+        plugin = connect_external_plugin(
+            _actor(claims),
+            req.plugin_id,
+            project_name=req.project_name,
+            endpoint=req.endpoint,
+            token=req.token,
+        )
+        return {"status": "ok", "plugin": plugin}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/plugins/disconnect")
+def capabilities_disconnect_plugin(req: PluginConnectRequest, claims: dict[str, Any] | None = _OPTIONAL_CLAIMS):
+    removed = disconnect_external_plugin(_actor(claims), req.plugin_id)
+    return {"status": "ok", "removed": removed}
+
+
+@router.get("/projects")
+def capabilities_list_projects(claims: dict[str, Any] | None = _OPTIONAL_CLAIMS):
+    return {"projects": list_projects(_actor(claims))}
+
+
+@router.post("/projects")
+def capabilities_create_project(req: ProjectCreateRequest, claims: dict[str, Any] | None = _OPTIONAL_CLAIMS):
+    try:
+        project = create_project(
+            _actor(claims),
+            name=req.name,
+            description=req.description,
+            system_prompt=req.system_prompt,
+            icon=req.icon,
+            color=req.color,
+            linked_repo=req.linked_repo,
+        )
+        return {"status": "ok", "project": project}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.delete("/projects/{project_id}")
+def capabilities_delete_project(project_id: str, claims: dict[str, Any] | None = _OPTIONAL_CLAIMS):
+    deleted = delete_project(_actor(claims), project_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Project not found.")
+    return {"status": "ok", "deleted": True}
+
+
+@router.get("/projects/{project_id}/chats")
+def capabilities_list_project_chats(project_id: str, claims: dict[str, Any] | None = _OPTIONAL_CLAIMS):
+    return {"chats": list_project_chats(_actor(claims), project_id)}
+
+
+@router.post("/projects/{project_id}/chats")
+def capabilities_save_project_chat(
+    project_id: str,
+    req: ProjectChatSaveRequest,
+    claims: dict[str, Any] | None = _OPTIONAL_CLAIMS,
+):
+    try:
+        chat = save_project_chat(
+            _actor(claims),
+            project_id,
+            title=req.title,
+            messages=req.messages,
+            chat_id=req.chat_id,
+        )
+        return {"status": "ok", "chat": chat}
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.delete("/projects/{project_id}/chats/{chat_id}")
+def capabilities_delete_project_chat(
+    project_id: str,
+    chat_id: str,
+    claims: dict[str, Any] | None = _OPTIONAL_CLAIMS,
+):
+    deleted = delete_project_chat(_actor(claims), project_id, chat_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Project chat not found.")
+    return {"status": "ok", "deleted": True}
+

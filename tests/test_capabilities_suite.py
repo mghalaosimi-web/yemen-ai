@@ -108,3 +108,44 @@ def test_six_capabilities_end_to_end(tmp_path, monkeypatch):
     r_cat = client.get("/api/capabilities/catalog")
     assert r_cat.status_code == 200
     assert len(r_cat.json()["capabilities"]) >= 12
+
+    # 8. Plugins & Connectors Hub (Google Drive, GitHub, Vercel, Render, Cloudflare, Supabase)
+    r_pl = client.get("/api/capabilities/plugins")
+    assert r_pl.status_code == 200
+    plugin_ids = {p["id"] for p in r_pl.json()["plugins"]}
+    assert {"google_drive", "github", "vercel", "render", "cloudflare", "supabase"}.issubset(plugin_ids)
+
+    r_conn = client.post(
+        "/api/capabilities/plugins/connect",
+        json={"plugin_id": "vercel", "project_name": "yemen-ai-ui", "endpoint": "https://yemen-ai.vercel.app", "token": "vercel_secret_123456"},
+    )
+    assert r_conn.status_code == 200
+    assert r_conn.json()["plugin"]["connected"] is True
+    assert r_conn.json()["plugin"]["token_masked"] == "ver...456"
+
+    r_disc = client.post("/api/capabilities/plugins/disconnect", json={"plugin_id": "vercel"})
+    assert r_disc.status_code == 200
+
+    # 9. Projects & Isolated Project Chats
+    r_proj = client.post(
+        "/api/capabilities/projects",
+        json={"name": "مشروع الأمن السيبراني", "system_prompt": "أجب باختصار", "linked_repo": "mghalaosimi-web/yemen-ai"},
+    )
+    assert r_proj.status_code == 200
+    pid = r_proj.json()["project"]["id"]
+
+    r_pchat = client.post(
+        f"/api/capabilities/projects/{pid}/chats",
+        json={"title": "فحص الثغرات", "messages": [{"role": "user", "content": "افحص المشروع"}]},
+    )
+    assert r_pchat.status_code == 200
+    cid = r_pchat.json()["chat"]["id"]
+
+    r_plist = client.get(f"/api/capabilities/projects/{pid}/chats")
+    assert r_plist.status_code == 200
+    assert len(r_plist.json()["chats"]) == 1
+    assert r_plist.json()["chats"][0]["id"] == cid
+
+    r_pdel = client.delete(f"/api/capabilities/projects/{pid}")
+    assert r_pdel.status_code == 200
+

@@ -406,9 +406,16 @@ let googleAuthAvailable = false;
           })
         });
       } else {
+        const activeProj = typeof window.__yaiGetActiveProjectContext === 'function' ? window.__yaiGetActiveProjectContext() : null;
+        const projPrefix = activeProj && activeProj.system_prompt
+          ? ('[تعليمات المشروع: ' + activeProj.name + ']\n' + activeProj.system_prompt + '\n\n')
+          : '';
+        const effectiveSessionId = activeProj
+          ? ('proj-' + activeProj.id + '-' + String(chatId)).replace(/[^A-Za-z0-9_.:-]/g, '-').slice(0, 120)
+          : String(chatId).replace(/[^A-Za-z0-9_.:-]/g, '-').slice(0, 120);
         const chatPayload = JSON.stringify({
-          message: rawMsg,
-          session_id: String(chatId).replace(/[^A-Za-z0-9_.:-]/g, '-').slice(0, 120),
+          message: projPrefix + rawMsg,
+          session_id: effectiveSessionId,
           document_id: documentId,
           retrieval_mode: 'automatic',
           ai_mode: modeMap[chosenMode] || 'fast'
@@ -438,6 +445,9 @@ let googleAuthAvailable = false;
 
       if (!result || !result.reply) throw new Error(state.lang === 'ar' ? 'لم يُرجع الخادم إجابة.' : 'The server returned no answer.');
       let answer = String(result.reply);
+      if (typeof window.__yaiRecordProjectMessage === 'function') {
+        window.__yaiRecordProjectMessage(rawMsg, answer);
+      }
       if (useCyberRoute && result.agent) {
         const agentBadge = (state.lang === 'ar' ? '🛡️ **الوكيل السيبراني:** ' : '🛡️ **Cyber Agent:** ') + String(result.agent.label || result.agent.id || 'Cyber Mentor');
         answer = agentBadge + '\n\n' + answer;
@@ -2600,4 +2610,743 @@ let googleAuthAvailable = false;
     appendGithubMenuOption();
     appendGithubSidebarShortcut();
   })();
+
+  /* =====================================================================
+     YEMEN AI CHATGPT-STYLE PROJECTS (ISOLATED CHATS) + PLUGINS & CONNECTORS HUB
+     ===================================================================== */
+  (function initChatGptProjectsAndPlugins() {
+    if (typeof window === 'undefined' || window.__yaiProjectsPluginsInit) return;
+    window.__yaiProjectsPluginsInit = true;
+
+    var ACTIVE_PROJ_KEY = 'yai_active_project_v1';
+    var LOCAL_PROJ_KEY = 'yai_local_projects_v1';
+    var LOCAL_PCHATS_KEY = 'yai_local_project_chats_v1';
+
+    var projState = {
+      projects: [],
+      activeProjectId: null,
+      activeProjectChatId: null,
+      projectChats: [],
+      plugins: [],
+      pluginFilter: 'all',
+      pluginSearch: '',
+      projectsCollapsed: false
+    };
+
+    try {
+      projState.activeProjectId = localStorage.getItem(ACTIVE_PROJ_KEY) || null;
+    } catch (_) {}
+
+    function isArLang() {
+      return typeof state === 'undefined' || state.lang !== 'en';
+    }
+
+    function esc(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function notify(msg, kind) {
+      if (typeof showToast === 'function') showToast(msg, kind || 'info');
+    }
+
+    function injectStyles() {
+      if (document.getElementById('yaiProjectsPluginsStyles')) return;
+      var st = document.createElement('style');
+      st.id = 'yaiProjectsPluginsStyles';
+      st.textContent = [
+        '.yai-sb-pill{width:100%;display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:11px;border:1px solid var(--border);background:var(--surface-2,rgba(255,255,255,0.03));color:var(--text);cursor:pointer;text-align:start;font-family:inherit;font-size:13px;font-weight:600;transition:background .15s,border-color .15s,transform .12s;margin-top:6px;}',
+        '.yai-sb-pill:hover{border-color:var(--navy);background:var(--navy-soft);transform:translateY(-1px);}',
+        '.yai-sb-pill .yai-pill-sub{display:block;font-size:10.5px;font-weight:400;color:var(--muted);margin-top:1px;line-height:1.25;}',
+        '.yai-sb-badge{margin-inline-start:auto;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--navy-soft);color:var(--navy);white-space:nowrap;}',
+        '.yai-projects-box{padding:8px 10px 4px;border-bottom:1px solid var(--border);}',
+        '.yai-projects-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;}',
+        '.yai-projects-title-btn{display:flex;align-items:center;gap:6px;background:none;border:0;color:var(--muted);font-size:11.5px;font-weight:700;cursor:pointer;padding:3px 4px;border-radius:6px;}',
+        '.yai-projects-title-btn:hover{color:var(--text);background:var(--navy-soft);}',
+        '.yai-proj-add-btn{display:inline-flex;align-items:center;gap:4px;background:var(--navy-soft);color:var(--navy);border:1px solid color-mix(in srgb,var(--navy) 28%,transparent);border-radius:8px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;}',
+        '.yai-proj-add-btn:hover{background:var(--navy);color:#fff;}',
+        '.yai-proj-item{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:9px;cursor:pointer;font-size:12.5px;color:var(--text);border:1px solid transparent;margin-bottom:3px;transition:background .14s,border-color .14s;}',
+        '.yai-proj-item:hover{background:var(--navy-soft);}',
+        '.yai-proj-item.active{background:var(--navy-soft);border-color:var(--navy);font-weight:700;}',
+        '.yai-proj-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}',
+        '.yai-proj-del{opacity:0.55;background:none;border:0;color:var(--muted);cursor:pointer;padding:2px 5px;border-radius:5px;font-size:12px;}',
+        '.yai-proj-del:hover{opacity:1;color:#ef4444;background:rgba(239,68,68,0.12);}',
+        '.yai-pchat-wrap{padding:6px 10px;border-bottom:1px solid var(--border);background:color-mix(in srgb,var(--navy) 5%,transparent);}',
+        '.yai-pchat-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;}',
+        '.yai-proj-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 14px;background:color-mix(in srgb,var(--navy) 10%,var(--surface));border-bottom:1px solid var(--border);font-size:12.5px;}',
+        '.yai-proj-banner-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}',
+        '.yai-mini-btn{padding:4px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:11.5px;font-weight:600;cursor:pointer;}',
+        '.yai-mini-btn.primary{background:var(--navy);color:#fff;border-color:var(--navy);}',
+        'dialog.yai-modal{border:1px solid var(--border);border-radius:18px;padding:0;background:var(--surface,#0f172a);color:var(--text,#f8fafc);max-width:860px;width:calc(100vw - 24px);max-height:88dvh;box-shadow:0 24px 60px rgba(0,0,0,0.45);overflow:hidden;}',
+        'dialog.yai-modal::backdrop{background:rgba(2,6,23,0.68);backdrop-filter:blur(5px);}',
+        '.yai-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--border);}',
+        '.yai-modal-body{padding:16px 20px;overflow-y:auto;max-height:calc(88dvh - 70px);}',
+        '.yai-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}',
+        '.yai-tab{padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;}',
+        '.yai-tab.active{background:var(--navy);color:#fff;border-color:var(--navy);}',
+        '.yai-plugins-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;}',
+        '.yai-plugin-card{border:1px solid var(--border);border-radius:14px;padding:14px;background:var(--surface-2,rgba(255,255,255,0.02));display:flex;flex-direction:column;gap:8px;transition:border-color .15s;}',
+        '.yai-plugin-card:hover{border-color:var(--navy);}',
+        '.yai-plugin-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}',
+        '.yai-plugin-ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--navy-soft);color:var(--navy);flex-shrink:0;}',
+        '.yai-status-pill{font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;}',
+        '.yai-status-pill.on{background:rgba(16,185,129,0.15);color:#10b981;}',
+        '.yai-status-pill.off{background:rgba(148,163,184,0.16);color:var(--muted);}',
+        '.yai-field{width:100%;padding:8px 10px;border-radius:9px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-family:inherit;font-size:12.5px;box-sizing:border-box;}'
+      ].join('');
+      document.head.appendChild(st);
+    }
+
+    function pluginIconSvg(id) {
+      var map = {
+        google_drive: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 19 7 19 17 2"/><polygon points="22 19 17 19 12 10.5 14.5 6"/><line x1="7" y1="19" x2="22" y2="19"/></svg>',
+        github: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>',
+        vercel: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 3 22 20 2 20"/></svg>',
+        render: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/></svg>',
+        cloudflare: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>',
+        supabase: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>',
+        cyber_defense: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>',
+        animation_studio: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><polygon points="10 9 16 12 10 15"/></svg>'
+      };
+      return map[id] || '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/></svg>';
+    }
+
+    function polishExistingButtons() {
+      var isAr = isArLang();
+      var tooltips = [
+        ['#newChatBtn', isAr ? 'بدء محادثة جديدة مستقلة' : 'Start a new standalone chat'],
+        ['#sidebarCyberLauncher', isAr ? 'فتح مركز الأمن السيبراني لفحص الثغرات والسجلات' : 'Open Cyber Defense Center'],
+        ['#sidebarAnimLauncher', isAr ? 'فتح استوديو توليد الرسوم المتحركة SVG/Lottie' : 'Open Animation Studio'],
+        ['#sidebarGithubLauncher', isAr ? 'ربط وتصفح مستودعات GitHub والتطوير والدمج' : 'Connect & develop GitHub repos'],
+        ['#openSettingsBtn', isAr ? 'إعدادات الحساب والمظهر واللغة' : 'Account, theme & language settings'],
+        ['#accountFooterBtn', isAr ? 'إدارة الحساب وتسجيل الدخول أو Google Drive' : 'Manage account & Google Drive sync']
+      ];
+      tooltips.forEach(function (pair) {
+        var node = document.querySelector(pair[0]);
+        if (node) {
+          node.title = pair[1];
+          node.setAttribute('aria-label', pair[1]);
+        }
+      });
+    }
+
+    async function loadPlugins() {
+      try {
+        var res = await fetch('/api/capabilities/plugins', { credentials: 'include' });
+        if (res.ok) {
+          var data = await res.json();
+          projState.plugins = data.plugins || [];
+          updatePluginsBadge();
+        }
+      } catch (_) {}
+    }
+
+    function updatePluginsBadge() {
+      var badge = document.getElementById('yaiPluginsCountBadge');
+      if (!badge) return;
+      var connectedCount = projState.plugins.filter(function (p) { return p.connected; }).length;
+      var isAr = isArLang();
+      badge.textContent = connectedCount + (isAr ? ' متصل' : ' active');
+    }
+
+    function ensureSidebarPluginsButton() {
+      var topActions = document.querySelector('.sidebar-top-actions');
+      if (!topActions) return;
+      var old = document.getElementById('sidebarPluginsLauncher');
+      if (old) old.remove();
+      var isAr = isArLang();
+      var btn = document.createElement('button');
+      btn.id = 'sidebarPluginsLauncher';
+      btn.type = 'button';
+      btn.className = 'yai-sb-pill';
+      btn.title = isAr
+        ? 'مركز المكونات الإضافية: ربط Google Drive، GitHub، Vercel، Render، Cloudflare، وأدوات الذكاء'
+        : 'Plugins & Connectors Hub: Google Drive, GitHub, Vercel, Render, Cloudflare & AI Tools';
+      btn.innerHTML =
+        '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>' +
+        '<div style="min-width:0;flex:1;">' +
+          '<div>' + (isAr ? 'المكونات الإضافية' : 'Plugins & Connectors') + '</div>' +
+          '<span class="yai-pill-sub">' + (isAr ? 'Drive · GitHub · Vercel · Render' : 'Drive · GitHub · Vercel · Render') + '</span>' +
+        '</div>' +
+        '<span id="yaiPluginsCountBadge" class="yai-sb-badge">...</span>';
+      btn.addEventListener('click', openPluginsHubModal);
+      var searchBox = topActions.querySelector('.search-box');
+      if (searchBox) topActions.insertBefore(btn, searchBox);
+      else topActions.appendChild(btn);
+      updatePluginsBadge();
+    }
+
+    function openPluginsHubModal() {
+      var existing = document.getElementById('yaiPluginsDialog');
+      if (existing) existing.remove();
+      var isAr = isArLang();
+      var dlg = document.createElement('dialog');
+      dlg.id = 'yaiPluginsDialog';
+      dlg.className = 'yai-modal';
+      dlg.dir = isAr ? 'rtl' : 'ltr';
+      dlg.setAttribute('aria-label', isAr ? 'مركز المكونات الإضافية والربط' : 'Plugins & Connectors Hub');
+      dlg.innerHTML =
+        '<div class="yai-modal-head">' +
+          '<div>' +
+            '<strong style="font-size:16px;">🧩 ' + (isAr ? 'المكونات الإضافية والربط السحابي' : 'Plugins & Connectors Hub') + '</strong>' +
+            '<div style="font-size:12px;color:var(--muted);margin-top:2px;">' + (isAr ? 'اربط حساباتك السحابية (Google Drive، GitHub، Vercel، Render، Cloudflare) واستخدم الأدوات المدمجة في مكان واحد.' : 'Connect Google Drive, GitHub, Vercel, Render, Cloudflare, and built-in tools in one place.') + '</div>' +
+          '</div>' +
+          '<button type="button" id="yaiPluginsCloseBtn" class="icon-btn" aria-label="إغلاق">✕</button>' +
+        '</div>' +
+        '<div class="yai-modal-body">' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px;">' +
+            '<div class="yai-tabs" id="yaiPluginsTabs">' +
+              '<button type="button" class="yai-tab active" data-pcat="all">' + (isAr ? 'الكل' : 'All') + '</button>' +
+              '<button type="button" class="yai-tab" data-pcat="storage">' + (isAr ? 'التخزين والبيانات' : 'Storage & DB') + '</button>' +
+              '<button type="button" class="yai-tab" data-pcat="deploy">' + (isAr ? 'الاستضافة والنشر' : 'Hosting & Deploy') + '</button>' +
+              '<button type="button" class="yai-tab" data-pcat="code">' + (isAr ? 'المستودعات' : 'Repositories') + '</button>' +
+              '<button type="button" class="yai-tab" data-pcat="builtin">' + (isAr ? 'الأدوات الذكية' : 'AI Tools') + '</button>' +
+            '</div>' +
+            '<input id="yaiPluginSearchInp" class="yai-field" style="max-width:230px;" type="search" placeholder="' + (isAr ? 'ابحث عن مكون إضافي...' : 'Search plugins...') + '" />' +
+          '</div>' +
+          '<div id="yaiPluginsGrid" class="yai-plugins-grid"></div>' +
+        '</div>';
+      document.body.appendChild(dlg);
+
+      dlg.addEventListener('click', function (e) {
+        if (e.target === dlg) dlg.close();
+      });
+      dlg.addEventListener('close', function () { dlg.remove(); });
+      dlg.querySelector('#yaiPluginsCloseBtn').addEventListener('click', function () { dlg.close(); });
+      dlg.querySelector('#yaiPluginSearchInp').addEventListener('input', function (e) {
+        projState.pluginSearch = e.target.value || '';
+        renderPluginsGrid();
+      });
+      dlg.querySelector('#yaiPluginsTabs').addEventListener('click', function (e) {
+        var tab = e.target.closest('[data-pcat]');
+        if (!tab) return;
+        projState.pluginFilter = tab.getAttribute('data-pcat');
+        dlg.querySelectorAll('#yaiPluginsTabs .yai-tab').forEach(function (t) {
+          t.classList.toggle('active', t === tab);
+        });
+        renderPluginsGrid();
+      });
+
+      dlg.showModal();
+      loadPlugins().then(renderPluginsGrid);
+    }
+
+    function renderPluginsGrid() {
+      var grid = document.getElementById('yaiPluginsGrid');
+      if (!grid) return;
+      var isAr = isArLang();
+      var q = (projState.pluginSearch || '').trim().toLowerCase();
+      var cat = projState.pluginFilter || 'all';
+      var list = projState.plugins.filter(function (p) {
+        if (cat !== 'all' && p.category !== cat) return false;
+        if (!q) return true;
+        return (p.name_ar + ' ' + p.name_en + ' ' + p.desc_ar + ' ' + p.desc_en).toLowerCase().includes(q);
+      });
+
+      if (!list.length) {
+        grid.innerHTML = '<p style="color:var(--muted);grid-column:1/-1;">' + (isAr ? 'لا توجد مكونات مطابقة.' : 'No matching plugins found.') + '</p>';
+        return;
+      }
+
+      grid.innerHTML = list.map(function (p) {
+        var name = isAr ? p.name_ar : p.name_en;
+        var desc = isAr ? p.desc_ar : p.desc_en;
+        var badge = p.connected
+          ? '<span class="yai-status-pill on">' + (isAr ? 'متصل ✓' : 'Connected ✓') + '</span>'
+          : '<span class="yai-status-pill off">' + (isAr ? 'غير متصل' : 'Not connected') + '</span>';
+
+        var extraMeta = '';
+        if (p.kind === 'token_form' && p.connected) {
+          extraMeta = '<div style="font-size:11px;color:var(--muted);">' +
+            (p.project_name ? ('<div>📁 ' + esc(p.project_name) + '</div>') : '') +
+            (p.endpoint ? ('<div>🔗 ' + esc(p.endpoint) + '</div>') : '') +
+            (p.token_masked ? ('<div>🔑 ' + esc(p.token_masked) + '</div>') : '') +
+          '</div>';
+        }
+
+        var actionHtml = '';
+        if (p.kind === 'oauth') {
+          actionHtml = '<button type="button" class="yai-mini-btn primary" data-paction="oauth" data-pid="' + esc(p.id) + '">' + esc(isAr ? p.action_label_ar : p.action_label_en) + '</button>';
+        } else if (p.kind === 'workspace' || p.kind === 'launcher') {
+          actionHtml = '<button type="button" class="yai-mini-btn primary" data-paction="launch" data-pid="' + esc(p.id) + '">' + esc(isAr ? p.action_label_ar : p.action_label_en) + '</button>';
+        } else if (p.kind === 'command') {
+          actionHtml = '<button type="button" class="yai-mini-btn primary" data-paction="cmd" data-pid="' + esc(p.id) + '" data-cmd="' + esc(p.command || '') + '">' + esc(isAr ? p.action_label_ar : p.action_label_en) + '</button>';
+        } else if (p.kind === 'token_form') {
+          actionHtml =
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+              '<button type="button" class="yai-mini-btn primary" data-paction="toggle-form" data-pid="' + esc(p.id) + '">' + (p.connected ? (isAr ? 'تحديث الربط' : 'Update') : (isAr ? 'ربط الآن' : 'Connect')) + '</button>' +
+              (p.connected ? '<button type="button" class="yai-mini-btn" data-paction="disconnect" data-pid="' + esc(p.id) + '">' + (isAr ? 'فصل' : 'Disconnect') + '</button>' : '') +
+            '</div>' +
+            '<form id="pform-' + esc(p.id) + '" data-pform="' + esc(p.id) + '" style="display:none;flex-direction:column;gap:6px;margin-top:6px;">' +
+              '<input name="project_name" class="yai-field" placeholder="' + (isAr ? 'اسم المشروع / الخدمة' : 'Project / Service name') + '" value="' + esc(p.project_name || '') + '" />' +
+              '<input name="endpoint" class="yai-field" placeholder="' + (isAr ? 'رابط المشروع أو الحساب (اختياري)' : 'Project URL or Account ID') + '" value="' + esc(p.endpoint || '') + '" />' +
+              '<input name="token" type="password" class="yai-field" placeholder="' + (isAr ? 'API Token (يُحفظ مشفراً/مخفياً)' : 'API Token') + '" />' +
+              '<button type="submit" class="yai-mini-btn primary">' + (isAr ? 'حفظ والربط' : 'Save & Connect') + '</button>' +
+            '</form>';
+        }
+
+        return (
+          '<article class="yai-plugin-card">' +
+            '<div class="yai-plugin-top">' +
+              '<div style="display:flex;align-items:center;gap:9px;min-width:0;">' +
+                '<div class="yai-plugin-ico">' + pluginIconSvg(p.id) + '</div>' +
+                '<strong style="font-size:13.5px;line-height:1.25;">' + esc(name) + '</strong>' +
+              '</div>' +
+              badge +
+            '</div>' +
+            '<p style="margin:0;font-size:12px;color:var(--muted);line-height:1.45;flex:1;">' + esc(desc) + '</p>' +
+            extraMeta +
+            actionHtml +
+          '</article>'
+        );
+      }).join('');
+
+      grid.onclick = async function (ev) {
+        var btn = ev.target.closest('[data-paction]');
+        if (!btn) return;
+        var action = btn.getAttribute('data-paction');
+        var pid = btn.getAttribute('data-pid');
+        var dlg = document.getElementById('yaiPluginsDialog');
+
+        if (action === 'oauth' && pid === 'google_drive') {
+          var pObj = projState.plugins.find(function (x) { return x.id === 'google_drive'; });
+          if (pObj && pObj.connected) {
+            try {
+              var wRes = await fetch('/api/drive/workspace', { credentials: 'include' });
+              notify(wRes.ok ? (isAr ? 'تم التحقق من مزامنة Google Drive بنجاح.' : 'Google Drive sync verified.') : (isAr ? 'أعد ربط Google Drive.' : 'Reconnect Google Drive.'), wRes.ok ? 'success' : 'error');
+            } catch (_) {}
+          } else {
+            window.location.href = '/api/auth/google/login?next=/assistant';
+          }
+          return;
+        }
+        if (action === 'launch') {
+          if (dlg) dlg.close();
+          if (pid === 'github' && typeof openGitHubWorkspaceDrawer === 'function') openGitHubWorkspaceDrawer();
+          else if (pid === 'cyber_defense' && typeof openCyberWorkspaceDrawer === 'function') openCyberWorkspaceDrawer();
+          else if (pid === 'animation_studio' && typeof openAnimStudioDrawer === 'function') openAnimStudioDrawer();
+          else {
+            var fallback = document.getElementById(pid === 'github' ? 'sidebarGithubLauncher' : pid === 'cyber_defense' ? 'sidebarCyberLauncher' : 'sidebarAnimLauncher');
+            if (fallback) fallback.click();
+          }
+          return;
+        }
+        if (action === 'cmd') {
+          if (dlg) dlg.close();
+          var inp = document.getElementById('composerInput');
+          if (inp) {
+            inp.value = btn.getAttribute('data-cmd') || '';
+            inp.focus();
+            inp.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+          return;
+        }
+        if (action === 'toggle-form') {
+          var form = document.getElementById('pform-' + pid);
+          if (form) form.style.display = form.style.display === 'none' ? 'flex' : 'none';
+          return;
+        }
+        if (action === 'disconnect') {
+          await fetch('/api/capabilities/plugins/disconnect', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ plugin_id: pid })
+          });
+          await loadPlugins();
+          renderPluginsGrid();
+          notify(isAr ? 'تم فصل المكون بنجاح.' : 'Plugin disconnected.', 'info');
+        }
+      };
+
+      grid.onsubmit = async function (ev) {
+        var form = ev.target.closest('[data-pform]');
+        if (!form) return;
+        ev.preventDefault();
+        var pid = form.getAttribute('data-pform');
+        var fd = new FormData(form);
+        var res = await fetch('/api/capabilities/plugins/connect', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            plugin_id: pid,
+            project_name: fd.get('project_name') || '',
+            endpoint: fd.get('endpoint') || '',
+            token: fd.get('token') || ''
+          })
+        });
+        if (!res.ok) {
+          var err = await res.json().catch(function () { return {}; });
+          notify(err.detail || (isAr ? 'تعذر حفظ الربط.' : 'Could not save connection.'), 'error');
+          return;
+        }
+        await loadPlugins();
+        renderPluginsGrid();
+        notify(isAr ? 'تم ربط المكون وحفظ الإعدادات بنجاح!' : 'Plugin connected!', 'success');
+      };
+    }
+
+    /* ── Projects (with isolated chats) ─────────────────────────────── */
+
+    function readLocalProjects() {
+      try { return JSON.parse(localStorage.getItem(LOCAL_PROJ_KEY) || '[]'); } catch (_) { return []; }
+    }
+    function writeLocalProjects(arr) {
+      try { localStorage.setItem(LOCAL_PROJ_KEY, JSON.stringify(arr)); } catch (_) {}
+    }
+    function readLocalProjectChats(pid) {
+      try {
+        var all = JSON.parse(localStorage.getItem(LOCAL_PCHATS_KEY) || '{}');
+        return all[pid] || [];
+      } catch (_) { return []; }
+    }
+    function writeLocalProjectChats(pid, chats) {
+      try {
+        var all = JSON.parse(localStorage.getItem(LOCAL_PCHATS_KEY) || '{}');
+        all[pid] = chats;
+        localStorage.setItem(LOCAL_PCHATS_KEY, JSON.stringify(all));
+      } catch (_) {}
+    }
+
+    async function loadProjects() {
+      try {
+        var res = await fetch('/api/capabilities/projects', { credentials: 'include' });
+        if (res.ok) {
+          var data = await res.json();
+          projState.projects = data.projects || [];
+          writeLocalProjects(projState.projects);
+        } else {
+          projState.projects = readLocalProjects();
+        }
+      } catch (_) {
+        projState.projects = readLocalProjects();
+      }
+      renderProjectsSidebar();
+      if (projState.activeProjectId) {
+        var exists = projState.projects.some(function (p) { return p.id === projState.activeProjectId; });
+        if (exists) await selectProject(projState.activeProjectId, true);
+        else exitProjectMode();
+      }
+    }
+
+    function ensureProjectsContainer() {
+      var sbList = document.getElementById('sidebarList');
+      if (!sbList || !sbList.parentElement) return null;
+      var box = document.getElementById('yaiProjectsBox');
+      if (!box) {
+        box = document.createElement('section');
+        box.id = 'yaiProjectsBox';
+        box.className = 'yai-projects-box';
+        box.setAttribute('aria-label', isArLang() ? 'المشاريع' : 'Projects');
+        sbList.parentElement.insertBefore(box, sbList);
+      }
+      var pchatBox = document.getElementById('yaiProjectChatsBox');
+      if (!pchatBox) {
+        pchatBox = document.createElement('section');
+        pchatBox.id = 'yaiProjectChatsBox';
+        pchatBox.className = 'yai-pchat-wrap';
+        pchatBox.style.display = 'none';
+        sbList.parentElement.insertBefore(pchatBox, sbList);
+      }
+      return box;
+    }
+
+    function renderProjectsSidebar() {
+      var box = ensureProjectsContainer();
+      if (!box) return;
+      var isAr = isArLang();
+      var listHtml = '';
+      if (!projState.projectsCollapsed) {
+        if (!projState.projects.length) {
+          listHtml = '<div style="font-size:11.5px;color:var(--muted);padding:4px 6px;">' + (isAr ? 'أنشئ مشروعاً لعزل محادثاته وملفاته.' : 'Create a project for isolated chats.') + '</div>';
+        } else {
+          listHtml = projState.projects.map(function (p) {
+            var active = projState.activeProjectId === p.id;
+            return (
+              '<div class="yai-proj-item ' + (active ? 'active' : '') + '" data-select-proj="' + esc(p.id) + '" title="' + esc(p.description || p.name) + '">' +
+                '<span class="yai-proj-dot" style="background:' + esc(p.color || '#1E3A8A') + ';"></span>' +
+                '<span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📁 ' + esc(p.name) + '</span>' +
+                '<span style="font-size:10.5px;color:var(--muted);">' + (p.chat_count || 0) + '</span>' +
+                '<button type="button" class="yai-proj-del" data-del-proj="' + esc(p.id) + '" title="' + (isAr ? 'حذف المشروع' : 'Delete project') + '">✕</button>' +
+              '</div>'
+            );
+          }).join('');
+        }
+      }
+
+      box.innerHTML =
+        '<div class="yai-projects-head">' +
+          '<button type="button" id="yaiToggleProjectsBtn" class="yai-projects-title-btn" title="' + (isAr ? 'إظهار/إخفاء المشاريع' : 'Toggle projects') + '">' +
+            '<span>' + (projState.projectsCollapsed ? '▸' : '▾') + '</span>' +
+            '<span>📁 ' + (isAr ? 'المشاريع' : 'Projects') + '</span>' +
+          '</button>' +
+          '<button type="button" id="yaiNewProjectBtn" class="yai-proj-add-btn" title="' + (isAr ? 'إنشاء مشروع جديد بمحادثات معزولة' : 'Create new isolated project') + '">＋ ' + (isAr ? 'مشروع' : 'New') + '</button>' +
+        '</div>' +
+        listHtml;
+
+      box.querySelector('#yaiToggleProjectsBtn').addEventListener('click', function () {
+        projState.projectsCollapsed = !projState.projectsCollapsed;
+        renderProjectsSidebar();
+      });
+      box.querySelector('#yaiNewProjectBtn').addEventListener('click', openNewProjectModal);
+      box.onclick = async function (ev) {
+        var delBtn = ev.target.closest('[data-del-proj]');
+        if (delBtn) {
+          ev.stopPropagation();
+          var delId = delBtn.getAttribute('data-del-proj');
+          await fetch('/api/capabilities/projects/' + encodeURIComponent(delId), { method: 'DELETE', credentials: 'include' }).catch(function () {});
+          projState.projects = projState.projects.filter(function (x) { return x.id !== delId; });
+          writeLocalProjects(projState.projects);
+          if (projState.activeProjectId === delId) exitProjectMode();
+          renderProjectsSidebar();
+          return;
+        }
+        var row = ev.target.closest('[data-select-proj]');
+        if (row) {
+          var pid = row.getAttribute('data-select-proj');
+          if (projState.activeProjectId === pid) exitProjectMode();
+          else await selectProject(pid, false);
+        }
+      };
+    }
+
+    function openNewProjectModal() {
+      var old = document.getElementById('yaiNewProjDialog');
+      if (old) old.remove();
+      var isAr = isArLang();
+      var dlg = document.createElement('dialog');
+      dlg.id = 'yaiNewProjDialog';
+      dlg.className = 'yai-modal';
+      dlg.style.maxWidth = '480px';
+      dlg.dir = isAr ? 'rtl' : 'ltr';
+      dlg.innerHTML =
+        '<div class="yai-modal-head">' +
+          '<strong>📁 ' + (isAr ? 'إنشاء مشروع جديد (محادثات معزولة)' : 'Create New Project') + '</strong>' +
+          '<button type="button" id="yaiCloseProjModal" class="icon-btn">✕</button>' +
+        '</div>' +
+        '<form id="yaiCreateProjForm" class="yai-modal-body" style="display:flex;flex-direction:column;gap:10px;">' +
+          '<label style="font-size:12.5px;font-weight:600;">' + (isAr ? 'اسم المشروع' : 'Project Name') +
+            '<input name="name" class="yai-field" required placeholder="' + (isAr ? 'مثال: تطبيق متجر Yemen AI' : 'e.g. Yemen AI Storefront') + '" />' +
+          '</label>' +
+          '<label style="font-size:12.5px;font-weight:600;">' + (isAr ? 'وصف مختصر' : 'Description') +
+            '<input name="description" class="yai-field" placeholder="' + (isAr ? 'هدف المشروع ونطاقه...' : 'Project scope...') + '" />' +
+          '</label>' +
+          '<label style="font-size:12.5px;font-weight:600;">' + (isAr ? 'تعليمات المشروع الخاصة (System Prompt)' : 'Project Instructions') +
+            '<textarea name="system_prompt" class="yai-field" rows="3" placeholder="' + (isAr ? 'مثال: التزم بـ FastAPI وReact واكتب ردوداً مختصرة...' : 'Custom instructions for all chats in this project...') + '"></textarea>' +
+          '</label>' +
+          '<label style="font-size:12.5px;font-weight:600;">' + (isAr ? 'مستودع GitHub مرتبط (اختياري)' : 'Linked GitHub Repo (optional)') +
+            '<input name="linked_repo" class="yai-field" placeholder="owner/repo" />' +
+          '</label>' +
+          '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px;">' +
+            '<button type="button" id="yaiCancelProjBtn" class="yai-mini-btn">' + (isAr ? 'إلغاء' : 'Cancel') + '</button>' +
+            '<button type="submit" class="yai-mini-btn primary">' + (isAr ? 'إنشاء المشروع' : 'Create Project') + '</button>' +
+          '</div>' +
+        '</form>';
+      document.body.appendChild(dlg);
+      dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+      dlg.addEventListener('close', function () { dlg.remove(); });
+      dlg.querySelector('#yaiCloseProjModal').onclick = function () { dlg.close(); };
+      dlg.querySelector('#yaiCancelProjBtn').onclick = function () { dlg.close(); };
+      dlg.querySelector('#yaiCreateProjForm').onsubmit = async function (ev) {
+        ev.preventDefault();
+        var fd = new FormData(ev.target);
+        var payload = {
+          name: (fd.get('name') || '').trim(),
+          description: (fd.get('description') || '').trim(),
+          system_prompt: (fd.get('system_prompt') || '').trim(),
+          linked_repo: (fd.get('linked_repo') || '').trim()
+        };
+        if (!payload.name) return;
+        var created = null;
+        try {
+          var res = await fetch('/api/capabilities/projects', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (res.ok) created = (await res.json()).project;
+        } catch (_) {}
+        if (!created) {
+          created = Object.assign({ id: 'proj-' + Date.now(), chat_count: 0, color: '#1E3A8A' }, payload);
+        }
+        projState.projects.unshift(created);
+        writeLocalProjects(projState.projects);
+        dlg.close();
+        renderProjectsSidebar();
+        await selectProject(created.id, false);
+        notify(isAr ? 'تم إنشاء المشروع المعزول بنجاح!' : 'Isolated project created!', 'success');
+      };
+      dlg.showModal();
+    }
+
+    async function selectProject(projectId, keepChat) {
+      projState.activeProjectId = projectId;
+      try { localStorage.setItem(ACTIVE_PROJ_KEY, projectId); } catch (_) {}
+      try {
+        var res = await fetch('/api/capabilities/projects/' + encodeURIComponent(projectId) + '/chats', { credentials: 'include' });
+        if (res.ok) {
+          projState.projectChats = (await res.json()).chats || [];
+          writeLocalProjectChats(projectId, projState.projectChats);
+        } else {
+          projState.projectChats = readLocalProjectChats(projectId);
+        }
+      } catch (_) {
+        projState.projectChats = readLocalProjectChats(projectId);
+      }
+      if (!keepChat) {
+        projState.activeProjectChatId = projState.projectChats[0] ? projState.projectChats[0].id : null;
+      }
+      renderProjectsSidebar();
+      renderProjectWorkspaceUI();
+    }
+
+    function exitProjectMode() {
+      projState.activeProjectId = null;
+      projState.activeProjectChatId = null;
+      projState.projectChats = [];
+      try { localStorage.removeItem(ACTIVE_PROJ_KEY); } catch (_) {}
+      var pchatBox = document.getElementById('yaiProjectChatsBox');
+      if (pchatBox) pchatBox.style.display = 'none';
+      var sbList = document.getElementById('sidebarList');
+      if (sbList) sbList.style.display = '';
+      var banner = document.getElementById('yaiActiveProjectBanner');
+      if (banner) banner.remove();
+      renderProjectsSidebar();
+    }
+
+    function renderProjectWorkspaceUI() {
+      var proj = projState.projects.find(function (p) { return p.id === projState.activeProjectId; });
+      if (!proj) { exitProjectMode(); return; }
+      var isAr = isArLang();
+      var sbList = document.getElementById('sidebarList');
+      var pchatBox = document.getElementById('yaiProjectChatsBox');
+      if (sbList) sbList.style.display = 'none';
+      if (pchatBox) {
+        pchatBox.style.display = 'block';
+        pchatBox.innerHTML =
+          '<div class="yai-pchat-head">' +
+            '<strong style="font-size:11.5px;color:var(--navy);">📁 ' + esc(proj.name) + '</strong>' +
+            '<div style="display:flex;gap:4px;">' +
+              '<button type="button" id="yaiNewProjChatBtn" class="yai-proj-add-btn" title="' + (isAr ? 'محادثة معزولة جديدة داخل المشروع' : 'New isolated project chat') + '">＋</button>' +
+              '<button type="button" id="yaiExitProjSbBtn" class="yai-mini-btn" style="padding:2px 6px;font-size:10.5px;" title="' + (isAr ? 'العودة للمحادثات العامة' : 'Back to all chats') + '">' + (isAr ? 'الكل' : 'All') + '</button>' +
+            '</div>' +
+          '</div>' +
+          (projState.projectChats.length
+            ? projState.projectChats.map(function (c) {
+                var act = c.id === projState.activeProjectChatId;
+                return '<div class="chat-item ' + (act ? 'active' : '') + '" data-open-pchat="' + esc(c.id) + '"><span class="chat-item-title">💬 ' + esc(c.title) + '</span></div>';
+              }).join('')
+            : '<div style="font-size:11.5px;color:var(--muted);padding:4px 2px;">' + (isAr ? 'لا توجد محادثات في هذا المشروع بعد.' : 'No chats in this project yet.') + '</div>');
+
+        pchatBox.querySelector('#yaiNewProjChatBtn').onclick = startNewProjectChat;
+        pchatBox.querySelector('#yaiExitProjSbBtn').onclick = exitProjectMode;
+        pchatBox.onclick = function (ev) {
+          var item = ev.target.closest('[data-open-pchat]');
+          if (!item) return;
+          projState.activeProjectChatId = item.getAttribute('data-open-pchat');
+          renderProjectWorkspaceUI();
+          var chat = projState.projectChats.find(function (x) { return x.id === projState.activeProjectChatId; });
+          if (chat && typeof state !== 'undefined' && Array.isArray(chat.messages)) {
+            if (typeof startFresh === 'function') startFresh();
+            var wrap = document.getElementById('messagesWrap');
+            var wel = document.getElementById('welcomeScreen');
+            if (wel) wel.style.display = 'none';
+            if (wrap) {
+              wrap.style.display = 'block';
+              wrap.innerHTML = chat.messages.map(function (m) {
+                var isUser = m.role === 'user';
+                return '<div class="msg-row ' + (isUser ? 'user' : 'assistant') + '"><div class="msg-bubble">' + esc(m.content || '') + '</div></div>';
+              }).join('');
+            }
+          }
+        };
+      }
+
+      var viewport = document.getElementById('chatViewport');
+      if (viewport && viewport.parentElement) {
+        var banner = document.getElementById('yaiActiveProjectBanner');
+        if (!banner) {
+          banner = document.createElement('div');
+          banner.id = 'yaiActiveProjectBanner';
+          banner.className = 'yai-proj-banner';
+          viewport.parentElement.insertBefore(banner, viewport);
+        }
+        banner.innerHTML =
+          '<div style="display:flex;align-items:center;gap:8px;min-width:0;">' +
+            '<span>📁</span>' +
+            '<strong>' + esc(proj.name) + '</strong>' +
+            '<span style="font-size:11px;color:var(--muted);">' + (isAr ? 'بيئة مشروع معزولة' : 'Isolated project workspace') + '</span>' +
+            (proj.linked_repo ? '<span class="yai-sb-badge">🔗 ' + esc(proj.linked_repo) + '</span>' : '') +
+          '</div>' +
+          '<div class="yai-proj-banner-actions">' +
+            '<button type="button" id="yaiBannerNewChat" class="yai-mini-btn primary">＋ ' + (isAr ? 'محادثة جديدة بالمشروع' : 'New Project Chat') + '</button>' +
+            '<button type="button" id="yaiBannerExit" class="yai-mini-btn">' + (isAr ? 'خروج من المشروع' : 'Exit Project') + '</button>' +
+          '</div>';
+        banner.querySelector('#yaiBannerNewChat').onclick = startNewProjectChat;
+        banner.querySelector('#yaiBannerExit').onclick = exitProjectMode;
+      }
+    }
+
+    function startNewProjectChat() {
+      projState.activeProjectChatId = null;
+      if (typeof startFresh === 'function') startFresh();
+      renderProjectWorkspaceUI();
+      var inp = document.getElementById('composerInput');
+      if (inp) inp.focus();
+    }
+
+    window.__yaiGetActiveProjectContext = function () {
+      if (!projState.activeProjectId) return null;
+      return projState.projects.find(function (p) { return p.id === projState.activeProjectId; }) || null;
+    };
+
+    window.__yaiRecordProjectMessage = async function (userText, assistantText) {
+      if (!projState.activeProjectId) return;
+      var pid = projState.activeProjectId;
+      var existing = projState.projectChats.find(function (c) { return c.id === projState.activeProjectChatId; });
+      var msgs = existing ? (existing.messages || []).slice() : [];
+      if (userText) msgs.push({ role: 'user', content: userText });
+      if (assistantText) msgs.push({ role: 'assistant', content: assistantText });
+      var title = (existing && existing.title) || (userText || 'محادثة مشروع').slice(0, 48);
+      try {
+        var res = await fetch('/api/capabilities/projects/' + encodeURIComponent(pid) + '/chats', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ chat_id: projState.activeProjectChatId, title: title, messages: msgs })
+        });
+        if (res.ok) {
+          var saved = (await res.json()).chat;
+          projState.activeProjectChatId = saved.id;
+          var idx = projState.projectChats.findIndex(function (x) { return x.id === saved.id; });
+          if (idx >= 0) projState.projectChats[idx] = saved;
+          else projState.projectChats.unshift(saved);
+          writeLocalProjectChats(pid, projState.projectChats);
+          renderProjectWorkspaceUI();
+        }
+      } catch (_) {}
+    };
+
+    if (typeof renderAgentLabels === 'function') {
+      var prevRenderPP = renderAgentLabels;
+      renderAgentLabels = function () {
+        prevRenderPP.apply(this, arguments);
+        ensureSidebarPluginsButton();
+        renderProjectsSidebar();
+        polishExistingButtons();
+      };
+    }
+
+    injectStyles();
+    ensureSidebarPluginsButton();
+    polishExistingButtons();
+    loadPlugins();
+    loadProjects();
+  })();
 })();
+
