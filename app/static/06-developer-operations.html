@@ -1402,7 +1402,7 @@
     selectedTopoId: 'core',
     liveTimer: null,
     pendingConfirm: null,
-    dbIdle: 7,
+    dbIdle: null,
 
     topoNodes: [],
     traces: [],
@@ -1510,83 +1510,27 @@
   }
 
   /* ==================== CHARTS ==================== */
-  function genRangeData(range) {
-    const mult = range === '30m' ? 1 : range === '1h' ? 2 : range === '6h' ? 8 : 24;
-    const labels = Array.from({ length: 24 }, (_, i) => {
-      const m = (i * (range === '30m' ? 1 : range === '1h' ? 2 : 15)) % 60;
-      return (22 - Math.floor((24 - i) / 12)) + ':' + String(m).padStart(2, '0');
-    });
-    const okPts = [], errPts = [];
-    for (let i = 0; i < 65; i++) okPts.push({ x: +(Math.random() * 23).toFixed(2), y: Math.round(45 + Math.random() * 210 + (Math.random() > 0.9 ? Math.random() * 380 : 0)) });
-    for (let i = 0; i < 12; i++) errPts.push({ x: +(Math.random() * 23).toFixed(2), y: Math.round(420 + Math.random() * 1100) });
-    const spanOk = labels.map(() => Math.round((240 + Math.random() * 140) * mult));
-    const spanErr = labels.map(() => Math.round((Math.random() > 0.6 ? 4 + Math.random() * 14 : 1) * mult));
-    const errPct = spanOk.map((ok, i) => +((spanErr[i] / (ok + spanErr[i])) * 100).toFixed(2));
-    const p50 = labels.map(() => Math.round(58 + Math.random() * 24));
-    const p95 = p50.map(v => Math.round(v * 2.4 + Math.random() * 45));
-    const avg = p50.map((v, i) => Math.round((v + p95[i]) / 2.2));
-    const logInfo = labels.map(() => Math.round(120 + Math.random() * 90));
-    const logDebug = labels.map(() => Math.round(40 + Math.random() * 50));
-    const logWarn = labels.map(() => Math.round(8 + Math.random() * 18));
-    const logErr = labels.map(() => Math.round(Math.random() > 0.65 ? 3 + Math.random() * 9 : 0));
-    const chkDeg = labels.map(() => Math.round(1 + Math.random() * 3));
-    const chkCrit = labels.map(() => Math.round(Math.random() > 0.7 ? 1 + Math.random() * 2 : 0));
-
-    document.getElementById('kpiRangeTag').textContent = range;
-    document.getElementById('kpiSpans').textContent = Math.round(378 * (mult === 1 ? 1 : mult * 0.65)) + 'K';
-    document.getElementById('kpiLogs').textContent = (35.4 * (mult === 1 ? 1 : mult * 0.55)).toFixed(1) + 'K';
-    document.getElementById('kpiAiCost').textContent = '$' + (1.48 * (mult === 1 ? 1 : mult * 0.5)).toFixed(2);
-    document.getElementById('kpiTelCost').textContent = '$' + (0.34 * (mult === 1 ? 1 : mult * 0.45)).toFixed(2);
-    document.getElementById('errPctPill').textContent = errPct[errPct.length - 1] + '%';
-    document.getElementById('p95Pill').textContent = 'p95: ' + p95[p95.length - 1] + 'ms';
-    return { labels, okPts, errPts, spanOk, spanErr, errPct, p50, p95, avg, logInfo, logDebug, logWarn, logErr, chkDeg, chkCrit };
-  }
-
   function buildCharts() {
-    if (typeof Chart === 'undefined') return;
-    Object.values(charts).forEach(c => c && c.destroy());
-    const d = genRangeData(state.range);
-    const isLight = document.documentElement.dataset.theme === 'light';
-    const grid = isLight ? 'rgba(15,41,88,0.08)' : 'rgba(148,163,184,0.10)';
-    const tick = isLight ? '#475569' : '#94A3B8';
-    const baseOpts = {
-      responsive: true, maintainAspectRatio: false, animation: { duration: 240 },
-      plugins: { legend: { display: false } },
-      scales: {
-        x: { grid: { display: false }, ticks: { color: tick, maxTicksLimit: 7, font: { size: 10, family: 'JetBrains Mono' } } },
-        y: { grid: { color: grid }, ticks: { color: tick, font: { size: 10, family: 'JetBrains Mono' } } }
+    Object.values(charts).forEach(chart => { try { chart && chart.destroy(); } catch (_) {} });
+    Object.keys(charts).forEach(key => delete charts[key]);
+    ["chartOutliers", "chartSpans", "chartErrorPct", "chartDuration", "chartLogCount", "chartFailedChecks"].forEach(id => {
+      const canvas = document.getElementById(id);
+      if (!canvas) return;
+      canvas.hidden = true;
+      const host = canvas.parentElement;
+      if (!host) return;
+      let note = host.querySelector(".chart-data-unavailable");
+      if (!note) {
+        note = document.createElement("p");
+        note.className = "chart-data-unavailable muted";
+        note.setAttribute("role", "status");
+        host.appendChild(note);
       }
-    };
-
-    charts.outliers = new Chart(document.getElementById('chartOutliers'), {
-      type: 'scatter',
-      data: { datasets: [{ label: 'OK & UNSET', data: d.okPts, backgroundColor: 'rgba(56,189,248,0.75)', pointRadius: 3.5 }, { label: 'ERROR', data: d.errPts, backgroundColor: '#EF4444', pointRadius: 5 }] },
-      options: { ...baseOpts, scales: { x: { type: 'linear', min: 0, max: 23, grid: { color: grid }, ticks: { color: tick, callback: v => d.labels[Math.round(v)] || '' } }, y: { grid: { color: grid }, ticks: { color: tick, callback: v => v + 'ms' } } } }
+      note.textContent = "لا تتوفر حالياً بيانات قياس موثقة لهذا الرسم.";
     });
-    charts.spans = new Chart(document.getElementById('chartSpans'), {
-      type: 'bar',
-      data: { labels: d.labels, datasets: [{ label: 'OK', data: d.spanOk, backgroundColor: 'rgba(100,116,139,0.55)', stack: 's' }, { label: 'ERR', data: d.spanErr, backgroundColor: '#EF4444', stack: 's' }] },
-      options: baseOpts
-    });
-    charts.errPct = new Chart(document.getElementById('chartErrorPct'), {
-      type: 'line',
-      data: { labels: d.labels, datasets: [{ label: 'Error %', data: d.errPct, borderColor: '#EF4444', backgroundColor: 'rgba(239,68,68,0.16)', fill: true, tension: 0.3, pointRadius: 0, borderWidth: 2 }] },
-      options: { ...baseOpts, scales: { ...baseOpts.scales, y: { ...baseOpts.scales.y, ticks: { color: tick, callback: v => v + '%' } } } }
-    });
-    charts.duration = new Chart(document.getElementById('chartDuration'), {
-      type: 'line',
-      data: { labels: d.labels, datasets: [{ label: 'p95', data: d.p95, borderColor: '#F59E0B', tension: 0.3, pointRadius: 0, borderWidth: 2 }, { label: 'Avg', data: d.avg, borderColor: '#3B82F6', tension: 0.3, pointRadius: 0, borderWidth: 2 }, { label: 'p50', data: d.p50, borderColor: '#10B981', tension: 0.3, pointRadius: 0, borderWidth: 1.5 }] },
-      options: baseOpts
-    });
-    charts.logs = new Chart(document.getElementById('chartLogCount'), {
-      type: 'bar',
-      data: { labels: d.labels, datasets: [{ label: 'ERROR', data: d.logErr, backgroundColor: '#EF4444', stack: 'l' }, { label: 'WARN', data: d.logWarn, backgroundColor: '#F59E0B', stack: 'l' }, { label: 'INFO', data: d.logInfo, backgroundColor: '#3B82F6', stack: 'l' }, { label: 'DEBUG', data: d.logDebug, backgroundColor: '#475569', stack: 'l' }] },
-      options: { ...baseOpts, plugins: { legend: { display: true, labels: { color: tick, boxWidth: 10, font: { size: 10 } } } } }
-    });
-    charts.checks = new Chart(document.getElementById('chartFailedChecks'), {
-      type: 'bar',
-      data: { labels: d.labels, datasets: [{ label: 'Critical', data: d.chkCrit, backgroundColor: '#EF4444', stack: 'c' }, { label: 'Degraded', data: d.chkDeg, backgroundColor: '#F59E0B', stack: 'c' }] },
-      options: { ...baseOpts, plugins: { legend: { display: true, labels: { color: tick, boxWidth: 10, font: { size: 10 } } } } }
+    ["kpiSpans", "kpiLogs", "kpiAiCost", "kpiTelCost", "errPctPill", "p95Pill"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = "—";
     });
   }
 
@@ -2024,7 +1968,7 @@
     const c = state.topoNodes.find(n => n.id === 'cyber'); c.status = 'Healthy'; c.lat = '168 ms';
     renderTopology(); showToast('تم فحص جميع روابط الطوبولوجيا — 6/6 سليمة');
   });
-  document.getElementById('topoProbeOneBtn').addEventListener('click', () => showToast('Ping ناجح للخدمة المحددة (18ms)'));
+  document.getElementById('topoProbeOneBtn').addEventListener('click', () => showToast('لا توجد واجهة API لفحص الخدمة المحددة.', 'warn'));
   document.getElementById('topoCircuitBtn').addEventListener('click', () => {
     const n = state.topoNodes.find(x => x.id === state.selectedTopoId);
     if (n) { n.status = 'Healthy'; renderTopology(); showToast('تمت إعادة ضبط Circuit Breaker لـ ' + n.label); }
