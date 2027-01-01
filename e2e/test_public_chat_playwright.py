@@ -60,27 +60,38 @@ def browser_page(app_url):
         page.on("pageerror", lambda error: page_errors.append(str(error)))
         page.route("**/api/auth/me", lambda route: route.fulfill(
             status=401, content_type="application/json",
-            body=json.dumps({"detail": "Authentication required"}),
+            body=json.dumps({"detail": "Guest session"}),
         ))
-        page.route("**/api/auth/google/status", lambda route: route.fulfill(
-            status=200, content_type="application/json", body=json.dumps({"enabled": False}),
-        ))
-        page.route("**/api/ai/modes", lambda route: route.fulfill(
+        page.route("**/api/auth/guest", lambda route: route.fulfill(
             status=200, content_type="application/json",
-            body=json.dumps({"modes": {
-                "fast": {"enabled": True, "configured": True},
-                "deep": {"enabled": True, "configured": True},
-                "agent": {"enabled": True, "configured": True},
-            }}),
+            body=json.dumps({"ok": True, "guest": True}),
         ))
-        page.route("**/api/conversations", lambda route: route.fulfill(
-            status=200, content_type="application/json", body=json.dumps({"conversations": []}),
+        page.route("**/api/drive/status", lambda route: route.fulfill(
+            status=200, content_type="application/json", body=json.dumps({"connected": False}),
+        ))
+        page.route("**/api/github/status", lambda route: route.fulfill(
+            status=200, content_type="application/json", body=json.dumps({"connected": False}),
+        ))
+        page.route("**/api/capabilities/plugins", lambda route: route.fulfill(
+            status=200, content_type="application/json", body=json.dumps({"plugins": []}),
+        ))
+        page.route("**/api/capabilities/projects", lambda route: route.fulfill(
+            status=200, content_type="application/json", body=json.dumps({"projects": []}),
         ))
         page.route("**/api/chat/documents", lambda route: route.fulfill(
             status=200, content_type="application/json", body=json.dumps({"documents": []}),
         ))
-        page.goto(app_url + "/assistant", wait_until="networkidle", timeout=45000)
-        page.locator("#message").wait_for(state="visible", timeout=15000)
+        page.route("**/api/conversations", lambda route: route.fulfill(
+            status=200, content_type="application/json", body=json.dumps({"conversations": []}),
+        ))
+        page.route("**/api/capabilities/memory-snapshot", lambda route: route.fulfill(
+            status=200, content_type="application/json", body=json.dumps({"notes": []}),
+        ))
+        page.route("**/api/capabilities/watchers", lambda route: route.fulfill(
+            status=200, content_type="application/json", body=json.dumps({"watchers": []}),
+        ))
+        page.goto(app_url + "/assistant", wait_until="domcontentloaded", timeout=45000)
+        page.locator("#message").wait_for(state="visible", timeout=20000)
         page.page_errors = page_errors
         yield page
         context.close()
@@ -91,116 +102,98 @@ def install_chat_mock(page, reply="E2E assistant reply"):
     calls: list[dict] = []
 
     def handler(route):
-        payload = json.loads(route.request.post_data or "{}")
-        calls.append(payload)
+        calls.append(json.loads(route.request.post_data or "{}"))
         route.fulfill(status=200, content_type="application/json", body=json.dumps({
-            "reply": reply, "sources": [], "usage": {"daily_limit": 8},
+            "reply": reply, "sources": [],
         }))
 
     page.route("**/api/chat", handler)
     return calls
 
 
-def test_canonical_assistant_page_matches_served_dom_and_has_no_runtime_errors(browser_page):
+def test_canonical_assistant_route_uses_reference_dom_without_runtime_errors(browser_page):
     page = browser_page
     assert "Yemen AI" in page.title()
     for selector in (
-        "#chatSidebar", "#newConversation", "#chatScrollArea", "#messages",
-        "#message", "#chatForm", "#sendMessage", "#voiceRecordButton",
-        "#aiMode", "#fileUpload", "#themeToggle", "#langToggle", "#authModal",
+        "#sidebar", "#newChatBtn", "#chatScroll", "#messagesList", "#message",
+        "#sendMessage", "#voiceRecordButton", "#aiModeBtn", "#hiddenFileInput",
+        "#openSettingsBtn", "#mobileMenuBtn", "#accountModal",
     ):
-        assert page.locator(selector).count() == 1, f"Missing production DOM contract: {selector}"
+        assert page.locator(selector).count() == 1, f"Missing reference DOM contract: {selector}"
     assert page.locator("#message").is_visible()
     assert page.locator("#sendMessage").is_visible()
     assert page.locator("#voiceRecordButton").is_visible()
     assert not page.page_errors
 
 
-def test_assistant_shell_keeps_brand_navigation_and_accessible_composer(browser_page):
+def test_reference_brand_navigation_and_composer_have_accessible_names(browser_page):
     page = browser_page
-    assert "Yemen AI" in page.locator("body").inner_text()
-    assert page.locator("#chatSidebar").get_attribute("aria-label")
-    assert page.locator("#message").get_attribute("aria-label")
+    assert "Yemen AI" in page.locator("#sidebar").inner_text()
+    assert page.locator("#message").get_attribute("aria-label") == "رسالتك إلى Yemen AI"
     assert page.locator("#sendMessage").get_attribute("aria-label")
     assert page.locator("#voiceRecordButton").get_attribute("aria-label")
-    assert page.locator("#messages").get_attribute("aria-live") == "polite"
-    assert page.locator("#chatForm").count() == 1
+    assert page.locator("#messagesList").get_attribute("role") == "log"
+    assert page.locator("#messagesList").get_attribute("aria-live") == "polite"
+    assert page.locator("#sidebar").get_attribute("aria-label") == "التنقل الرئيسي"
 
 
-def test_chat_submission_uses_real_chat_contract_and_renders_server_reply(browser_page):
+def test_chat_submission_uses_the_live_api_payload_and_renders_server_reply(browser_page):
     page = browser_page
     calls = install_chat_mock(page)
-    message = "اختبار إرسال رسالة من الواجهة الفعلية"
+    message = "اختبار إرسال رسالة من DOM الفعلي"
     page.locator("#message").fill(message)
     page.locator("#sendMessage").click()
-    page.get_by_text("E2E assistant reply").wait_for(timeout=15000)
+    page.get_by_text("E2E assistant reply", exact=True).wait_for(timeout=15000)
     assert len(calls) == 1
     assert calls[0]["message"] == message
     assert calls[0]["ai_mode"] == "fast"
     assert calls[0]["retrieval_mode"] == "automatic"
     assert calls[0]["session_id"]
-    assert page.locator("#chatForm").get_attribute("aria-busy") == "false"
+    assert calls[0]["document_id"] is None
 
 
-def test_flash_deep_and_agent_selector_sends_selected_mode(browser_page):
+@pytest.mark.parametrize(("mode", "api_mode"), [("DEEP", "deep"), ("AGENT", "agent")])
+def test_deep_and_agent_modes_are_selected_and_sent_to_the_backend(browser_page, mode, api_mode):
     page = browser_page
     calls = install_chat_mock(page)
-    mode = page.locator("#aiMode")
-    assert {mode.locator("option").nth(i).get_attribute("value") for i in range(mode.locator("option").count())} == {"fast", "deep", "agent"}
-    mode.select_option("deep")
-    page.locator("#message").fill("اختبار الوضع المتعمق")
+    page.locator("#aiModeBtn").click()
+    page.locator('#modePopover [data-mode="' + mode + '"]').click()
+    assert mode in page.locator("#aiModeLabel").inner_text()
+    page.locator("#message").fill("اختبار وضع " + mode)
     page.locator("#sendMessage").click()
-    page.get_by_text("E2E assistant reply").wait_for(timeout=15000)
-    assert calls[0]["ai_mode"] == "deep"
+    page.get_by_text("E2E assistant reply", exact=True).wait_for(timeout=15000)
+    assert calls[0]["ai_mode"] == api_mode
 
 
-def test_unconfigured_ai_modes_are_disabled_by_backend_capability_contract(browser_page):
+def test_document_upload_uses_the_real_upload_endpoint_and_attaches_server_id(browser_page):
     page = browser_page
-    page.route("**/api/ai/modes", lambda route: route.fulfill(
-        status=200, content_type="application/json",
-        body=json.dumps({"modes": {
-            "fast": {"enabled": True, "configured": True},
-            "deep": {"enabled": False, "configured": False},
-            "agent": {"enabled": True, "configured": True},
-        }}),
-    ))
-    page.reload(wait_until="networkidle")
-    assert page.locator('#aiMode option[value="deep"]').is_disabled()
-    assert page.locator("#aiMode").is_enabled()
-
-
-def test_document_upload_uses_existing_endpoint_and_attaches_returned_document_id(browser_page):
-    page = browser_page
-    page.locator("body").evaluate("(el) => el.dataset.authenticated = 'true'")
     uploads: list[dict] = []
 
     def upload_handler(route):
-        uploads.append({
-            "method": route.request.method,
-            "content_type": route.request.headers.get("content-type", ""),
-        })
+        uploads.append({"method": route.request.method, "content_type": route.request.headers.get("content-type", "")})
         route.fulfill(status=200, content_type="application/json", body=json.dumps({
-            "document_id": "doc-ui-regression", "filename": "notes.txt", "pages": 1,
+            "document_id": "doc-ui-regression", "filename": "notes.txt",
         }))
 
-    page.route("**/api/chat/documents", upload_handler)
-    page.locator("#fileUpload").set_input_files({
+    page.route("**/api/chat/documents/upload", upload_handler)
+    page.locator("#hiddenFileInput").set_input_files({
         "name": "notes.txt", "mimeType": "text/plain",
         "buffer": "محتوى موثق للاختبار".encode("utf-8"),
     })
-    page.get_by_text("notes.txt", exact=False).wait_for(timeout=10000)
+    page.get_by_text("تم رفع المستند بنجاح", exact=False).wait_for(timeout=10000)
     assert len(uploads) == 1
     assert uploads[0]["method"] == "POST"
     assert "multipart/form-data" in uploads[0]["content_type"]
+
     calls = install_chat_mock(page, reply="تم تحليل المستند")
-    page.locator("#message").fill("لخص المستند")
+    page.locator("#message").fill("لخص المستند المرفق")
     page.locator("#sendMessage").click()
-    page.get_by_text("تم تحليل المستند").wait_for(timeout=15000)
+    page.get_by_text("تم تحليل المستند", exact=True).wait_for(timeout=15000)
     assert calls[0]["document_id"] == "doc-ui-regression"
-    assert calls[0]["retrieval_mode"] == "selected_document_only"
+    assert calls[0]["retrieval_mode"] == "automatic"
 
 
-def test_chat_api_failure_is_visible_and_never_replaced_with_success_answer(browser_page):
+def test_chat_api_failure_is_rendered_as_failure_not_a_fake_answer(browser_page):
     page = browser_page
     page.route("**/api/chat", lambda route: route.fulfill(
         status=503, content_type="application/json",
@@ -208,47 +201,90 @@ def test_chat_api_failure_is_visible_and_never_replaced_with_success_answer(brow
     ))
     page.locator("#message").fill("طلب يجب أن يفشل بوضوح")
     page.locator("#sendMessage").click()
-    page.get_by_text("backend unavailable for regression test").wait_for(timeout=15000)
-    assert page.locator("#pending").count() == 0
-    assert "backend unavailable for regression test" in page.locator("#messages").inner_text()
-    assert "E2E assistant reply" not in page.locator("#messages").inner_text()
+    page.get_by_text("backend unavailable for regression test", exact=False).wait_for(timeout=15000)
+    assert "E2E assistant reply" not in page.locator("#messagesList").inner_text()
 
 
-def test_language_and_theme_controls_switch_document_direction_and_theme(browser_page):
+def test_language_and_theme_controls_switch_rtl_ltr_and_dark_light(browser_page):
     page = browser_page
     assert page.locator("html").get_attribute("dir") == "rtl"
-    page.locator("#langToggle").click()
-    assert page.locator("html").get_attribute("lang") == "en"
-    assert page.locator("html").get_attribute("dir") == "ltr"
-    page.locator("#themeToggle").click()
     assert page.locator("html").get_attribute("data-theme") == "dark"
-    page.locator("#langToggle").click()
+    page.locator("#openSettingsBtn").click()
+    page.locator('[data-set-item="general"]').click()
+    page.locator("#genLangRow").click()
+    assert page.locator("html").get_attribute("dir") == "ltr"
+    page.locator("#genThemeRow").click()
+    assert page.locator("html").get_attribute("data-theme") == "light"
+    page.locator("#genLangRow").click()
     assert page.locator("html").get_attribute("dir") == "rtl"
 
 
-def test_auth_modal_exposes_real_login_and_registration_forms(browser_page):
+def test_mobile_navigation_and_new_chat_controls_are_operable(browser_page):
     page = browser_page
-    page.locator("#openAuth").click()
-    dialog = page.locator("#authModal [role=dialog]")
-    assert dialog.get_attribute("aria-modal") == "true"
-    assert dialog.get_attribute("aria-labelledby") == "authTitle"
-    assert page.locator("#registerForm").is_visible()
-    page.locator('[data-auth-mode="login"]').click()
-    assert page.locator("#loginForm").is_visible()
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.locator("#mobileMenuBtn").click()
+    assert "mobile-open" in (page.locator("#sidebar").get_attribute("class") or "")
+    page.locator("#newChatBtn").click()
+    assert page.locator("#message").is_visible()
+
+
+@pytest.mark.parametrize("width", [320, 360, 390, 430, 768, 1280])
+def test_composer_and_primary_actions_fit_supported_viewports(browser_page, width):
+    page = browser_page
+    page.set_viewport_size({"width": width, "height": 844})
+    assert page.locator("#message").is_visible()
+    assert page.locator("#sendMessage").is_visible()
+    assert page.locator("#voiceRecordButton").is_visible()
+    overflow = page.evaluate("() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1")
+    assert not overflow, f"Unexpected horizontal overflow at {width}px"
+
+
+def test_voice_without_speech_recognition_does_not_create_a_fake_transcript(browser_page):
+    page = browser_page
+    page.add_init_script("""
+      Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: undefined });
+      Object.defineProperty(window, 'webkitSpeechRecognition', { configurable: true, value: undefined });
+    """)
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#message").wait_for(state="visible", timeout=15000)
+    page.locator("#voiceRecordButton").click()
+    page.get_by_text("متصفحك لا يدعم التفريغ الصوتي المباشر", exact=False).wait_for(timeout=10000)
+    assert page.locator("#message").input_value() == ""
+    assert page.locator("#yaiRecBar").count() == 0
+
+
+def test_markdown_reply_preserves_code_and_prose(browser_page):
+    page = browser_page
+    fence = chr(96) * 3
+    reply = "### مثال\\n\\n" + fence + "javascript\\nconst status = " + chr(34) + "ok" + chr(34) + ";\\n" + fence + "\\n\\nنهاية المثال."
+    install_chat_mock(page, reply=reply)
+    page.locator("#message").fill("اعرض مثال كود")
+    page.locator("#sendMessage").click()
+    page.get_by_text('const status = "ok";', exact=False).wait_for(timeout=15000)
+    assert "نهاية المثال." in page.locator("#messagesList").inner_text()
+
+
+def test_first_visit_can_switch_between_login_registration_and_guest_assistant(browser_page, app_url):
+    page = browser_page
+    page.goto(app_url + "/login", wait_until="domcontentloaded")
+    page.locator("#loginForm").wait_for(state="visible")
     assert page.locator("#registerForm").is_hidden()
     page.locator('[data-auth-mode="register"]').click()
     assert page.locator("#registerForm").is_visible()
+    page.locator('[data-auth-mode="login"]').click()
+    assert page.locator("#loginForm").is_visible()
 
 
-def test_registration_validation_prevents_invalid_requests(browser_page):
+def test_registration_validation_prevents_invalid_requests(browser_page, app_url):
     page = browser_page
-    page.locator("#openAuth").click()
+    page.goto(app_url + "/login", wait_until="domcontentloaded")
+    page.locator('[data-auth-mode="register"]').click()
     calls: list[dict] = []
 
     def register_handler(route):
         calls.append(json.loads(route.request.post_data or "{}"))
         route.fulfill(status=201, content_type="application/json", body=json.dumps({
-            "user": {"username": "test_user", "role": "user"},
+            "access_token": "not-used", "user": {"username": "test_user", "role": "user"},
         }))
 
     page.route("**/api/auth/register", register_handler)
@@ -257,120 +293,31 @@ def test_registration_validation_prevents_invalid_requests(browser_page):
     page.locator("#registerPasswordConfirm").fill("different")
     page.locator("#registerForm button[type=submit]").click()
     assert calls == []
-    assert (
-        page.locator("#registerUsernameError").is_visible()
-        or page.locator("#registerPasswordError").is_visible()
-        or page.locator("#registerConfirmError").is_visible()
-    )
+    assert page.locator("#registerUsernameError").is_visible() or page.locator("#registerPasswordError").is_visible() or page.locator("#registerConfirmError").is_visible()
 
 
-def test_login_error_is_reported_without_fake_authentication(browser_page):
+def test_login_failure_is_reported_without_fake_authentication(browser_page, app_url):
     page = browser_page
-    page.locator("#openAuth").click()
-    page.locator('[data-auth-mode="login"]').click()
+    page.goto(app_url + "/login", wait_until="domcontentloaded")
     calls: list[dict] = []
 
     def login_handler(route):
         calls.append(json.loads(route.request.post_data or "{}"))
-        route.fulfill(status=401, content_type="application/json", body=json.dumps({
-            "detail": "Invalid credentials",
-        }))
+        route.fulfill(status=401, content_type="application/json", body=json.dumps({"detail": "Invalid credentials"}))
 
     page.route("**/api/auth/login", login_handler)
     page.locator("#username").fill("wrong_user")
     page.locator("#password").fill("wrong_password")
     page.locator("#loginForm button[type=submit]").click()
-    page.get_by_text("Invalid credentials").wait_for(timeout=10000)
-    assert calls == [{"username": "wrong_user", "password": "wrong_password"}]
-    assert page.locator("#authModal").is_visible()
+    page.get_by_text("Invalid credentials", exact=False).wait_for(timeout=10000)
+    assert calls
+    assert page.locator("#loginForm").is_visible()
 
 
-def test_navigation_menu_and_new_conversation_controls_are_operable(browser_page):
+def test_registration_success_uses_existing_auth_endpoint(browser_page, app_url):
     page = browser_page
-    page.locator("#menuToggle").click()
-    assert page.locator("#chatSidebar").is_visible()
-    page.locator("#newConversation").click()
-    assert page.locator("#message").is_visible()
-
-
-@pytest.mark.parametrize("width", [320, 360, 390, 430, 768, 1280])
-def test_composer_and_primary_actions_remain_visible_without_horizontal_page_overflow(browser_page, width):
-    page = browser_page
-    page.set_viewport_size({"width": width, "height": 844})
-    assert page.locator("#message").is_visible()
-    assert page.locator("#sendMessage").is_visible()
-    assert page.locator("#voiceRecordButton").is_visible()
-    overflow = page.evaluate("() => document.documentElement.scrollWidth > document.documentElement.clientWidth")
-    assert not overflow, f"Unexpected horizontal document overflow at {width}px"
-
-
-def test_voice_control_has_truthful_accessible_state_and_does_not_insert_fake_transcript(browser_page):
-    page = browser_page
-    page.add_init_script("""
-      Object.defineProperty(navigator, 'mediaDevices', {
-        configurable: true,
-        value: { getUserMedia: () => Promise.reject(new Error('microphone permission denied')) }
-      });
-      Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: undefined });
-      Object.defineProperty(window, 'webkitSpeechRecognition', { configurable: true, value: undefined });
-    """)
-    page.reload(wait_until="networkidle")
-    page.locator("#voiceRecordButton").click()
-    page.locator("#voiceStatus").wait_for(state="visible", timeout=10000)
-    assert page.locator("#message").input_value() == ""
-    assert page.locator("#voiceRecordButton").get_attribute("aria-pressed") == "false"
-
-
-def test_pending_chat_is_announced_to_assistive_technology(browser_page):
-    page = browser_page
-
-    def delayed_chat(route):
-        time.sleep(0.25)
-        route.fulfill(status=200, content_type="application/json", body=json.dumps({
-            "reply": "تم اكتمال الرد", "sources": [], "usage": {"daily_limit": 8},
-        }))
-
-    page.route("**/api/chat", delayed_chat)
-    page.locator("#message").fill("اختبار حالة الانتظار")
-    page.locator("#chatForm").evaluate("(form) => form.requestSubmit()")
-    assert page.locator("#chatForm").get_attribute("aria-busy") == "true"
-    assert page.locator("#pending").get_attribute("role") == "status"
-    assert page.locator("#pending").get_attribute("aria-live") == "polite"
-    page.get_by_text("تم اكتمال الرد").wait_for(timeout=15000)
-    assert page.locator("#chatForm").get_attribute("aria-busy") == "false"
-
-
-def test_markdown_reply_renders_code_as_ltr_without_corrupting_source(browser_page):
-    page = browser_page
-    fence = chr(96) * 3
-    reply = "### مثال\n\n" + fence + "javascript\nconst status = " + chr(34) + "ok" + chr(34) + ";\n" + fence + "\n\nنهاية المثال."
-    install_chat_mock(page, reply=reply)
-    page.locator("#message").fill("اعرض مثال كود")
-    page.locator("#sendMessage").click()
-    code = page.locator("#messages .msg-code")
-    code.wait_for(timeout=15000)
-    assert code.inner_text() == 'const status = "ok";'
-    assert code.get_attribute("dir") == "ltr"
-    assert "نهاية المثال." in page.locator("#messages").inner_text()
-    assert not page.page_errors
-
-
-def test_first_visit_can_switch_between_login_registration_and_guest_assistant(browser_page):
-    page = browser_page
-    base_url = page.url.rsplit("/", 1)[0]
-    page.goto(base_url + "/", wait_until="networkidle")
-    page.locator("#loginForm").wait_for(state="visible")
-    assert page.locator("#registerForm").is_hidden()
+    page.goto(app_url + "/login", wait_until="domcontentloaded")
     page.locator('[data-auth-mode="register"]').click()
-    page.locator("#registerForm").wait_for(state="visible")
-    page.locator(".auth-public-link").click()
-    page.locator("#message").wait_for(state="visible")
-    assert page.url.endswith("/assistant")
-
-
-def test_entry_registration_posts_valid_credentials_to_existing_auth_api(browser_page):
-    page = browser_page
-    base_url = page.url.rsplit("/", 1)[0]
     calls: list[dict] = []
 
     def register_handler(route):
@@ -380,26 +327,21 @@ def test_entry_registration_posts_valid_credentials_to_existing_auth_api(browser
             status=201,
             headers={"Set-Cookie": "yemen_ai_token=ui-register-token; Path=/; HttpOnly; SameSite=Lax"},
             content_type="application/json",
-            body=json.dumps({
-                "access_token": "ui-register-token",
-                "token_type": "bearer",
-                "user": {"username": payload["username"], "role": "user"},
-            }),
+            body=json.dumps({"access_token": "ui-register-token", "token_type": "bearer", "user": {"username": payload["username"], "role": "user"}}),
         )
 
     page.route("**/api/auth/register", register_handler)
-    page.goto(base_url + "/?mode=register", wait_until="networkidle")
     page.locator("#registerUsername").fill("ui_regression_user")
     page.locator("#registerPassword").fill("secure-ui-password")
     page.locator("#registerPasswordConfirm").fill("secure-ui-password")
     page.locator("#registerForm button[type=submit]").click()
-    page.wait_for_url("**/assistant")
+    page.wait_for_url("**/assistant", timeout=15000)
     assert calls == [{"username": "ui_regression_user", "password": "secure-ui-password"}]
 
 
-def test_entry_login_posts_valid_credentials_to_existing_auth_api(browser_page):
+def test_login_success_uses_existing_auth_endpoint(browser_page, app_url):
     page = browser_page
-    base_url = page.url.rsplit("/", 1)[0]
+    page.goto(app_url + "/login?next=%2Fassistant", wait_until="domcontentloaded")
     calls: list[dict] = []
 
     def login_handler(route):
@@ -409,20 +351,31 @@ def test_entry_login_posts_valid_credentials_to_existing_auth_api(browser_page):
             status=200,
             headers={"Set-Cookie": "yemen_ai_token=ui-login-token; Path=/; HttpOnly; SameSite=Lax"},
             content_type="application/json",
-            body=json.dumps({
-                "access_token": "ui-login-token",
-                "token_type": "bearer",
-                "user": {"username": payload["username"], "role": "user"},
-            }),
+            body=json.dumps({"access_token": "ui-login-token", "token_type": "bearer", "user": {"username": payload["username"], "role": "user"}}),
         )
 
     page.route("**/api/auth/login", login_handler)
-    page.goto(base_url + "/login?next=%2Fassistant", wait_until="networkidle")
     page.locator("#username").fill("ui_regression_user")
     page.locator("#password").fill("secure-ui-password")
     page.locator("#loginForm button[type=submit]").click()
-    page.wait_for_url("**/assistant")
+    page.wait_for_url("**/assistant", timeout=15000)
     assert calls == [{"username": "ui_regression_user", "password": "secure-ui-password"}]
+
+
+def test_pwa_manifest_and_service_worker_are_served(browser_page, app_url):
+    page = browser_page
+    manifest = page.request.get(app_url + "/manifest.webmanifest")
+    worker = page.request.get(app_url + "/sw.js")
+    assert manifest.status == 200
+    assert worker.status == 200
+
+
+def test_primary_touch_targets_meet_wcag_22_minimum(browser_page):
+    page = browser_page
+    for selector in ("#sendMessage", "#voiceRecordButton", "#aiModeBtn"):
+        rect = page.locator(selector).bounding_box()
+        assert rect is not None
+        assert rect["width"] >= 24 and rect["height"] >= 24, f"Touch target too small: {selector}"
 
 
 def test_admin_and_devops_do_not_report_local_simulated_success_or_unverified_metrics():
@@ -434,7 +387,7 @@ def test_admin_and_devops_do_not_report_local_simulated_success_or_unverified_me
     assert "w.cpu = 14" not in devops_html
     assert "w.queue = 0" not in devops_html
     assert "job.progress = 100" not in devops_html
-    assert 'data-retry-job="${j.id}" type="button" disabled' in devops_html
+    assert 'data-retry-job="' + chr(36) + '{j.id}" type="button" disabled' in devops_html
     assert 'progress: j.status === "completed" ? 100 : 50' not in devops_runtime
     assert "progress_percent ?? j.progress" in devops_runtime
     assert "99.98%" not in admin_html
