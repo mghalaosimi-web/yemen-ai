@@ -291,8 +291,14 @@ def test_reference_chat_never_fabricates_a_successful_server_reply(browser_page)
     page.locator("#sendMessage").click()
     failure = page.locator("#messagesList .msg-row.ai .msg-body-ai > div[style*='white-space']")
     failure.wait_for(state="visible")
-    assert "طبقة الاتصال بالخادم غير مهيأة" in failure.inner_text()
-    assert "لم يتم إنشاء رد تجريبي" in failure.inner_text()
+    failure_text = failure.inner_text()
+    # The unified runtime delegates to the real chat API. With no provider configured,
+    # the backend's truthful mode-unavailable error is expected (not the legacy
+    # reference-template fallback message).
+    assert "تعذر إتمام الطلب" in failure_text
+    assert "تعذر تشغيل وضع الذكاء الاصطناعي المحدد حالياً" in failure_text
+    assert "رد تجريبي" not in failure_text
+    assert page.locator("#messagesList .msg-row.user").count() == 1
     assert page.locator("#messagesList .msg-row.ai").count() == 1
 
 
