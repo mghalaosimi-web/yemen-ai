@@ -36,7 +36,7 @@
         // Counts will be reflected in KPI cards and AI gateway telemetry
       }
       state.aiModels = [
-        { id: "hybrid", name: "Hybrid Provider (" + (ov.environment || "prod") + ")", latency: "Live", tiers: "الكل", tokensK: Number(counts.messages || 0), active: true }
+        { id: "hybrid", name: "Hybrid Provider (" + (ov.environment || "prod") + ")", latency: "Live", tiers: "الكل", tokensK: null, active: true }
       ];
       // Update overview health/summary banner with real live counts
       var heroBadge = document.querySelector("#view-overview .badge.b-primary");
@@ -53,12 +53,13 @@
       var prov = rt.providers_configured || {};
       state.aiModels = [
         { id: "gemini", name: "Google Gemini", latency: prov.gemini ? "Active" : "Off", tiers: "الكل", tokensK: Number(counts.messages || 0), active: Boolean(prov.gemini) },
-        { id: "openrouter", name: "OpenRouter", latency: prov.openrouter ? "Active" : "Off", tiers: "الكل", tokensK: Number(counts.conversations || 0), active: Boolean(prov.openrouter) },
+        { id: "openrouter", name: "OpenRouter", latency: prov.openrouter ? "Active" : "Off", tiers: "الكل", tokensK: null, active: Boolean(prov.openrouter) },
         { id: "turso", name: prov.turso ? "Turso (libSQL Cloud)" : "SQLite DB (Local)", latency: "Active", tiers: "النظام", tokensK: Number(counts.knowledge || 0), active: true }
       ];
-      if (Array.isArray(state.radarModules) && state.radarModules.length >= 6) {
-        state.radarModules[0].enabled = Boolean(prov.gemini || prov.openrouter);
-        state.radarModules[1].enabled = true;
+      // Provider configuration is not a runtime health check. Keep module health
+      // unknown until a dedicated health endpoint reports it.
+      if (Array.isArray(state.radarModules)) {
+        state.radarModules.forEach(function (module) { module.enabled = null; });
       }
     }
 
