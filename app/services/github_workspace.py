@@ -29,7 +29,12 @@ _BRANCH_RE = re.compile(r"^[A-Za-z0-9_./-]{1,120}$")
 
 
 def _secret_bytes() -> bytes:
-    raw = os.getenv("YEMEN_AI_JWT_SECRET") or os.getenv("SECRET_KEY") or "yemen-ai-github-workspace-key"
+    raw = (
+        os.getenv("YEMEN_AI_SECRET_KEY")
+        or os.getenv("YEMEN_AI_JWT_SECRET")
+        or os.getenv("SECRET_KEY")
+        or "yemen-ai-github-workspace-key"
+    )
     return hashlib.sha256(raw.encode("utf-8")).digest()
 
 
@@ -58,7 +63,58 @@ def _unseal_token(sealed: str) -> str:
     return bytes(b ^ pad[i] for i, b in enumerate(xored)).decode("utf-8")
 
 
+def _db_load_store() -> dict[str, Any] | None:
+    try:
+        from app.data.database import connect
+
+        with connect() as c:
+            c.execute(
+                "CREATE TABLE IF NOT EXISTS github_workspace_store ("
+                "id INTEGER PRIMARY KEY CHECK(id=1), "
+                "payload_json TEXT NOT NULL, "
+                "updated_at TEXT DEFAULT CURRENT_TIMESTAMP)"
+            )
+            row = c.execute("SELECT payload_json FROM github_workspace_store WHERE id=1").fetchone()
+            if row and row[0]:
+                data = json.loads(row[0])
+                if isinstance(data, dict):
+                    data.setdefault("connections", {})
+                    data.setdefault("audit", [])
+                    return data
+    except Exception as exc:
+        logger.debug("GitHub DB store read fallback: %s", exc)
+    return None
+
+
+def _db_save_store(store: dict[str, Any]) -> bool:
+    try:
+        from app.data.database import connect
+
+        payload = json.dumps(store, ensure_ascii=False)
+        now = dt.datetime.now(dt.UTC).isoformat()
+        with connect() as c:
+            c.execute(
+                "CREATE TABLE IF NOT EXISTS github_workspace_store ("
+                "id INTEGER PRIMARY KEY CHECK(id=1), "
+                "payload_json TEXT NOT NULL, "
+                "updated_at TEXT DEFAULT CURRENT_TIMESTAMP)"
+            )
+            c.execute(
+                "INSERT INTO github_workspace_store(id, payload_json, updated_at) VALUES (1, ?, ?) "
+                "ON CONFLICT(id) DO UPDATE SET payload_json=excluded.payload_json, updated_at=excluded.updated_at",
+                (payload, now),
+            )
+        return True
+    except Exception as exc:
+        logger.debug("GitHub DB store write fallback: %s", exc)
+        return False
+
+
 def _load_store() -> dict[str, Any]:
+    if not os.getenv("YEMEN_AI_GITHUB_STATE"):
+        from_db = _db_load_store()
+        if from_db is not None:
+            return from_db
     if _STATE_PATH.exists():
         try:
             data = json.loads(_STATE_PATH.read_text(encoding="utf-8"))
@@ -72,8 +128,13 @@ def _load_store() -> dict[str, Any]:
 
 
 def _save_store(store: dict[str, Any]) -> None:
-    _STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    _STATE_PATH.write_text(json.dumps(store, ensure_ascii=False, indent=2), encoding="utf-8")
+    if not os.getenv("YEMEN_AI_GITHUB_STATE"):
+        _db_save_store(store)
+    try:
+        _STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        _STATE_PATH.write_text(json.dumps(store, ensure_ascii=False, indent=2), encoding="utf-8")
+    except OSError as exc:
+        logger.debug("GitHub file store fallback write skipped: %s", exc)
 
 
 def _record_audit(actor_id: str, action: str, target: str, detail: str = "") -> None:

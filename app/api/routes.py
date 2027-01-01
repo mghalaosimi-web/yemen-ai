@@ -1037,7 +1037,31 @@ def chat(payload:Chat,request:Request,response:Response,claims=Depends(get_optio
     if payload.document_id:
         owned=any(x.get('metadata',{}).get('document_id')==payload.document_id and x.get('metadata',{}).get('owner')==owner for x in ai_service.intelligence.rag.store.items)
         if not owned: raise HTTPException(404,'المستند غير موجود أو لا تملك صلاحية الوصول إليه')
-    result=ai_service.respond(payload.message,session_id,document_id=payload.document_id,document_owner=owner,user_role='admin' if is_unlimited_owner else role,retrieval_mode=payload.retrieval_mode,ai_mode=payload.ai_mode)
+    chat_message = payload.message
+    if claims and any(k in payload.message.lower() for k in ('github', 'جيت هاب', 'جيتهاب', 'جت هاب', 'مستودع', 'المستودعات', 'repo', 'commit', 'branch', 'pull request', 'pr ')):
+        try:
+            from app.services.github_workspace import _get_headers, get_github_status
+            import httpx as _httpx
+            gh_st = get_github_status(owner)
+            if gh_st.get('connected'):
+                gh_headers = _get_headers(owner, require_auth=True)
+                gh_resp = _httpx.get('https://api.github.com/user/repos?sort=updated&per_page=15', headers=gh_headers, timeout=8.0)
+                if gh_resp.status_code == 200:
+                    repos = gh_resp.json() or []
+                    lines = [
+                        f"- {r.get('full_name')} | {'خاص' if r.get('private') else 'عام'} | فرع: {r.get('default_branch')} | لغة: {r.get('language') or '—'} | آخر تحديث: {(r.get('updated_at') or '')[:10]} | {r.get('description') or ''}"
+                        for r in repos[:15]
+                    ]
+                    gh_ctx = (
+                        "[سياق GitHub المباشر للحساب المصرّح به — استخدم هذه البيانات الحقيقية في ردك]\n"
+                        f"الحساب المتصل: {gh_st.get('login') or gh_st.get('username') or 'connected'} | صلاحية الكتابة: {'مفعّلة' if gh_st.get('write_enabled') else 'قراءة فقط'}\n"
+                        f"المستودعات الفعلية ({len(repos)}):\n" + ("\n".join(lines) if lines else "لا توجد مستودعات ظاهرة لهذا التوكن.") + "\n"
+                        "[نهاية سياق GitHub]\n\n"
+                    )
+                    chat_message = gh_ctx + payload.message
+        except Exception:
+            pass
+    result=ai_service.respond(chat_message,session_id,document_id=payload.document_id,document_owner=owner,user_role='admin' if is_unlimited_owner else role,retrieval_mode=payload.retrieval_mode,ai_mode=payload.ai_mode)
     if result.get('status') == 'error':
         raise HTTPException(503, result.get('error_message') or 'تعذر تشغيل وضع الذكاء الاصطناعي المحدد حالياً.')
     add_activity('guest' if not claims else role,'chat',f'message_chars={len(payload.message)}')
