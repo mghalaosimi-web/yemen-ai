@@ -92,6 +92,7 @@ def browser_page(app_url):
         ))
         page.goto(app_url + "/assistant", wait_until="domcontentloaded", timeout=45000)
         page.locator("#message").wait_for(state="visible", timeout=20000)
+        page.wait_for_function("typeof window.__YAI_SEND_OVERRIDE === 'function'", timeout=20000)
         page.page_errors = page_errors
         yield page
         context.close()
@@ -176,11 +177,12 @@ def test_document_upload_uses_the_real_upload_endpoint_and_attaches_server_id(br
         }))
 
     page.route("**/api/chat/documents/upload", upload_handler)
-    page.locator("#hiddenFileInput").set_input_files({
-        "name": "notes.txt", "mimeType": "text/plain",
-        "buffer": "محتوى موثق للاختبار".encode("utf-8"),
-    })
-    page.get_by_text("تم رفع المستند بنجاح", exact=False).wait_for(timeout=10000)
+    with page.expect_response(lambda response: response.url.endswith("/api/chat/documents/upload"), timeout=15000) as upload_response:
+        page.locator("#hiddenFileInput").set_input_files({
+            "name": "notes.txt", "mimeType": "text/plain",
+            "buffer": "محتوى موثق للاختبار".encode("utf-8"),
+        })
+    assert upload_response.value.status == 200
     assert len(uploads) == 1
     assert uploads[0]["method"] == "POST"
     assert "multipart/form-data" in uploads[0]["content_type"]
@@ -309,7 +311,7 @@ def test_login_failure_is_reported_without_fake_authentication(browser_page, app
     page.locator("#username").fill("wrong_user")
     page.locator("#password").fill("wrong_password")
     page.locator("#loginForm button[type=submit]").click()
-    page.get_by_text("Invalid credentials", exact=False).wait_for(timeout=10000)
+    page.locator("#loginStatus").get_by_text("Invalid credentials", exact=True).wait_for(timeout=10000)
     assert calls
     assert page.locator("#loginForm").is_visible()
 
