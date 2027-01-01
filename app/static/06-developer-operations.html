@@ -1903,33 +1903,21 @@
         <div style="font-size:11px;display:flex;justify-content:space-between;margin-bottom:3px"><span>RAM</span><span class="mono">${w.ram}%</span></div>
         <div class="bar-bg" style="margin-bottom:10px"><div class="bar-fill" style="width:${w.ram}%;background:var(--purple)"></div></div>
         <div style="display:flex;gap:6px">
-          <button class="btn btn-xs" style="flex:1" data-restart-w="${w.id}" type="button">إعادة تشغيل</button>
-          <button class="btn btn-xs btn-amber" style="flex:1" data-drain-w="${w.id}" type="button">تفريغ الطابور</button>
+          <button class="btn btn-xs" style="flex:1" data-restart-w="${w.id}" type="button" disabled aria-disabled="true" title="لا توجد واجهة API لإعادة تشغيل العامل">إعادة تشغيل</button>
+          <button class="btn btn-xs btn-amber" style="flex:1" data-drain-w="${w.id}" type="button" disabled aria-disabled="true" title="لا توجد واجهة API لتفريغ الطابور">تفريغ الطابور</button>
         </div>
       </div>
     `).join('');
-    grid.querySelectorAll('[data-restart-w]').forEach(btn => btn.addEventListener('click', () => {
-      const w = state.workers.find(x => x.id === btn.dataset.restartW);
-      if (w) { w.cpu = 14; w.ram = 28; renderWorkersAndJobs(); showToast('تمت إعادة تشغيل ' + w.name); }
-    }));
-    grid.querySelectorAll('[data-drain-w]').forEach(btn => btn.addEventListener('click', () => {
-      const w = state.workers.find(x => x.id === btn.dataset.drainW);
-      if (w) { w.queue = 0; renderWorkersAndJobs(); showToast('تم تفريغ طابور ' + w.name); }
-    }));
-
     const tb = document.getElementById('jobsTbody');
     tb.innerHTML = state.jobs.map(j => `
       <tr>
         <td data-label="المعرف"><code>${j.id}</code></td><td data-label="النوع"><strong>${j.type}</strong></td><td data-label="العامل" class="mono">${j.worker}</td>
         <td data-label="التقدم" style="min-width:110px"><div class="bar-bg"><div class="bar-fill" style="width:${j.progress}%;background:${j.status === 'Retrying' ? 'var(--accent)' : 'var(--green)'}"></div></div></td>
         <td data-label="الحالة"><span class="pill ${j.status === 'Completed' ? 'ok' : j.status === 'Retrying' ? 'warn' : 'info'}">${j.status}</span></td>
-        <td data-label="تحكم"><button class="btn btn-xs" data-retry-job="${j.id}" type="button">إعادة تشغيل</button></td>
+        <td data-label="تحكم"><button class="btn btn-xs" data-retry-job="${j.id}" type="button" disabled aria-disabled="true" title="لا توجد واجهة API لإعادة تشغيل مهمة الاستيعاب">إعادة تشغيل</button></td>
       </tr>
     `).join('');
-    tb.querySelectorAll('[data-retry-job]').forEach(btn => btn.addEventListener('click', () => {
-      const job = state.jobs.find(x => x.id === btn.dataset.retryJob);
-      if (job) { job.progress = 100; job.status = 'Completed'; renderWorkersAndJobs(); showToast('تم إكمال المهمة ' + job.id); }
-    }));
+
   }
 
   function renderGraph() {
