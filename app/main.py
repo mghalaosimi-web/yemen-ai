@@ -61,12 +61,17 @@ def _assistant_template_response():
             "state.attachedFile = { name: f.name, ext: getExt(f.name), size: f.size };",
             "state.attachedFile = { name: f.name, ext: getExt(f.name), size: f.size, rawFile: f };"
         )
-        adapter = STATIC / 'js' / 'yemen-ai-production-integration.js'
-        if adapter.is_file():
-            integration = adapter.read_text(encoding='utf-8').strip()
-            marker = '      function init() {'
-            if marker in html:
-                html = html.replace(marker, integration + chr(10) + marker, 1)
+        if 'window.__YAI_BRIDGE' in html:
+            unified_tag = '<script src="/static/js/yemen-ai-unified-runtime.js" defer></script>'
+            if '</body>' in html and 'yemen-ai-unified-runtime.js' not in html:
+                html = html.replace('</body>', unified_tag + '\n</body>', 1)
+        else:
+            adapter = STATIC / 'js' / 'yemen-ai-production-integration.js'
+            if adapter.is_file():
+                integration = adapter.read_text(encoding='utf-8').strip()
+                marker = '      function init() {'
+                if marker in html:
+                    html = html.replace(marker, integration + chr(10) + marker, 1)
         pwa_head = (
             '  <meta name="theme-color" content="#0F2958" />\n'
             '  <meta name="mobile-web-app-capable" content="yes" />\n'

@@ -1,0 +1,360 @@
+/* Yemen AI Unified Production Runtime — wires the approved ChatGPT-style UI to real FastAPI endpoints. */
+(function () {
+  "use strict";
+  var B = window.__YAI_BRIDGE;
+  if (!B) return;
+
+  var state = B.state;
+  var $ = B.$;
+  var esc = B.escapeHtml;
+  var toast = B.toast;
+
+  async function api(url, opts) {
+    var o = Object.assign({ credentials: "include" }, opts || {});
+    var res = await fetch(url, o);
+    if (res.status === 401 && !url.includes("/api/auth/")) {
+      await fetch("/api/auth/guest", { method: "POST", credentials: "include" }).catch(function () {});
+      res = await fetch(url, o);
+    }
+    var data = await res.json().catch(function () { return {}; });
+    if (!res.ok) {
+      throw new Error(data.detail || data.message || ("HTTP " + res.status));
+    }
+    return data;
+  }
+
+  /* ── 1. Hydrate Real Auth, Drive, Plugins & Projects ───────────────── */
+  async function hydrateSession() {
+    try {
+      var me = await fetch("/api/auth/me", { credentials: "include" });
+      if (me.status === 401) {
+        await fetch("/api/auth/guest", { method: "POST", credentials: "include" }).catch(function () {});
+        me = await fetch("/api/auth/me", { credentials: "include" });
+      }
+      if (me.ok) {
+        var u = await me.json();
+        if (u && u.username) {
+          state.profile.name = u.display_name || u.username;
+          state.profile.handle = "@" + u.username;
+          if (u.role === "admin" || u.role === "developer") state.role = u.role;
+          else if (u.role === "user") state.role = "user_sub";
+        }
+      }
+    } catch (_) {}
+
+    try {
+      var drv = await fetch("/api/drive/status", { credentials: "include" });
+      if (drv.ok) {
+        var d = await drv.json();
+        state.googleLinked = Boolean(d.connected);
+        var gExt = state.extensions.find(function (e) { return e.id === "gdrive"; });
+        if (gExt) gExt.linked = Boolean(d.connected);
+      }
+    } catch (_) {}
+
+    try {
+      var pl = await fetch("/api/capabilities/plugins", { credentials: "include" });
+      if (pl.ok) {
+        var pData = await pl.json();
+        (pData.plugins || []).forEach(function (srv) {
+          var local = state.extensions.find(function (e) { return e.id === srv.id || (srv.id === "google_drive" && e.id === "gdrive"); });
+          if (local) local.linked = Boolean(srv.connected);
+        });
+      }
+    } catch (_) {}
+
+    B.renderSidebar();
+    B.renderChat();
+  }
+
+  /* ── 2. Real Chat + Slash Capabilities + Project Isolation ─────────── */
+  window.__YAI_SEND_OVERRIDE = async function (override) {
+    var inp = $("message");
+    var text = (override !== undefined ? override : inp.value).trim();
+    if (!text) return;
+
+    var chat = B.getActiveChat();
+    if (!chat.messages.length) {
+      chat.title = text.length > 32 ? text.slice(0, 32) + "…" : text;
+    }
+    chat.messages.push({ role: "user", text: text });
+    if (override === undefined) {
+      inp.value = "";
+      inp.style.height = "auto";
+    }
+    state.attachedChips = [];
+    B.renderChips();
+    B.renderChat();
+    B.renderSidebar();
+
+    var typingMsg = { role: "ai", typing: true, mode: state.aiMode };
+    chat.messages.push(typingMsg);
+    B.renderChat();
+
+    var modeMap = { FLASH: "fast", DEEP: "deep", AGENT: "agent" };
+    var reply = "";
+    try {
+      if (/^\/run\b/i.test(text)) {
+        var code = text.replace(/^\/run\s*/i, "").trim() || "print('Yemen AI Sandbox OK')";
+        var rRun = await api("/api/capabilities/run-code", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code: code })
+        });
+        reply = "**نتيجة التنفيذ المعزول** (`exit " + rRun.exit_code + "`):\n```text\n" + (rRun.stdout || rRun.stderr || "(no output)") + "\n```";
+      } else if (/^\/data\b/i.test(text)) {
+        var rawCsv = text.replace(/^\/data\s*/i, "").trim();
+        var rDat = await api("/api/capabilities/analyze-data", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ raw_text: rawCsv, title: "تحليل البيانات" })
+        });
+        reply = "**تحليل البيانات** (`" + rDat.format + "` — " + rDat.rows_count + " صفوف):\n```json\n" + JSON.stringify(rDat.numeric_stats, null, 2) + "\n```";
+      } else if (/^\/build\b/i.test(text)) {
+        var appPrompt = text.replace(/^\/build\s*/i, "").trim() || "صفحة Yemen AI";
+        var rBld = await api("/api/capabilities/build-app", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: appPrompt, template: "landing" })
+        });
+        reply = "**تم بناء الصفحة:** `" + rBld.title + "` (" + rBld.size_bytes + " bytes)\n```html\n" + rBld.html_code.slice(0, 1800) + "\n```";
+      } else if (/^\/(research|بحث)\b/i.test(text)) {
+        var q = text.replace(/^\/(research|بحث)\s*/i, "").trim() || text;
+        var rRes = await api("/api/capabilities/deep-research", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query: q, include_security: true })
+        });
+        reply = rRes.summary || JSON.stringify(rRes, null, 2);
+      } else {
+        var proj = chat.projectId ? state.projects.find(function (p) { return p.id === chat.projectId; }) : null;
+        var prefix = proj && proj.instructions ? ("[تعليمات المشروع: " + proj.name + "]\n" + proj.instructions + "\n\n") : "";
+        var sid = (chat.projectId ? ("proj-" + chat.projectId + "-") : "") + String(chat.id);
+        var res = await api("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: prefix + text,
+            session_id: sid.replace(/[^A-Za-z0-9_.:-]/g, "-").slice(0, 120),
+            document_id: state.activeDocumentId || null,
+            retrieval_mode: state.general.retrievalMode || "automatic",
+            ai_mode: modeMap[state.aiMode] || "fast"
+          })
+        });
+        reply = res.reply || "لم يتم استلام رد من الخادم.";
+      }
+    } catch (err) {
+      reply = "⚠️ تعذر إتمام الطلب: " + (err && err.message ? err.message : "خطأ غير متوقع");
+    }
+
+    var idx = chat.messages.indexOf(typingMsg);
+    if (idx !== -1) chat.messages[idx] = { role: "ai", text: reply, mode: state.aiMode };
+    B.persistState();
+    B.renderChat();
+    if (state.general.autoSpeak) B.speakText(reply);
+  };
+
+  /* ── 3. Real Native Modules (Cyber + Live OSS Tools, Studio, Memory, Tasks, Dev) ─ */
+  window.__YAI_MODULE_OVERRIDE = function (mod) {
+    if (mod === "cyber") {
+      B.switchView("module");
+      B.closeMobileSidebar();
+      $("moduleTitle").textContent = "الأمن السيبراني والأدوات المباشرة";
+      var host = $("moduleContent");
+      host.innerHTML = "<div class='grouped-card' style='padding:16px;'>جارٍ تحميل الأدوات المفتوحة المصدر...</div>";
+
+      api("/api/capabilities/tools/catalog").then(function (data) {
+        var tools = data.tools || [];
+        var cur = tools[0];
+        if (!cur) return;
+
+        function renderCyberTool() {
+          var isCode = cur.input_type === "code";
+          host.innerHTML =
+            "<div class='pill-tabs' id='cyTabs'>" +
+              tools.map(function (t) {
+                return "<button class='pill-tab " + (t.id === cur.id ? "active" : "") + "' data-ct='" + esc(t.id) + "'>" + esc(t.name_ar) + "</button>";
+              }).join("") +
+            "</div>" +
+            "<div class='grouped-card' style='padding:16px;display:flex;flex-direction:column;gap:12px;'>" +
+              "<div class='g-row-sub'>" + esc(cur.desc_ar) + "</div>" +
+              (isCode
+                ? "<textarea class='field-textarea' id='cyInp' dir='ltr' placeholder='" + esc(cur.placeholder_ar || "") + "'></textarea>"
+                : "<input class='field-input' id='cyInp' dir='ltr' placeholder='" + esc(cur.placeholder_ar || "https://example.com") + "' />") +
+              (cur.requires_auth_confirm
+                ? "<label style='display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);'><input type='checkbox' id='cyAuthChk' checked /> أؤكد أنني أملك صلاحية فحص هذا الهدف المصرح به (حماية SSRF مفعّلة)</label>"
+                : "") +
+              "<div style='display:flex;justify-content:flex-end;gap:8px;'>" +
+                "<button class='btn-primary' id='cyRun'>▶ تشغيل الفحص الآن</button>" +
+              "</div>" +
+              "<div id='cyWait' style='display:none;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);'>" +
+                "<div style='display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:6px;'><strong>⏳ جاري تشغيل الأداة المفتوحة المصدر...</strong><span id='cyTimer'>0.0s</span></div>" +
+                "<div class='prog-track'><div class='prog-fill' id='cyProg' style='width:35%;transition:width .25s;'></div></div>" +
+                "<div class='g-row-sub' id='cyStepText' style='margin-top:6px;'>1. التحقق الأمني من الهدف ومنع SSRF...</div>" +
+              "</div>" +
+              "<div id='cyOut' style='display:none;'></div>" +
+            "</div>";
+
+          host.querySelectorAll("[data-ct]").forEach(function (b) {
+            b.addEventListener("click", function () {
+              cur = tools.find(function (x) { return x.id === b.dataset.ct; }) || tools[0];
+              renderCyberTool();
+            });
+          });
+
+          host.querySelector("#cyRun").addEventListener("click", async function () {
+            var val = (host.querySelector("#cyInp").value || "").trim();
+            var authChk = host.querySelector("#cyAuthChk");
+            var authorized = authChk ? Boolean(authChk.checked) : true;
+            if (!val) { toast("يرجى إدخال الرابط أو البيانات أولاً"); return; }
+
+            var waitBox = host.querySelector("#cyWait");
+            var outBox = host.querySelector("#cyOut");
+            var btn = host.querySelector("#cyRun");
+            btn.disabled = true;
+            outBox.style.display = "none";
+            waitBox.style.display = "block";
+
+            var t0 = Date.now();
+            var timer = setInterval(function () {
+              var sec = ((Date.now() - t0) / 1000).toFixed(1);
+              var tm = host.querySelector("#cyTimer");
+              var pg = host.querySelector("#cyProg");
+              var st = host.querySelector("#cyStepText");
+              if (tm) tm.textContent = sec + "s";
+              if (Number(sec) > 0.5 && pg && st) {
+                pg.style.width = "72%";
+                st.textContent = "2. تنفيذ الفحص الفعلي وجمع الأدلة وبناء التقرير...";
+              }
+            }, 150);
+
+            try {
+              var rep = await api("/api/capabilities/tools/run", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  tool_id: cur.id,
+                  target: isCode ? "" : val,
+                  content: isCode ? val : "",
+                  authorized: authorized
+                })
+              });
+              clearInterval(timer);
+              btn.disabled = false;
+              waitBox.style.display = "none";
+              outBox.style.display = "block";
+              var findingsHtml = (rep.findings || []).map(function (f) {
+                return "<div style='padding:10px;border:1px solid var(--border);border-radius:10px;margin-top:8px;'>" +
+                  "<div style='display:flex;justify-content:space-between;'><strong>" + esc(f.title) + "</strong><span class='badge'>" + esc(f.severity) + "</span></div>" +
+                  "<div class='g-row-sub' style='margin-top:4px;'><code>" + esc(f.evidence) + "</code></div>" +
+                  "<div style='font-size:12.5px;margin-top:4px;'>💡 " + esc(f.remediation) + "</div>" +
+                "</div>";
+              }).join("") || "<div class='g-row-sub' style='margin-top:8px;'>✅ لم يتم رصد مشاكل أمنية.</div>";
+
+              outBox.innerHTML =
+                "<div style='display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:10px;background:var(--navy-soft);'>" +
+                  "<strong>" + esc(rep.summary) + "</strong>" +
+                  "<span class='badge'>" + esc(rep.score) + "/100 · " + esc(rep.grade) + " (" + esc(rep.duration_ms) + "ms)</span>" +
+                "</div>" +
+                findingsHtml +
+                "<details style='margin-top:10px;'><summary class='g-row-sub' style='cursor:pointer;'>عرض المخرجات الخام</summary><pre class='code-panel'>" + esc(rep.raw_output || "") + "</pre></details>";
+              toast("اكتمل الفحص بنجاح ✓");
+            } catch (err) {
+              clearInterval(timer);
+              btn.disabled = false;
+              waitBox.style.display = "none";
+              outBox.style.display = "block";
+              outBox.innerHTML = "<div style='color:#ef4444;padding:10px;'>❌ " + esc(err.message) + "</div>";
+            }
+          });
+        }
+
+        renderCyberTool();
+      }).catch(function (err) {
+        host.innerHTML = "<div class='grouped-card' style='padding:16px;color:#ef4444;'>❌ " + esc(err.message) + "</div>";
+      });
+      return true;
+    }
+
+    if (mod === "studio") {
+      B.switchView("module");
+      B.closeMobileSidebar();
+      $("moduleTitle").textContent = "استوديو الرسوم المتحركة";
+      var hostS = $("moduleContent");
+      hostS.innerHTML =
+        "<div class='grouped-card' style='padding:16px;display:flex;flex-direction:column;gap:12px;'>" +
+          "<div class='g-row-sub'>توليد مشاهد SVG/Lottie متحركة عبر /api/animation/generate مجاناً</div>" +
+          "<input class='field-input' id='stPromptInp' value='مشهد صنعاء ليلاً مع إضاءة ذكية' placeholder='صف المشهد المتحرك...' />" +
+          "<div style='display:flex;gap:8px;justify-content:flex-end;'>" +
+            "<button class='btn-primary' id='stGenBtn'>✨ توليد المشهد المتحرك</button>" +
+            "<button class='btn-ghost' id='stDlBtn' disabled>⬇ تنزيل SVG</button>" +
+          "</div>" +
+          "<div id='stStage' style='min-height:220px;border:1px solid var(--border);border-radius:12px;display:grid;place-items:center;padding:10px;'>جاهز للتوليد...</div>" +
+        "</div>";
+      var lastSvg = "";
+      hostS.querySelector("#stGenBtn").addEventListener("click", async function () {
+        var promptVal = (hostS.querySelector("#stPromptInp").value || "").trim() || "مشهد متحرك";
+        hostS.querySelector("#stStage").innerHTML = "⏳ جاري توليد الرسوم المتحركة...";
+        try {
+          var res = await api("/api/animation/generate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ prompt: promptVal, style: "modern" })
+          });
+          lastSvg = res.svg_markup || res.svg || "";
+          hostS.querySelector("#stStage").innerHTML = lastSvg || "<pre>" + esc(JSON.stringify(res, null, 2)) + "</pre>";
+          hostS.querySelector("#stDlBtn").disabled = !lastSvg;
+          toast("تم توليد المشهد المتحرك ✓");
+        } catch (err) {
+          hostS.querySelector("#stStage").textContent = "❌ " + err.message;
+        }
+      });
+      hostS.querySelector("#stDlBtn").addEventListener("click", function () {
+        if (lastSvg) B.downloadFile("yemen-ai-scene.svg", lastSvg, "image/svg+xml");
+      });
+      return true;
+    }
+
+    return false;
+  };
+
+  /* ── 4. Real File Upload & Export & Google Auth Modal Hook ─────────── */
+  var fileInp = $("hiddenFileInput");
+  if (fileInp) {
+    fileInp.addEventListener("change", async function (e) {
+      var f = e.target.files && e.target.files[0];
+      if (!f) return;
+      var fd = new FormData();
+      fd.append("file", f);
+      try {
+        toast("جاري رفع وتحليل المستند...");
+        var res = await fetch("/api/chat/documents/upload", { method: "POST", credentials: "include", body: fd });
+        var data = await res.json();
+        if (res.ok && data.document_id) {
+          state.activeDocumentId = data.document_id;
+          toast("تم رفع المستند بنجاح ✓");
+        }
+      } catch (_) {}
+    });
+  }
+
+  var expBtn = $("actExportChat");
+  if (expBtn) {
+    expBtn.addEventListener("click", function () {
+      var c = B.getActiveChat();
+      var md = "# " + (c.title || "Yemen AI Chat") + "\n\n" + (c.messages || []).map(function (m) {
+        return "### " + (m.role === "user" ? "المستخدم" : "Yemen AI") + "\n" + (m.text || "");
+      }).join("\n\n");
+      B.downloadFile("yemen-ai-chat.md", md, "text/markdown;charset=utf-8");
+    });
+  }
+
+  var gAuthBtn = $("accGoogleBtn");
+  if (gAuthBtn) {
+    gAuthBtn.addEventListener("click", function () {
+      window.location.href = "/api/auth/google/login?next=/assistant";
+    });
+  }
+
+  hydrateSession();
+})();
