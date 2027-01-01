@@ -1,1124 +1,1786 @@
-<!doctype html>
-<html lang="ar" dir="rtl" data-theme="light">
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<script>try{var t=localStorage.getItem('yai_theme')||'light';document.documentElement.dataset.theme=t;var l=localStorage.getItem('yai_lang')||'ar';document.documentElement.lang=l;document.documentElement.dir=l==='en'?'ltr':'rtl';}catch(e){}</script>
-<title>Yemen AI | مركز قيادة الذكاء الاصطناعي والإدارة</title>
-<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-<link rel="stylesheet" href="/static/css/tokens.css">
-<link rel="stylesheet" href="/static/css/shell.css">
-<link rel="stylesheet" href="/static/css/components.css">
-<link rel="stylesheet" href="/static/css/portal-fixes.css">
-<style>
-  .brand-mark{background:transparent;padding:0;overflow:hidden;border:0;flex:0 0 40px;border-radius:10px}
-  .brand-mark img,.brand-mark svg{display:block;width:40px;height:40px;border-radius:10px}
-  .btn-sm{min-height:34px;padding:5px 11px;font-size:12px}
-  .role-badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:var(--radius-pill);font-size:11px;font-weight:700;background:var(--accent-soft);color:var(--accent-primary)}
-  .role-badge.role-admin{background:var(--accent-amber-soft);color:var(--status-warn-text);border:1px solid var(--status-warn-border)}
-  .actions-cell{white-space:nowrap}
-  .actions-cell select{height:34px;padding:0 10px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--bg-input);color:var(--text-primary);font-size:12px;margin-inline-end:6px}
-  .actions-cell button{margin-inline-end:4px}
-  .drawer-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--border-subtle)}
-  .drawer-meta{display:grid;gap:8px;padding:12px;border-radius:var(--radius-sm);background:var(--bg-surface);border:1px solid var(--border-subtle);margin-bottom:14px;font-size:12.5px}
-  .drawer-meta p{margin:0}
-  .drawer-foot{margin-top:auto;padding-top:14px;border-top:1px solid var(--border-subtle);display:flex;justify-content:flex-end;gap:8px}
-  .rbac-matrix{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;padding:12px}
-  .rbac-item{display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 8px;border-radius:var(--radius-xs);background:var(--bg-surface)}
-  .rbac-item input{width:15px;height:15px;accent-color:var(--accent-primary)}
-  .mono-pre{font-family:var(--font-mono);font-size:11.5px;direction:ltr;text-align:left;white-space:pre-wrap;word-break:break-word;max-height:200px;overflow:auto;margin:0}
-  .list-row label{display:flex;align-items:center;gap:10px;flex:1;flex-wrap:wrap;font-size:12.5px;font-weight:600}
-  .list-row label input{flex:1;min-width:180px;height:36px;padding:0 10px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--bg-input);color:var(--text-primary);font-weight:400}
-  .model-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  .new-user-panel[hidden]{display:none}
-  .ai-providers-strip{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-  .provider-pill{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;background:var(--bg-surface);border:1px solid var(--border-subtle);color:var(--text-primary)}
-  .provider-pill .p-dot{width:8px;height:8px;border-radius:50%;background:#94a3b8}
-  .provider-pill.is-on{border-color:rgba(16,185,129,0.35);background:rgba(16,185,129,0.08)}
-  .provider-pill.is-on .p-dot{background:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,0.18)}
-  .provider-pill.is-off .p-dot{background:#ef4444}
-  .quick-control-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:12px}
-  .quick-ctrl-card{padding:14px;border-radius:var(--radius-sm);background:var(--bg-surface);border:1px solid var(--border-subtle);display:flex;flex-direction:column;justify-content:space-between;gap:10px}
-  .quick-ctrl-card h3{margin:0;font-size:13.5px;font-weight:700}
-  .quick-ctrl-card p{margin:0;font-size:12px;color:var(--text-muted);line-height:1.5}
-  .telemetry-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-top:14px}
-  .telemetry-box{padding:11px 13px;border-radius:var(--radius-sm);background:var(--bg-surface);border:1px solid var(--border-subtle)}
-  .telemetry-box small{display:block;font-size:11.5px;color:var(--text-muted)}
-  .telemetry-box strong{display:block;font-size:20px;font-weight:800;margin-top:4px}
-  .chart-box{margin-top:14px;padding:14px;border-radius:var(--radius-sm);background:var(--bg-surface);border:1px solid var(--border-subtle)}
-  .chart-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
-  .chart-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;color:var(--text-muted)}
-  .chart-legend span{display:inline-flex;align-items:center;gap:5px}
-  .chart-legend i{width:9px;height:9px;border-radius:3px;display:inline-block}
-  .chart-svg-wrap{width:100%;overflow-x:auto}
-  .live-pulse-btn.is-live{border-color:rgba(16,185,129,0.45);color:#10b981}
-  .fb-stars{color:#f59e0b;font-weight:700;letter-spacing:1px}
-  [data-admin-page][hidden]{display:none!important}
-  .general-settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-bottom:14px}
-  .gs-group{padding:14px;border-radius:var(--radius-sm);background:var(--bg-surface);border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:10px}
-  .gs-group h3{margin:0 0 4px;font-size:13.5px;font-weight:800;color:var(--accent-primary)}
-  .gs-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 8px;border-radius:var(--radius-xs);background:var(--bg-card);font-size:12.5px;font-weight:600;cursor:pointer}
-  .gs-toggle input[type="checkbox"]{width:18px;height:18px;accent-color:var(--accent-primary);cursor:pointer;flex-shrink:0}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>YEMEN AI — مركز القيادة والإدارة العليا | Executive Command OS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-canvas: #0B1220;
+      --bg-surface: #111A2E;
+      --bg-elevated: #17233D;
+      --bg-input: #080E1A;
+      --border: rgba(148, 163, 184, 0.16);
+      --border-focus: rgba(59, 130, 246, 0.55);
+      --text-primary: #F1F5F9;
+      --text-secondary: #94A3B8;
+      --text-muted: #64748B;
+      --primary: #3B82F6;
+      --primary-hover: #2563EB;
+      --primary-soft: rgba(59, 130, 246, 0.14);
+      --accent: #F59E0B;
+      --accent-soft: rgba(245, 158, 11, 0.14);
+      --danger: #EF4444;
+      --danger-soft: rgba(239, 68, 68, 0.14);
+      --ok: #10B981;
+      --ok-soft: rgba(16, 185, 129, 0.14);
+      --purple: #A855F7;
+      --purple-soft: rgba(168, 85, 247, 0.14);
+      --cyan: #06B6D4;
+      --cyan-soft: rgba(6, 182, 212, 0.14);
+      --shadow: 0 18px 42px rgba(0, 0, 0, 0.38);
+      --font-ar: 'IBM Plex Sans Arabic', 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      --sidebar-w: 276px;
+      --topbar-h: 60px;
+      --bottom-nav-h: 64px;
+    }
+
+    html[data-theme="light"] {
+      --bg-canvas: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-elevated: #F1F5F9;
+      --bg-input: #FFFFFF;
+      --border: rgba(15, 41, 88, 0.12);
+      --border-focus: rgba(30, 58, 138, 0.5);
+      --text-primary: #0F2958;
+      --text-secondary: #475569;
+      --text-muted: #64748B;
+      --primary: #1E3A8A;
+      --primary-hover: #0F2958;
+      --primary-soft: rgba(30, 58, 138, 0.1);
+      --accent: #E5850A;
+      --accent-soft: rgba(229, 133, 10, 0.12);
+      --danger: #DC2626;
+      --danger-soft: rgba(220, 38, 38, 0.1);
+      --ok: #059669;
+      --ok-soft: rgba(5, 150, 105, 0.1);
+      --shadow: 0 10px 28px rgba(15, 41, 88, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html { height: 100%; background: var(--bg-canvas); overscroll-behavior-y: none; }
+    body {
+      min-height: 100dvh; width: 100%; max-width: 100vw; overflow-x: hidden;
+      background: var(--bg-canvas); color: var(--text-primary);
+      font-family: var(--font-ar); -webkit-font-smoothing: antialiased;
+      touch-action: manipulation;
+    }
+    button, input, select, textarea { font-family: inherit; color: inherit; }
+    button { cursor: pointer; border: none; background: none; }
+    svg.ic { width: 17px; height: 17px; flex-shrink: 0; display: inline-block; vertical-align: middle; }
+    .mono { font-family: var(--font-mono); direction: ltr; unicode-bidi: embed; }
+
+    /* Shell */
+    .app-shell { display: flex; min-height: 100dvh; width: 100%; max-width: 100vw; }
+    .sidebar {
+      width: var(--sidebar-w); flex-shrink: 0; background: var(--bg-surface);
+      border-inline-end: 1px solid var(--border); display: flex; flex-direction: column;
+      position: sticky; top: 0; height: 100dvh; z-index: 50; transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .sidebar-head {
+      height: var(--topbar-h); padding: 0 16px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand svg { width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0; }
+    .brand-name { font-size: 14.5px; font-weight: 700; white-space: nowrap; }
+    .brand-sub { font-size: 10.5px; color: var(--accent); font-weight: 700; white-space: nowrap; }
+    .close-drawer-btn { display: none; width: 34px; height: 34px; border-radius: 9px; align-items: center; justify-content: center; color: var(--text-secondary); background: var(--bg-elevated); }
+
+    .nav-scroll { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 2px; overscroll-behavior: contain; }
+    .nav-group { font-size: 10px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; padding: 10px 10px 4px; }
+    .nav-btn {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 11px; border-radius: 11px; font-size: 13px; font-weight: 600;
+      color: var(--text-secondary); text-align: start; transition: background 0.15s, color 0.15s;
+    }
+    .nav-btn-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .nav-btn-left span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .nav-btn:hover { background: var(--bg-elevated); color: var(--text-primary); }
+    .nav-btn.active { background: var(--primary-soft); color: var(--primary); }
+    .nav-badge { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--bg-elevated); color: var(--text-secondary); flex-shrink: 0; }
+    .nav-badge.alert { background: var(--danger-soft); color: var(--danger); }
+    .nav-btn.active .nav-badge { background: var(--primary); color: #fff; }
+
+    .sidebar-foot { padding: 12px; border-top: 1px solid var(--border); flex-shrink: 0; }
+    .admin-profile {
+      display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px;
+      background: var(--bg-elevated); border: 1px solid var(--border);
+    }
+    .avatar-circle {
+      width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, var(--primary), #1D4ED8);
+      color: #fff; font-weight: 700; font-size: 12.5px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .profile-meta { min-width: 0; flex: 1; }
+    .profile-name { font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .profile-role { font-size: 10.5px; color: var(--ok); font-weight: 600; }
+
+    /* Main Stage */
+    .main-wrap { flex: 1; min-width: 0; width: 100%; display: flex; flex-direction: column; }
+    .topbar {
+      height: var(--topbar-h); padding: 0 20px; background: var(--bg-surface);
+      border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 30;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+    .menu-btn {
+      display: none; width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--bg-elevated); align-items: center; justify-content: center; color: var(--text-primary); flex-shrink: 0;
+    }
+    .page-title { font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .topbar-right { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+    .global-search {
+      width: 220px; height: 36px; padding: 0 12px; border-radius: 10px; background: var(--bg-input);
+      border: 1px solid var(--border); font-size: 12.5px; color: var(--text-primary); outline: none;
+    }
+    .global-search:focus { border-color: var(--primary); }
+    .ctrl-btn {
+      height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--bg-elevated); color: var(--text-secondary); font-size: 12px; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .ctrl-btn:hover { border-color: var(--border-focus); color: var(--text-primary); }
+
+    .content { flex: 1; padding: 18px 20px 32px; max-width: 1460px; width: 100%; margin: 0 auto; }
+    .view-section { display: none; animation: fadeIn 0.16s ease; }
+    .view-section.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Mobile Fixed Bottom Nav (Native App Feel) */
+    .mobile-bottom-nav {
+      display: none; position: fixed; bottom: 0; inset-inline: 0; height: var(--bottom-nav-h);
+      background: var(--bg-surface); border-top: 1px solid var(--border); z-index: 45;
+      padding: 4px 6px env(safe-area-inset-bottom, 4px);
+      grid-template-columns: repeat(5, 1fr); gap: 2px;
+      box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.25);
+    }
+    .mbn-btn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      border-radius: 10px; color: var(--text-muted); font-size: 10.5px; font-weight: 600; padding: 4px 2px;
+    }
+    .mbn-btn.active { color: var(--primary); background: var(--primary-soft); }
+    .mbn-btn svg.ic { width: 19px; height: 19px; }
+
+    /* Executive Command Banner */
+    .command-hero {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+      padding: 15px 18px; border-radius: 16px; margin-bottom: 16px;
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.14), rgba(16, 185, 129, 0.08));
+      border: 1px solid rgba(59, 130, 246, 0.28);
+    }
+    .health-ring {
+      display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px;
+      background: var(--ok-soft); color: var(--ok); font-size: 12px; font-weight: 700;
+    }
+    .qa-scroll { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+
+    /* KPI Cards */
+    .kpi-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .kpi-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .kpi-card {
+      background: var(--bg-surface); border: 1px solid var(--border); border-radius: 15px;
+      padding: 14px; display: flex; flex-direction: column; gap: 7px; position: relative; overflow: hidden;
+    }
+    .kpi-card::before { content: ''; position: absolute; top: 0; inset-inline: 0; height: 2.5px; background: var(--kpi-accent, var(--primary)); }
+    .kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.5px; font-weight: 600; color: var(--text-secondary); }
+    .kpi-ico { width: 30px; height: 30px; border-radius: 9px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .kpi-val { font-size: 22px; font-weight: 700; line-height: 1.1; }
+    .kpi-foot { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--text-muted); gap: 6px; }
+    .trend-up { color: var(--ok); font-weight: 700; }
+
+    /* Grids & Panels */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; margin-bottom: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; margin-bottom: 16px; }
+    .grid-12 { display: grid; grid-template-columns: 1.55fr 1fr; gap: 15px; margin-bottom: 16px; }
+    .panel {
+      background: var(--bg-surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 16px; margin-bottom: 16px; width: 100%; min-width: 0;
+    }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 13px; }
+    .panel-title { font-size: 14.5px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .panel-sub { font-size: 11.8px; color: var(--text-secondary); margin-top: 2px; }
+    .chart-box { position: relative; height: 245px; width: 100%; }
+    .chart-box-sm { position: relative; height: 210px; width: 100%; }
+
+    /* Badges */
+    .badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .b-ok { background: var(--ok-soft); color: var(--ok); }
+    .b-warn { background: var(--accent-soft); color: var(--accent); }
+    .b-danger { background: var(--danger-soft); color: var(--danger); }
+    .b-primary { background: var(--primary-soft); color: var(--primary); }
+    .b-purple { background: var(--purple-soft); color: var(--purple); }
+    .b-cyan { background: var(--cyan-soft); color: var(--cyan); }
+    .b-muted { background: var(--bg-elevated); color: var(--text-secondary); }
+
+    /* Controls & Buttons */
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 13px; }
+    .toolbar-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1; min-width: 0; }
+    .input-ctrl, .select-ctrl, .textarea-ctrl {
+      height: 40px; padding: 0 12px; border-radius: 10px; background: var(--bg-input);
+      border: 1px solid var(--border); color: var(--text-primary); font-size: 13px; outline: none; max-width: 100%;
+    }
+    .textarea-ctrl { height: auto; min-height: 88px; padding: 10px 12px; width: 100%; resize: vertical; }
+    .input-ctrl:focus, .select-ctrl:focus, .textarea-ctrl:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.16); }
+
+    .btn {
+      height: 38px; padding: 0 13px; border-radius: 10px; font-size: 12.5px; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s; white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-sm { height: 32px; padding: 0 10px; font-size: 11.5px; border-radius: 8px; gap: 5px; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: var(--bg-elevated); border: 1px solid var(--border); color: var(--text-primary); }
+    .btn-secondary:hover { border-color: var(--border-focus); }
+    .btn-ok { background: var(--ok-soft); border: 1px solid rgba(16, 185, 129, 0.35); color: var(--ok); }
+    .btn-warn { background: var(--accent-soft); border: 1px solid rgba(245, 158, 11, 0.35); color: var(--accent); }
+    .btn-danger { background: var(--danger-soft); border: 1px solid rgba(239, 68, 68, 0.35); color: var(--danger); }
+
+    .bulk-bar {
+      display: none; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 10px 14px; border-radius: 12px; margin-bottom: 12px;
+      background: var(--primary-soft); border: 1px solid var(--border-focus); font-size: 12.5px;
+    }
+    .bulk-bar.show { display: flex; }
+
+    /* Tables (Desktop Table → Rock-Solid Mobile Cards) */
+    .table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.8px; }
+    th, td { padding: 11px 12px; text-align: start; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { background: var(--bg-elevated); color: var(--text-secondary); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: rgba(59, 130, 246, 0.04); }
+    .user-cell { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .u-avatar {
+      width: 34px; height: 34px; border-radius: 10px; background: var(--bg-elevated);
+      border: 1px solid var(--border); color: var(--primary); font-weight: 700; font-size: 12px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .actions-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .chk { width: 17px; height: 17px; accent-color: var(--primary); cursor: pointer; }
+
+    .pagination { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; font-size: 12px; color: var(--text-secondary); }
+    .page-btns { display: flex; align-items: center; gap: 5px; }
+    .pg-btn { min-width: 34px; height: 34px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text-secondary); font-size: 12px; font-weight: 600; }
+    .pg-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .pg-btn:disabled { opacity: 0.45; }
+
+    /* AI Co-Pilot Chat UI */
+    .copilot-wrap { display: flex; flex-direction: column; height: 520px; max-height: 68dvh; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+    .copilot-msgs { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .cp-msg { max-width: 88%; padding: 12px 14px; border-radius: 14px; font-size: 13px; line-height: 1.65; }
+    .cp-msg.ai { align-self: flex-start; background: var(--bg-elevated); border: 1px solid var(--border); }
+    .cp-msg.me { align-self: flex-end; background: var(--primary); color: #fff; }
+    .copilot-chips { display: flex; gap: 7px; flex-wrap: wrap; padding: 10px 14px; border-top: 1px solid var(--border); background: var(--bg-canvas); }
+    .copilot-bar { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); background: var(--bg-surface); }
+
+    /* Module Radar Cards */
+    .radar-card {
+      padding: 14px; border-radius: 14px; background: var(--bg-elevated); border: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+
+    /* Progress, Templates, Switch */
+    .prog-track { height: 7px; border-radius: 999px; background: var(--bg-elevated); overflow: hidden; min-width: 85px; }
+    .prog-fill { height: 100%; border-radius: 999px; background: var(--primary); }
+    .tpl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 11px; margin-bottom: 14px; }
+    .tpl-card { padding: 13px; border-radius: 13px; background: var(--bg-elevated); border: 1px solid var(--border); text-align: start; display: flex; flex-direction: column; gap: 6px; }
+    .tpl-card:hover { border-color: var(--primary); }
+    .tpl-title { font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .tpl-desc { font-size: 11.8px; color: var(--text-secondary); line-height: 1.5; }
+
+    .switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; cursor: pointer; inset: 0; background: var(--bg-input); border: 1px solid var(--border); border-radius: 999px; transition: 0.2s; }
+    .slider::before { content: ""; position: absolute; height: 18px; width: 18px; left: 2px; bottom: 2px; background: var(--text-secondary); border-radius: 50%; transition: 0.2s; }
+    .switch input:checked + .slider { background: var(--primary); border-color: var(--primary); }
+    .switch input:checked + .slider::before { transform: translateX(20px); background: #fff; }
+
+    /* Modals & Drawers */
+    .overlay {
+      position: fixed; inset: 0; background: rgba(4, 8, 18, 0.72); backdrop-filter: blur(4px);
+      display: none; align-items: center; justify-content: center; padding: 14px; z-index: 80;
+    }
+    .overlay.show { display: flex; }
+    .modal {
+      width: 100%; max-width: 520px; max-height: 88dvh; overflow-y: auto;
+      background: var(--bg-surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 20px; box-shadow: var(--shadow);
+    }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .modal-title { font-size: 15.5px; font-weight: 700; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 5px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+
+    .profile-drawer {
+      position: fixed; top: 0; bottom: 0; inset-inline-end: 0; width: 100%; max-width: 420px;
+      background: var(--bg-surface); border-inline-start: 1px solid var(--border); z-index: 85;
+      transform: translateX(-100%); transition: transform 0.24s ease; display: flex; flex-direction: column;
+      box-shadow: var(--shadow);
+    }
+    html[dir="ltr"] .profile-drawer { transform: translateX(100%); }
+    .profile-drawer.show { transform: translateX(0); }
+    .drawer-head { padding: 16px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .drawer-body { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
+    .drawer-backdrop { position: fixed; inset: 0; background: rgba(4, 8, 18, 0.62); z-index: 42; display: none; }
+    .drawer-backdrop.show { display: block; }
+
+    .toast-stack { position: fixed; bottom: 76px; inset-inline-end: 14px; z-index: 95; display: flex; flex-direction: column; gap: 8px; max-width: calc(100vw - 28px); }
+    .toast {
+      padding: 11px 14px; border-radius: 12px; background: var(--bg-surface);
+      border: 1px solid var(--border-focus); box-shadow: var(--shadow);
+      font-size: 12.5px; font-weight: 600; animation: fadeIn 0.16s ease;
+    }
+    .toast.ok { border-color: var(--ok); color: var(--ok); }
+    .toast.err { border-color: var(--danger); color: var(--danger); }
+    .toast.warn { border-color: var(--accent); color: var(--accent); }
+
+    /* ==================== ROCK-SOLID MOBILE RESPONSIVE SYSTEM ==================== */
+    @media (max-width: 1280px) { .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 980px) {
+      .grid-2, .grid-12, .grid-3 { grid-template-columns: 1fr; }
+      .kpi-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .global-search, .hide-mobile { display: none !important; }
+      .menu-btn, .close-drawer-btn { display: inline-flex; }
+      .mobile-bottom-nav { display: grid; }
+      .sidebar { position: fixed; top: 0; bottom: 0; inset-inline-start: 0; width: 284px; max-width: 85vw; transform: translateX(100%); }
+      html[dir="ltr"] .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .topbar { padding: 0 12px; }
+      .content { padding: 12px 12px calc(var(--bottom-nav-h) + 20px); }
+      .panel { padding: 14px; border-radius: 14px; }
+      .command-hero { padding: 13px 14px; }
+      .qa-scroll { width: 100%; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+    }
+    @media (max-width: 720px) {
+      .kpi-grid, .kpi-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .kpi-val { font-size: 19px; }
+      .chart-box { height: 215px; }
+      .toolbar { flex-direction: column; align-items: stretch; }
+      .toolbar-group { width: 100%; }
+      .toolbar-group .input-ctrl, .toolbar-group .select-ctrl { width: 100%; max-width: none !important; }
+
+      /* Card-Table Transformation: Zero Horizontal Wobble on Phones */
+      .table-wrap.mobile-cards { border: none; overflow: visible; }
+      .table-wrap.mobile-cards table,
+      .table-wrap.mobile-cards tbody,
+      .table-wrap.mobile-cards tr,
+      .table-wrap.mobile-cards td { display: block; width: 100%; }
+      .table-wrap.mobile-cards thead { display: none; }
+      .table-wrap.mobile-cards tr {
+        background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 13px;
+        padding: 11px 12px; margin-bottom: 10px;
+      }
+      .table-wrap.mobile-cards td {
+        padding: 6px 0; border-bottom: 1px dashed rgba(148, 163, 184, 0.14);
+        display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: end;
+      }
+      .table-wrap.mobile-cards td:last-child { border-bottom: none; padding-top: 9px; justify-content: flex-start; }
+      .table-wrap.mobile-cards td::before {
+        content: attr(data-label); font-size: 11px; font-weight: 700; color: var(--text-muted);
+        text-align: start; flex-shrink: 0;
+      }
+      .table-wrap.mobile-cards td[data-label=""]::before { display: none; }
+    }
+    @media print {
+      .sidebar, .topbar, .mobile-bottom-nav, .command-hero, .toast-stack, .overlay { display: none !important; }
+      body { background: #fff; color: #000; }
+      .panel { break-inside: avoid; border: 1px solid #ccc; }
+    }
+  </style>
 </head>
-<body data-page="administration">
-<div class="app-shell">
-  <aside class="sidebar" id="sidebar" aria-label="التنقل الرئيسي">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true">
-        <img src="/static/favicon.svg" alt="Yemen AI" width="40" height="40">
-      </span>
-      <div>
-        <strong>Yemen AI</strong>
-        <small>مركز قيادة الإدارة</small>
-      </div>
-    </div>
+<body>
+  <!-- Semantic SVG Sprite -->
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <defs>
+      <linearGradient id="yemenAiBg" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#0F2958" /><stop offset="100%" stop-color="#0B1220" />
+      </linearGradient>
+    </defs>
+    <symbol id="yemen-ai-mark" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="14" fill="url(#yemenAiBg)" />
+      <path d="M22 20c-5 0-9 4-9 9 0 3 1.4 5.5 3.6 7.1-.4 1.2-.6 2.5-.6 3.9 0 5.5 4.5 10 10 10h12c5.5 0 10-4.5 10-10 0-1.4-.2-2.7-.6-3.9 2.2-1.6 3.6-4.1 3.6-7.1 0-5-4-9-9-9-1.7 0-3.3.5-4.7 1.3C36 18.8 34.1 17 32 17s-4 1.8-5.3 4.3C25.3 20.5 23.7 20 22 20z" fill="none" stroke="#93C5FD" stroke-width="2.4" stroke-linejoin="round" />
+      <path d="M32 23l2.2 6.8L41 32l-6.8 2.2L32 41l-2.2-6.8L23 32l6.8-2.2z" fill="#F59E0B" />
+      <text x="32" y="56" text-anchor="middle" fill="#E2E8F0" font-size="6.8" font-weight="700" font-family="Inter, sans-serif">M·GH·AL</text>
+    </symbol>
+    <symbol id="ic-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="ic-radar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><line x1="12" y1="2" x2="12" y2="12"/></symbol>
+    <symbol id="ic-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/></symbol>
+    <symbol id="ic-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="ic-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l7 4v6c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6l7-4z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="ic-cpu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/></symbol>
+    <symbol id="ic-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol>
+    <symbol id="ic-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="ic-wallet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></symbol>
+    <symbol id="ic-ticket" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="ic-megaphone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a1 1 0 0 0 1 1h2l4 5V5L6 10H4a1 1 0 0 0-1 1z"/><path d="M14 9a5 5 0 0 1 0 6"/></symbol>
+    <symbol id="ic-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></symbol>
+    <symbol id="ic-activity" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></symbol>
+    <symbol id="ic-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+    <symbol id="ic-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+    <symbol id="ic-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="ic-ban" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></symbol>
+    <symbol id="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="ic-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></symbol>
+    <symbol id="ic-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
+    <symbol id="ic-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></symbol>
+    <symbol id="ic-printer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></symbol>
+    <symbol id="ic-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></symbol>
+    <symbol id="ic-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+    <symbol id="ic-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+    <symbol id="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/></symbol>
+    <symbol id="ic-trend" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></symbol>
+    <symbol id="ic-database" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></symbol>
+    <symbol id="ic-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></symbol>
+  </svg>
 
-    <nav class="side-nav" aria-label="أقسام الإدارة">
-      <a class="active" href="#page=overview" data-page-target="overview"><span class="nav-icon">◫</span>مركز القيادة والذكاء</a>
-      <a href="#page=settings" data-page-target="settings"><span class="nav-icon">⚙</span>الإعدادات العامة</a>
-      <a href="#page=access" data-page-target="access"><span class="nav-icon">⇄</span>سجل الدخول والخروج</a>
-      <a href="#page=users" data-page-target="users"><span class="nav-icon">◎</span>المستخدمون والصلاحيات</a>
-      <a href="#page=ai" data-page-target="ai"><span class="nav-icon">✦</span>الذكاء الاصطناعي والنماذج</a>
-      <a href="#page=knowledge" data-page-target="knowledge"><span class="nav-icon">◈</span>المعرفة والبيانات</a>
-      <a href="#page=logs" data-page-target="logs"><span class="nav-icon">◷</span>الأنشطة وأحداث النظام</a>
-    </nav>
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
 
-    <div class="side-bottom">
-      <div class="profile-mini">
-        <span class="avatar" aria-hidden="true">YA</span>
-        <div>
-          <b data-profile>جلسة المستخدم</b>
-          <small data-role>—</small>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-head">
+        <div class="brand">
+          <svg width="34" height="34" viewBox="0 0 64 64"><use href="#yemen-ai-mark"></use></svg>
+          <div>
+            <div class="brand-name">YEMEN AI</div>
+            <div class="brand-sub" data-ar="الإدارة العليا الشاملة" data-en="Executive Command OS">الإدارة العليا الشاملة</div>
+          </div>
         </div>
+        <button class="close-drawer-btn" id="closeDrawerBtn" aria-label="إغلاق القائمة"><svg class="ic"><use href="#ic-x"></use></svg></button>
       </div>
-      <button class="logout" id="logoutBtn" type="button">تسجيل الخروج</button>
-    </div>
-  </aside>
-  <button class="mobile-drawer-backdrop" id="sidebarBackdrop" type="button" aria-label="إغلاق القائمة الجانبية"></button>
 
-  <div class="app-main">
-    <header class="topbar">
-      <button class="mobile-menu" id="menuToggle" type="button" aria-label="فتح القائمة" aria-expanded="false" aria-controls="sidebar">☰</button>
-      <div class="top-title">
-        <strong>مركز قيادة Yemen AI · الإدارة الكاملة</strong>
-        <small>Yemen AI / AI Platform Command Center</small>
-      </div>
-      <div class="top-actions">
-        <a class="btn-secondary btn-sm" href="/cybersecurity">🛡️ الأمن السيبراني الخاص</a>
-        <a class="btn-secondary btn-sm" href="/assistant">فتح المساعد ↗</a>
-        <button class="btn-secondary btn-sm live-pulse-btn" id="autoRefreshToggle" type="button" aria-pressed="false">● تحديث تلقائي: متوقف</button>
-        <button class="btn-secondary btn-sm" id="refreshAdmin" type="button">↻ تحديث البيانات</button>
-        <button class="icon-button notif-bell" id="notifBell" type="button" aria-label="الإشعارات" aria-expanded="false" aria-controls="notifDrawer">
-          🔔<span class="notif-badge" id="notifBadge" aria-live="polite" hidden>0</span>
+      <nav class="nav-scroll" id="sidebarNav" aria-label="القائمة الرئيسية">
+        <div class="nav-group" data-ar="القيادة والرؤية الشاملة" data-en="Executive Command">القيادة والرؤية الشاملة</div>
+        <button class="nav-btn active" data-view="overview">
+          <span class="nav-btn-left"><svg class="ic"><use href="#ic-grid"></use></svg><span data-ar="لوحة القيادة الرئيسية" data-en="Executive Overview">لوحة القيادة الرئيسية</span></span>
         </button>
-        <button class="icon-button lang-toggle" id="langToggle" type="button">AR / EN</button>
-        <button class="icon-button" id="themeToggle" type="button" aria-label="تبديل المظهر">◐</button>
+        <button class="nav-btn" data-view="radar">
+          <span class="nav-btn-left"><svg class="ic"><use href="#ic-radar"></use></svg><span data-ar="رادار المنظومة (360°)" data-en="360° Platform Radar">رادار المنظومة (360°)</span></span>
+          <span class="nav-badge" id="navRadarCount">6</span>
+        </button>
+        <button class="nav-btn" data-view="copilot">
+          <span class="nav-btn-left"><svg class="ic"><use href="#ic-spark"></use></svg><span data-ar="المساعد الإداري الذكي" data-en="AI Admin Co-Pilot">المساعد الإداري الذكي</span></span>
+          <span class="nav-badge" style="background:var(--purple-soft);color:var(--purple);">AI</span>
+        </button>
+
+        <div class="nav-group" data-ar="المستخدمون والصلاحيات" data-en="Users & RBAC">المستخدمون والصلاحيات</div>
+        <button class="nav-btn" data-view="users">
+          <span class="nav-btn-left"><svg class="ic"><use href="#ic-users"></use></svg><span data-ar="إدارة المستخدمين" data-en="User Directory">إدارة المستخدمين</span></span>
+          <span class="nav-badge" id="navUsersCount">0</span>
+        </button>
+        <button class="nav-btn" data-view="roles">
+          <span class="nav-btn-left"><svg class="ic"><use href="#ic-shield"></use></svg><span data-ar="الأدوار والصلاحيات" data-en="Roles & RBAC">الأدوار والصلاحيات</span></span>
+          <span class="nav-badge" id="navRolesCount">5</span>
+        </button>
+
+        <div class="nav-group" data-ar="الذكاء الاصطناعي والأتمتة" data-en="AI & Automation">الذكاء الاصطناعي والأتمتة</div>
+        <button class="nav-btn" data-view="ai-quotas">
+          <span class="nav-btn-left"><svg class="ic"><use href="#ic-cpu"></use></svg><span data-ar="حصص الـ AI والنماذج" data-en="AI Quotas & Models">حصص الـ AI والنماذج</span></span>
+          <span class="nav-badge" id="navModelsCount">4</span>
+        </button>
+        <button class="nav-btn" data-view="automation">
+          <span class="nav-btn-left"><svg class="ic"><use href="#ic-zap"></use></svg><span data-ar="قواعد الأتمتة الذكية" data-en="Automation Rules">قواعد الأتمتة الذكية</span></span>
+          <span class="nav-badge" id="navAutoCount">4</span>
+        </button>
+        <button class="nav-btn" data-view="security">
+          <span class="nav-btn-left"><svg class="ic"><use href="#ic-lock"></use></svg><span data-ar="الإبلاغات والجلسات والنسخ" data-en="Safety & Sessions">الإبلاغات والجلسات والنسخ</span></span>
+          <span class="nav-badge alert" id="navFlagsCount">0</span>
+        </button>
+
+        <div class="nav-group" data-ar="المالية والدعم والمحتوى" data-en="Finance & Ops">المالية والدعم والمحتوى</div>
+        <button class="nav-btn" data-view="finance">
+          <span class="nav-btn-left"><svg class="ic"><use href="#ic-wallet"></use></svg><span data-ar="الاشتراكات والمدخول والإنفاق" data-en="Finance & Subs">الاشتراكات والمدخول والإنفاق</span></span>
+          <span class="nav-badge" id="navSubsCount">0</span>
+        </button>
+        <button class="nav-btn" data-view="tickets">
+          <span class="nav-btn-left"><svg class="ic"><use href="#ic-ticket"></use></svg><span data-ar="مركز التذاكر والدعم" data-en="Support Tickets">مركز التذاكر والدعم</span></span>
+          <span class="nav-badge alert" id="navTicketsCount">0</span>
+        </button>
+        <button class="nav-btn" data-view="broadcast">
+          <span class="nav-btn-left"><svg class="ic"><use href="#ic-megaphone"></use></svg><span data-ar="تعميم الرسائل والقوالب" data-en="Broadcasts">تعميم الرسائل والقوالب</span></span>
+          <span class="nav-badge" id="navBroadcastCount">0</span>
+        </button>
+        <button class="nav-btn" data-view="content">
+          <span class="nav-btn-left"><svg class="ic"><use href="#ic-book"></use></svg><span data-ar="المحتوى والفهرسة" data-en="Content & RAG">المحتوى والفهرسة</span></span>
+          <span class="nav-badge" id="navContentCount">0</span>
+        </button>
+        <button class="nav-btn" data-view="logs">
+          <span class="nav-btn-left"><svg class="ic"><use href="#ic-activity"></use></svg><span data-ar="سجل النشاط والتدقيق" data-en="Audit Logs">سجل النشاط والتدقيق</span></span>
+          <span class="nav-badge" id="navLogsCount">0</span>
+        </button>
+        <button class="nav-btn" data-view="settings">
+          <span class="nav-btn-left"><svg class="ic"><use href="#ic-settings"></use></svg><span data-ar="إعدادات المنصة والتقارير" data-en="Settings">إعدادات المنصة والتقارير</span></span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="admin-profile">
+          <div class="avatar-circle">م.غ</div>
+          <div class="profile-meta">
+            <div class="profile-name">محمد غالب العصيمي</div>
+            <div class="profile-role">صلاحية شاملة · Super Admin</div>
+          </div>
+        </div>
       </div>
-    </header>
+    </aside>
 
-    <nav class="tabs" aria-label="صفحات الإدارة">
-      <a class="active" href="#page=overview" data-page-target="overview">مركز القيادة</a>
-      <a href="#page=settings" data-page-target="settings">الإعدادات العامة</a>
-      <a href="#page=access" data-page-target="access">الدخول والخروج</a>
-      <a href="#page=users" data-page-target="users">المستخدمون</a>
-      <a href="#page=ai" data-page-target="ai">الذكاء الاصطناعي</a>
-      <a href="#page=knowledge" data-page-target="knowledge">المعرفة والبيانات</a>
-      <a href="#page=logs" data-page-target="logs">السجلات</a>
-    </nav>
+    <!-- Main Stage -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-btn" id="openDrawerBtn" aria-label="فتح القائمة"><svg class="ic"><use href="#ic-menu"></use></svg></button>
+          <h1 class="page-title" id="topbarTitle" data-ar="لوحة القيادة الرئيسية" data-en="Executive Overview">لوحة القيادة الرئيسية</h1>
+        </div>
+        <div class="topbar-right">
+          <input type="text" class="global-search" id="globalSearchInput" placeholder="بحث سريع في المستخدمين..." />
+          <button class="ctrl-btn hide-mobile" id="openExecReportBtn"><svg class="ic"><use href="#ic-printer"></use></svg><span>تقرير تنفيذي</span></button>
+          <button class="ctrl-btn hide-mobile" id="quickBroadcastTopBtn"><svg class="ic"><use href="#ic-megaphone"></use></svg><span>تعميم</span></button>
+          <button class="ctrl-btn" id="langBtn" aria-label="تبديل اللغة">EN</button>
+          <button class="ctrl-btn" id="themeBtn" aria-label="تبديل المظهر"><svg class="ic" id="themeIcon"><use href="#ic-moon"></use></svg></button>
+        </div>
+      </header>
 
-    <main class="content">
-      <section id="overview" data-admin-page="overview">
-        <header class="page-heading">
-          <div>
-            <span class="eyebrow">YEMEN AI COMMAND CENTER</span>
-            <h1>مركز قيادة الذكاء الاصطناعي والتحكم الكامل</h1>
-            <p class="muted">مراقبة حية للمزودين، التحكم بالنماذج والحصص، إدارة الحسابات، قاعدة المعرفة، وسجل الدخول والخروج من مكان واحد.</p>
-          </div>
-          <a class="btn-secondary btn-sm" href="/api/export/activities.csv">تصدير سجل الأنشطة CSV</a>
-        </header>
-
-        <section class="kpi-grid" aria-label="مؤشرات الإدارة">
-          <div class="kpi">
-            <small>حالة الخدمة</small>
-            <strong id="adminHealth">—</strong>
-          </div>
-          <div class="kpi">
-            <small>إجمالي المستخدمين</small>
-            <strong id="userCount">—</strong>
-          </div>
-          <div class="kpi">
-            <small>مجموعات البيانات</small>
-            <strong id="adminDatasetCount">—</strong>
-          </div>
-          <div class="kpi">
-            <small>آخر الأنشطة المحمّلة</small>
-            <strong id="adminActivityCount">—</strong>
-          </div>
-        </section>
-
-        <section id="aiCommandCenter" class="card" style="margin-top:16px" aria-label="حالة محركات الذكاء الاصطناعي والتحكم السريع">
-          <div class="card-head">
+      <main class="content">
+        <!-- ==================== 1. OVERVIEW ==================== -->
+        <section class="view-section active" id="view-overview">
+          <div class="command-hero">
             <div>
-              <h2>محركات الذكاء الاصطناعي والخدمات المتصلة</h2>
-              <p class="muted" id="aiVersionMeta" style="margin-top:4px;font-size:12.5px">جاري فحص حالة المزودين...</p>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+                <span class="health-ring"><svg class="ic" style="width:14px;height:14px;"><use href="#ic-check"></use></svg><span>صحة المنظومة: 98/100</span></span>
+                <span class="badge b-primary">6/6 وحدات عاملة</span>
+              </div>
+              <div style="font-size:12.5px;color:var(--text-secondary);">رؤية تنفيذية شاملة وتحكم كامل في المستخدمين، المالية، الذكاء الاصطناعي، والأمان</div>
             </div>
-            <button class="btn-secondary btn-sm" id="refreshAiStatusBtn" type="button">↻ فحص المزودين</button>
-          </div>
-          <div id="aiProvidersStrip" class="ai-providers-strip"></div>
-
-          <div class="quick-control-grid">
-            <div class="quick-ctrl-card">
-              <div>
-                <h3>الحد اليومي لتوليد الصور</h3>
-                <p>التحكم بعدد الصور المجانية المسموحة لكل مستخدم يومياً.</p>
-              </div>
-              <div style="display:flex;gap:8px;align-items:center">
-                <input id="quickDailyImgLimit" type="number" min="1" max="100" value="3" aria-label="الحد اليومي لتوليد الصور" style="width:76px;height:34px;padding:0 10px;border-radius:var(--radius-sm);border:1px solid var(--border-strong);background:var(--bg-input);color:var(--text-primary)">
-                <button class="btn-primary btn-sm" id="saveDailyImgLimitBtn" type="button">حفظ الحد</button>
-              </div>
-            </div>
-
-            <div class="quick-ctrl-card">
-              <div>
-                <h3>تحديث قاعدة المعرفة الأساسية</h3>
-                <p>إعادة استيراد وتحديث ملفات المعرفة وهوية المطور تلقائياً.</p>
-              </div>
-              <div>
-                <button class="btn-secondary btn-sm" id="reimportSeedBtn" type="button">↻ تحديث المعرفة (Seed)</button>
-              </div>
-            </div>
-
-            <div class="quick-ctrl-card">
-              <div>
-                <h3>التبديل السريع لوضع الذكاء</h3>
-                <p>تطبيق وضع التشغيل الهجين الموصى به (Hybrid) بضغطة واحدة.</p>
-              </div>
-              <div>
-                <button class="btn-secondary btn-sm" id="applyHybridModeBtn" type="button">⚡ تفعيل الوضع الهجين</button>
-              </div>
-            </div>
-
-            <div class="quick-ctrl-card">
-              <div>
-                <h3>إعلان المنصة للمستخدمين</h3>
-                <p>نشر شريط تنبيه أو رسالة ترحيبية رسمية عبر النظام.</p>
-              </div>
-              <div style="display:flex;gap:6px;align-items:center">
-                <input id="platformAnnouncementInput" type="text" maxlength="400" aria-label="نص إعلان المنصة للمستخدمين" placeholder="اكتب إعلاناً أو اتركه فارغاً للمسح..." style="flex:1;min-width:120px;height:34px;padding:0 10px;border-radius:var(--radius-sm);border:1px solid var(--border-strong);background:var(--bg-input);color:var(--text-primary);font-size:12px">
-                <button class="btn-primary btn-sm" id="saveAnnouncementBtn" type="button">نشر</button>
-              </div>
+            <div class="qa-scroll">
+              <button class="btn btn-primary btn-sm" id="qaAddUserBtn"><svg class="ic"><use href="#ic-plus"></use></svg><span>مستخدم</span></button>
+              <button class="btn btn-warn btn-sm" id="qaBroadcastBtn"><svg class="ic"><use href="#ic-megaphone"></use></svg><span>تعميم</span></button>
+              <button class="btn btn-ok btn-sm" id="qaAddFinanceBtn"><svg class="ic"><use href="#ic-wallet"></use></svg><span>مالية</span></button>
+              <button class="btn btn-secondary btn-sm" id="qaCopilotBtn"><svg class="ic"><use href="#ic-spark"></use></svg><span>المساعد الذكي</span></button>
+              <button class="btn btn-secondary btn-sm" id="qaBackupBtn"><svg class="ic"><use href="#ic-download"></use></svg><span>نسخة احتياطية</span></button>
             </div>
           </div>
 
-          <div class="telemetry-grid" aria-label="إحصائيات الذكاء الاصطناعي التفصيلية">
-            <div class="telemetry-box"><small>إجمالي الرسائل</small><strong id="telMessages">—</strong></div>
-            <div class="telemetry-box"><small>حسابات Google</small><strong id="telGoogleUsers">—</strong></div>
-            <div class="telemetry-box"><small>عقد المعرفة (Graph)</small><strong id="telGraphNodes">—</strong></div>
-            <div class="telemetry-box"><small>ذاكرة السياق</small><strong id="telMemories">—</strong></div>
-            <div class="telemetry-box"><small>تقييمات الجودة</small><strong id="telFeedback">—</strong></div>
-            <div class="telemetry-box"><small>الجلسات المسجلة</small><strong id="telConversations">—</strong></div>
-          </div>
+          <div class="kpi-grid" id="overviewKpis"></div>
 
-          <div class="chart-box">
-            <div class="chart-head">
-              <strong style="font-size:13.5px">نشاط المنصة خلال آخر 7 أيام</strong>
-              <div class="chart-legend">
-                <span><i style="background:#3b82f6"></i>المحادثات</span>
-                <span><i style="background:#f59e0b"></i>تسجيلات الدخول</span>
-                <span><i style="background:#10b981"></i>الصور المولدة</span>
-              </div>
-            </div>
-            <div id="activity7dChart" class="chart-svg-wrap" role="img" aria-label="مخطط نشاط المنصة خلال آخر 7 أيام"></div>
-          </div>
-
-          <p id="aiCommandNotice" class="muted" style="margin-top:10px;font-size:12px"></p>
-        </section>
-
-        <section id="feedback-section" class="card" style="margin-top:16px" aria-label="تقييمات جودة الذكاء الاصطناعي">
-          <div class="card-head">
-            <div>
-              <h2>مراقبة جودة الردود وتقييمات المستخدمين</h2>
-              <p class="muted" style="margin-top:4px;font-size:12.5px">أحدث التقييمات والملاحظات الواردة على إجابات المساعد.</p>
-            </div>
-          </div>
-          <div id="recentFeedbackList" class="list"></div>
-        </section>
-      </section>
-
-      <section id="access-log-section" data-admin-page="access" hidden class="card" aria-labelledby="accessLogHeading">
-        <div class="card-head">
-          <div>
-            <h2 id="accessLogHeading">سجل الدخول والخروج ومراقبة الحسابات</h2>
-            <p class="muted" style="margin-top:4px;font-size:12.5px">متابعة من دخل إلى المنصة، من خرج، الحسابات الجديدة، ومحاولات الدخول الفاشلة.</p>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-            <button class="btn-secondary btn-sm" id="refreshAccessLogBtn" type="button">↻ تحديث السجل</button>
-            <a class="btn-secondary btn-sm" href="/api/admin/access-logs.csv">تصدير CSV</a>
-          </div>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:12px 0 14px">
-          <div class="stat-card" style="padding:12px 14px">
-            <span class="muted" style="font-size:12px">دخول اليوم</span>
-            <strong id="kpiLoginsToday" style="display:block;font-size:22px;margin-top:4px">—</strong>
-          </div>
-          <div class="stat-card" style="padding:12px 14px">
-            <span class="muted" style="font-size:12px">خروج اليوم</span>
-            <strong id="kpiLogoutsToday" style="display:block;font-size:22px;margin-top:4px">—</strong>
-          </div>
-          <div class="stat-card" style="padding:12px 14px">
-            <span class="muted" style="font-size:12px">تسجيلات جديدة اليوم</span>
-            <strong id="kpiRegsToday" style="display:block;font-size:22px;margin-top:4px">—</strong>
-          </div>
-          <div class="stat-card" style="padding:12px 14px">
-            <span class="muted" style="font-size:12px">محاولات فاشلة اليوم</span>
-            <strong id="kpiFailedToday" style="display:block;font-size:22px;margin-top:4px">—</strong>
-          </div>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-          <input type="search" id="accessLogSearch" placeholder="بحث باسم المستخدم أو التفاصيل..." aria-label="بحث في سجل الدخول والخروج" style="flex:1;min-width:190px">
-          <select id="accessLogFilter" aria-label="تصفية نوع الحدث">
-            <option value="all">كل الأحداث</option>
-            <option value="login">تسجيل دخول</option>
-            <option value="google_login">دخول Google</option>
-            <option value="logout">تسجيل خروج</option>
-            <option value="self_registration">إنشاء حساب جديد</option>
-            <option value="failed">محاولات فاشلة / قفل</option>
-            <option value="accounts">تعديلات الحسابات والأدوار</option>
-          </select>
-        </div>
-        <div style="overflow-x:auto">
-          <table class="data-table" aria-label="جدول سجل الدخول والخروج">
-            <thead>
-              <tr>
-                <th>الحدث</th>
-                <th>المستخدم / التفاصيل</th>
-                <th>الدور</th>
-                <th>التوقيت (UTC)</th>
-              </tr>
-            </thead>
-            <tbody id="accessLogsBody">
-              <tr><td colspan="4" class="muted">جارٍ تحميل السجل...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section id="users-section" data-admin-page="users" hidden class="card" aria-labelledby="usersHeading">
-        <div class="card-head">
-          <div>
-            <h2 id="usersHeading">المستخدمون والأدوار والصلاحيات</h2>
-            <p class="muted">تصفية الحسابات حسب الدور، تعديل الصلاحيات، أو إنشاء حساب جديد.</p>
-          </div>
-          <span class="status info" id="adminUsersCount">—</span>
-        </div>
-
-        <div class="filter-bar" style="margin-bottom:14px">
-          <input type="search" id="userSearch" placeholder="بحث باسم المستخدم..." aria-label="بحث في المستخدمين">
-          <select id="userRoleFilter" aria-label="تصفية حسب الدور">
-            <option value="all">كل الأدوار</option>
-            <option value="admin">مدير (admin)</option>
-            <option value="developer">مطور (developer)</option>
-            <option value="trainer">مدرب (trainer)</option>
-            <option value="user">مستخدم / طالب (user)</option>
-          </select>
-          <a class="btn-secondary btn-sm" href="/api/export/activities.csv">تصدير CSV</a>
-          <button class="btn-primary btn-sm" id="toggleNewUserBtn" type="button" aria-expanded="false" aria-controls="newUserForm">＋ إضافة مستخدم جديد</button>
-        </div>
-
-        <form id="newUserForm" class="card new-user-panel" style="margin-bottom:14px" hidden>
-          <h3>إنشاء حساب مستخدم جديد</h3>
           <div class="grid-2">
-            <div class="field">
-              <label for="newUsername">اسم المستخدم</label>
-              <input id="newUsername" required minlength="3" autocomplete="off" placeholder="مثال: student_ali">
-            </div>
-            <div class="field">
-              <label for="newPassword">كلمة المرور (8 أحرف على الأقل)</label>
-              <input id="newPassword" type="password" required minlength="8" autocomplete="new-password" placeholder="••••••••">
-            </div>
-          </div>
-          <div class="field" style="max-width:280px">
-            <label for="newRole">الدور</label>
-            <select id="newRole">
-              <option value="user">مستخدم / طالب</option>
-              <option value="trainer">مدرب</option>
-              <option value="developer">مطور</option>
-              <option value="admin">مدير</option>
-            </select>
-          </div>
-          <button class="btn-primary btn-sm" type="submit">إنشاء الحساب وتمكين الدخول</button>
-        </form>
-
-        <div class="data-table-wrap">
-          <table class="data-table" aria-label="جدول المستخدمين والصلاحيات">
-            <thead>
-              <tr>
-                <th>الحساب</th>
-                <th>الدور الحالي</th>
-                <th>إدارة الدور والحساب</th>
-              </tr>
-            </thead>
-            <tbody id="users"></tbody>
-          </table>
-        </div>
-        <p id="usersError" class="muted" style="margin-top:8px"></p>
-      </section>
-
-      <section id="datasets-section" data-admin-page="knowledge" hidden class="card">
-        <div class="card-head">
-          <h2>مجموعات البيانات ومحرك التدريب</h2>
-          <a class="btn-secondary btn-sm" href="/knowledge">فتح بوابة التدريب</a>
-        </div>
-        <p class="muted" style="margin-bottom:10px">إدارة مجموعات البيانات الحالية، تشغيل الفهرسة أو تدريب المعرفة بطريقة RAG.</p>
-        <div id="adminDatasets" class="list"></div>
-        <h3 style="margin:14px 0 8px">حالة محرك التدريب</h3>
-        <pre id="adminTrainingStatus" class="notice mono-pre">جارٍ التحميل...</pre>
-      </section>
-
-      <section class="grid-2" data-admin-page="knowledge" hidden>
-        <section id="courses-section" class="card">
-          <div class="card-head">
-            <h2>المقررات والدورات الدراسية</h2>
-          </div>
-          <form id="newCourseForm" class="card" style="margin-bottom:12px">
-            <h3>نشر مقرر أو مادة تعليمية</h3>
-            <div class="grid-2">
-              <div class="field">
-                <label for="courseSubject">المادة / التخصص</label>
-                <input id="courseSubject" required minlength="2">
+            <div class="panel">
+              <div class="panel-head">
+                <div><div class="panel-title"><svg class="ic" style="color:var(--primary);"><use href="#ic-trend"></use></svg><span>نمو المستخدمين والمشتركين</span></div><div class="panel-sub">مؤشر آخر 6 أشهر</div></div>
+                <span class="badge b-ok">+24.8%</span>
               </div>
-              <div class="field">
-                <label for="courseTitle">عنوان الدرس أو الوحدة</label>
-                <input id="courseTitle" required minlength="2">
+              <div class="chart-box"><canvas id="growthChart"></canvas></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head">
+                <div><div class="panel-title"><svg class="ic" style="color:var(--accent);"><use href="#ic-wallet"></use></svg><span>المدخول مقابل الإنفاق ($)</span></div><div class="panel-sub">صافي الأداء المالي الشهري</div></div>
+                <button class="btn btn-secondary btn-sm" id="jumpFinanceBtn">المالية</button>
+              </div>
+              <div class="chart-box"><canvas id="financeChart"></canvas></div>
+            </div>
+          </div>
+
+          <div class="grid-12">
+            <div class="panel">
+              <div class="panel-head">
+                <div><div class="panel-title"><svg class="ic" style="color:var(--cyan);"><use href="#ic-activity"></use></svg><span>آخر العمليات والنشاط الحي</span></div></div>
+                <button class="btn btn-secondary btn-sm" id="jumpLogsBtn">السجل الكامل</button>
+              </div>
+              <div class="table-wrap mobile-cards">
+                <table>
+                  <thead><tr><th>العملية</th><th>المنفذ</th><th>التفاصيل</th><th>التوقيت</th></tr></thead>
+                  <tbody id="overviewActivityBody"></tbody>
+                </table>
               </div>
             </div>
-            <div class="field">
-              <label for="courseContent">المحتوى التعليمي</label>
-              <textarea id="courseContent" rows="4" required minlength="5"></textarea>
+
+            <div class="panel">
+              <div class="panel-head"><div><div class="panel-title"><svg class="ic" style="color:var(--purple);"><use href="#ic-users"></use></svg><span>توزيع الأدوار</span></div></div></div>
+              <div class="chart-box-sm"><canvas id="rolesDonutChart"></canvas></div>
             </div>
-            <button class="btn-primary btn-sm" type="submit">نشر المقرر وفهرسته للمساعد</button>
-          </form>
-          <div id="adminCourses" class="list"></div>
+          </div>
         </section>
 
-        <section id="knowledge-section" class="card">
-          <div class="card-head">
-            <h2>قاعدة المعرفة</h2>
-          </div>
-          <form id="newKnowledgeForm" class="card" style="margin-bottom:12px">
-            <h3>إضافة معرفة مباشرة</h3>
-            <div class="field">
-              <label for="knowledgeTitle">العنوان</label>
-              <input id="knowledgeTitle" required minlength="2">
-            </div>
-            <div class="field">
-              <label for="knowledgeContent">المحتوى</label>
-              <textarea id="knowledgeContent" required minlength="2" rows="4"></textarea>
-            </div>
-            <div class="field">
-              <label for="knowledgeSource">المصدر</label>
-              <input id="knowledgeSource" value="admin_manual">
-            </div>
-            <button class="btn-primary btn-sm" type="submit">حفظ وفهرسة المحتوى</button>
-          </form>
-          <div id="adminKnowledge" class="list"></div>
-        </section>
-      </section>
-
-      <section id="model-section" data-admin-page="ai" hidden class="card">
-          <div class="card-head">
-            <h2>التحكم بمزود الذكاء الاصطناعي</h2>
-          </div>
-          <p class="muted" style="margin-bottom:12px">مفاتيح API لا تظهر ولا تُحفظ في هذه الواجهة؛ تبقى ضمن متغيرات البيئة الآمنة.</p>
-          <form id="adminModelForm">
-            <div class="field">
-              <label for="adminProvider">المزود</label>
-              <select id="adminProvider">
-                <option value="echo">Echo محلي تجريبي</option>
-                <option value="ollama">Ollama محلي</option>
-                <option value="openai-compatible">OpenAI Compatible / Gemini endpoint</option>
-                <option value="gemini">Gemini</option>
-                <option value="hybrid">Hybrid</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="adminModel">اسم النموذج</label>
-              <input id="adminModel" placeholder="اسم النموذج">
-            </div>
-            <div class="field">
-              <label for="adminBaseUrl">Base URL</label>
-              <input id="adminBaseUrl" type="url" placeholder="https://...">
-            </div>
-            <div class="model-actions">
-              <button class="btn-primary btn-sm" type="submit">حفظ وتطبيق الإعداد</button>
-              <button class="btn-secondary btn-sm" id="testModelBtn" type="button">اختبار الاتصال</button>
-            </div>
-          </form>
-          <p class="notice" id="adminModelRuntime" style="margin-top:12px">—</p>
-        </section>
-
-      <section id="settings-section" data-admin-page="settings" hidden class="card">
-        <div class="card-head">
-          <div>
-            <h2>الإعدادات العامة للمنصة</h2>
-            <p class="muted" style="margin-top:4px;font-size:12.5px">تحكم شامل بهوية المنصة، صلاحيات التسجيل، مزامنة Google Drive، وضع الصيانة، وحدود الذكاء الاصطناعي.</p>
-          </div>
-          <button class="btn-primary btn-sm" id="saveGeneralSettingsBtn" type="button">💾 حفظ جميع الإعدادات العامة</button>
-        </div>
-
-        <div class="general-settings-grid">
-          <div class="gs-group">
-            <h3>الهوية والواجهة</h3>
-            <div class="field">
-              <label for="gsPlatformName">اسم المنصة</label>
-              <input id="gsPlatformName" type="text" value="Yemen AI" placeholder="Yemen AI">
-            </div>
-            <div class="field">
-              <label for="gsWelcomeTagline">الوصف الترحيبي</label>
-              <input id="gsWelcomeTagline" type="text" placeholder="منصة ذكاء اصطناعي موحدة...">
-            </div>
-            <div class="field">
-              <label for="gsAnnouncement">إعلان المنصة العام</label>
-              <input id="gsAnnouncement" type="text" maxlength="400" placeholder="رسالة تظهر للمستخدمين (اختياري)">
-            </div>
-          </div>
-
-          <div class="gs-group">
-            <h3>التسجيل والوصول والخصوصية</h3>
-            <label class="gs-toggle">
-              <span>السماح بالتسجيل العام للمستخدمين</span>
-              <input id="gsAllowRegistration" type="checkbox" checked>
-            </label>
-            <label class="gs-toggle">
-              <span>تفعيل الدخول التجريبي (الضيف)</span>
-              <input id="gsAllowGuest" type="checkbox" checked>
-            </label>
-            <label class="gs-toggle">
-              <span>مزامنة المحادثات مع Google Drive</span>
-              <input id="gsDriveSync" type="checkbox" checked>
-            </label>
-            <label class="gs-toggle">
-              <span>وضع الصيانة (إيقاف مؤقت للعامة)</span>
-              <input id="gsMaintenanceMode" type="checkbox">
-            </label>
-          </div>
-
-          <div class="gs-group">
-            <h3>قدرات الذكاء الاصطناعي والحصص</h3>
-            <div class="field">
-              <label for="gsDailyImgLimit">الحد اليومي لتوليد الصور لكل مستخدم</label>
-              <input id="gsDailyImgLimit" type="number" min="1" max="100" value="3">
-            </div>
-            <label class="gs-toggle">
-              <span>تفعيل البحث في يوتيوب</span>
-              <input id="gsYoutubeEnabled" type="checkbox" checked>
-            </label>
-            <label class="gs-toggle">
-              <span>تفعيل الخرائط والصور الحقيقية</span>
-              <input id="gsMapsMediaEnabled" type="checkbox" checked>
-            </label>
-            <label class="gs-toggle">
-              <span>تفعيل المكالمة الصوتية المباشرة</span>
-              <input id="gsVoiceCallEnabled" type="checkbox" checked>
-            </label>
-          </div>
-        </div>
-        <p id="generalSettingsNotice" class="muted" style="margin-bottom:14px;font-size:12.5px"></p>
-
-        <details style="margin-top:8px">
-          <summary style="cursor:pointer;font-weight:700;font-size:13px;margin-bottom:10px">إعدادات متقدمة (مفاتيح النظام المخصصة)</summary>
-          <form id="newSettingForm" class="card" style="margin-bottom:12px">
-            <div class="grid-2">
-              <div class="field">
-                <label for="newSettingKey">مفتاح الإعداد</label>
-                <input id="newSettingKey" required pattern="[A-Za-z0-9_-]+" maxlength="64">
+        <!-- ==================== 2. 360 PLATFORM RADAR (NEW) ==================== -->
+        <section class="view-section" id="view-radar">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title"><svg class="ic" style="color:var(--cyan);"><use href="#ic-radar"></use></svg><span>رادار المنظومة الشامل (360° Control Center)</span></div>
+                <div class="panel-sub">رؤية كاملة وتحكم مباشر (تشغيل / إيقاف صيانة) لجميع وحدات منصة YEMEN AI من الإدارة العليا</div>
               </div>
-              <div class="field">
-                <label for="newSettingValue">القيمة (نص أو JSON)</label>
-                <input id="newSettingValue" required>
+              <button class="btn btn-secondary btn-sm" id="refreshRadarBtn"><svg class="ic"><use href="#ic-refresh"></use></svg><span>فحص فوري</span></button>
+            </div>
+            <div class="grid-3" id="radarModulesGrid"></div>
+          </div>
+        </section>
+
+        <!-- ==================== 3. AI ADMIN CO-PILOT (NEW) ==================== -->
+        <section class="view-section" id="view-copilot">
+          <div class="copilot-wrap">
+            <div class="panel-head" style="padding:14px 16px;margin-bottom:0;border-bottom:1px solid var(--border);">
+              <div>
+                <div class="panel-title"><svg class="ic" style="color:var(--purple);"><use href="#ic-spark"></use></svg><span>المساعد التنفيذي الذكي للإدارة (AI Admin Co-Pilot)</span></div>
+                <div class="panel-sub">يقرأ أرقام المنصة الحالية ويلخّص القرارات ويصيغ التعميمات بضغطة واحدة</div>
+              </div>
+              <span class="badge b-purple">متصل ببيانات اللوحة</span>
+            </div>
+            <div class="copilot-msgs" id="copilotMsgs"></div>
+            <div class="copilot-chips" id="copilotChips">
+              <button type="button" class="btn btn-secondary btn-sm" data-cp="summary">لخّص وضع المنصة اليوم</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-cp="finance">حلل المدخول والإنفاق</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-cp="consumers">كشف أعلى مستهلكي الـ AI</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-cp="draft">صغ تعميماً أمنياً جاهزاً</button>
+            </div>
+            <form class="copilot-bar" id="copilotForm">
+              <input type="text" class="input-ctrl" id="copilotInput" style="flex:1;" placeholder="اسأل المساعد الإداري عن أي رقم أو قرار..." />
+              <button type="submit" class="btn btn-primary"><svg class="ic"><use href="#ic-send"></use></svg><span>إرسال</span></button>
+            </form>
+          </div>
+        </section>
+
+        <!-- ==================== 4. USERS (+ BULK ACTIONS) ==================== -->
+        <section class="view-section" id="view-users">
+          <div class="kpi-grid-4" id="usersSummaryKpis"></div>
+          <div class="panel">
+            <div class="bulk-bar" id="usersBulkBar">
+              <div><strong id="bulkCountLabel">0</strong> محدد:</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn btn-primary btn-sm" id="bulkBroadcastBtn">تعميم</button>
+                <button class="btn btn-ok btn-sm" id="bulkActivateBtn">تفعيل</button>
+                <button class="btn btn-warn btn-sm" id="bulkSuspendBtn">تعليق</button>
+                <button class="btn btn-secondary btn-sm" id="bulkExportBtn">تصدير</button>
               </div>
             </div>
-            <button class="btn-primary btn-sm" type="submit">إضافة / تحديث إعداد</button>
-          </form>
-          <div id="adminSettings" class="list"></div>
-          <p id="settingsError" class="muted"></p>
-        </details>
-      </section>
-
-      <section class="grid-2" data-admin-page="logs" hidden>
-        <section id="activity-section" class="card">
-          <div class="card-head">
-            <h2>سجل الأنشطة</h2>
-            <a class="btn-secondary btn-sm" href="/api/export/activities.csv">تصدير CSV</a>
+            <div class="toolbar">
+              <div class="toolbar-group">
+                <input type="text" class="input-ctrl" id="userSearchInput" style="min-width:200px;flex:1;max-width:320px;" placeholder="ابحث بالاسم الكامل أو المعرف..." />
+                <select class="select-ctrl" id="userRoleFilter">
+                  <option value="all">جميع الأدوار</option>
+                  <option value="admin">admin</option><option value="developer">developer</option>
+                  <option value="trainer">trainer</option><option value="student">student</option><option value="user">user</option>
+                </select>
+                <select class="select-ctrl" id="userStatusFilter">
+                  <option value="all">جميع الحالات</option>
+                  <option value="active">نشط</option><option value="suspended">موقوف</option><option value="banned">محظور</option>
+                </select>
+              </div>
+              <div style="display:flex;gap:7px;flex-wrap:wrap;">
+                <button class="btn btn-secondary btn-sm" id="exportUsersCsvBtn"><svg class="ic"><use href="#ic-download"></use></svg><span>CSV</span></button>
+                <button class="btn btn-primary btn-sm" id="openAddUserBtn"><svg class="ic"><use href="#ic-plus"></use></svg><span>إضافة مستخدم</span></button>
+              </div>
+            </div>
+            <div class="table-wrap mobile-cards">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:34px;"><input type="checkbox" class="chk" id="selectAllUsersChk" /></th>
+                    <th>المستخدم</th><th>الدور</th><th>الباقة</th><th>الحالة</th><th>النشاط</th><th>التسجيل</th><th>العمليات</th>
+                  </tr>
+                </thead>
+                <tbody id="usersTableBody"></tbody>
+              </table>
+            </div>
+            <div class="pagination" id="usersPagination"></div>
           </div>
-          <div id="adminActivities" class="list"></div>
         </section>
 
-        <section id="events-section" class="card">
-          <div class="card-head">
-            <h2>أحداث النظام والتنبيهات</h2>
+        <!-- ==================== 5. ROLES ==================== -->
+        <section class="view-section" id="view-roles">
+          <div class="toolbar">
+            <div><div class="panel-title">الأدوار والصلاحيات الشاملة</div><div class="panel-sub">منح الصلاحيات العليا والتحكم بدقة في كل دور</div></div>
+            <button class="btn btn-primary btn-sm" id="openAddRoleBtn"><svg class="ic"><use href="#ic-plus"></use></svg><span>قالب دور جديد</span></button>
           </div>
-          <div id="adminEvents" class="list"></div>
+          <div class="grid-3" id="rolesCardsGrid"></div>
+          <div class="panel">
+            <div class="panel-head">
+              <div class="panel-title">مصفوفة الصلاحيات التفاعلية</div>
+              <button class="btn btn-ok btn-sm" id="saveRolesMatrixBtn"><svg class="ic"><use href="#ic-check"></use></svg><span>حفظ</span></button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>الصلاحية</th><th>admin</th><th>developer</th><th>trainer</th><th>student</th><th>user</th></tr></thead>
+                <tbody id="permissionsMatrixBody"></tbody>
+              </table>
+            </div>
+          </div>
         </section>
-      </section>
-    </main>
-  </div>
-</div>
 
-<!-- Slide-over User Details & RBAC Permission Matrix Drawer -->
-<aside class="slide-drawer" id="rbacDrawer" aria-label="تفاصيل المستخدم ومصفوفة الصلاحيات" hidden>
-  <div class="drawer-head">
-    <strong id="rbacDrawerTitle">مصفوفة الصلاحيات (RBAC)</strong>
-    <button class="chat-icon-button" id="rbacDrawerClose" type="button" aria-label="إغلاق لوحة الصلاحيات">×</button>
-  </div>
-  <div id="rbacDrawerBody">
-    <div id="rbacUserMeta" class="muted" style="margin-bottom:8px"></div>
-    <div class="field" style="margin-bottom:12px">
-      <label for="rbacRoleSelect">الدور المعيّن</label>
-      <select id="rbacRoleSelect">
-        <option value="user">مستخدم / طالب (user)</option>
-        <option value="trainer">مدرب (trainer)</option>
-        <option value="developer">مطور (developer)</option>
-        <option value="admin">مدير نظام (admin)</option>
-      </select>
+        <!-- ==================== 6. AI QUOTAS ==================== -->
+        <section class="view-section" id="view-ai-quotas">
+          <div class="kpi-grid-4" id="aiQuotasKpis"></div>
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-head"><div class="panel-title">استهلاك التوكنز حسب النموذج (K Tokens)</div></div>
+              <div class="chart-box"><canvas id="aiModelsChart"></canvas></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><div class="panel-title">التحكم بنماذج الـ AI</div></div>
+              <div class="table-wrap mobile-cards">
+                <table>
+                  <thead><tr><th>النموذج</th><th>الاستجابة</th><th>الباقات</th><th>تفعيل</th></tr></thead>
+                  <tbody id="aiModelsTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">أكثر المستخدمين استهلاكاً (Top Consumers)</div></div>
+            <div class="table-wrap mobile-cards">
+              <table>
+                <thead><tr><th>المستخدم</th><th>الباقة</th><th>الاستهلاك</th><th>النسبة</th><th>الحالة</th><th>التحكم</th></tr></thead>
+                <tbody id="topConsumersBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 7. AUTOMATION RULES (NEW) ==================== -->
+        <section class="view-section" id="view-automation">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title"><svg class="ic" style="color:var(--accent);"><use href="#ic-zap"></use></svg><span>قواعد الأتمتة والحوكمة التلقائية للإدارة</span></div>
+                <div class="panel-sub">دع النظام ينفّذ قرارات الحماية والتنبيه والنسخ الاحتياطي تلقائياً على مدار الساعة</div>
+              </div>
+              <button class="btn btn-primary btn-sm" id="openAddAutoRuleBtn"><svg class="ic"><use href="#ic-plus"></use></svg><span>قاعدة أتمتة جديدة</span></button>
+            </div>
+            <div id="automationRulesList" style="display:flex;flex-direction:column;gap:11px;"></div>
+          </div>
+        </section>
+
+        <!-- ==================== 8. SECURITY ==================== -->
+        <section class="view-section" id="view-security">
+          <div class="kpi-grid-4" id="securityKpis"></div>
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">صندوق مراجعة الإبلاغات وإساءة الاستخدام</div></div>
+            <div class="table-wrap mobile-cards">
+              <table>
+                <thead><tr><th>المستخدم</th><th>المخالفة</th><th>الخطورة</th><th>المحتوى</th><th>الإجراء</th></tr></thead>
+                <tbody id="moderationTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="grid-12">
+            <div class="panel">
+              <div class="panel-head">
+                <div class="panel-title">الجلسات النشطة حالياً</div>
+                <button class="btn btn-danger btn-sm" id="revokeAllSessionsBtn">إنهاء الجلسات</button>
+              </div>
+              <div class="table-wrap mobile-cards">
+                <table>
+                  <thead><tr><th>المستخدم</th><th>الجهاز</th><th>IP</th><th>الدخول</th><th>إجراء</th></tr></thead>
+                  <tbody id="sessionsTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-head">
+                <div class="panel-title">النسخ الاحتياطي</div>
+                <button class="btn btn-ok btn-sm" id="createBackupBtn"><svg class="ic" style="width:14px;height:14px;"><use href="#ic-download"></use></svg><span>نسخة الآن</span></button>
+              </div>
+              <div id="backupsList" style="display:flex;flex-direction:column;gap:9px;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 9. FINANCE ==================== -->
+        <section class="view-section" id="view-finance">
+          <div class="kpi-grid-4" id="financeKpis"></div>
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-head">
+                <div class="panel-title">سجل المدخول والإنفاق</div>
+                <button class="btn btn-primary btn-sm" id="openAddFinanceModalBtn"><svg class="ic"><use href="#ic-plus"></use></svg><span>عملية جديدة</span></button>
+              </div>
+              <div class="table-wrap mobile-cards">
+                <table>
+                  <thead><tr><th>البند</th><th>النوع</th><th>المبلغ</th><th>التاريخ</th><th>حذف</th></tr></thead>
+                  <tbody id="ledgerTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><div class="panel-title">توزيع الباقات والمشتركين</div></div>
+              <div class="chart-box"><canvas id="subsPlanChart"></canvas></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="toolbar">
+              <div class="panel-title">المشتركون والباقات</div>
+              <button class="btn btn-primary btn-sm" id="openGrantSubBtn"><svg class="ic"><use href="#ic-plus"></use></svg><span>منح اشتراك</span></button>
+            </div>
+            <div class="table-wrap mobile-cards">
+              <table>
+                <thead><tr><th>المشترك</th><th>الباقة</th><th>القيمة</th><th>الحالة</th><th>الانتهاء</th><th>ملاحظات</th><th>عمليات</th></tr></thead>
+                <tbody id="subsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 10. TICKETS ==================== -->
+        <section class="view-section" id="view-tickets">
+          <div class="kpi-grid-4" id="ticketsKpis"></div>
+          <div class="panel">
+            <div class="toolbar">
+              <div class="toolbar-group">
+                <input type="text" class="input-ctrl" id="ticketSearchInput" style="min-width:200px;flex:1;max-width:320px;" placeholder="بحث في التذاكر..." />
+                <select class="select-ctrl" id="ticketStatusFilter"><option value="all">كل الحالات</option><option value="مفتوحة">مفتوحة</option><option value="قيد المعالجة">قيد المعالجة</option><option value="مغلقة">مغلقة</option></select>
+              </div>
+            </div>
+            <div class="table-wrap mobile-cards">
+              <table>
+                <thead><tr><th>المعرف</th><th>المستخدم</th><th>الموضوع</th><th>التصنيف</th><th>الأولوية</th><th>الحالة</th><th>إجراء</th></tr></thead>
+                <tbody id="ticketsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 11. BROADCAST ==================== -->
+        <section class="view-section" id="view-broadcast">
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">قوالب التعميم الجاهزة</div></div>
+            <div class="tpl-grid" id="broadcastTemplatesGrid"></div>
+          </div>
+          <div class="grid-12">
+            <div class="panel">
+              <div class="panel-head"><div class="panel-title">إنشاء وتعميم رسالة</div></div>
+              <form id="broadcastForm">
+                <div class="field"><label for="bcTitle">العنوان</label><input type="text" id="bcTitle" class="input-ctrl" style="width:100%;" required /></div>
+                <div class="grid-2" style="margin-bottom:0;">
+                  <div class="field"><label for="bcAudience">الفئة المستهدفة</label><select id="bcAudience" class="select-ctrl" style="width:100%;"><option value="الجميع">جميع المستخدمين</option><option value="المشتركون">المشتركون</option><option value="الطلاب">الطلاب</option><option value="المدربون والمطورون">المدربون والمطورون</option></select></div>
+                  <div class="field"><label for="bcPriority">الأولوية</label><select id="bcPriority" class="select-ctrl" style="width:100%;"><option value="normal">عادي</option><option value="important">مهم</option><option value="urgent">عاجل</option></select></div>
+                </div>
+                <div class="field"><label for="bcMessage">نص الرسالة</label><textarea id="bcMessage" class="textarea-ctrl" required></textarea></div>
+                <div style="display:flex;gap:8px;justify-content:flex-end;">
+                  <button type="button" class="btn btn-secondary" id="clearBcBtn">تفريغ</button>
+                  <button type="submit" class="btn btn-primary"><svg class="ic"><use href="#ic-send"></use></svg><span>تعميم الآن</span></button>
+                </div>
+              </form>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><div class="panel-title">سجل التعميمات</div></div>
+              <div id="broadcastHistoryList" style="display:flex;flex-direction:column;gap:10px;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 12. CONTENT ==================== -->
+        <section class="view-section" id="view-content">
+          <div class="kpi-grid-4" id="contentKpis"></div>
+          <div class="panel">
+            <div class="toolbar">
+              <div class="toolbar-group">
+                <input type="text" class="input-ctrl" id="contentSearchInput" style="min-width:200px;flex:1;max-width:300px;" placeholder="بحث في المحتوى..." />
+                <select class="select-ctrl" id="contentTypeFilter"><option value="all">كل الأنواع</option><option value="معرفة RAG">معرفة RAG</option><option value="مقرر أكاديمي">مقرر أكاديمي</option><option value="مختبر عملي">مختبر عملي</option><option value="قالب أداة">قالب أداة</option></select>
+              </div>
+              <div style="display:flex;gap:7px;">
+                <button class="btn btn-secondary btn-sm" id="reindexAllBtn">إعادة فهرسة</button>
+                <button class="btn btn-primary btn-sm" id="openAddContentBtn">إضافة محتوى</button>
+              </div>
+            </div>
+            <div class="table-wrap mobile-cards">
+              <table>
+                <thead><tr><th>العنوان</th><th>النوع</th><th>المصدر</th><th>الفهرسة</th><th>التاريخ</th><th>حذف</th></tr></thead>
+                <tbody id="contentTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 13. LOGS ==================== -->
+        <section class="view-section" id="view-logs">
+          <div class="panel">
+            <div class="toolbar">
+              <div class="toolbar-group">
+                <input type="text" class="input-ctrl" id="logSearchInput" style="min-width:200px;flex:1;max-width:320px;" placeholder="بحث في التدقيق..." />
+                <select class="select-ctrl" id="logCategoryFilter"><option value="all">كل العمليات</option><option value="auth">المصادقة</option><option value="users">المستخدمون</option><option value="ai">الـ AI</option><option value="finance">المالية</option><option value="broadcast">التعميمات</option><option value="settings">الإعدادات</option></select>
+              </div>
+              <div style="display:flex;gap:7px;">
+                <button class="btn btn-secondary btn-sm" id="exportLogsCsvBtn">CSV</button>
+                <button class="btn btn-secondary btn-sm" id="exportLogsJsonBtn">JSON</button>
+              </div>
+            </div>
+            <div class="table-wrap mobile-cards">
+              <table>
+                <thead><tr><th>المعرف</th><th>العملية</th><th>التصنيف</th><th>المنفذ</th><th>التفاصيل</th><th>الوقت</th></tr></thead>
+                <tbody id="logsTableBody"></tbody>
+              </table>
+            </div>
+            <div class="pagination" id="logsPagination"></div>
+          </div>
+        </section>
+
+        <!-- ==================== 14. SETTINGS ==================== -->
+        <section class="view-section" id="view-settings">
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-head"><div class="panel-title">مفاتيح الأمان والتحكم التشغيلي</div></div>
+              <div id="settingsTogglesList" style="display:flex;flex-direction:column;gap:11px;"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head">
+                <div class="panel-title">متغيرات المنصة والتقارير</div>
+                <div style="display:flex;gap:7px;">
+                  <button class="btn btn-secondary btn-sm" id="printReportBtn2">تقرير PDF</button>
+                  <button class="btn btn-primary btn-sm" id="openAddSettingBtn">إعداد جديد</button>
+                </div>
+              </div>
+              <div class="table-wrap mobile-cards">
+                <table>
+                  <thead><tr><th>المفتاح</th><th>القيمة</th><th>تعديل</th></tr></thead>
+                  <tbody id="settingsKvBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
     </div>
-    <table class="rbac-matrix" aria-label="مصفوفة الصلاحيات">
-      <thead>
-        <tr>
-          <th>المورد</th>
-          <th>قراءة</th>
-          <th>كتابة</th>
-          <th>حذف</th>
-        </tr>
-      </thead>
-      <tbody id="rbacMatrixBody">
-        <tr><td>نماذج الذكاء الاصطناعي</td><td><input type="checkbox" disabled></td><td><input type="checkbox" disabled></td><td><input type="checkbox" disabled></td></tr>
-        <tr><td>مجموعات البيانات</td><td><input type="checkbox" disabled></td><td><input type="checkbox" disabled></td><td><input type="checkbox" disabled></td></tr>
-        <tr><td>المستندات والأبحاث</td><td><input type="checkbox" disabled></td><td><input type="checkbox" disabled></td><td><input type="checkbox" disabled></td></tr>
-        <tr><td>حسابات الطلاب</td><td><input type="checkbox" disabled></td><td><input type="checkbox" disabled></td><td><input type="checkbox" disabled></td></tr>
-        <tr><td>إعدادات النظام</td><td><input type="checkbox" disabled></td><td><input type="checkbox" disabled></td><td><input type="checkbox" disabled></td></tr>
-      </tbody>
-    </table>
-    <div id="rbacDiffLog" class="diff-log" style="margin-top:12px"></div>
-    <div style="margin-top:14px"><button type="button" class="btn-primary btn-sm" id="rbacSaveBtn">حفظ الدور</button></div>
   </div>
-  <div class="drawer-foot">
-    <button type="button" class="btn-secondary btn-sm" id="rbacCancelBtn">إلغاء</button>
-  </div>
-</aside>
 
-<!-- Notifications Drawer -->
-<aside class="notif-drawer" id="notifDrawer" hidden aria-label="الإشعارات">
-  <div class="notif-drawer-head">
-    <strong>الإشعارات</strong>
-    <div class="notif-drawer-actions">
-      <button class="btn-secondary notif-read-all" id="notifReadAllBtn" type="button">تحديد الكل كمقروء</button>
-      <button class="chat-icon-button" id="notifDrawerClose" type="button" aria-label="إغلاق الإشعارات">×</button>
+  <!-- Native-Feel Mobile Bottom Navigation Bar -->
+  <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="تنقل الهاتف السريع">
+    <button class="mbn-btn active" data-mbn="overview"><svg class="ic"><use href="#ic-grid"></use></svg><span>القيادة</span></button>
+    <button class="mbn-btn" data-mbn="users"><svg class="ic"><use href="#ic-users"></use></svg><span>المستخدمون</span></button>
+    <button class="mbn-btn" data-mbn="copilot"><svg class="ic"><use href="#ic-spark"></use></svg><span>المساعد AI</span></button>
+    <button class="mbn-btn" data-mbn="finance"><svg class="ic"><use href="#ic-wallet"></use></svg><span>المالية</span></button>
+    <button class="mbn-btn" data-mbn="more"><svg class="ic"><use href="#ic-menu"></use></svg><span>المزيد</span></button>
+  </nav>
+
+  <!-- User Profile Drawer -->
+  <aside class="profile-drawer" id="userProfileDrawer">
+    <div class="drawer-head">
+      <div>
+        <div style="font-size:15px;font-weight:700;" id="drawerUserFullName">ملف المستخدم</div>
+        <div class="mono" style="font-size:11.5px;color:var(--text-secondary);" id="drawerUserHandle">@username</div>
+      </div>
+      <button class="ctrl-btn" style="height:32px;padding:0 8px;" id="closeProfileDrawerBtn"><svg class="ic"><use href="#ic-x"></use></svg></button>
+    </div>
+    <div class="drawer-body" id="drawerUserBody"></div>
+  </aside>
+
+  <!-- Modals -->
+  <div class="overlay" id="addAutoRuleModal">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head"><h2 class="modal-title">إنشاء قاعدة أتمتة ذكية</h2><button class="ctrl-btn" style="height:30px;padding:0 8px;" data-close="addAutoRuleModal"><svg class="ic"><use href="#ic-x"></use></svg></button></div>
+      <form id="addAutoRuleForm">
+        <div class="field"><label for="arTitle">اسم القاعدة</label><input type="text" id="arTitle" class="input-ctrl" style="width:100%;" required placeholder="مثال: تنبيه عند تجاوز الإنفاق $500" /></div>
+        <div class="field"><label for="arCond">الشرط والإجراء التلقائي</label><textarea id="arCond" class="textarea-ctrl" required placeholder="عند تحقق الشرط، يقوم النظام بـ..."></textarea></div>
+        <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close="addAutoRuleModal">إلغاء</button><button type="submit" class="btn btn-primary">تفعيل القاعدة</button></div>
+      </form>
     </div>
   </div>
-  <div class="notif-list" id="notifList"></div>
-</aside>
 
-<!-- Accessible Confirm Dialog -->
-<dialog class="confirm-dialog" id="confirmDialog" aria-labelledby="confirmTitle">
-  <h3 id="confirmTitle">تأكيد الإجراء</h3>
-  <p id="confirmMessage" class="muted"></p>
-  <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
-    <button type="button" class="btn-secondary btn-sm" id="confirmCancelBtn">إلغاء</button>
-    <button type="button" class="btn-primary btn-sm" id="confirmOkBtn">تأكيد</button>
+  <div class="overlay" id="ticketModal">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head"><h2 class="modal-title" id="ticketModalTitle">معالجة التذكرة</h2><button class="ctrl-btn" style="height:30px;padding:0 8px;" data-close="ticketModal"><svg class="ic"><use href="#ic-x"></use></svg></button></div>
+      <div id="ticketDetailsBox" style="padding:12px;border-radius:12px;background:var(--bg-elevated);font-size:12.5px;line-height:1.65;margin-bottom:14px;"></div>
+      <form id="ticketReplyForm">
+        <div class="field"><label for="tkStatusSel">الحالة</label><select id="tkStatusSel" class="select-ctrl" style="width:100%;"><option value="مفتوحة">مفتوحة</option><option value="قيد المعالجة">قيد المعالجة</option><option value="مغلقة">مغلقة</option></select></div>
+        <div class="field"><label for="tkReplyText">الرد الإداري</label><textarea id="tkReplyText" class="textarea-ctrl" required></textarea></div>
+        <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close="ticketModal">إلغاء</button><button type="submit" class="btn btn-primary">حفظ الرد</button></div>
+      </form>
+    </div>
   </div>
-</dialog>
 
-<!-- Mobile Bottom Navigation -->
-<nav class="bottom-nav" aria-label="التنقل السفلي">
-  <a href="/student"><b>⌂</b>الطالب</a>
-  <a href="/assistant"><b>✦</b>المساعد</a>
-  <a href="/knowledge"><b>▤</b>المعرفة</a>
-  <a href="/operations"><b>⌘</b>التشغيل</a>
-  <a href="/administration" class="active"><b>⚙</b>الإدارة</a>
-</nav>
+  <div class="overlay" id="execReportModal">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head"><h2 class="modal-title">التقرير التنفيذي — YEMEN AI</h2><button class="ctrl-btn" style="height:30px;padding:0 8px;" data-close="execReportModal"><svg class="ic"><use href="#ic-x"></use></svg></button></div>
+      <div id="execReportBody" style="font-size:13px;line-height:1.8;color:var(--text-secondary);"></div>
+      <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close="execReportModal">إغلاق</button><button type="button" class="btn btn-primary" id="triggerPrintBtn">طباعة / PDF</button></div>
+    </div>
+  </div>
 
-<script src="/static/js/portal-v2.js" defer></script>
-<script>
-(() => {
-  'use strict';
-  const $ = s => document.querySelector(s);
-  $('#toggleNewUserBtn')?.addEventListener('click', () => {
-    const f = $('#newUserForm'), btn = $('#toggleNewUserBtn');
-    if (!f) return;
-    const opening = f.hidden;
-    f.hidden = !opening;
-    btn?.setAttribute('aria-expanded', String(opening));
-    if (opening) setTimeout(() => $('#newUsername')?.focus(), 120);
-  });
-  $('#rbacCancelBtn')?.addEventListener('click', () => {
-    const dr = $('#rbacDrawer');
-    if (dr) { dr.hidden = true; dr.classList.remove('is-open', 'open'); }
-  });
-  $('#sidebarBackdrop')?.addEventListener('click', () => {
-    document.body.classList.remove('menu-open');
-    $('#menuToggle')?.setAttribute('aria-expanded', 'false');
-  });
+  <div class="overlay" id="addUserModal">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head"><h2 class="modal-title">إضافة مستخدم جديد</h2><button class="ctrl-btn" style="height:30px;padding:0 8px;" data-close="addUserModal"><svg class="ic"><use href="#ic-x"></use></svg></button></div>
+      <form id="addUserForm">
+        <div class="field"><label for="nuFullName">الاسم الكامل</label><input type="text" id="nuFullName" class="input-ctrl" style="width:100%;" required /></div>
+        <div class="grid-2" style="margin-bottom:0;">
+          <div class="field"><label for="nuUsername">اسم المستخدم</label><input type="text" id="nuUsername" class="input-ctrl mono" style="width:100%;" required /></div>
+          <div class="field"><label for="nuEmail">البريد</label><input type="email" id="nuEmail" class="input-ctrl mono" style="width:100%;" required /></div>
+        </div>
+        <div class="grid-2" style="margin-bottom:0;">
+          <div class="field"><label for="nuRole">الدور</label><select id="nuRole" class="select-ctrl" style="width:100%;"><option value="student">student</option><option value="user">user</option><option value="trainer">trainer</option><option value="developer">developer</option><option value="admin">admin</option></select></div>
+          <div class="field"><label for="nuPlan">الباقة</label><select id="nuPlan" class="select-ctrl" style="width:100%;"><option value="المجانية ($0)">المجانية ($0)</option><option value="الأكاديمية ($0)">الأكاديمية ($0)</option><option value="الاحترافية ($19)">الاحترافية ($19)</option><option value="المؤسسية ($79)">المؤسسية ($79)</option></select></div>
+        </div>
+        <div class="field"><label for="nuPassword">كلمة المرور</label><input type="password" id="nuPassword" class="input-ctrl" style="width:100%;" required minlength="6" /></div>
+        <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close="addUserModal">إلغاء</button><button type="submit" class="btn btn-primary">إنشاء</button></div>
+      </form>
+    </div>
+  </div>
 
-  let cachedAccessLogs = [];
-  const badgeStyleFor = (action) => {
-    if (action === 'login') return 'success';
-    if (action === 'google_login') return 'info';
-    if (action === 'logout') return 'neutral';
-    if (action === 'self_registration' || action === 'user_created') return 'info';
-    if (action === 'login_failed' || action === 'login_lockout' || action === 'user_deleted') return 'danger';
-    return 'warning';
-  };
-  const renderAccessLogs = () => {
-    const body = $('#accessLogsBody');
-    if (!body) return;
-    const query = ($('#accessLogSearch')?.value || '').trim().toLowerCase();
-    const rows = cachedAccessLogs.filter((row) => {
-      if (!query) return true;
-      return `${row.label_ar || ''} ${row.action || ''} ${row.details || ''} ${row.portal || ''}`.toLowerCase().includes(query);
-    });
-    body.textContent = '';
-    if (!rows.length) {
-      const tr = document.createElement('tr');
-      const td = document.createElement('td');
-      td.colSpan = 4;
-      td.className = 'muted';
-      td.textContent = 'لا توجد سجلات مطابقة حالياً.';
-      tr.appendChild(td);
-      body.appendChild(tr);
-      return;
-    }
-    rows.forEach((row) => {
-      const tr = document.createElement('tr');
+  <div class="overlay" id="addFinanceModal">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head"><h2 class="modal-title">تسجيل مدخول أو إنفاق</h2><button class="ctrl-btn" style="height:30px;padding:0 8px;" data-close="addFinanceModal"><svg class="ic"><use href="#ic-x"></use></svg></button></div>
+      <form id="addFinanceForm">
+        <div class="field"><label for="finTitle">البند</label><input type="text" id="finTitle" class="input-ctrl" style="width:100%;" required /></div>
+        <div class="grid-2" style="margin-bottom:0;">
+          <div class="field"><label for="finType">النوع</label><select id="finType" class="select-ctrl" style="width:100%;"><option value="income">مدخول (+)</option><option value="expense">إنفاق (-)</option></select></div>
+          <div class="field"><label for="finAmount">المبلغ ($)</label><input type="number" id="finAmount" class="input-ctrl mono" style="width:100%;" required min="0" step="0.5" /></div>
+        </div>
+        <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close="addFinanceModal">إلغاء</button><button type="submit" class="btn btn-primary">حفظ</button></div>
+      </form>
+    </div>
+  </div>
 
-      const tdEvent = document.createElement('td');
-      const badge = document.createElement('span');
-      badge.className = `status ${badgeStyleFor(row.action)}`;
-      badge.textContent = row.label_ar || row.action || '—';
-      tdEvent.appendChild(badge);
+  <div class="overlay" id="grantSubModal">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head"><h2 class="modal-title">منح اشتراك جديد</h2><button class="ctrl-btn" style="height:30px;padding:0 8px;" data-close="grantSubModal"><svg class="ic"><use href="#ic-x"></use></svg></button></div>
+      <form id="grantSubForm">
+        <div class="field"><label for="subUser">المستخدم</label><input type="text" id="subUser" class="input-ctrl" style="width:100%;" required /></div>
+        <div class="grid-2" style="margin-bottom:0;">
+          <div class="field"><label for="subPlan">الباقة</label><select id="subPlan" class="select-ctrl" style="width:100%;"><option value="الأكاديمية ($0)|0">الأكاديمية ($0)</option><option value="الاحترافية ($19)|19">الاحترافية ($19)</option><option value="المؤسسية ($79)|79">المؤسسية ($79)</option></select></div>
+          <div class="field"><label for="subExp">الانتهاء</label><input type="date" id="subExp" class="input-ctrl" style="width:100%;" value="2027-12-31" /></div>
+        </div>
+        <div class="field"><label for="subNotes">ملاحظات</label><input type="text" id="subNotes" class="input-ctrl" style="width:100%;" /></div>
+        <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close="grantSubModal">إلغاء</button><button type="submit" class="btn btn-primary">تفعيل</button></div>
+      </form>
+    </div>
+  </div>
 
-      const tdDetails = document.createElement('td');
-      tdDetails.textContent = row.details || '—';
+  <div class="overlay" id="addContentModal">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head"><h2 class="modal-title">إضافة محتوى وفهرسة</h2><button class="ctrl-btn" style="height:30px;padding:0 8px;" data-close="addContentModal"><svg class="ic"><use href="#ic-x"></use></svg></button></div>
+      <form id="addContentForm">
+        <div class="field"><label for="cntTitle">العنوان</label><input type="text" id="cntTitle" class="input-ctrl" style="width:100%;" required /></div>
+        <div class="grid-2" style="margin-bottom:0;">
+          <div class="field"><label for="cntType">النوع</label><select id="cntType" class="select-ctrl" style="width:100%;"><option value="معرفة RAG">معرفة RAG</option><option value="مقرر أكاديمي">مقرر أكاديمي</option><option value="مختبر عملي">مختبر عملي</option><option value="قالب أداة">قالب أداة</option></select></div>
+          <div class="field"><label for="cntSource">القسم</label><input type="text" id="cntSource" class="input-ctrl" style="width:100%;" value="الأكاديمية" /></div>
+        </div>
+        <div class="field"><label for="cntBody">المحتوى</label><textarea id="cntBody" class="textarea-ctrl" required></textarea></div>
+        <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close="addContentModal">إلغاء</button><button type="submit" class="btn btn-primary">حفظ</button></div>
+      </form>
+    </div>
+  </div>
 
-      const tdRole = document.createElement('td');
-      tdRole.textContent = row.portal || '—';
+  <div class="overlay" id="addRoleModal">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head"><h2 class="modal-title">قالب دور جديد</h2><button class="ctrl-btn" style="height:30px;padding:0 8px;" data-close="addRoleModal"><svg class="ic"><use href="#ic-x"></use></svg></button></div>
+      <form id="addRoleForm">
+        <div class="field"><label for="rlName">اسم الدور</label><input type="text" id="rlName" class="input-ctrl" style="width:100%;" required /></div>
+        <div class="field"><label for="rlScope">الصلاحيات</label><textarea id="rlScope" class="textarea-ctrl" required></textarea></div>
+        <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close="addRoleModal">إلغاء</button><button type="submit" class="btn btn-primary">إضافة</button></div>
+      </form>
+    </div>
+  </div>
 
-      const tdTime = document.createElement('td');
-      tdTime.style.direction = 'ltr';
-      tdTime.textContent = row.created_at || '—';
+  <div class="overlay" id="settingModal">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head"><h2 class="modal-title">تحديث إعداد</h2><button class="ctrl-btn" style="height:30px;padding:0 8px;" data-close="settingModal"><svg class="ic"><use href="#ic-x"></use></svg></button></div>
+      <form id="settingForm">
+        <div class="field"><label for="setKey">المفتاح</label><input type="text" id="setKey" class="input-ctrl mono" style="width:100%;" required /></div>
+        <div class="field"><label for="setVal">القيمة</label><input type="text" id="setVal" class="input-ctrl" style="width:100%;" required /></div>
+        <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close="settingModal">إلغاء</button><button type="submit" class="btn btn-primary">حفظ</button></div>
+      </form>
+    </div>
+  </div>
 
-      tr.appendChild(tdEvent);
-      tr.appendChild(tdDetails);
-      tr.appendChild(tdRole);
-      tr.appendChild(tdTime);
-      body.appendChild(tr);
-    });
-  };
-  const loadAccessLogs = async () => {
-    const ev = $('#accessLogFilter')?.value || 'all';
-    try {
-      const res = await fetch(`/api/admin/access-logs?event=${encodeURIComponent(ev)}&limit=120`, { credentials: 'same-origin' });
-      if (!res.ok) return;
-      const data = await res.json();
-      const s = data.summary || {};
-      const setVal = (sel, val) => { const node = $(sel); if (node) node.textContent = String(val ?? 0); };
-      setVal('#kpiLoginsToday', s.logins_today);
-      setVal('#kpiLogoutsToday', s.logouts_today);
-      setVal('#kpiRegsToday', s.registrations_today);
-      setVal('#kpiFailedToday', s.failed_today);
-      cachedAccessLogs = Array.isArray(data.logs) ? data.logs : [];
-      renderAccessLogs();
-    } catch (_) {}
-  };
-  $('#accessLogFilter')?.addEventListener('change', loadAccessLogs);
-  $('#accessLogSearch')?.addEventListener('input', renderAccessLogs);
-  $('#refreshAccessLogBtn')?.addEventListener('click', loadAccessLogs);
-  const loadAiCommandStatus = async () => {
-    const strip = $('#aiProvidersStrip');
-    const meta = $('#aiVersionMeta');
-    if (!strip) return;
-    try {
-      const [hRes, sRes] = await Promise.all([
-        fetch('/api/health', { credentials: 'same-origin' }),
-        fetch('/api/settings', { credentials: 'same-origin' })
-      ]);
-      if (hRes.ok) {
-        const h = await hRes.json();
-        const cap = h.capabilities || {};
-        const p = cap.providers_configured || {};
-        if (meta) {
-          meta.textContent = `الإصدار ${h.version || '—'} · الوضع الحالي: ${p.mode || 'hybrid'} · البناء: ${h.build_id || '—'}`;
-        }
-        const items = [
-          { label: 'Gemini', ok: Boolean(p.gemini) },
-          { label: 'OpenRouter', ok: Boolean(p.openrouter) },
-          { label: 'توليد الصور AI', ok: Boolean(p.image_generation) },
-          { label: 'YouTube API', ok: Boolean(p.youtube) },
-          { label: 'Turso DB', ok: Boolean(p.turso) },
-          { label: 'OCR & الرسوم', ok: Boolean(cap.ocr_ready && cap.charts_ready) }
+  <div class="overlay" id="confirmModal">
+    <div class="modal" role="alertdialog" aria-modal="true">
+      <div class="modal-head"><h2 class="modal-title" id="confirmTitle">تأكيد</h2><button class="ctrl-btn" style="height:30px;padding:0 8px;" data-close="confirmModal"><svg class="ic"><use href="#ic-x"></use></svg></button></div>
+      <p id="confirmBody" style="font-size:13.5px;color:var(--text-secondary);line-height:1.65;"></p>
+      <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close="confirmModal">تراجع</button><button type="button" class="btn btn-danger" id="confirmOkBtn">تأكيد</button></div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      let currentLang = 'ar', currentTheme = 'dark', usersPage = 1, logsPage = 1;
+      const usersPerPage = 6, logsPerPage = 8;
+      let pendingConfirmFn = null, activeTicketId = null;
+      const selectedUserIds = new Set();
+      const charts = {};
+
+      const state = {
+        radarModules: [
+          { id: 'studio', name: 'الاستوديو الذكي والمحادثة', uptime: '99.98%', load: '34%', activeUsers: 42, enabled: true },
+          { id: 'cyber', name: 'مركز الأمن السيبراني (SOC)', uptime: '99.95%', load: '28%', activeUsers: 19, enabled: true },
+          { id: 'academy', name: 'الأكاديمية والمختبرات (CTF)', uptime: '99.99%', load: '22%', activeUsers: 31, enabled: true },
+          { id: 'rag', name: 'محرك المعرفة والفهرسة RAG', uptime: '100%', load: '18%', activeUsers: 64, enabled: true },
+          { id: 'auth', name: 'بوابة الهوية والمصادقة', uptime: '100%', load: '12%', activeUsers: 85, enabled: true },
+          { id: 'db', name: 'قواعد البيانات والتخزين', uptime: '99.99%', load: '26%', activeUsers: 92, enabled: true }
+        ],
+        automationRules: [
+          { id: 1, title: 'تقييد تلقائي لحصص الـ AI عند 90%', desc: 'تقييد سرعة الطلبات تلقائياً وإشعار الإدارة إذا استهلك حساب أكثر من 90% من حصته اليومية.', active: true, runs: 14 },
+          { id: 2, title: 'حظر فوري عند 3 محاولات Prompt Injection', desc: 'إيقاف الحساب مؤقتاً ونقل المحادثة لصندوق المراجعة الأمنية تلقائياً.', active: true, runs: 3 },
+          { id: 3, title: 'نسخ احتياطي ليلي تلقائي (03:00 UTC)', desc: 'إنشاء لقطة كاملة لقاعدة البيانات وقاعدة المعرفة يومياً مع التحقق من السلامة.', active: true, runs: 30 },
+          { id: 4, title: 'تنبيه مالي عند ارتفاع الإنفاق الشهري', desc: 'إرسال تنبيه للإدارة إذا تجاوز الإنفاق التشغيلي 25% من إجمالي المدخول الشهري.', active: true, runs: 1 }
+        ],
+        copilotMessages: [
+          { role: 'ai', text: 'مرحباً بك في المساعد التنفيذي لإدارة YEMEN AI. أملك قراءة مباشرة لجميع المؤشرات المالية والمستخدمين وحصص الـ AI والأمان — اختر أمراً سريعاً بالأسفل أو اكتب استفسارك مباشرة.' }
+        ],
+        users: [],
+        roles: [
+          { key: 'admin', label: 'الإدارة العليا (Admin)', desc: 'صلاحية شاملة: رؤية كاملة للمنظومة، المالية، المستخدمين، الأتمتة، والأمان.' },
+          { key: 'developer', label: 'عمليات المطور (Developer)', desc: 'إدارة الخادم، مفاتيح API، الفهرسة، وتشخيص الأعطال.' },
+          { key: 'trainer', label: 'مدرب أكاديمي (Trainer)', desc: 'إنشاء المقررات والمختبرات وإدارة قاعدة المعرفة.' },
+          { key: 'user', label: 'مستخدم (User)', desc: 'استخدام المحادثة الذكية والأدوات والمختبرات المصرح بها.' }
+        ],
+        permissions: [
+          { name: 'رادار المنظومة وإعدادات الخادم', admin: true, developer: true, trainer: false, student: false, user: false },
+          { name: 'إدارة المستخدمين والأدوار', admin: true, developer: false, trainer: false, student: false, user: false },
+          { name: 'الاشتراكات والمدخول', admin: true, developer: false, trainer: false, student: false, user: false },
+          { name: 'سجلات الوصول والأمان', admin: true, developer: true, trainer: false, student: false, user: false },
+          { name: 'تعميم الرسائل وإدارة المحتوى والمعرفة', admin: true, developer: false, trainer: true, student: false, user: false }
+        ],
+        aiModels: [],
+        moderationQueue: [],
+        activeSessions: [],
+        backups: [],
+        tickets: [],
+        ledger: [],
+        subscriptions: [],
+        broadcastTemplates: [
+          { title: 'إطلاق تحديث وميزات جديدة', audience: 'الجميع', priority: 'important', msg: 'تم إطلاق تحديث جديد في منصة YEMEN AI.' },
+          { title: 'تنبيه صيانة مجدولة', audience: 'الجميع', priority: 'urgent', msg: 'ستخضع المنصة لصيانة مجدولة قصيرة لتحسين الأداء.' }
+        ],
+        broadcasts: [],
+        content: [],
+        logs: [],
+        toggles: [],
+        kvSettings: []
+      };
+
+      function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+      function fmtMoney(n) { return '$' + Number(n || 0).toLocaleString('en-US'); }
+      function toast(msg, type = 'ok') {
+        const el = document.createElement('div'); el.className = 'toast ' + type; el.textContent = msg;
+        document.getElementById('toastStack').appendChild(el); setTimeout(() => el.remove(), 3200);
+      }
+      function logAction(action, category, details) {
+        state.logs.unshift({ id: Math.max(900, ...state.logs.map(l => l.id)) + 1, action, category, actor: 'محمد غالب العصيمي', details, time: new Date().toISOString().slice(0, 16).replace('T', ' ') });
+      }
+      function openModal(id) { document.getElementById(id).classList.add('show'); }
+      function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+      function askConfirm(title, body, fn) { document.getElementById('confirmTitle').textContent = title; document.getElementById('confirmBody').textContent = body; pendingConfirmFn = fn; openModal('confirmModal'); }
+      function downloadFile(name, content, mime) { const blob = new Blob([content], { type: mime }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url); }
+
+      function calcTotals() {
+        const totalUsers = state.users.length;
+        const activeUsers = state.users.filter(u => u.status === 'active').length;
+        const totalSubs = state.subscriptions.filter(s => s.status === 'نشط').length;
+        const totalIncome = state.ledger.filter(x => x.type === 'income').reduce((a, b) => a + Number(b.amount), 0);
+        const totalExpense = state.ledger.filter(x => x.type === 'expense').reduce((a, b) => a + Number(b.amount), 0);
+        const net = totalIncome - totalExpense;
+        const totalTokensK = Math.round(state.aiModels.reduce((a, m) => a + m.tokensK, 0));
+        return { totalUsers, activeUsers, totalSubs, totalIncome, totalExpense, net, totalTokensK };
+      }
+
+      function renderAll() {
+        const t = calcTotals();
+        document.getElementById('navRadarCount').textContent = state.radarModules.filter(m => m.enabled).length;
+        document.getElementById('navUsersCount').textContent = t.totalUsers;
+        document.getElementById('navRolesCount').textContent = state.roles.length;
+        document.getElementById('navModelsCount').textContent = state.aiModels.filter(m => m.active).length;
+        document.getElementById('navAutoCount').textContent = state.automationRules.filter(r => r.active).length;
+        document.getElementById('navFlagsCount').textContent = state.moderationQueue.length;
+        document.getElementById('navSubsCount').textContent = t.totalSubs;
+        document.getElementById('navTicketsCount').textContent = state.tickets.filter(tk => tk.status !== 'مغلقة').length;
+        document.getElementById('navBroadcastCount').textContent = state.broadcasts.length;
+        document.getElementById('navContentCount').textContent = state.content.length;
+        document.getElementById('navLogsCount').textContent = state.logs.length;
+
+        renderOverview(t);
+        renderRadar();
+        renderCopilot();
+        renderUsers();
+        renderRoles();
+        renderAiQuotas(t);
+        renderAutomation();
+        renderSecurity();
+        renderFinance(t);
+        renderTickets();
+        renderBroadcasts();
+        renderContent();
+        renderLogs();
+        renderSettings();
+        renderCharts(t);
+      }
+
+      function renderOverview(t) {
+        const cards = [
+          { label: 'المستخدمون', val: t.totalUsers, foot: 'نشط: ' + t.activeUsers, trend: '+18%', color: 'var(--primary)', bg: 'var(--primary-soft)', icon: 'ic-users' },
+          { label: 'المشتركون', val: t.totalSubs, foot: 'باقات مفعّلة', trend: '+12%', color: 'var(--purple)', bg: 'var(--purple-soft)', icon: 'ic-shield' },
+          { label: 'مدخول المنصة', val: fmtMoney(t.totalIncome), foot: 'إيرادات الشهر', trend: '+26%', color: 'var(--ok)', bg: 'var(--ok-soft)', icon: 'ic-wallet' },
+          { label: 'الإنفاق', val: fmtMoney(t.totalExpense), foot: 'تشغيل و AI', trend: '-6%', color: 'var(--accent)', bg: 'var(--accent-soft)', icon: 'ic-trend' },
+          { label: 'صافي الرصيد', val: fmtMoney(t.net), foot: 'فائض آمن', trend: 'مستقر', color: 'var(--cyan)', bg: 'var(--cyan-soft)', icon: 'ic-check' },
+          { label: 'استهلاك AI', val: t.totalTokensK + 'K', foot: 'تذاكر: ' + state.tickets.filter(x => x.status !== 'مغلقة').length, trend: '99.9%', color: 'var(--primary)', bg: 'var(--primary-soft)', icon: 'ic-cpu' }
         ];
-        strip.replaceChildren();
-        items.forEach((it) => {
-          const pill = document.createElement('span');
-          pill.className = 'provider-pill ' + (it.ok ? 'is-on' : 'is-off');
-          const dot = document.createElement('span');
-          dot.className = 'p-dot';
-          dot.setAttribute('aria-hidden', 'true');
-          const txt = document.createElement('span');
-          txt.textContent = `${it.label}: ${it.ok ? 'متصل' : 'غير مفعل'}`;
-          pill.appendChild(dot);
-          pill.appendChild(txt);
-          strip.appendChild(pill);
-        });
-      }
-      if (sRes.ok) {
-        const rows = await sRes.json();
-        const limitRow = Array.isArray(rows) ? rows.find((r) => r.key === 'daily_image_limit') : null;
-        if (limitRow && $('#quickDailyImgLimit')) {
-          $('#quickDailyImgLimit').value = String(limitRow.value || 3);
-        }
-      }
-    } catch (_) {}
-  };
+        document.getElementById('overviewKpis').innerHTML = cards.map(c => `
+          <div class="kpi-card" style="--kpi-accent:${c.color};">
+            <div class="kpi-top"><span>${esc(c.label)}</span><span class="kpi-ico" style="background:${c.bg};color:${c.color};"><svg class="ic"><use href="#${c.icon}"></use></svg></span></div>
+            <div class="kpi-val">${esc(c.val)}</div>
+            <div class="kpi-foot"><span>${esc(c.foot)}</span><span class="trend-up">${esc(c.trend)}</span></div>
+          </div>
+        `).join('');
 
-  const setCommandNotice = (msg) => {
-    const n = $('#aiCommandNotice');
-    if (n) n.textContent = msg;
-  };
-
-  $('#saveDailyImgLimitBtn')?.addEventListener('click', async () => {
-    const val = Math.max(1, Math.min(100, Number($('#quickDailyImgLimit')?.value || 3)));
-    try {
-      const res = await fetch('/api/settings/daily_image_limit', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ value: val })
-      });
-      setCommandNotice(res.ok ? `تم حفظ الحد اليومي للصور: ${val} صور/يوم.` : 'تعذر حفظ الحد اليومي للصور.');
-    } catch (_) {
-      setCommandNotice('تعذر الاتصال بالخادم.');
-    }
-  });
-
-  $('#reimportSeedBtn')?.addEventListener('click', async () => {
-    setCommandNotice('جاري تحديث قاعدة المعرفة...');
-    try {
-      const res = await fetch('/api/seed/import?force=true', { method: 'POST', credentials: 'same-origin' });
-      setCommandNotice(res.ok ? 'تم تحديث قاعدة المعرفة وهوية المطور بنجاح.' : 'تعذر تحديث قاعدة المعرفة.');
-    } catch (_) {
-      setCommandNotice('تعذر الاتصال بالخادم.');
-    }
-  });
-
-  $('#applyHybridModeBtn')?.addEventListener('click', async () => {
-    setCommandNotice('جاري تفعيل الوضع الهجين...');
-    try {
-      const res = await fetch('/api/model', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ provider: 'hybrid' })
-      });
-      setCommandNotice(res.ok ? 'تم تفعيل الوضع الهجين (Hybrid) بنجاح.' : 'تعذر تفعيل الوضع الهجين.');
-      loadAiCommandStatus();
-    } catch (_) {
-      setCommandNotice('تعذر الاتصال بالخادم.');
-    }
-  });
-
-  const render7dChart = (days) => {
-    const host = $('#activity7dChart');
-    if (!host) return;
-    host.replaceChildren();
-    const rows = Array.isArray(days) ? days : [];
-    if (!rows.length) {
-      host.textContent = 'لا توجد بيانات كافية بعد.';
-      return;
-    }
-    const maxVal = Math.max(1, ...rows.map((d) => Math.max(d.chats || 0, d.logins || 0, d.images || 0)));
-    const W = 640, H = 150, padL = 26, padR = 16, padT = 14, padB = 26;
-    const plotW = W - padL - padR;
-    const plotH = H - padT - padB;
-    const ns = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(ns, 'svg');
-    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    svg.style.width = '100%';
-    svg.style.maxWidth = '100%';
-    svg.style.height = 'auto';
-    svg.style.display = 'block';
-
-    const baseline = document.createElementNS(ns, 'line');
-    baseline.setAttribute('x1', String(padL));
-    baseline.setAttribute('x2', String(W - padR));
-    baseline.setAttribute('y1', String(padT + plotH));
-    baseline.setAttribute('y2', String(padT + plotH));
-    baseline.setAttribute('stroke', 'currentColor');
-    baseline.setAttribute('stroke-opacity', '0.18');
-    svg.appendChild(baseline);
-
-    const groupW = plotW / rows.length;
-    const barW = Math.min(14, Math.max(7, (groupW - 18) / 3));
-    const colors = ['#3b82f6', '#f59e0b', '#10b981'];
-    const keys = ['chats', 'logins', 'images'];
-
-    rows.forEach((d, idx) => {
-      const gx = padL + idx * groupW + (groupW - barW * 3 - 6) / 2;
-      keys.forEach((k, kIdx) => {
-        const val = Number(d[k] || 0);
-        const h = Math.max(val > 0 ? 4 : 2, (val / maxVal) * plotH);
-        const rect = document.createElementNS(ns, 'rect');
-        rect.setAttribute('x', String(gx + kIdx * (barW + 3)));
-        rect.setAttribute('y', String(padT + plotH - h));
-        rect.setAttribute('width', String(barW));
-        rect.setAttribute('height', String(h));
-        rect.setAttribute('rx', '3');
-        rect.setAttribute('fill', colors[kIdx]);
-        rect.setAttribute('fill-opacity', val > 0 ? '0.92' : '0.22');
-        svg.appendChild(rect);
-      });
-      const label = document.createElementNS(ns, 'text');
-      label.setAttribute('x', String(padL + idx * groupW + groupW / 2));
-      label.setAttribute('y', String(H - 6));
-      label.setAttribute('text-anchor', 'middle');
-      label.setAttribute('fill', 'currentColor');
-      label.setAttribute('fill-opacity', '0.65');
-      label.setAttribute('font-size', '10.5');
-      label.textContent = String(d.day || '').slice(5);
-      svg.appendChild(label);
-    });
-
-    host.appendChild(svg);
-  };
-
-  const loadAdminOverview = async () => {
-    try {
-      const res = await fetch('/api/admin/overview', { credentials: 'same-origin' });
-      if (!res.ok) return;
-      const data = await res.json();
-      const c = data.counts || {};
-      const setT = (sel, val) => { const el = $(sel); if (el) el.textContent = String(val ?? 0); };
-      setT('#telMessages', c.messages);
-      setT('#telGoogleUsers', c.google_users);
-      setT('#telGraphNodes', `${c.graph_nodes || 0} / ${c.graph_edges || 0}`);
-      setT('#telMemories', c.memories);
-      setT('#telFeedback', c.feedback_total ? `${c.feedback_avg_rating || 0} ★ (${c.feedback_total})` : '0');
-      setT('#telConversations', c.conversations);
-
-      const annInput = $('#platformAnnouncementInput');
-      if (annInput && document.activeElement !== annInput) {
-        annInput.value = data.announcement || '';
+        document.getElementById('overviewActivityBody').innerHTML = state.logs.slice(0, 5).map(l => `
+          <tr>
+            <td data-label="العملية"><strong>${esc(l.action)}</strong></td>
+            <td data-label="المنفذ">${esc(l.actor)}</td>
+            <td data-label="التفاصيل" style="color:var(--text-secondary);">${esc(l.details)}</td>
+            <td data-label="التوقيت" class="mono" style="font-size:11.5px;color:var(--text-muted);">${esc(l.time)}</td>
+          </tr>
+        `).join('');
       }
 
-      render7dChart(data.activity_7d);
+      function renderRadar() {
+        document.getElementById('radarModulesGrid').innerHTML = state.radarModules.map((m, i) => `
+          <div class="radar-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <strong style="font-size:13.5px;">${esc(m.name)}</strong>
+              <label class="switch" title="تشغيل أو إيقاف الوحدة"><input type="checkbox" data-radar-toggle="${i}" ${m.enabled ? 'checked' : ''} /><span class="slider"></span></label>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--text-secondary);">
+              <span>الحالة: <span class="badge ${m.enabled ? 'b-ok' : 'b-danger'}">${m.enabled ? 'يعمل بكفاءة' : 'متوقف للصيانة'}</span></span>
+              <span class="mono">Uptime ${esc(m.uptime)}</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--text-muted);">
+              <span>الحمل الحالي: <strong class="mono">${esc(m.load)}</strong></span>
+              <span>متصلون الآن: <strong>${m.enabled ? m.activeUsers : 0}</strong></span>
+            </div>
+          </div>
+        `).join('');
+      }
 
-      const fbList = $('#recentFeedbackList');
-      if (fbList) {
-        fbList.replaceChildren();
-        const items = Array.isArray(data.recent_feedback) ? data.recent_feedback : [];
-        if (!items.length) {
-          const empty = document.createElement('p');
-          empty.className = 'muted';
-          empty.textContent = 'لا توجد تقييمات مسجلة بعد.';
-          fbList.appendChild(empty);
+      function renderCopilot() {
+        const box = document.getElementById('copilotMsgs');
+        box.innerHTML = state.copilotMessages.map(m => `<div class="cp-msg ${m.role}">${esc(m.text)}</div>`).join('');
+        box.scrollTop = box.scrollHeight;
+      }
+
+      function runCopilotQuery(q) {
+        const t = calcTotals();
+        state.copilotMessages.push({ role: 'me', text: q });
+        const low = q.toLowerCase();
+        let reply = '';
+        if (low.includes('مال') || low.includes('مدخول') || low.includes('إنفاق') || low.includes('finance')) {
+          const margin = Math.round((t.net / Math.max(t.totalIncome, 1)) * 100);
+          reply = `التحليل المالي الفوري: إجمالي المدخول ${fmtMoney(t.totalIncome)} مقابل إنفاق تشغيلي ${fmtMoney(t.totalExpense)}، بصافي فائض ${fmtMoney(t.net)} (هامش استدامة ${margin}%). التوصية: الوضع المالي ممتاز ويمكن التوسع في منح الباقات الأكاديمية المجانية.`;
+        } else if (low.includes('مستهلك') || low.includes('حصص') || low.includes('ai') || low.includes('consumers')) {
+          const top = [...state.users].sort((a, b) => (b.tokensUsed / b.tokenLimit) - (a.tokensUsed / a.tokenLimit)).slice(0, 3);
+          reply = `أعلى 3 حسابات استهلاكاً اليوم:\n` + top.map((u, idx) => `${idx + 1}. ${u.fullName} (@${u.username}): ${Math.round((u.tokensUsed / u.tokenLimit) * 100)}% من الحصة`).join(' · ') + `. يمكنك تقييد أي حساب فوراً من قسم (حصص الـ AI والنماذج).`;
+        } else if (low.includes('تعميم') || low.includes('صغ') || low.includes('draft')) {
+          const draft = 'تنويه إداري هام: تم تفعيل طبقة حماية متقدمة وجلسات مشفرة لجميع مستخدمي YEMEN AI لضمان أعلى معايير الأمان والاستقرار.';
+          document.getElementById('bcTitle').value = 'تحديث أمني شامل لمنصة YEMEN AI';
+          document.getElementById('bcMessage').value = draft;
+          reply = `تمت صياغة التعميم وتعبئته تلقائياً في قسم (تعميم الرسائل): "${draft}" — يمكنك الانتقال لقسم التعميم والنشر فوراً.`;
         } else {
-          items.forEach((fb) => {
-            const row = document.createElement('div');
-            row.className = 'list-row';
-            const left = document.createElement('div');
-            left.style.flex = '1';
-            const title = document.createElement('strong');
-            title.textContent = (fb.message || '—').slice(0, 90);
-            const sub = document.createElement('small');
-            sub.className = 'muted';
-            sub.style.display = 'block';
-            sub.textContent = `${fb.notes ? fb.notes + ' · ' : ''}${fb.created_at || ''}`;
-            left.appendChild(title);
-            left.appendChild(sub);
-            const stars = document.createElement('span');
-            stars.className = 'fb-stars';
-            const r = Math.max(1, Math.min(5, Number(fb.rating || 0)));
-            stars.textContent = '★'.repeat(r) + '☆'.repeat(5 - r);
-            row.appendChild(left);
-            row.appendChild(stars);
-            fbList.appendChild(row);
-          });
+          reply = `ملخص المنصة التنفيذي الآن: إجمالي المستخدمين ${t.totalUsers} (نشط ${t.activeUsers})، المشتركون ${t.totalSubs}، صافي الرصيد ${fmtMoney(t.net)}، استهلاك الـ AI اليوم ${t.totalTokensK}K Tokens، وتوجد ${state.moderationQueue.length} بلاغات أمنية و${state.tickets.filter(x => x.status !== 'مغلقة').length} تذاكر دعم بانتظار المراجعة.`;
         }
+        state.copilotMessages.push({ role: 'ai', text: reply });
+        renderCopilot();
       }
-    } catch (_) {}
-  };
 
-  $('#saveAnnouncementBtn')?.addEventListener('click', async () => {
-    const val = ($('#platformAnnouncementInput')?.value || '').trim();
-    try {
-      const res = await fetch('/api/admin/announcement', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ value: val })
+      function renderAutomation() {
+        document.getElementById('automationRulesList').innerHTML = state.automationRules.map((r, i) => `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;border-radius:13px;background:var(--bg-elevated);border:1px solid var(--border);flex-wrap:wrap;">
+            <div style="flex:1;min-width:200px;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong style="font-size:13.5px;">${esc(r.title)}</strong>
+                <span class="badge b-primary">نُفّذت ${r.runs} مرة</span>
+              </div>
+              <div style="font-size:12px;color:var(--text-secondary);margin-top:4px;">${esc(r.desc)}</div>
+            </div>
+            <label class="switch"><input type="checkbox" data-auto-toggle="${i}" ${r.active ? 'checked' : ''} /><span class="slider"></span></label>
+          </div>
+        `).join('');
+      }
+
+      function updateBulkBar() {
+        document.getElementById('bulkCountLabel').textContent = selectedUserIds.size;
+        document.getElementById('usersBulkBar').classList.toggle('show', selectedUserIds.size > 0);
+      }
+
+      function renderUsers() {
+        const q = (document.getElementById('userSearchInput').value || '').trim().toLowerCase();
+        const roleF = document.getElementById('userRoleFilter').value;
+        const statusF = document.getElementById('userStatusFilter').value;
+        const filtered = state.users.filter(u => (!q || (u.fullName + ' ' + u.username + ' ' + u.email).toLowerCase().includes(q)) && (roleF === 'all' || u.role === roleF) && (statusF === 'all' || u.status === statusF));
+
+        const total = state.users.length, active = state.users.filter(u => u.status === 'active').length;
+        const suspended = state.users.filter(u => u.status === 'suspended').length, banned = state.users.filter(u => u.status === 'banned').length;
+        document.getElementById('usersSummaryKpis').innerHTML = [
+          { l: 'إجمالي الحسابات', v: total, c: 'var(--primary)', s: 'مفهرسة بالكامل' },
+          { l: 'الحسابات النشطة', v: active, c: 'var(--ok)', s: Math.round((active / Math.max(total, 1)) * 100) + '%' },
+          { l: 'حسابات موقوفة', v: suspended, c: 'var(--accent)', s: 'قيد المراجعة' },
+          { l: 'حسابات محظورة', v: banned, c: 'var(--danger)', s: 'مخالفة السياسة' }
+        ].map(x => `<div class="kpi-card" style="--kpi-accent:${x.c};"><div class="kpi-top">${x.l}</div><div class="kpi-val">${x.v}</div><div class="kpi-foot">${x.s}</div></div>`).join('');
+
+        const totalPages = Math.max(1, Math.ceil(filtered.length / usersPerPage));
+        if (usersPage > totalPages) usersPage = totalPages;
+        const start = (usersPage - 1) * usersPerPage;
+        const slice = filtered.slice(start, start + usersPerPage);
+        const statusMap = { active: '<span class="badge b-ok">نشط</span>', suspended: '<span class="badge b-warn">موقوف</span>', banned: '<span class="badge b-danger">محظور</span>' };
+
+        document.getElementById('usersTableBody').innerHTML = slice.length ? slice.map(u => {
+          const initials = u.fullName.split(' ').slice(0, 2).map(w => w[0]).join('');
+          return `
+            <tr>
+              <td data-label="تحديد"><input type="checkbox" class="chk" data-sel-user="${u.id}" ${selectedUserIds.has(u.id) ? 'checked' : ''} /></td>
+              <td data-label="المستخدم">
+                <div class="user-cell">
+                  <div class="u-avatar">${esc(initials)}</div>
+                  <div><div style="font-weight:700;">${esc(u.fullName)}</div><div class="mono" style="font-size:11px;color:var(--text-secondary);">@${esc(u.username)}</div></div>
+                </div>
+              </td>
+              <td data-label="الدور"><span class="badge ${u.role === 'admin' ? 'b-warn' : u.role === 'developer' ? 'b-purple' : 'b-primary'} mono">${esc(u.role)}</span></td>
+              <td data-label="الباقة">${esc(u.plan)}</td>
+              <td data-label="الحالة">${statusMap[u.status]}</td>
+              <td data-label="النشاط">${u.sessions} جلسة · ${u.messages} رسالة</td>
+              <td data-label="التسجيل" class="mono" style="font-size:11.5px;color:var(--text-secondary);">${esc(u.joined)}</td>
+              <td data-label="">
+                <div class="actions-row">
+                  <button class="btn btn-secondary btn-sm" data-view-user="${u.id}"><svg class="ic" style="width:14px;height:14px;"><use href="#ic-eye"></use></svg><span>ملف</span></button>
+                  <button class="btn ${u.status === 'active' ? 'btn-warn' : 'btn-ok'} btn-sm" data-toggle-ban="${u.id}"><span>${u.status === 'active' ? 'حظر' : 'تفعيل'}</span></button>
+                  <button class="btn btn-danger btn-sm" data-del-user="${u.id}"><svg class="ic" style="width:14px;height:14px;"><use href="#ic-trash"></use></svg></button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('') : `<tr><td colspan="8" style="text-align:center;padding:22px;color:var(--text-muted);">لا توجد نتائج.</td></tr>`;
+
+        document.getElementById('usersPagination').innerHTML = `
+          <span>عرض ${filtered.length ? start + 1 : 0}–${Math.min(start + usersPerPage, filtered.length)} من ${filtered.length}</span>
+          <div class="page-btns">
+            <button class="pg-btn" id="uPrevBtn" ${usersPage <= 1 ? 'disabled' : ''}>السابق</button>
+            <button class="pg-btn active">${usersPage} / ${totalPages}</button>
+            <button class="pg-btn" id="uNextBtn" ${usersPage >= totalPages ? 'disabled' : ''}>التالي</button>
+          </div>
+        `;
+        updateBulkBar();
+      }
+
+      function openUserDrawer(userId) {
+        const u = state.users.find(x => x.id === userId); if (!u) return;
+        document.getElementById('drawerUserFullName').textContent = u.fullName;
+        document.getElementById('drawerUserHandle').textContent = `@${u.username} · ${u.email}`;
+        const pct = Math.min(100, Math.round((u.tokensUsed / Math.max(u.tokenLimit, 1)) * 100));
+        document.getElementById('drawerUserBody').innerHTML = `
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div class="kpi-card" style="padding:12px;"><div class="kpi-top">الجلسات</div><div class="kpi-val" style="font-size:20px;">${u.sessions}</div></div>
+            <div class="kpi-card" style="padding:12px;"><div class="kpi-top">حصة AI</div><div class="kpi-val" style="font-size:20px;">${pct}%</div></div>
+          </div>
+          <div class="panel" style="margin-bottom:0;padding:14px;">
+            <div style="font-weight:700;margin-bottom:10px;">تحكم الإدارة العليا بالحساب</div>
+            <div class="field"><label>الدور</label><select class="select-ctrl" style="width:100%;" id="drawerRoleSel">${['admin', 'developer', 'trainer', 'student', 'user'].map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
+            <div class="field"><label>الحالة</label><select class="select-ctrl" style="width:100%;" id="drawerStatusSel"><option value="active" ${u.status === 'active' ? 'selected' : ''}>نشط</option><option value="suspended" ${u.status === 'suspended' ? 'selected' : ''}>موقوف</option><option value="banned" ${u.status === 'banned' ? 'selected' : ''}>محظور</option></select></div>
+            <div class="field"><label>الحد اليومي للتوكنز</label><input type="number" class="input-ctrl mono" style="width:100%;" id="drawerLimitInp" value="${u.tokenLimit}" step="50000" /></div>
+            <button class="btn btn-primary" style="width:100%;" id="drawerSaveBtn">حفظ التعديلات</button>
+          </div>
+        `;
+        document.getElementById('drawerSaveBtn').addEventListener('click', () => {
+          u.role = document.getElementById('drawerRoleSel').value;
+          u.status = document.getElementById('drawerStatusSel').value;
+          u.tokenLimit = Number(document.getElementById('drawerLimitInp').value) || u.tokenLimit;
+          logAction('تحديث ملف مستخدم', 'users', `${u.fullName} (${u.role}/${u.status})`);
+          closeProfileDrawer(); renderAll(); toast(`تم حفظ تعديلات ${u.fullName}.`);
+        });
+        document.getElementById('userProfileDrawer').classList.add('show');
+        document.getElementById('drawerBackdrop').classList.add('show');
+      }
+      function closeProfileDrawer() { document.getElementById('userProfileDrawer').classList.remove('show'); document.getElementById('drawerBackdrop').classList.remove('show'); }
+
+      function renderRoles() {
+        document.getElementById('rolesCardsGrid').innerHTML = state.roles.map(r => `<div class="panel" style="margin-bottom:0;"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;"><strong>${esc(r.label)}</strong><span class="badge b-primary">${state.users.filter(u => u.role === r.key).length}</span></div><p style="font-size:12px;color:var(--text-secondary);line-height:1.55;">${esc(r.desc)}</p></div>`).join('');
+        document.getElementById('permissionsMatrixBody').innerHTML = state.permissions.map((p, idx) => `<tr><td><strong>${esc(p.name)}</strong></td>${['admin', 'developer', 'trainer', 'student', 'user'].map(role => `<td><label class="switch"><input type="checkbox" data-perm-idx="${idx}" data-perm-role="${role}" ${p[role] ? 'checked' : ''} /><span class="slider"></span></label></td>`).join('')}</tr>`).join('');
+      }
+
+      function renderAiQuotas(t) {
+        document.getElementById('aiQuotasKpis').innerHTML = [
+          { l: 'التوكنز اليوم', v: t.totalTokensK + 'K', c: 'var(--cyan)', s: 'عبر النماذج' },
+          { l: 'النماذج النشطة', v: state.aiModels.filter(m => m.active).length + '/' + state.aiModels.length, c: 'var(--ok)', s: 'توجيه تلقائي' },
+          { l: 'زمن الاستجابة', v: '428 ms', c: 'var(--primary)', s: 'مثالي' },
+          { l: 'حسابات مقيدة', v: state.users.filter(u => u.throttled).length, c: 'var(--accent)', s: 'حماية الحصص' }
+        ].map(k => `<div class="kpi-card" style="--kpi-accent:${k.c};"><div class="kpi-top">${k.l}</div><div class="kpi-val">${k.v}</div><div class="kpi-foot">${k.s}</div></div>`).join('');
+
+        document.getElementById('aiModelsTableBody').innerHTML = state.aiModels.map((m, i) => `
+          <tr>
+            <td data-label="النموذج"><strong>${esc(m.name)}</strong></td>
+            <td data-label="الاستجابة" class="mono">${esc(m.latency)}</td>
+            <td data-label="الباقات">${esc(m.tiers)}</td>
+            <td data-label="الحالة"><label class="switch"><input type="checkbox" data-toggle-model="${i}" ${m.active ? 'checked' : ''} /><span class="slider"></span></label></td>
+          </tr>
+        `).join('');
+
+        const sorted = [...state.users].sort((a, b) => (b.tokensUsed / b.tokenLimit) - (a.tokensUsed / a.tokenLimit)).slice(0, 6);
+        document.getElementById('topConsumersBody').innerHTML = sorted.map(u => {
+          const pct = Math.min(100, Math.round((u.tokensUsed / Math.max(u.tokenLimit, 1)) * 100));
+          const barColor = pct >= 85 ? 'var(--danger)' : pct >= 65 ? 'var(--accent)' : 'var(--primary)';
+          return `
+            <tr>
+              <td data-label="المستخدم"><strong>${esc(u.fullName)}</strong></td>
+              <td data-label="الباقة">${esc(u.plan)}</td>
+              <td data-label="الاستهلاك" class="mono">${Math.round(u.tokensUsed / 1000)}K / ${Math.round(u.tokenLimit / 1000)}K</td>
+              <td data-label="النسبة"><div style="display:flex;align-items:center;gap:8px;"><div class="prog-track"><div class="prog-fill" style="width:${pct}%;background:${barColor};"></div></div><span class="mono">${pct}%</span></div></td>
+              <td data-label="الحالة"><span class="badge ${u.throttled ? 'b-danger' : 'b-ok'}">${u.throttled ? 'مقيّد' : 'طبيعي'}</span></td>
+              <td data-label=""><div class="actions-row"><button class="btn ${u.throttled ? 'btn-ok' : 'btn-warn'} btn-sm" data-throttle-user="${u.id}">${u.throttled ? 'فك التقييد' : 'تقييد'}</button><button class="btn btn-secondary btn-sm" data-boost-user="${u.id}">+100K</button></div></td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function renderSecurity() {
+        document.getElementById('securityKpis').innerHTML = [
+          { l: 'بلاغات معلقة', v: state.moderationQueue.length, c: 'var(--danger)', s: 'يتطلب قرار' },
+          { l: 'جلسات نشطة', v: state.activeSessions.length, c: 'var(--primary)', s: 'HttpOnly' },
+          { l: 'حماية MFA', v: state.toggles[0].on ? 'مفعّلة' : 'معطّلة', c: 'var(--ok)', s: 'للمدراء' },
+          { l: 'النسخ الاحتياطية', v: state.backups.length, c: 'var(--cyan)', s: 'جاهزة' }
+        ].map(k => `<div class="kpi-card" style="--kpi-accent:${k.c};"><div class="kpi-top">${k.l}</div><div class="kpi-val">${k.v}</div><div class="kpi-foot">${k.s}</div></div>`).join('');
+
+        document.getElementById('moderationTableBody').innerHTML = state.moderationQueue.length ? state.moderationQueue.map(m => `
+          <tr>
+            <td data-label="المستخدم"><strong>${esc(m.user)}</strong></td>
+            <td data-label="المخالفة"><span class="badge b-danger">${esc(m.type)}</span></td>
+            <td data-label="الخطورة"><span class="badge ${m.severity === 'عالية' ? 'b-danger' : 'b-warn'}">${esc(m.severity)}</span></td>
+            <td data-label="المحتوى" style="color:var(--text-secondary);">${esc(m.snippet)}</td>
+            <td data-label=""><div class="actions-row"><button class="btn btn-secondary btn-sm" data-mod-action="dismiss" data-mod-id="${m.id}">تجاهل</button><button class="btn btn-warn btn-sm" data-mod-action="warn" data-mod-id="${m.id}">تحذير</button><button class="btn btn-danger btn-sm" data-mod-action="ban" data-mod-id="${m.id}">حظر</button></div></td>
+          </tr>
+        `).join('') : `<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--ok);">صندوق البلاغات نظيف.</td></tr>`;
+
+        document.getElementById('sessionsTableBody').innerHTML = state.activeSessions.map(s => `
+          <tr>
+            <td data-label="المستخدم"><strong>${esc(s.user)}</strong></td>
+            <td data-label="الجهاز">${esc(s.device)}</td>
+            <td data-label="IP" class="mono">${esc(s.ip)}</td>
+            <td data-label="الدخول">${esc(s.started)}</td>
+            <td data-label=""><button class="btn btn-danger btn-sm" data-revoke-ses="${esc(s.id)}" ${s.role === 'admin' ? 'disabled' : ''}>إنهاء</button></td>
+          </tr>
+        `).join('');
+
+        document.getElementById('backupsList').innerHTML = state.backups.map(b => `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;border-radius:11px;background:var(--bg-elevated);border:1px solid var(--border);">
+            <div><div style="font-size:12.5px;font-weight:700;">${esc(b.label)}</div><div class="mono" style="font-size:11px;color:var(--text-muted);">${esc(b.id)} · ${esc(b.size)}</div></div>
+            <button class="btn btn-secondary btn-sm" data-dl-bkp="${esc(b.id)}">تنزيل</button>
+          </div>
+        `).join('');
+      }
+
+      function renderFinance(t) {
+        document.getElementById('financeKpis').innerHTML = [
+          { l: 'المشتركون', v: t.totalSubs, c: 'var(--purple)', s: 'نشط حالياً' },
+          { l: 'المدخول', v: fmtMoney(t.totalIncome), c: 'var(--ok)', s: 'إيرادات ومنح' },
+          { l: 'الإنفاق', v: fmtMoney(t.totalExpense), c: 'var(--accent)', s: 'تشغيل و AI' },
+          { l: 'صافي الرصيد', v: fmtMoney(t.net), c: 'var(--primary)', s: Math.round((t.net / Math.max(t.totalIncome, 1)) * 100) + '% هامش' }
+        ].map(k => `<div class="kpi-card" style="--kpi-accent:${k.c};"><div class="kpi-top">${k.l}</div><div class="kpi-val">${k.v}</div><div class="kpi-foot">${k.s}</div></div>`).join('');
+
+        document.getElementById('ledgerTableBody').innerHTML = state.ledger.map(x => `
+          <tr>
+            <td data-label="البند"><strong>${esc(x.title)}</strong></td>
+            <td data-label="النوع"><span class="badge ${x.type === 'income' ? 'b-ok' : 'b-danger'}">${x.type === 'income' ? 'مدخول' : 'إنفاق'}</span></td>
+            <td data-label="المبلغ" class="mono" style="font-weight:700;color:${x.type === 'income' ? 'var(--ok)' : 'var(--danger)'};">${x.type === 'income' ? '+' : '-'}${fmtMoney(x.amount)}</td>
+            <td data-label="التاريخ" class="mono">${esc(x.date)}</td>
+            <td data-label=""><button class="btn btn-danger btn-sm" data-del-ledger="${x.id}"><svg class="ic" style="width:14px;height:14px;"><use href="#ic-trash"></use></svg></button></td>
+          </tr>
+        `).join('');
+
+        document.getElementById('subsTableBody').innerHTML = state.subscriptions.map(s => `
+          <tr>
+            <td data-label="المشترك"><strong>${esc(s.user)}</strong></td>
+            <td data-label="الباقة"><span class="badge b-primary">${esc(s.plan)}</span></td>
+            <td data-label="القيمة" class="mono">${fmtMoney(s.price)}</td>
+            <td data-label="الحالة"><span class="badge ${s.status === 'نشط' ? 'b-ok' : 'b-danger'}">${esc(s.status)}</span></td>
+            <td data-label="الانتهاء" class="mono">${esc(s.expires)}</td>
+            <td data-label="ملاحظات">${esc(s.notes)}</td>
+            <td data-label=""><div class="actions-row"><button class="btn btn-secondary btn-sm" data-toggle-sub="${s.id}">${s.status === 'نشط' ? 'تعليق' : 'تفعيل'}</button><button class="btn btn-danger btn-sm" data-del-sub="${s.id}"><svg class="ic" style="width:14px;height:14px;"><use href="#ic-trash"></use></svg></button></div></td>
+          </tr>
+        `).join('');
+      }
+
+      function renderTickets() {
+        const q = (document.getElementById('ticketSearchInput').value || '').trim().toLowerCase();
+        const sf = document.getElementById('ticketStatusFilter').value;
+        const filtered = state.tickets.filter(t => (!q || (t.subject + ' ' + t.user + ' ' + t.id).toLowerCase().includes(q)) && (sf === 'all' || t.status === sf));
+        document.getElementById('ticketsKpis').innerHTML = [
+          { l: 'مفتوحة', v: state.tickets.filter(x => x.status === 'مفتوحة').length, c: 'var(--danger)', s: 'بانتظار الرد' },
+          { l: 'قيد المعالجة', v: state.tickets.filter(x => x.status === 'قيد المعالجة').length, c: 'var(--accent)', s: 'جاري العمل' },
+          { l: 'مغلقة', v: state.tickets.filter(x => x.status === 'مغلقة').length, c: 'var(--ok)', s: 'تم الحل' },
+          { l: 'متوسط الرد', v: '18 د', c: 'var(--primary)', s: 'SLA ممتاز' }
+        ].map(k => `<div class="kpi-card" style="--kpi-accent:${k.c};"><div class="kpi-top">${k.l}</div><div class="kpi-val">${k.v}</div><div class="kpi-foot">${k.s}</div></div>`).join('');
+
+        document.getElementById('ticketsTableBody').innerHTML = filtered.map(tk => `
+          <tr>
+            <td data-label="المعرف" class="mono"><strong>${esc(tk.id)}</strong></td>
+            <td data-label="المستخدم">${esc(tk.user)}</td>
+            <td data-label="الموضوع"><strong>${esc(tk.subject)}</strong></td>
+            <td data-label="التصنيف"><span class="badge b-muted">${esc(tk.category)}</span></td>
+            <td data-label="الأولوية"><span class="badge ${tk.priority === 'عالية' ? 'b-danger' : tk.priority === 'متوسطة' ? 'b-warn' : 'b-primary'}">${esc(tk.priority)}</span></td>
+            <td data-label="الحالة"><span class="badge ${tk.status === 'مغلقة' ? 'b-ok' : tk.status === 'قيد المعالجة' ? 'b-warn' : 'b-danger'}">${esc(tk.status)}</span></td>
+            <td data-label=""><button class="btn btn-primary btn-sm" data-open-ticket="${esc(tk.id)}">فتح والرد</button></td>
+          </tr>
+        `).join('');
+      }
+
+      function renderBroadcasts() {
+        document.getElementById('broadcastTemplatesGrid').innerHTML = state.broadcastTemplates.map((tpl, i) => `<button type="button" class="tpl-card" data-use-tpl="${i}"><div class="tpl-title"><span>${esc(tpl.title)}</span><span class="badge b-primary">قالب</span></div><div class="tpl-desc">${esc(tpl.msg)}</div></button>`).join('');
+        document.getElementById('broadcastHistoryList').innerHTML = state.broadcasts.map(b => `<div style="padding:12px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border);"><div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:5px;"><strong>${esc(b.title)}</strong><span class="badge b-primary">${esc(b.audience)} (${b.recipients})</span></div><div style="font-size:12.5px;color:var(--text-secondary);">${esc(b.msg)}</div></div>`).join('');
+      }
+
+      function renderContent() {
+        const q = (document.getElementById('contentSearchInput').value || '').trim().toLowerCase();
+        const tf = document.getElementById('contentTypeFilter').value;
+        const filtered = state.content.filter(c => (!q || (c.title + ' ' + c.source).toLowerCase().includes(q)) && (tf === 'all' || c.type === tf));
+        document.getElementById('contentKpis').innerHTML = [
+          { l: 'إجمالي المحتوى', v: state.content.length, c: 'var(--primary)', s: 'مفهرس 100%' },
+          { l: 'معرفة RAG', v: state.content.filter(x => x.type === 'معرفة RAG').length, c: 'var(--cyan)', s: 'بحث دلالي' },
+          { l: 'مقررات ومختبرات', v: state.content.filter(x => x.type.includes('مقرر') || x.type.includes('مختبر')).length, c: 'var(--ok)', s: 'الأكاديمية' },
+          { l: 'قوالب الأدوات', v: state.content.filter(x => x.type === 'قالب أداة').length, c: 'var(--purple)', s: 'جاهزة' }
+        ].map(k => `<div class="kpi-card" style="--kpi-accent:${k.c};"><div class="kpi-top">${k.l}</div><div class="kpi-val">${k.v}</div><div class="kpi-foot">${k.s}</div></div>`).join('');
+
+        document.getElementById('contentTableBody').innerHTML = filtered.map(c => `
+          <tr>
+            <td data-label="العنوان"><strong>${esc(c.title)}</strong></td>
+            <td data-label="النوع"><span class="badge b-primary">${esc(c.type)}</span></td>
+            <td data-label="المصدر">${esc(c.source)}</td>
+            <td data-label="الفهرسة"><span class="badge b-ok">${esc(c.indexed)}</span></td>
+            <td data-label="التاريخ" class="mono">${esc(c.date)}</td>
+            <td data-label=""><button class="btn btn-danger btn-sm" data-del-content="${c.id}">حذف</button></td>
+          </tr>
+        `).join('');
+      }
+
+      function renderLogs() {
+        const q = (document.getElementById('logSearchInput').value || '').trim().toLowerCase();
+        const cf = document.getElementById('logCategoryFilter').value;
+        const filtered = state.logs.filter(l => (!q || JSON.stringify(l).toLowerCase().includes(q)) && (cf === 'all' || l.category === cf));
+        const totalPages = Math.max(1, Math.ceil(filtered.length / logsPerPage));
+        if (logsPage > totalPages) logsPage = totalPages;
+        const start = (logsPage - 1) * logsPerPage;
+        const slice = filtered.slice(start, start + logsPerPage);
+        document.getElementById('logsTableBody').innerHTML = slice.map(l => `
+          <tr>
+            <td data-label="المعرف" class="mono">#${l.id}</td>
+            <td data-label="العملية"><strong>${esc(l.action)}</strong></td>
+            <td data-label="التصنيف"><span class="badge b-muted mono">${esc(l.category)}</span></td>
+            <td data-label="المنفذ">${esc(l.actor)}</td>
+            <td data-label="التفاصيل" style="color:var(--text-secondary);">${esc(l.details)}</td>
+            <td data-label="الوقت" class="mono">${esc(l.time)}</td>
+          </tr>
+        `).join('');
+        document.getElementById('logsPagination').innerHTML = `<span>عرض ${filtered.length ? start + 1 : 0}–${Math.min(start + logsPerPage, filtered.length)} من ${filtered.length}</span><div class="page-btns"><button class="pg-btn" id="lPrevBtn" ${logsPage <= 1 ? 'disabled' : ''}>السابق</button><button class="pg-btn active">${logsPage}/${totalPages}</button><button class="pg-btn" id="lNextBtn" ${logsPage >= totalPages ? 'disabled' : ''}>التالي</button></div>`;
+      }
+
+      function renderSettings() {
+        document.getElementById('settingsTogglesList').innerHTML = state.toggles.map((tg, i) => `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border);">
+            <div><div style="font-size:13px;font-weight:700;">${esc(tg.label)}</div><div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px;">${esc(tg.desc)}</div></div>
+            <label class="switch"><input type="checkbox" data-setting-toggle="${i}" ${tg.on ? 'checked' : ''} /><span class="slider"></span></label>
+          </div>
+        `).join('');
+        document.getElementById('settingsKvBody').innerHTML = state.kvSettings.map(s => `<tr><td data-label="المفتاح" class="mono"><strong>${esc(s.key)}</strong></td><td data-label="القيمة">${esc(s.value)}</td><td data-label=""><button class="btn btn-secondary btn-sm" data-edit-kv="${esc(s.key)}" data-edit-val="${esc(s.value)}">تعديل</button></td></tr>`).join('');
+      }
+
+      function renderCharts(t) {
+        if (typeof Chart === 'undefined') return;
+        const textColor = currentTheme === 'dark' ? '#94A3B8' : '#475569';
+        const gridColor = currentTheme === 'dark' ? 'rgba(148,163,184,0.1)' : 'rgba(15,41,88,0.08)';
+        Object.values(charts).forEach(ch => { if (ch) ch.destroy(); });
+
+        const gCtx = document.getElementById('growthChart');
+        if (gCtx) charts.growth = new Chart(gCtx, { type: 'line', data: { labels: ['أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر', 'يناير'], datasets: [{ label: 'المستخدمون', data: [42, 68, 95, 134, 178, 224 + t.totalUsers], borderColor: '#3B82F6', backgroundColor: 'rgba(59,130,246,0.14)', fill: true, tension: 0.35 }, { label: 'المشتركون', data: [15, 28, 41, 63, 89, 118 + t.totalSubs], borderColor: '#10B981', backgroundColor: 'rgba(16,185,129,0.1)', fill: true, tension: 0.35 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: textColor } } }, scales: { x: { ticks: { color: textColor }, grid: { color: gridColor } }, y: { ticks: { color: textColor }, grid: { color: gridColor } } } } });
+
+        const fCtx = document.getElementById('financeChart');
+        if (fCtx) charts.finance = new Chart(fCtx, { type: 'bar', data: { labels: ['أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر', 'يناير'], datasets: [{ label: 'المدخول ($)', data: [920, 1280, 1650, 2140, 2690, t.totalIncome], backgroundColor: '#10B981', borderRadius: 6 }, { label: 'الإنفاق ($)', data: [310, 340, 360, 390, 420, t.totalExpense], backgroundColor: '#F59E0B', borderRadius: 6 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: textColor } } }, scales: { x: { ticks: { color: textColor }, grid: { color: gridColor } }, y: { ticks: { color: textColor }, grid: { color: gridColor } } } } });
+
+        const rCtx = document.getElementById('rolesDonutChart');
+        if (rCtx) { const roleOrder = ['admin', 'developer', 'trainer', 'student', 'user']; charts.roles = new Chart(rCtx, { type: 'doughnut', data: { labels: roleOrder, datasets: [{ data: roleOrder.map(r => state.users.filter(u => u.role === r).length), backgroundColor: ['#F59E0B', '#A855F7', '#06B6D4', '#3B82F6', '#64748B'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '64%', plugins: { legend: { position: 'bottom', labels: { color: textColor, boxWidth: 11 } } } } }); }
+
+        const aiCtx = document.getElementById('aiModelsChart');
+        if (aiCtx) charts.ai = new Chart(aiCtx, { type: 'bar', data: { labels: state.aiModels.map(m => m.name), datasets: [{ label: 'K Tokens', data: state.aiModels.map(m => m.tokensK), backgroundColor: ['#3B82F6', '#A855F7', '#06B6D4', '#10B981'], borderRadius: 7 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: textColor }, grid: { color: gridColor } }, y: { ticks: { color: textColor }, grid: { color: gridColor } } } } });
+
+        const sCtx = document.getElementById('subsPlanChart');
+        if (sCtx) { const pc = {}; state.subscriptions.forEach(s => { pc[s.plan] = (pc[s.plan] || 0) + 1; }); charts.subs = new Chart(sCtx, { type: 'doughnut', data: { labels: Object.keys(pc), datasets: [{ data: Object.values(pc), backgroundColor: ['#3B82F6', '#10B981', '#F59E0B', '#A855F7'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'bottom', labels: { color: textColor } } } } }); }
+      }
+
+      // Navigation & Mobile Bottom Bar
+      function switchView(id) {
+        document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+        const target = document.getElementById('view-' + id);
+        if (target) target.classList.add('active');
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === id));
+        document.querySelectorAll('.mbn-btn').forEach(b => b.classList.toggle('active', b.dataset.mbn === id));
+        const activeLabel = document.querySelector(`.nav-btn[data-view="${id}"] span[data-ar]`);
+        if (activeLabel) document.getElementById('topbarTitle').textContent = activeLabel.textContent;
+        document.getElementById('sidebar').classList.remove('open');
+        document.getElementById('drawerBackdrop').classList.remove('show');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      document.getElementById('sidebarNav').addEventListener('click', e => { const b = e.target.closest('.nav-btn'); if (b) switchView(b.dataset.view); });
+      document.getElementById('mobileBottomNav').addEventListener('click', e => {
+        const b = e.target.closest('.mbn-btn'); if (!b) return;
+        if (b.dataset.mbn === 'more') { document.getElementById('sidebar').classList.add('open'); document.getElementById('drawerBackdrop').classList.add('show'); }
+        else switchView(b.dataset.mbn);
       });
-      setCommandNotice(res.ok ? (val ? 'تم نشر إعلان المنصة بنجاح.' : 'تم مسح الإعلان.') : 'تعذر حفظ الإعلان.');
-    } catch (_) {
-      setCommandNotice('تعذر الاتصال بالخادم.');
-    }
-  });
+      document.getElementById('openDrawerBtn').addEventListener('click', () => { document.getElementById('sidebar').classList.add('open'); document.getElementById('drawerBackdrop').classList.add('show'); });
+      document.getElementById('closeDrawerBtn').addEventListener('click', () => { document.getElementById('sidebar').classList.remove('open'); document.getElementById('drawerBackdrop').classList.remove('show'); });
+      document.getElementById('closeProfileDrawerBtn').addEventListener('click', closeProfileDrawer);
+      document.getElementById('drawerBackdrop').addEventListener('click', () => { document.getElementById('sidebar').classList.remove('open'); closeProfileDrawer(); });
 
-  let autoRefreshTimer = null;
-  const autoBtn = $('#autoRefreshToggle');
-  autoBtn?.addEventListener('click', () => {
-    if (autoRefreshTimer) {
-      clearInterval(autoRefreshTimer);
-      autoRefreshTimer = null;
-      autoBtn.classList.remove('is-live');
-      autoBtn.setAttribute('aria-pressed', 'false');
-      autoBtn.textContent = '● تحديث تلقائي: متوقف';
-    } else {
-      autoRefreshTimer = setInterval(() => {
-        loadAccessLogs();
-        loadAiCommandStatus();
-        loadAdminOverview();
-      }, 30000);
-      autoBtn.classList.add('is-live');
-      autoBtn.setAttribute('aria-pressed', 'true');
-      autoBtn.textContent = '● تحديث تلقائي: نشط (30ث)';
-    }
-  });
+      // Radar, Co-Pilot, Automation Handlers
+      document.getElementById('radarModulesGrid').addEventListener('change', e => {
+        const i = e.target.closest('[data-radar-toggle]'); if (!i) return;
+        const m = state.radarModules[Number(i.dataset.radarToggle)]; m.enabled = i.checked;
+        logAction('تحكم بوحدة المنظومة', 'settings', `${m.name}: ${m.enabled ? 'تشغيل' : 'إيقاف صيانة'}`);
+        renderAll(); toast(`${m.name}: ${m.enabled ? 'يعمل الآن' : 'متوقف للصيانة'}`, m.enabled ? 'ok' : 'warn');
+      });
+      document.getElementById('refreshRadarBtn').addEventListener('click', () => { renderRadar(); toast('تم فحص جميع وحدات المنظومة (6/6 مستقرة).'); });
 
-  const ADMIN_PAGES = ['overview', 'settings', 'access', 'users', 'ai', 'knowledge', 'logs'];
-  const HASH_TO_PAGE = {
-    '#overview': 'overview',
-    '#settings-section': 'settings',
-    '#access-log-section': 'access',
-    '#users-section': 'users',
-    '#model-section': 'ai',
-    '#knowledge-section': 'knowledge',
-    '#datasets-section': 'knowledge',
-    '#courses-section': 'knowledge',
-    '#activity-section': 'logs',
-    '#events-section': 'logs'
-  };
+      document.getElementById('copilotChips').addEventListener('click', e => { const b = e.target.closest('[data-cp]'); if (b) runCopilotQuery(b.textContent); });
+      document.getElementById('copilotForm').addEventListener('submit', e => { e.preventDefault(); const v = document.getElementById('copilotInput').value.trim(); if (!v) return; document.getElementById('copilotInput').value = ''; runCopilotQuery(v); });
 
-  const resolvePageFromHash = () => {
-    const h = (location.hash || '').trim();
-    if (h.startsWith('#page=')) {
-      const p = h.slice(6).trim();
-      if (ADMIN_PAGES.includes(p)) return p;
-    }
-    if (HASH_TO_PAGE[h]) return HASH_TO_PAGE[h];
-    return 'overview';
-  };
+      document.getElementById('automationRulesList').addEventListener('change', e => {
+        const i = e.target.closest('[data-auto-toggle]'); if (!i) return;
+        const r = state.automationRules[Number(i.dataset.autoToggle)]; r.active = i.checked;
+        logAction('تعديل قاعدة أتمتة', 'settings', `${r.title}: ${r.active ? 'مفعّلة' : 'موقوفة'}`);
+        renderAll(); toast(`${r.title}: ${r.active ? 'مفعّلة' : 'موقوفة'}`);
+      });
+      document.getElementById('openAddAutoRuleBtn').addEventListener('click', () => openModal('addAutoRuleModal'));
+      document.getElementById('addAutoRuleForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const title = document.getElementById('arTitle').value.trim();
+        state.automationRules.unshift({ id: Date.now() % 10000, title, desc: document.getElementById('arCond').value.trim(), active: true, runs: 0 });
+        logAction('إضافة قاعدة أتمتة', 'settings', title); closeModal('addAutoRuleModal'); e.target.reset(); renderAll(); toast('تم تفعيل قاعدة الأتمتة الجديدة.');
+      });
 
-  const showAdminPage = (page, pushHash = true) => {
-    const target = ADMIN_PAGES.includes(page) ? page : 'overview';
-    document.querySelectorAll('[data-admin-page]').forEach((el) => {
-      if (el.getAttribute('data-admin-page') === target) {
-        el.removeAttribute('hidden');
-      } else {
-        el.setAttribute('hidden', '');
+      // Executive Report & Backup
+      function openExecReport() {
+        const t = calcTotals();
+        document.getElementById('execReportBody').innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;"><div style="padding:10px;border-radius:10px;background:var(--bg-elevated);"><strong>المستخدمون:</strong> ${t.totalUsers} (نشط ${t.activeUsers})</div><div style="padding:10px;border-radius:10px;background:var(--bg-elevated);"><strong>المشتركون:</strong> ${t.totalSubs}</div><div style="padding:10px;border-radius:10px;background:var(--bg-elevated);"><strong>المدخول/الإنفاق:</strong> ${fmtMoney(t.totalIncome)} / ${fmtMoney(t.totalExpense)}</div><div style="padding:10px;border-radius:10px;background:var(--bg-elevated);"><strong>صافي الرصيد:</strong> ${fmtMoney(t.net)}</div></div><div><strong>الوحدات العاملة:</strong> ${state.radarModules.filter(m => m.enabled).length}/6 · <strong>قواعد الأتمتة النشطة:</strong> ${state.automationRules.filter(r => r.active).length}</div>`;
+        openModal('execReportModal');
       }
-    });
-    document.querySelectorAll('[data-page-target]').forEach((a) => {
-      a.classList.toggle('active', a.getAttribute('data-page-target') === target);
-    });
-    if (pushHash && location.hash !== '#page=' + target) {
-      try { history.replaceState(null, '', '#page=' + target); } catch (_) {}
-    }
-    const sb = $('#sidebar');
-    if (sb && sb.classList.contains('open')) {
-      sb.classList.remove('open');
-      $('#sidebarBackdrop')?.classList.remove('open');
-      $('#menuToggle')?.setAttribute('aria-expanded', 'false');
-    }
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  };
+      function createBackupNow() {
+        const id = 'BKP-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.floor(Math.random() * 90 + 10);
+        state.backups.unshift({ id, label: 'نسخة احتياطية فورية (Snapshot)', size: '43.4 MB', date: new Date().toISOString().slice(0, 16).replace('T', ' ') });
+        downloadFile(id + '.json', JSON.stringify({ id, users: state.users.length, ledger: state.ledger }, null, 2), 'application/json');
+        logAction('إنشاء نسخة احتياطية', 'settings', id); renderAll(); toast(`تم إنشاء وتنزيل ${id}.`);
+      }
 
-  document.querySelectorAll('[data-page-target]').forEach((a) => {
-    a.addEventListener('click', (e) => {
-      e.preventDefault();
-      showAdminPage(a.getAttribute('data-page-target'));
-    });
-  });
-  window.addEventListener('hashchange', () => showAdminPage(resolvePageFromHash(), false));
+      document.getElementById('openExecReportBtn').addEventListener('click', openExecReport);
+      document.getElementById('printReportBtn2').addEventListener('click', openExecReport);
+      document.getElementById('triggerPrintBtn').addEventListener('click', () => { closeModal('execReportModal'); window.print(); });
+      document.getElementById('qaAddUserBtn').addEventListener('click', () => openModal('addUserModal'));
+      document.getElementById('qaBroadcastBtn').addEventListener('click', () => switchView('broadcast'));
+      document.getElementById('quickBroadcastTopBtn').addEventListener('click', () => switchView('broadcast'));
+      document.getElementById('qaAddFinanceBtn').addEventListener('click', () => openModal('addFinanceModal'));
+      document.getElementById('qaCopilotBtn').addEventListener('click', () => switchView('copilot'));
+      document.getElementById('qaBackupBtn').addEventListener('click', createBackupNow);
+      document.getElementById('createBackupBtn').addEventListener('click', createBackupNow);
+      document.getElementById('jumpFinanceBtn').addEventListener('click', () => switchView('finance'));
+      document.getElementById('jumpLogsBtn').addEventListener('click', () => switchView('logs'));
+      document.getElementById('globalSearchInput').addEventListener('input', e => { document.getElementById('userSearchInput').value = e.target.value; switchView('users'); renderUsers(); });
 
-  const asBool = (val, fallback) => {
-    if (typeof val === 'boolean') return val;
-    if (val === 'true' || val === 1 || val === '1') return true;
-    if (val === 'false' || val === 0 || val === '0') return false;
-    return fallback;
-  };
+      document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => closeModal(b.dataset.close)));
+      document.getElementById('confirmOkBtn').addEventListener('click', () => { closeModal('confirmModal'); if (typeof pendingConfirmFn === 'function') { const f = pendingConfirmFn; pendingConfirmFn = null; f(); } });
 
-  const loadGeneralSettings = async () => {
-    try {
-      const res = await fetch('/api/settings', { credentials: 'same-origin' });
-      if (!res.ok) return;
-      const rows = await res.json();
-      if (!Array.isArray(rows)) return;
-      const map = {};
-      rows.forEach((r) => { map[r.key] = r.value; });
+      // Users, Bulk, AI, Security, Tickets, Roles, Finance, Broadcast, Content, Logs, Settings
+      document.getElementById('userSearchInput').addEventListener('input', () => { usersPage = 1; renderUsers(); });
+      document.getElementById('userRoleFilter').addEventListener('change', () => { usersPage = 1; renderUsers(); });
+      document.getElementById('userStatusFilter').addEventListener('change', () => { usersPage = 1; renderUsers(); });
+      document.getElementById('openAddUserBtn').addEventListener('click', () => openModal('addUserModal'));
+      document.getElementById('selectAllUsersChk').addEventListener('change', e => { if (e.target.checked) state.users.forEach(u => selectedUserIds.add(u.id)); else selectedUserIds.clear(); renderUsers(); });
+      document.getElementById('usersTableBody').addEventListener('change', e => { const c = e.target.closest('[data-sel-user]'); if (!c) return; const id = Number(c.dataset.selUser); if (c.checked) selectedUserIds.add(id); else selectedUserIds.delete(id); updateBulkBar(); });
+      document.getElementById('bulkActivateBtn').addEventListener('click', () => { state.users.forEach(u => { if (selectedUserIds.has(u.id)) u.status = 'active'; }); selectedUserIds.clear(); renderAll(); toast('تم التفعيل الجماعي.'); });
+      document.getElementById('bulkSuspendBtn').addEventListener('click', () => { state.users.forEach(u => { if (selectedUserIds.has(u.id) && u.role !== 'admin') u.status = 'suspended'; }); selectedUserIds.clear(); renderAll(); toast('تم التعليق الجماعي.', 'warn'); });
+      document.getElementById('bulkBroadcastBtn').addEventListener('click', () => { document.getElementById('bcTitle').value = `رسالة مخصصة إلى ${selectedUserIds.size} مستخدمين`; switchView('broadcast'); });
+      document.getElementById('bulkExportBtn').addEventListener('click', () => { const sel = state.users.filter(u => selectedUserIds.has(u.id)); downloadFile('selected-users.csv', '\ufeff' + sel.map(u => `${u.id},${u.fullName},${u.username},${u.role}`).join('\n'), 'text/csv;charset=utf-8;'); toast('تم تصدير المحددين.'); });
 
-      if ($('#gsPlatformName') && map.platform_name) $('#gsPlatformName').value = String(map.platform_name);
-      if ($('#gsWelcomeTagline') && map.welcome_tagline !== undefined) $('#gsWelcomeTagline').value = String(map.welcome_tagline || '');
-      if ($('#gsAnnouncement') && map.platform_announcement !== undefined) $('#gsAnnouncement').value = String(map.platform_announcement || '');
-      if ($('#gsAllowRegistration')) $('#gsAllowRegistration').checked = asBool(map.allow_public_registration, true);
-      if ($('#gsAllowGuest')) $('#gsAllowGuest').checked = asBool(map.allow_guest_mode, true);
-      if ($('#gsDriveSync')) $('#gsDriveSync').checked = asBool(map.enable_google_drive_sync, true);
-      if ($('#gsMaintenanceMode')) $('#gsMaintenanceMode').checked = asBool(map.maintenance_mode, false);
-      if ($('#gsDailyImgLimit') && map.daily_image_limit) $('#gsDailyImgLimit').value = String(map.daily_image_limit);
-      if ($('#gsYoutubeEnabled')) $('#gsYoutubeEnabled').checked = asBool(map.enable_youtube_search, true);
-      if ($('#gsMapsMediaEnabled')) $('#gsMapsMediaEnabled').checked = asBool(map.enable_maps_and_media, true);
-      if ($('#gsVoiceCallEnabled')) $('#gsVoiceCallEnabled').checked = asBool(map.enable_voice_call, true);
-    } catch (_) {}
-  };
+      document.getElementById('addUserForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const u = { id: Math.max(100, ...state.users.map(x => x.id)) + 1, fullName: document.getElementById('nuFullName').value.trim(), username: document.getElementById('nuUsername').value.trim(), email: document.getElementById('nuEmail').value.trim(), role: document.getElementById('nuRole').value, plan: document.getElementById('nuPlan').value, status: 'active', sessions: 1, messages: 0, tokensUsed: 0, tokenLimit: 200000, throttled: false, lastSeen: 'الآن', joined: new Date().toISOString().slice(0, 10) };
+        state.users.unshift(u); logAction('إضافة مستخدم', 'users', u.fullName); closeModal('addUserModal'); e.target.reset(); renderAll(); toast(`تم إنشاء ${u.fullName}.`);
+      });
+      document.getElementById('usersTableBody').addEventListener('click', e => {
+        const vb = e.target.closest('[data-view-user]'); if (vb) return openUserDrawer(Number(vb.dataset.viewUser));
+        const bb = e.target.closest('[data-toggle-ban]');
+        if (bb) { const u = state.users.find(x => x.id === Number(bb.dataset.toggleBan)); if (!u) return; const nxt = u.status === 'active' ? 'banned' : 'active'; askConfirm('تغيير حالة الحساب', `تغيير حالة "${u.fullName}" إلى ${nxt === 'banned' ? 'محظور' : 'نشط'}؟`, () => { u.status = nxt; renderAll(); toast('تم تحديث الحالة.'); }); return; }
+        const db = e.target.closest('[data-del-user]');
+        if (db) { const u = state.users.find(x => x.id === Number(db.dataset.delUser)); if (!u) return; askConfirm('حذف حساب', `حذف "${u.fullName}" نهائياً؟`, () => { state.users = state.users.filter(x => x.id !== u.id); renderAll(); toast('تم الحذف.', 'warn'); }); }
+      });
+      document.getElementById('usersPagination').addEventListener('click', e => { if (e.target.id === 'uPrevBtn' && usersPage > 1) { usersPage--; renderUsers(); } else if (e.target.id === 'uNextBtn') { usersPage++; renderUsers(); } });
+      document.getElementById('exportUsersCsvBtn').addEventListener('click', () => { downloadFile('yemen-ai-users.csv', '\ufeff' + state.users.map(u => `${u.id},${u.fullName},${u.username},${u.email},${u.role},${u.status}`).join('\n'), 'text/csv;charset=utf-8;'); toast('تم تصدير CSV.'); });
 
-  $('#saveGeneralSettingsBtn')?.addEventListener('click', async () => {
-    const notice = $('#generalSettingsNotice');
-    if (notice) notice.textContent = 'جاري حفظ الإعدادات العامة...';
-    const updates = [
-      ['platform_name', ($('#gsPlatformName')?.value || 'Yemen AI').trim() || 'Yemen AI'],
-      ['welcome_tagline', ($('#gsWelcomeTagline')?.value || '').trim()],
-      ['allow_public_registration', Boolean($('#gsAllowRegistration')?.checked)],
-      ['allow_guest_mode', Boolean($('#gsAllowGuest')?.checked)],
-      ['enable_google_drive_sync', Boolean($('#gsDriveSync')?.checked)],
-      ['maintenance_mode', Boolean($('#gsMaintenanceMode')?.checked)],
-      ['daily_image_limit', Math.max(1, Math.min(100, Number($('#gsDailyImgLimit')?.value || 3)))],
-      ['enable_youtube_search', Boolean($('#gsYoutubeEnabled')?.checked)],
-      ['enable_maps_and_media', Boolean($('#gsMapsMediaEnabled')?.checked)],
-      ['enable_voice_call', Boolean($('#gsVoiceCallEnabled')?.checked)]
-    ];
-    const announcementVal = ($('#gsAnnouncement')?.value || '').trim();
-    try {
-      await Promise.all([
-        ...updates.map(([k, v]) => fetch(`/api/settings/${encodeURIComponent(k)}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'same-origin',
-          body: JSON.stringify({ value: v })
-        })),
-        fetch('/api/admin/announcement', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'same-origin',
-          body: JSON.stringify({ value: announcementVal })
-        })
-      ]);
-      if (notice) notice.textContent = 'تم حفظ جميع الإعدادات العامة بنجاح وتطبيقها.';
-      loadAdminOverview();
-      loadAiCommandStatus();
-    } catch (_) {
-      if (notice) notice.textContent = 'حدث خطأ أثناء حفظ بعض الإعدادات.';
-    }
-  });
+      document.getElementById('aiModelsTableBody').addEventListener('change', e => { const i = e.target.closest('[data-toggle-model]'); if (!i) return; state.aiModels[Number(i.dataset.toggleModel)].active = i.checked; renderAll(); toast('تم تحديث حالة النموذج.'); });
+      document.getElementById('topConsumersBody').addEventListener('click', e => {
+        const tb = e.target.closest('[data-throttle-user]'); if (tb) { const u = state.users.find(x => x.id === Number(tb.dataset.throttleUser)); if (u) { u.throttled = !u.throttled; renderAll(); toast('تم تحديث تقييد الحصة.'); } return; }
+        const bb = e.target.closest('[data-boost-user]'); if (bb) { const u = state.users.find(x => x.id === Number(bb.dataset.boostUser)); if (u) { u.tokenLimit += 100000; renderAll(); toast('تم رفع الحصة +100K.'); } }
+      });
 
-  $('#refreshAiStatusBtn')?.addEventListener('click', () => { loadAiCommandStatus(); loadAdminOverview(); });
-  $('#refreshAdmin')?.addEventListener('click', () => { loadAccessLogs(); loadAiCommandStatus(); loadAdminOverview(); loadGeneralSettings(); });
-  showAdminPage(resolvePageFromHash(), false);
-  loadAccessLogs();
-  loadAiCommandStatus();
-  loadAdminOverview();
-  loadGeneralSettings();
-})();
-</script>
+      document.getElementById('moderationTableBody').addEventListener('click', e => { const b = e.target.closest('[data-mod-action]'); if (!b) return; state.moderationQueue = state.moderationQueue.filter(x => x.id !== Number(b.dataset.modId)); logAction('قرار مراجعة أمنية', 'ai', b.dataset.modAction); renderAll(); toast('تم تنفيذ القرار.'); });
+      document.getElementById('sessionsTableBody').addEventListener('click', e => { const b = e.target.closest('[data-revoke-ses]'); if (!b) return; state.activeSessions = state.activeSessions.filter(s => s.id !== b.dataset.revokeSes); renderAll(); toast('تم إنهاء الجلسة.', 'warn'); });
+      document.getElementById('revokeAllSessionsBtn').addEventListener('click', () => { state.activeSessions = state.activeSessions.filter(s => s.role === 'admin'); renderAll(); toast('تم إنهاء الجلسات غير الإدارية.', 'warn'); });
+      document.getElementById('backupsList').addEventListener('click', e => { const b = e.target.closest('[data-dl-bkp]'); if (b) { downloadFile(b.dataset.dlBkp + '.json', JSON.stringify({ id: b.dataset.dlBkp }), 'application/json'); toast('تم التنزيل.'); } });
+
+      document.getElementById('ticketSearchInput').addEventListener('input', renderTickets);
+      document.getElementById('ticketStatusFilter').addEventListener('change', renderTickets);
+      document.getElementById('ticketsTableBody').addEventListener('click', e => { const b = e.target.closest('[data-open-ticket]'); if (!b) return; const tk = state.tickets.find(x => x.id === b.dataset.openTicket); if (!tk) return; activeTicketId = tk.id; document.getElementById('ticketModalTitle').textContent = `${tk.id} — ${tk.user}`; document.getElementById('ticketDetailsBox').innerHTML = `<strong>${esc(tk.subject)}</strong><br/>${esc(tk.body)}`; document.getElementById('tkStatusSel').value = tk.status; document.getElementById('tkReplyText').value = tk.reply || ''; openModal('ticketModal'); });
+      document.getElementById('ticketReplyForm').addEventListener('submit', e => { e.preventDefault(); const tk = state.tickets.find(x => x.id === activeTicketId); if (!tk) return; tk.status = document.getElementById('tkStatusSel').value; tk.reply = document.getElementById('tkReplyText').value.trim(); closeModal('ticketModal'); renderAll(); toast('تم حفظ الرد.'); });
+
+      document.getElementById('openAddRoleBtn').addEventListener('click', () => openModal('addRoleModal'));
+      document.getElementById('addRoleForm').addEventListener('submit', e => { e.preventDefault(); const n = document.getElementById('rlName').value.trim(); state.roles.push({ key: n.toLowerCase(), label: n, desc: document.getElementById('rlScope').value.trim() }); closeModal('addRoleModal'); e.target.reset(); renderAll(); toast('تمت إضافة الدور.'); });
+      document.getElementById('permissionsMatrixBody').addEventListener('change', e => { const i = e.target.closest('[data-perm-idx]'); if (i) state.permissions[Number(i.dataset.permIdx)][i.dataset.permRole] = i.checked; });
+      document.getElementById('saveRolesMatrixBtn').addEventListener('click', () => toast('تم حفظ مصفوفة الصلاحيات.'));
+
+      document.getElementById('openAddFinanceModalBtn').addEventListener('click', () => openModal('addFinanceModal'));
+      document.getElementById('addFinanceForm').addEventListener('submit', e => { e.preventDefault(); state.ledger.unshift({ id: Date.now() % 100000, title: document.getElementById('finTitle').value.trim(), type: document.getElementById('finType').value, amount: Number(document.getElementById('finAmount').value), date: new Date().toISOString().slice(0, 10) }); closeModal('addFinanceModal'); e.target.reset(); renderAll(); toast('تم الحفظ.'); });
+      document.getElementById('ledgerTableBody').addEventListener('click', e => { const b = e.target.closest('[data-del-ledger]'); if (b) { state.ledger = state.ledger.filter(x => x.id !== Number(b.dataset.delLedger)); renderAll(); } });
+
+      document.getElementById('openGrantSubBtn').addEventListener('click', () => openModal('grantSubModal'));
+      document.getElementById('grantSubForm').addEventListener('submit', e => { e.preventDefault(); const [plan, p] = document.getElementById('subPlan').value.split('|'); state.subscriptions.unshift({ id: Date.now() % 100000, user: document.getElementById('subUser').value.trim(), plan, price: Number(p || 0), status: 'نشط', expires: document.getElementById('subExp').value, notes: document.getElementById('subNotes').value.trim() || 'مفعّل' }); closeModal('grantSubModal'); e.target.reset(); renderAll(); toast('تم التفعيل.'); });
+      document.getElementById('subsTableBody').addEventListener('click', e => { const tb = e.target.closest('[data-toggle-sub]'); if (tb) { const s = state.subscriptions.find(x => x.id === Number(tb.dataset.toggleSub)); if (s) { s.status = s.status === 'نشط' ? 'معلق' : 'نشط'; renderAll(); } return; } const db = e.target.closest('[data-del-sub]'); if (db) { state.subscriptions = state.subscriptions.filter(x => x.id !== Number(db.dataset.delSub)); renderAll(); } });
+
+      document.getElementById('broadcastTemplatesGrid').addEventListener('click', e => { const c = e.target.closest('[data-use-tpl]'); if (!c) return; const tpl = state.broadcastTemplates[Number(c.dataset.useTpl)]; document.getElementById('bcTitle').value = tpl.title; document.getElementById('bcAudience').value = tpl.audience; document.getElementById('bcPriority').value = tpl.priority; document.getElementById('bcMessage').value = tpl.msg; toast('تم تحميل القالب.'); });
+      document.getElementById('clearBcBtn').addEventListener('click', () => document.getElementById('broadcastForm').reset());
+      document.getElementById('broadcastForm').addEventListener('submit', e => { e.preventDefault(); state.broadcasts.unshift({ id: Date.now() % 100000, title: document.getElementById('bcTitle').value.trim(), audience: document.getElementById('bcAudience').value, priority: document.getElementById('bcPriority').value, msg: document.getElementById('bcMessage').value.trim(), recipients: state.users.length, date: new Date().toISOString().slice(0, 16).replace('T', ' ') }); e.target.reset(); renderAll(); toast('تم تعميم الرسالة.'); });
+
+      document.getElementById('contentSearchInput').addEventListener('input', renderContent);
+      document.getElementById('contentTypeFilter').addEventListener('change', renderContent);
+      document.getElementById('openAddContentBtn').addEventListener('click', () => openModal('addContentModal'));
+      document.getElementById('reindexAllBtn').addEventListener('click', () => toast('تمت إعادة الفهرسة.'));
+      document.getElementById('addContentForm').addEventListener('submit', e => { e.preventDefault(); state.content.unshift({ id: Math.max(200, ...state.content.map(x => x.id)) + 1, title: document.getElementById('cntTitle').value.trim(), type: document.getElementById('cntType').value, source: document.getElementById('cntSource').value.trim(), indexed: 'مفهرس (100%)', date: new Date().toISOString().slice(0, 10) }); closeModal('addContentModal'); e.target.reset(); renderAll(); toast('تمت الإضافة والفهرسة.'); });
+      document.getElementById('contentTableBody').addEventListener('click', e => { const b = e.target.closest('[data-del-content]'); if (b) { state.content = state.content.filter(x => x.id !== Number(b.dataset.delContent)); renderAll(); } });
+
+      document.getElementById('logSearchInput').addEventListener('input', () => { logsPage = 1; renderLogs(); });
+      document.getElementById('logCategoryFilter').addEventListener('change', () => { logsPage = 1; renderLogs(); });
+      document.getElementById('logsPagination').addEventListener('click', e => { if (e.target.id === 'lPrevBtn' && logsPage > 1) { logsPage--; renderLogs(); } else if (e.target.id === 'lNextBtn') { logsPage++; renderLogs(); } });
+      document.getElementById('exportLogsCsvBtn').addEventListener('click', () => { downloadFile('audit.csv', '\ufeff' + state.logs.map(l => `${l.id},${l.action},${l.actor},${l.time}`).join('\n'), 'text/csv;charset=utf-8;'); toast('تم التصدير CSV.'); });
+      document.getElementById('exportLogsJsonBtn').addEventListener('click', () => { downloadFile('audit.json', JSON.stringify(state.logs, null, 2), 'application/json'); toast('تم التصدير JSON.'); });
+
+      document.getElementById('settingsTogglesList').addEventListener('change', e => { const i = e.target.closest('[data-setting-toggle]'); if (!i) return; state.toggles[Number(i.dataset.settingToggle)].on = i.checked; renderAll(); toast('تم تحديث الإعداد.'); });
+      document.getElementById('openAddSettingBtn').addEventListener('click', () => { document.getElementById('setKey').value = ''; document.getElementById('setKey').readOnly = false; document.getElementById('setVal').value = ''; openModal('settingModal'); });
+      document.getElementById('settingsKvBody').addEventListener('click', e => { const b = e.target.closest('[data-edit-kv]'); if (!b) return; document.getElementById('setKey').value = b.dataset.editKv; document.getElementById('setKey').readOnly = true; document.getElementById('setVal').value = b.dataset.editVal; openModal('settingModal'); });
+      document.getElementById('settingForm').addEventListener('submit', e => { e.preventDefault(); const k = document.getElementById('setKey').value.trim(), v = document.getElementById('setVal').value.trim(); const ex = state.kvSettings.find(x => x.key === k); if (ex) ex.value = v; else state.kvSettings.push({ key: k, value: v }); closeModal('settingModal'); renderAll(); toast('تم الحفظ.'); });
+
+      document.getElementById('themeBtn').addEventListener('click', () => { currentTheme = currentTheme === 'dark' ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', currentTheme); document.getElementById('themeIcon').innerHTML = `<use href="#${currentTheme === 'dark' ? 'ic-moon' : 'ic-sun'}"></use>`; renderCharts(calcTotals()); });
+      document.getElementById('langBtn').addEventListener('click', () => { currentLang = currentLang === 'ar' ? 'en' : 'ar'; document.documentElement.lang = currentLang; document.documentElement.dir = currentLang === 'ar' ? 'rtl' : 'ltr'; document.getElementById('langBtn').textContent = currentLang === 'ar' ? 'EN' : 'AR'; document.querySelectorAll('[data-ar][data-en]').forEach(el => { el.textContent = el.getAttribute('data-' + currentLang); }); });
+
+      window.__ADMIN_BRIDGE = {
+        state,
+        renderAll,
+        toast,
+        esc,
+        closeModal
+      };
+
+      renderAll();
+    })();
+  </script>
+  <script src="/static/js/admin-command-runtime.js" defer></script>
 </body>
 </html>

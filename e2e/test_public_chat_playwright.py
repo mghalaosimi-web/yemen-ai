@@ -121,7 +121,7 @@ def browser_page(app_url):
             ),
         )
         page.goto(app_url + "/assistant", wait_until="networkidle", timeout=45000)
-        page.locator("#composerInput").wait_for(state="visible", timeout=15000)
+        page.locator("#message").wait_for(state="visible", timeout=15000)
         page.page_errors = page_errors
         yield page
         browser.close()
@@ -187,7 +187,7 @@ def test_first_visit_opens_auth_portal_and_guest_assistant_remains_available(bro
     assert page.locator("#loginForm").is_hidden()
 
     page.locator(".auth-public-link").click()
-    page.locator("#composerInput").wait_for(state="visible")
+    page.locator("#message").wait_for(state="visible")
     assert page.url.endswith("/assistant")
 
 
@@ -257,12 +257,12 @@ def test_entry_portal_signin_submits_and_redirects(browser_page):
 def test_canonical_template_loads_without_browser_errors(browser_page):
     page = browser_page
     assert page.title() == "Yemen AI"
-    assert page.locator("#composerInput").is_visible()
-    assert page.locator("#sendBtn").is_visible()
+    assert page.locator("#message").is_visible()
+    assert page.locator("#sendMessage").is_visible()
     assert page.locator("#micBtn").is_visible()
     assert page.locator("#authModal").count() == 1
     assert page.locator("#settingsView").count() == 1
-    assert page.locator("#composerInput").get_attribute("placeholder")
+    assert page.locator("#message").get_attribute("placeholder")
     assert not page.page_errors
 
 
@@ -277,8 +277,8 @@ def test_template_is_served_without_replacing_its_original_markup(browser_page):
         "sidebarList",
         "topbarLogoSlot",
         "welcomeScreen",
-        "composerInput",
-        "sendBtn",
+        "message",
+        "sendMessage",
         "micBtn",
         "authModal",
         "settingsView",
@@ -297,8 +297,8 @@ def test_text_message_uses_real_chat_api_and_renders_server_reply(browser_page):
     page = browser_page
     calls = install_chat_mock(page)
     message = "اختبار إرسال الرسالة إلى الخادم"
-    page.locator("#composerInput").fill(message)
-    page.locator("#sendBtn").click()
+    page.locator("#message").fill(message)
+    page.locator("#sendMessage").click()
     page.get_by_text("E2E assistant reply").wait_for(timeout=15000)
     assert len(calls) == 1
     assert calls[0]["message"] == message
@@ -313,8 +313,8 @@ def test_mode_selector_sends_the_selected_backend_mode(browser_page):
     page.locator("#composerAgentBtn").click()
     page.locator('[data-set-mode="deep"]').click()
     assert page.locator("#composerAgentLabel").inner_text() == "Yemen AI · Deep"
-    page.locator("#composerInput").fill("اختبار وضع التحليل المعمق")
-    page.locator("#sendBtn").click()
+    page.locator("#message").fill("اختبار وضع التحليل المعمق")
+    page.locator("#sendMessage").click()
     page.get_by_text("E2E assistant reply").wait_for(timeout=15000)
     assert len(calls) == 1
     assert calls[0]["ai_mode"] == "deep"
@@ -381,7 +381,7 @@ def test_real_document_file_object_is_uploaded_and_attached_to_chat(browser_page
             "buffer": "محتوى مستند للاختبار".encode("utf-8"),
         }
     )
-    page.locator("#sendBtn").click()
+    page.locator("#sendMessage").click()
     page.get_by_text("تم تحليل المستند").wait_for(timeout=15000)
     assert len(uploads) == 1
     assert "multipart/form-data" in uploads[0]["content_type"]
@@ -399,8 +399,8 @@ def test_chat_api_failure_is_shown_as_failure_not_a_fake_answer(browser_page):
             body=json.dumps({"detail": "simulated backend failure"}),
         ),
     )
-    page.locator("#composerInput").fill("طلب يتعذر تنفيذه")
-    page.locator("#sendBtn").click()
+    page.locator("#message").fill("طلب يتعذر تنفيذه")
+    page.locator("#sendMessage").click()
     page.get_by_text("simulated backend failure").wait_for(timeout=15000)
     assert "فشل الاتصال بالخدمة الفعلية" in page.locator("#messagesWrap").inner_text()
 
@@ -437,8 +437,8 @@ def test_voice_recognition_transcript_is_sent_once_when_browser_supports_it(brow
 def test_original_composer_remains_available_at_supported_viewports(browser_page, width):
     page = browser_page
     page.set_viewport_size({"width": width, "height": 844})
-    assert page.locator("#composerInput").is_visible()
-    assert page.locator("#sendBtn").is_visible()
+    assert page.locator("#message").is_visible()
+    assert page.locator("#sendMessage").is_visible()
     assert page.locator("#micBtn").is_visible()
 
 
@@ -522,15 +522,15 @@ def test_voice_does_not_invent_transcription_without_browser_speech_support(brow
         timeout=5000
     )
     assert page.locator("#voiceBar").get_attribute("class").find("active") == -1
-    assert page.locator("#composerInput").input_value() == ""
+    assert page.locator("#message").input_value() == ""
 
 
 
 def test_sidebar_delete_uses_server_api_and_local_only_actions_are_disabled(browser_page):
     page = browser_page
     calls = install_chat_mock(page, reply="محادثة للاختبار")
-    page.locator("#composerInput").fill("محادثة يجب حذفها من الخادم")
-    page.locator("#sendBtn").click()
+    page.locator("#message").fill("محادثة يجب حذفها من الخادم")
+    page.locator("#sendMessage").click()
     page.get_by_text("محادثة للاختبار").wait_for(timeout=15000)
     delete_calls: list[str] = []
 
@@ -603,8 +603,8 @@ def test_pwa_manifest_service_worker_and_offline_shell(browser_page, app_url):
         page.goto(app_url + "/", wait_until="domcontentloaded", timeout=15000)
         assert page.locator("#loginForm").is_visible()
         page.goto(app_url + "/assistant", wait_until="domcontentloaded", timeout=15000)
-        assert page.locator("#composerInput").is_visible()
-        assert page.locator("#sendBtn").is_visible()
+        assert page.locator("#message").is_visible()
+        assert page.locator("#sendMessage").is_visible()
     finally:
         page.context.set_offline(False)
 
