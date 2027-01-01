@@ -1907,8 +1907,9 @@ html[dir="ltr"] .slide-drawer {
 
 .auth-divider{display:flex;align-items:center;gap:.75rem;margin:1rem 0;color:var(--text-secondary,#64748b);font-size:.85rem}
 .auth-divider::before,.auth-divider::after{content:"";flex:1;height:1px;background:var(--border,#e2e8f0)}
-.btn-google-auth{display:flex;align-items:center;justify-content:center;gap:.65rem;width:100%;padding:.72rem 1rem;border-radius:10px;border:1px solid var(--border,#cbd5e1);background:var(--surface,#fff);color:var(--text,#0f172a);font-weight:600;font-size:.95rem;text-decoration:none;cursor:pointer;transition:background .15s ease,border-color .15s ease}
-.btn-google-auth:hover{background:var(--surface-hover,#f8fafc);border-color:var(--accent,#1e3a8a)}
+.btn-google-auth{display:flex;align-items:center;justify-content:center;gap:.65rem;width:100%;padding:.78rem 1rem;border-radius:12px;border:1.5px solid rgba(148,163,184,.38);background:#ffffff;color:#0f172a;font-weight:700;font-size:.96rem;text-decoration:none;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.22);transition:background .15s ease,border-color .15s ease,transform .12s ease}
+.btn-google-auth:hover{background:#f1f5f9;border-color:#3b82f6;transform:translateY(-1px)}
+.btn-google-auth span{color:#0f172a}
 
 
 /* Four-mode selector in the chat composer */

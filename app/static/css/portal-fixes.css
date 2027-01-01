@@ -454,10 +454,17 @@ html[data-theme="dark"] .auth-card-minimal {
 }
 .auth-google-top {
   width: 100%;
-  min-height: 46px;
+  min-height: 48px;
   border-radius: 12px;
   justify-content: center;
-  font-weight: 600;
+  font-weight: 700;
+  font-size: 14.5px;
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1.5px solid rgba(148, 163, 184, 0.38) !important;
+}
+.auth-google-top span {
+  color: #0f172a !important;
 }
 .auth-card-minimal .field input {
   min-height: 44px;
