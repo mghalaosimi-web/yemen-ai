@@ -123,8 +123,27 @@
       if (pl.ok) {
         var pData = await pl.json();
         (pData.plugins || []).forEach(function (srv) {
-          var local = state.extensions.find(function (e) { return e.id === srv.id || (srv.id === "google_drive" && e.id === "gdrive"); });
-          if (local) local.linked = Boolean(srv.connected);
+          var mappedId = srv.id === "google_drive" ? "gdrive" : srv.id;
+          var local = state.extensions.find(function (e) { return e.id === mappedId; });
+          if (local) {
+            local.linked = Boolean(srv.connected);
+            if (srv.auth_url) local.authUrl = srv.auth_url;
+            if (srv.command) local.command = srv.command;
+            if (srv.kind) local.kind = srv.kind;
+          } else {
+            state.extensions.push({
+              id: mappedId,
+              name: srv.name_ar || srv.name_en || mappedId,
+              icon: srv.category === "builtin" ? "ico-ops" : "ico-knowledge",
+              desc: srv.desc_ar || srv.desc_en || "",
+              linked: Boolean(srv.connected),
+              cat: srv.category === "builtin" ? "native" : "core",
+              minLevel: 1,
+              authUrl: srv.auth_url || "",
+              command: srv.command || "",
+              kind: srv.kind || (srv.category === "builtin" ? "command" : "oauth_or_token")
+            });
+          }
         });
       }
     } catch (_) {}
@@ -205,8 +224,8 @@
             });
           }
         });
-        // Preload messages for the 8 most recent conversations in parallel
-        var toLoad = convList.slice(0, 8).filter(function (c) { return c && c.id && String(c.id).indexOf(":") === -1; });
+        // Preload messages for the 12 most recent conversations in parallel
+        var toLoad = convList.slice(0, 12).filter(function (c) { return c && c.id && String(c.id).indexOf(":") === -1; });
         await Promise.allSettled(toLoad.map(async function (c) {
           var hRes = await fetch("/api/conversations/" + encodeURIComponent(c.id), { credentials: "include" });
           if (!hRes.ok) return;
@@ -245,6 +264,7 @@
       }
     } catch (_) {}
 
+    if (typeof B.persistState === "function") B.persistState();
     B.renderSidebar();
     B.renderChat();
     if (state.activeView === "projects") B.renderProjectsView();
@@ -311,6 +331,19 @@
         });
         reply = rRes.summary || JSON.stringify(rRes, null, 2);
       } else {
+        // If user asks to connect/link an external plugin that is not yet connected, open its real auth modal directly!
+        var low = text.toLowerCase();
+        var wantsConnect = /(اربط|ربط|وصل|توصيل|تفويض|connect|link|authorize|@)/.test(low);
+        if (wantsConnect && typeof window.__YAI_EXT_TOGGLE === "function") {
+          var matchedExt = state.extensions.find(function (e) {
+            if (!e || e.cat === "native" || e.linked) return false;
+            var idLow = String(e.id || "").toLowerCase();
+            return idLow.length >= 3 && idLow !== "render" ? low.indexOf(idLow) !== -1 : (low.indexOf("@" + idLow) !== -1 || low.indexOf("رندر") !== -1);
+          });
+          if (matchedExt) {
+            setTimeout(function () { window.__YAI_EXT_TOGGLE(matchedExt.id); }, 200);
+          }
+        }
         var proj = chat.projectId ? state.projects.find(function (p) { return p.id === chat.projectId; }) : null;
         var prefix = proj && proj.instructions ? ("[تعليمات المشروع: " + proj.name + "]\n" + proj.instructions + "\n\n") : "";
         var sid = (chat.projectId ? ("proj-" + chat.projectId + "-") : "") + String(chat.id);
@@ -319,7 +352,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             message: prefix + text,
-            session_id: sid.replace(/[^A-Za-z0-9_.:-]/g, "-").slice(0, 120),
+            session_id: sid.replace(/[^A-Za-z0-9_.-]/g, "-").slice(0, 120),
             document_id: state.activeDocumentId || null,
             retrieval_mode: state.general.retrievalMode || "automatic",
             ai_mode: modeMap[state.aiMode] || "fast"
@@ -780,9 +813,24 @@
       openRealAuthModal("github", ghInfo);
       return;
     }
-    if (["vercel", "render", "cloudflare", "supabase"].indexOf(extId) !== -1) {
-      var ext = state.extensions.find(function (x) { return x.id === extId; });
-      openRealAuthModal(extId, { connected: Boolean(ext && ext.linked), project_name: ext ? ext.name : extId });
+    var extObj = state.extensions.find(function (x) { return x.id === extId; });
+    if (extObj && extObj.kind === "command" && extObj.command) {
+      B.switchView("chat");
+      if (extObj.command === "/cyber") B.openModule("cyber");
+      else if (typeof window.__YAI_SEND_OVERRIDE === "function") window.__YAI_SEND_OVERRIDE(extObj.command);
+      return;
+    }
+    if (extObj && extObj.cat !== "native" && extId !== "gdrive" && extId !== "github") {
+      if (!PROVIDER_AUTH_URLS[extId]) {
+        PROVIDER_AUTH_URLS[extId] = {
+          title: "تفويض " + (extObj.name || extId) + " بالتوكن الرسمي",
+          authUrl: extObj.authUrl || "https://github.com/settings/tokens",
+          authLabel: "↗ فتح صفحة إنشاء API Token لـ " + (extObj.name || extId),
+          placeholder: "أدخل توكن الصلاحية الحقيقي...",
+          endpointPlaceholder: "اسم المشروع أو رابط الخدمة (اختياري)"
+        };
+      }
+      openRealAuthModal(extId, { connected: Boolean(extObj.linked), project_name: extObj.name || extId });
       return;
     }
     toast("هذا المكون يتطلب تفويضاً وربطاً بالتوكن الرسمي قبل تشغيله.");

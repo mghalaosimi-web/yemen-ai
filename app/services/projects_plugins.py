@@ -232,7 +232,14 @@ def delete_project_chat(owner: str, project_id: str, chat_id: str) -> bool:
 # ── Plugins & Connectors Hub ─────────────────────────────────────────────────
 
 
-EXTERNAL_CONNECTOR_IDS = {"vercel", "render", "cloudflare", "supabase", "netlify", "custom_webhook"}
+EXTERNAL_CONNECTOR_IDS = {
+    "vercel", "render", "cloudflare", "supabase", "netlify", "neon", "turso",
+    "firebase", "railway", "flyio", "aws", "gcp", "azure", "digitalocean",
+    "huggingface", "openrouter", "openai", "anthropic", "groq", "mistral",
+    "slack", "discord", "telegram", "notion", "linear", "jira", "trello",
+    "figma", "canva", "stripe", "sentry", "datadog", "posthog", "postman",
+    "dockerhub", "gitlab", "bitbucket", "dropbox", "custom_webhook",
+}
 
 
 def get_plugins_hub(
@@ -397,6 +404,91 @@ def get_plugins_hub(
             "action_label_ar": "تجربة /build",
             "action_label_en": "Try /build",
         },
+        *[
+            {
+                "id": bid,
+                "category": "builtin",
+                "name_ar": bname_ar,
+                "name_en": bname_en,
+                "desc_ar": bdesc,
+                "desc_en": bdesc_en,
+                "connected": True,
+                "kind": "command",
+                "command": bcmd,
+                "action_label_ar": "تشغيل الآن",
+                "action_label_en": "Run Now",
+            }
+            for bid, bname_ar, bname_en, bdesc, bdesc_en, bcmd in [
+                ("deep_research", "البحث العميق (/research)", "Deep Research", "بحث ومقارنة مع استشهادات ومصادر.", "Grounded multi-source research.", "/research أساسيات أمان FastAPI"),
+                ("cyber_headers", "فحص ترويسات HTTP", "HTTP Security Headers", "تحليل CSP وHSTS وX-Frame-Options.", "Inspect HTTP security headers.", "/tool headers https://example.com"),
+                ("cyber_tls", "فحص شهادة TLS/SSL", "TLS/SSL Inspector", "التحقق من صلاحية الشهادة وإعدادات TLS.", "Inspect TLS certificate.", "/tool ssl example.com"),
+                ("cyber_dns", "فحص DNS وSPF/DMARC", "DNS & Email Auth", "فحص سجلات DNS وحماية البريد.", "Inspect DNS records.", "/tool dns example.com"),
+                ("cyber_sast", "فحص كود Python (SAST)", "Python SAST", "تحليل أمني ثابت للكود عبر Ruff + AST.", "Static analysis for Python.", "/cyber"),
+                ("cyber_osv", "فحص ثغرات الحزم (OSV/CVE)", "Dependency CVE Audit", "كشف الثغرات المعروفة في الاعتماديات.", "Scan dependencies via OSV.", "/cyber"),
+                ("cyber_logs", "محلل سجلات SOC", "SOC Log Analyzer", "كشف محاولات الاختراق وبناء الخط الزمني.", "Analyze auth/system logs.", "/cyber"),
+                ("cyber_ioc", "فاحص مؤشرات الاختراق (IOC)", "IOC & Hash Checker", "تحليل IP / Domain / URL / Hash.", "Analyze IOC indicators.", "/cyber"),
+                ("cyber_jwt", "محلل رموز JWT", "JWT Inspector", "فك وفحص بنية JWT وصلاحيتها محلياً.", "Decode and audit JWT tokens.", "/cyber"),
+                ("cyber_password", "فاحص قوة كلمة المرور", "Password Strength", "تقييم محلي لقوة كلمات المرور دون إرسالها.", "Local password audit.", "/cyber"),
+                ("cyber_iac", "مدقق إعدادات السحابة (IaC)", "IaC / Cloud Auditor", "مراجعة Dockerfile وYAML وCI/CD.", "Audit IaC configs.", "/cyber"),
+                ("doc_ocr", "قارئ المستندات والـ OCR", "Document OCR", "استخراج النصوص العربية والإنجليزية من PDF/صور.", "Extract text from PDFs/images.", "لخص المستند المرفق"),
+                ("math_calc", "الحاسبة الرياضية العلمية", "Scientific Calculator", "حساب المعادلات والتحويلات بدقة.", "Exact math calculations.", "احسب (125 * 48) / 12"),
+                ("json_tool", "محلل ومنسق JSON", "JSON Formatter", "تنسيق وفحص بنية JSON.", "Validate & format JSON.", "نسق JSON التالي"),
+                ("regex_tool", "مختبر التعبيرات النمطية Regex", "Regex Tester", "كتابة واختبار أنماط Regex.", "Build and test regex.", "اكتب Regex للتحقق من البريد الإلكتروني"),
+                ("encoder_tool", "أداة الترميز (Base64/URL/Hex)", "Encoder / Decoder", "تحويل Base64 وURL وHex بأمان.", "Encode/decode safely.", "حوّل النص إلى Base64"),
+                ("seo_tool", "مدقق SEO وMeta Tags", "SEO & Meta Audit", "فحص العناوين والوصف وOpenGraph.", "Audit page SEO metadata.", "/tool seo https://example.com"),
+                ("watcher_tool", "المراقبات الذكية (Watchers)", "Smart Watchers", "مراقبة الصفحات والتنبيه عند التغيير.", "Track page/URL changes.", "اعرض المراقبات الحالية"),
+            ]
+        ],
+        *[
+            {
+                "id": eid,
+                "category": "external",
+                "name_ar": ename,
+                "name_en": ename,
+                "desc_ar": edesc,
+                "desc_en": edesc,
+                "connected": bool(saved.get(eid, {}).get("connected")),
+                "kind": "oauth_or_token",
+                "auth_url": eurl,
+                "token_masked": saved.get(eid, {}).get("token_masked", ""),
+                "endpoint": saved.get(eid, {}).get("endpoint", ""),
+            }
+            for eid, ename, edesc, eurl in [
+                ("neon", "Neon PostgreSQL", "قاعدة بيانات Serverless PostgreSQL للتخزين والتدريب.", "https://console.neon.tech/app/settings/api-keys"),
+                ("turso", "Turso (libSQL)", "قاعدة بيانات الحافة للمستخدمين والجلسات.", "https://app.turso.tech/"),
+                ("firebase", "Firebase", "مصادقة، Firestore، وHosting.", "https://console.firebase.google.com/"),
+                ("railway", "Railway", "نشر الخدمات وقواعد البيانات بسهولة.", "https://railway.app/account/tokens"),
+                ("flyio", "Fly.io", "تشغيل الحاويات بالقرب من المستخدمين.", "https://fly.io/user/personal_access_tokens"),
+                ("aws", "AWS", "إدارة خدمات أمازون السحابية.", "https://console.aws.amazon.com/iam/"),
+                ("gcp", "Google Cloud", "إدارة مشاريع وخدمات GCP.", "https://console.cloud.google.com/apis/credentials"),
+                ("azure", "Microsoft Azure", "إدارة موارد وخدمات Azure.", "https://portal.azure.com/"),
+                ("digitalocean", "DigitalOcean", "إدارة الخوادم والتطبيقات السحابية.", "https://cloud.digitalocean.com/account/api/tokens"),
+                ("huggingface", "Hugging Face", "النماذج المفتوحة ومجموعات البيانات.", "https://huggingface.co/settings/tokens"),
+                ("openrouter", "OpenRouter", "بوابة النماذج المجانية والمتعددة.", "https://openrouter.ai/keys"),
+                ("openai", "OpenAI", "ربط مفتاح OpenAI الخاص بك.", "https://platform.openai.com/api-keys"),
+                ("anthropic", "Anthropic Claude", "ربط مفتاح Anthropic الخاص بك.", "https://console.anthropic.com/settings/keys"),
+                ("groq", "Groq", "استدلال فائق السرعة للنماذج المفتوحة.", "https://console.groq.com/keys"),
+                ("mistral", "Mistral AI", "ربط نماذج Mistral.", "https://console.mistral.ai/api-keys/"),
+                ("slack", "Slack", "إرسال التنبيهات والتقارير لقنوات Slack.", "https://api.slack.com/apps"),
+                ("discord", "Discord", "ربط بوت أو Webhook في Discord.", "https://discord.com/developers/applications"),
+                ("telegram", "Telegram Bot", "إشعارات وتفاعل عبر بوت تيليجرام.", "https://t.me/BotFather"),
+                ("notion", "Notion", "مزامنة الملاحظات وصفحات العمل.", "https://www.notion.so/profile/integrations"),
+                ("linear", "Linear", "إدارة المهام وتتبع الأعطال.", "https://linear.app/settings/api"),
+                ("jira", "Jira", "متابعة مهام الفرق البرمجية.", "https://id.atlassian.com/manage-profile/security/api-tokens"),
+                ("trello", "Trello", "إدارة اللوحات والمهام اليومية.", "https://trello.com/power-ups/admin"),
+                ("figma", "Figma", "الوصول إلى ملفات التصميم والواجهات.", "https://www.figma.com/developers/api#access-tokens"),
+                ("canva", "Canva", "ربط التصاميم والقوالب الإبداعية.", "https://www.canva.com/developers/"),
+                ("stripe", "Stripe", "متابعة المدفوعات والاشتراكات.", "https://dashboard.stripe.com/apikeys"),
+                ("sentry", "Sentry", "رصد الأخطاء وتتبع الأعطال البرمجية.", "https://sentry.io/settings/account/api/auth-tokens/"),
+                ("datadog", "Datadog", "مراقبة الأداء والسجلات الحية.", "https://app.datadoghq.com/organization-settings/api-keys"),
+                ("posthog", "PostHog", "تحليلات المنتج واستخدام الميزات.", "https://app.posthog.com/settings/user-api-keys"),
+                ("postman", "Postman", "مجموعات واختبارات واجهات API.", "https://web.postman.co/settings/me/api-keys"),
+                ("dockerhub", "Docker Hub", "إدارة صور الحاويات والنشر.", "https://hub.docker.com/settings/security"),
+                ("gitlab", "GitLab", "فحص وإدارة مستودعات GitLab.", "https://gitlab.com/-/user_settings/personal_access_tokens"),
+                ("bitbucket", "Bitbucket", "ربط مستودعات Bitbucket.", "https://bitbucket.org/account/settings/app-passwords/"),
+                ("dropbox", "Dropbox", "استيراد ومزامنة الملفات السحابية.", "https://www.dropbox.com/developers/apps"),
+            ]
+        ],
     ]
 
 
