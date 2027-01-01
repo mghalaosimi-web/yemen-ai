@@ -1372,11 +1372,11 @@
         const u = state.users.find(x => x.id === userId); if (!u) return;
         document.getElementById('drawerUserFullName').textContent = u.fullName;
         document.getElementById('drawerUserHandle').textContent = `@${u.username} · ${u.email}`;
-        const pct = Math.min(100, Math.round((u.tokensUsed / Math.max(u.tokenLimit, 1)) * 100));
+        const pct = u.tokensUsed == null || u.tokenLimit == null ? null : Math.min(100, Math.round((u.tokensUsed / Math.max(u.tokenLimit, 1)) * 100));
         document.getElementById('drawerUserBody').innerHTML = `
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-            <div class="kpi-card" style="padding:12px;"><div class="kpi-top">الجلسات</div><div class="kpi-val" style="font-size:20px;">${u.sessions}</div></div>
-            <div class="kpi-card" style="padding:12px;"><div class="kpi-top">حصة AI</div><div class="kpi-val" style="font-size:20px;">${pct}%</div></div>
+            <div class="kpi-card" style="padding:12px;"><div class="kpi-top">الجلسات</div><div class="kpi-val" style="font-size:20px;">${u.sessions == null ? '—' : u.sessions}</div></div>
+            <div class="kpi-card" style="padding:12px;"><div class="kpi-top">حصة AI</div><div class="kpi-val" style="font-size:20px;">${pct == null ? '—' : pct + '%'}</div></div>
           </div>
           <div class="panel" style="margin-bottom:0;padding:14px;">
             <div style="font-weight:700;margin-bottom:10px;">تحكم الإدارة العليا بالحساب</div>
@@ -1433,7 +1433,8 @@
           </tr>
         `).join('');
 
-        const sorted = [...state.users].sort((a, b) => (b.tokensUsed / b.tokenLimit) - (a.tokensUsed / a.tokenLimit)).slice(0, 6);
+        const sorted = state.users.filter(u => u.tokensUsed != null && u.tokenLimit != null).sort((a, b) => (b.tokensUsed / b.tokenLimit) - (a.tokensUsed / a.tokenLimit)).slice(0, 6);
+        if (!sorted.length) { document.getElementById('topConsumersBody').innerHTML = '<tr><td colspan="6" class="muted">بيانات استهلاك التوكنز غير متاحة عبر API حالياً.</td></tr>'; return; }
         document.getElementById('topConsumersBody').innerHTML = sorted.map(u => {
           const pct = Math.min(100, Math.round((u.tokensUsed / Math.max(u.tokenLimit, 1)) * 100));
           const barColor = pct >= 85 ? 'var(--danger)' : pct >= 65 ? 'var(--accent)' : 'var(--primary)';
