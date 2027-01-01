@@ -215,6 +215,22 @@
     .vis-timeline { border-inline-start: 2px solid var(--cyan); padding-inline-start: 12px; margin-top: 8px; }
     .vis-node { transition: all 0.25s ease; }
     .vis-node.active rect { stroke: #22d3ee; stroke-width: 2.5; fill: rgba(34, 211, 238, 0.18); }
+    .domain-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+    @media (max-width: 900px) { .domain-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .domain-card {
+      background: linear-gradient(135deg, var(--panel), var(--panel-2));
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+      text-align: start;
+      color: var(--text);
+    }
+    .domain-card:hover { transform: translateY(-2px); border-color: var(--cyan); }
+    .domain-card .d-code { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; color: var(--cyan); }
+    .domain-card .d-title { font-size: 0.95rem; font-weight: 700; margin-top: 3px; }
+    .domain-card .d-sub { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
     code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   </style>
 </head>
@@ -238,6 +254,29 @@
   </header>
 
   <main class="container">
+    <section class="domain-strip" aria-label="Core Cyber Domains">
+      <button class="domain-card" type="button" onclick="document.querySelector('[data-tab=academy]').click()">
+        <div class="d-code">01 · LEARN</div>
+        <div class="d-title">🎓 الأكاديمية والمسارات</div>
+        <div class="d-sub">دروس، اختبارات، وتتبع المهارات</div>
+      </button>
+      <button class="domain-card" type="button" onclick="document.querySelector('[data-tab=workbench]').click()">
+        <div class="d-code">02 · ANALYZE</div>
+        <div class="d-title">🔍 التحليل والاستخبارات</div>
+        <div class="d-sub">SAST، السجلات، CVE، والجنائي</div>
+      </button>
+      <button class="domain-card" type="button" onclick="document.querySelector('[data-tab=autonomous]').click()">
+        <div class="d-code">03 · DEFEND</div>
+        <div class="d-title">🛡️ الدفاع والذكاء المستقل</div>
+        <div class="d-sub">توجيه الوكلاء، المهام، والذاكرة</div>
+      </button>
+      <button class="domain-card" type="button" onclick="document.querySelector('[data-tab=execution]').click()">
+        <div class="d-code">04 · PRACTICE</div>
+        <div class="d-title">⚙️ المختبرات والتنفيذ المعزول</div>
+        <div class="d-sub">Juice Shop، WebGoat، وأدلة SHA-256</div>
+      </button>
+    </section>
+
     <section class="kpi-grid">
       <div class="kpi-card">
         <div class="kpi-label">التقدم العام في الخطة</div>
@@ -563,7 +602,7 @@
           <button class="btn btn-primary btn-sm" id="downloadEvidenceBtn" type="button" onclick="downloadCyberEvidenceReport()" disabled>تنزيل تقرير الأدلة JSON</button>
           <button class="btn btn-sm" id="downloadEvidenceMdBtn" type="button" onclick="downloadCyberEvidenceMarkdown()" disabled>تنزيل تقرير الأدلة Markdown</button>
         </div>
-        <pre id="executionResult" style="white-space:pre-wrap;overflow:auto;max-height:560px;direction:ltr;text-align:left;font-size:0.82rem"></pre>
+        <div id="executionResult" style="margin-top:10px"></div>
       </div>
     </section>
 
@@ -1007,9 +1046,19 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ token: document.getElementById('jwtInput').value })
         });
+        const hdr = res.header || {};
+        const pld = res.payload || {};
+        const expStr = pld.exp ? new Date(Number(pld.exp) * 1000).toISOString().slice(0, 19).replace('T', ' ') + 'Z' : 'بدون انتهاء';
         out.innerHTML = `
-          <div class="vis-item"><strong>Header</strong><pre style="margin:4px 0;direction:ltr;text-align:left">${esc(JSON.stringify(res.header, null, 2))}</pre></div>
-          <div class="vis-item"><strong>Payload</strong><pre style="margin:4px 0;direction:ltr;text-align:left">${esc(JSON.stringify(res.payload, null, 2))}</pre></div>
+          <div class="actions-row" style="margin-top:0">
+            <span class="pill ${hdr.alg === 'none' ? 'crit' : 'done'}">alg: ${esc(hdr.alg || '—')}</span>
+            <span class="pill">typ: ${esc(hdr.typ || 'JWT')}</span>
+            ${pld.sub ? `<span class="pill">sub: ${esc(pld.sub)}</span>` : ''}
+            ${pld.iss ? `<span class="pill">iss: ${esc(pld.iss)}</span>` : ''}
+            <span class="pill ${pld.exp ? 'prog' : 'crit'}">exp: ${esc(expStr)}</span>
+          </div>
+          <div class="vis-item"><strong>Header</strong><pre style="margin:4px 0;direction:ltr;text-align:left">${esc(JSON.stringify(hdr, null, 2))}</pre></div>
+          <div class="vis-item"><strong>Payload</strong><pre style="margin:4px 0;direction:ltr;text-align:left">${esc(JSON.stringify(pld, null, 2))}</pre></div>
           <div class="vis-item"><strong>الملاحظات الأمنية</strong>${res.issues.length ? res.issues.map(i => `<div><span class="pill ${i.severity === 'critical' || i.severity === 'high' ? 'crit' : 'prog'}">${esc(i.severity)}</span> ${esc(i.issue)}</div>`).join('') : '<div class="muted">لم تُرصد ثغرات واضحة في البنية.</div>'}</div>
           <div class="muted" style="margin-top:6px">💡 ${esc(res.secure_note)}</div>`;
       } catch (err) { out.textContent = 'خطأ: ' + err.message; }
@@ -1344,6 +1393,51 @@
       }
     }
 
+    function renderExecutionVisual(data) {
+      const ok = data.execution_ok !== false && data.status !== 'failed';
+      const cmds = data.commands || [];
+      const ev = data.evidence_report || {};
+      const maxMs = Math.max(1, ...cmds.map(c => Number(c.duration_ms || 0)));
+      return `
+        <div class="vis-item" style="border-color:${ok ? 'var(--emerald)' : 'var(--rose)'}">
+          <div class="actions-row" style="margin-top:0;justify-content:space-between">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <span class="pill ${ok ? 'done' : 'crit'}">${ok ? '✅ نجح التنفيذ' : '❌ فشل التنفيذ'} · ${esc(data.status || 'completed')}</span>
+              <span class="pill ${data.integrity_verified ? 'done' : 'prog'}">${data.integrity_verified ? '🛡️ سلامة الأدلة موثقة' : '⚠️ تحقق جزئي'}</span>
+              <span class="pill">السيناريو: ${esc(data.scenario_id || ev.scenario_id || '—')}</span>
+              <span class="pill">الهدف: ${esc(data.target_id || 'Offline / المعزول')}</span>
+            </div>
+            <span class="muted" style="font-size:0.78rem">Job: <code>${esc(data.job_id || '—')}</code></span>
+          </div>
+          ${data.evidence_sha256 ? `<div class="muted" style="margin-top:8px;font-size:0.78rem">🔐 Evidence SHA-256: <code>${esc(data.evidence_sha256)}</code></div>` : ''}
+          ${data.execution_note ? `<div class="muted" style="margin-top:4px;font-size:0.82rem">📝 ${esc(data.execution_note)}</div>` : ''}
+        </div>
+        ${cmds.map((item, idx) => {
+          const pct = Math.min(100, Math.round(((Number(item.duration_ms || 0)) / maxMs) * 100));
+          const cOk = item.exit_code === 0;
+          return `
+            <div class="vis-item">
+              <div class="actions-row" style="margin-top:0;justify-content:space-between">
+                <div><strong>#${idx + 1} · ${esc(item.tool || 'command')}</strong> <code style="font-size:0.78rem">${esc((item.argv || []).join(' '))}</code></div>
+                <div>
+                  <span class="pill ${cOk ? 'done' : 'crit'}">exit: ${esc(item.exit_code)}</span>
+                  <span class="pill">${esc(item.duration_ms || 0)} ms</span>
+                </div>
+              </div>
+              <div style="height:5px;border-radius:999px;background:var(--panel-2);margin:6px 0;overflow:hidden">
+                <div style="width:${pct}%;height:100%;background:${cOk ? 'var(--emerald)' : 'var(--rose)'}"></div>
+              </div>
+              ${item.stdout ? `<pre style="margin:6px 0 0;padding:8px;border-radius:8px;background:var(--bg);direction:ltr;text-align:left;font-size:0.78rem;max-height:220px;overflow:auto;white-space:pre-wrap">${esc(item.stdout)}</pre>` : ''}
+              ${item.stderr ? `<pre style="margin:6px 0 0;padding:8px;border-radius:8px;background:rgba(244,63,94,0.08);direction:ltr;text-align:left;font-size:0.78rem;max-height:160px;overflow:auto;white-space:pre-wrap">${esc(item.stderr)}</pre>` : ''}
+              ${item.output_sha256 ? `<div class="muted" style="margin-top:4px;font-size:0.72rem">SHA-256: <code>${esc(item.output_sha256)}</code></div>` : ''}
+            </div>`;
+        }).join('')}
+        <details style="margin-top:8px">
+          <summary class="muted" style="cursor:pointer;font-size:0.8rem">عرض البيانات الخام (JSON)</summary>
+          <pre style="margin-top:6px;padding:10px;border-radius:8px;background:var(--bg);direction:ltr;text-align:left;font-size:0.76rem;max-height:300px;overflow:auto;white-space:pre-wrap">${esc(JSON.stringify(data, null, 2))}</pre>
+        </details>`;
+    }
+
     async function viewCyberEvidenceReport(jobId) {
       const card = document.getElementById('executionResultCard');
       const output = document.getElementById('executionResult');
@@ -1358,7 +1452,7 @@
         };
         document.getElementById('downloadEvidenceBtn').disabled = false;
         document.getElementById('downloadEvidenceMdBtn').disabled = false;
-        output.textContent = JSON.stringify(report, null, 2);
+        output.innerHTML = renderExecutionVisual(report);
       } catch (err) {
         output.textContent = 'تعذر تحميل التقرير: ' + err.message;
       }
@@ -1427,32 +1521,7 @@
         const downloadButton = document.getElementById('downloadEvidenceBtn');
         downloadButton.disabled = !lastCyberEvidenceReport;
         document.getElementById('downloadEvidenceMdBtn').disabled = !lastCyberEvidenceReport;
-        const lines = [
-          'الحالة: ' + result.status,
-          'Scenario: ' + result.scenario_id,
-          'Target: ' + (result.target_id || 'offline / no network target'),
-          'Job ID: ' + result.job_id,
-          'Evidence SHA-256: ' + result.evidence_sha256,
-          'Execution successful: ' + result.execution_ok,
-          'Integrity verified: ' + result.integrity_verified,
-          'Evidence schema: ' + ((lastCyberEvidenceReport && lastCyberEvidenceReport.evidence_report.schema_version) || 'unavailable'),
-          'Integrity: ' + ((lastCyberEvidenceReport && lastCyberEvidenceReport.evidence_report.integrity_note) || 'No evidence manifest returned'),
-          'Execution note: ' + (result.execution_note || ''),
-          'Started: ' + result.started_at,
-          'Completed: ' + result.completed_at,
-          ''
-        ];
-        (result.commands || []).forEach(item => {
-          lines.push('=== ' + item.tool + ' ===');
-          lines.push('Command: ' + (item.argv || []).join(' '));
-          lines.push('Exit code: ' + item.exit_code + ' | Status: ' + item.status + ' | Duration: ' + item.duration_ms + ' ms');
-          if (item.stdout) lines.push('STDOUT:\n' + item.stdout);
-          if (item.stderr) lines.push('STDERR:\n' + item.stderr);
-          lines.push('Output SHA-256: ' + item.output_sha256);
-          lines.push('');
-        });
-        lines.push(result.execution_note || '');
-        output.textContent = lines.join('\n');
+        output.innerHTML = renderExecutionVisual(result);
         await loadExecutionReportHistory();
       } catch (err) {
         lastCyberEvidenceReport = null;
