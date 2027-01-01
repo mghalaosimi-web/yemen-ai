@@ -1980,34 +1980,10 @@
     if (!inp.value.trim()) return; runSreDiagnostic(inp.value.trim()); inp.value = '';
   });
 
-  document.getElementById('sendTestWebhookBtn').addEventListener('click', () => {
-    state.webhooks.unshift({ id: 'wh_' + Date.now(), event: 'synthetic.ping', source: 'Developer Console', code: 200, ms: '64ms', time: new Date().toTimeString().slice(0, 8) });
-    renderWebhooks(); showToast('تم إرسال Webhook تجريبي واستلام 200 OK');
-  });
-
-  document.getElementById('auditEnvBtn').addEventListener('click', () => {
-    const missing = state.envVars.filter(e => e.status === 'Missing').length;
-    showToast(missing ? 'جاهز مع تنبيه: متغير واحد غير مضبوط (SENTRY_DSN)' : 'جميع متغيرات البيئة مضبوطة بنجاح', missing ? 'warn' : 'ok');
-  });
-
-  document.getElementById('createAlertRuleForm').addEventListener('submit', e => {
-    e.preventDefault();
-    const name = document.getElementById('ruleNameInput').value.trim();
-    const svc = document.getElementById('ruleSvcSelect').value;
-    const cond = document.getElementById('ruleCondInput').value.trim();
-    if (!name || !cond) return;
-    state.alerts.unshift({ id: 'al_' + Date.now(), name, svc, sev: 'Degraded', val: cond, status: 'Active' });
-    document.getElementById('ruleNameInput').value = '';
-    document.getElementById('ruleCondInput').value = '';
-    renderAlerts(); showToast('تمت إضافة قاعدة التنبيه الجديدة');
-  });
-
-  document.getElementById('killIdleBtn').addEventListener('click', () => {
-    state.dbIdle = 0; document.getElementById('dbPoolVal').textContent = '11 / 50';
-    document.getElementById('dbPoolBar').style.width = '22%'; renderDatabase();
-    showToast('تم إنهاء جميع الاتصالات الخاملة بنجاح');
-  });
-
+  document.getElementById('sendTestWebhookBtn').addEventListener('click', () => showToast('لا توجد واجهة API لإرسال Webhook تجريبي.', 'warn'));
+  document.getElementById('auditEnvBtn').addEventListener('click', () => showToast('لا توجد واجهة API لتدقيق متغيرات البيئة.', 'warn'));
+  document.getElementById('createAlertRuleForm').addEventListener('submit', e => { e.preventDefault(); showToast('لا توجد واجهة API لحفظ قواعد التنبيه.', 'warn'); });
+  document.getElementById('killIdleBtn').addEventListener('click', () => showToast('لا توجد واجهة API لإنهاء اتصالات قاعدة البيانات.', 'warn'));
   document.getElementById('traceSearch').addEventListener('input', renderTraces);
   document.getElementById('traceStatusFilter').addEventListener('change', renderTraces);
 
@@ -2017,10 +1993,7 @@
   }));
   document.getElementById('logServiceFilter').addEventListener('change', e => { state.logService = e.target.value; renderLogs(); });
   document.getElementById('logSearchInput').addEventListener('input', e => { state.logQuery = e.target.value; renderLogs(); });
-  document.getElementById('injectTestLogBtn').addEventListener('click', () => {
-    state.logs.unshift({ ts: new Date().toTimeString().slice(0, 8), lvl: 'INFO', svc: 'core-api', msg: 'Manual diagnostic probe executed (200 OK in 19ms)', meta: { latency_ms: 19, ok: true } });
-    renderLogs(); showToast('تمت إضافة سجل اختبار جديد');
-  });
+  document.getElementById('injectTestLogBtn').addEventListener('click', () => showToast('لا توجد واجهة API لإضافة سجل تشخيصي إلى الخادم.', 'warn'));
   document.getElementById('pauseLogStreamBtn').addEventListener('click', () => {
     state.logStreamActive = !state.logStreamActive;
     document.getElementById('pauseLogStreamBtn').textContent = state.logStreamActive ? 'إيقاف البث' : 'استئناف البث';
@@ -2035,12 +2008,20 @@
     showToast('تم تنزيل ملف السجلات .log');
   });
   document.getElementById('copyLogsBtn').addEventListener('click', () => copyText(JSON.stringify(state.logs, null, 2), 'سجلات JSON'));
-  document.getElementById('runHealthProbeBtn').addEventListener('click', () => showToast('تم تنفيذ فحص شامل على 12 خدمة'));
-  document.getElementById('testModelBtn').addEventListener('click', () => {
-    const ms = Math.round(110 + Math.random() * 65);
-    document.getElementById('modelTestOut').textContent = 'نجح اختبار الاتصال بـ gemini-2.5-flash في ' + ms + 'ms • HTTP 200 OK';
-    showToast('الاتصال بالنموذج سليم (' + ms + 'ms)');
+  document.getElementById('runHealthProbeBtn').addEventListener('click', async () => {
+    const started = performance.now();
+    try {
+      const response = await fetch('/api/health', { credentials: 'include' });
+      const payload = await response.json().catch(() => ({}));
+      const elapsed = Math.round(performance.now() - started);
+      document.getElementById('modelTestOut').textContent = 'فحص /api/health: HTTP ' + response.status + ' · ' + elapsed + 'ms · ' + (payload.status || 'حالة غير محددة');
+      showToast('نتيجة فحص /api/health: HTTP ' + response.status, response.ok ? 'ok' : 'warn');
+    } catch (error) {
+      document.getElementById('modelTestOut').textContent = 'تعذر الاتصال بـ /api/health: ' + error.message;
+      showToast('فشل فحص /api/health', 'warn');
+    }
   });
+  document.getElementById('testModelBtn').addEventListener('click', () => showToast('لا توجد واجهة API مستقلة لاختبار النموذج من هذه اللوحة.', 'warn'));
   document.getElementById('copyEndpointBtn').addEventListener('click', () => copyText('https://yemen-ai-platform.onrender.com/api/ai', 'API Endpoint'));
   document.getElementById('syncIntegrationsBtn').addEventListener('click', () => { state.integrations[1].status = 'Healthy'; state.integrations[1].latency = '94ms'; renderIntegrations(); showToast('تم التحقق من جميع التكاملات'); });
   document.getElementById('runApiBtn').addEventListener('click', () => executeApiTest());
@@ -2059,34 +2040,18 @@
     showToast('اكتمل اختبار الضغط (20 طلب) — P95: ' + p95 + 'ms');
   });
   document.getElementById('copyCurlBtn').addEventListener('click', () => copyText(`curl -X ${document.getElementById('apiMethodSelect').value} "https://yemen-ai-platform.onrender.com${document.getElementById('apiPathInput').value.trim()}" -H "Authorization: Bearer <DEV_KEY>"`, 'أمر cURL'));
-  document.getElementById('triggerIngestBtn').addEventListener('click', () => {
-    const id = 'job_' + (420 + state.jobs.length);
-    state.jobs.unshift({ id, type: 'Incremental Knowledge Sync', worker: 'w-ingest-01', progress: 35, status: 'Running' });
-    renderWorkersAndJobs(); showToast('تمت جدولة مهمة استيعاب ' + id);
-  });
+  document.getElementById('triggerIngestBtn').addEventListener('click', () => showToast('لا توجد واجهة API لإنشاء مهمة استيعاب من هذه اللوحة.', 'warn'));
   document.getElementById('graphDomainFilter').addEventListener('change', renderGraph);
   document.getElementById('createKeyForm').addEventListener('submit', e => {
     e.preventDefault();
-    const name = document.getElementById('keyNameInput').value.trim();
-    const scope = document.getElementById('keyScopeSelect').value;
-    if (!name) return;
-    const fullKey = 'yai_dev_' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
-    state.keys.unshift({ id: 'k_' + Date.now(), name, prefix: fullKey.slice(0, 12) + '••••', scope, lastUsed: 'الآن', reqs: '0' });
-    document.getElementById('newKeyValue').textContent = fullKey;
-    document.getElementById('newKeyBanner').style.display = 'block';
-    document.getElementById('keyNameInput').value = '';
-    renderKeys(); showToast('تم توليد مفتاح API جديد');
+    showToast('تعذر إنشاء المفتاح: لا توجد استجابة من واجهة API الفعلية.', 'warn');
   });
   document.getElementById('copyNewKeyBtn').addEventListener('click', () => copyText(document.getElementById('newKeyValue').textContent, 'مفتاح API'));
-  document.querySelectorAll('[data-danger]').forEach(btn => btn.addEventListener('click', () => {
-    const map = {
-      rebuild: ['إعادة بناء الفهرس المتجهي', 'سيتم بدء مهمة خلفية لإعادة فهرسة 142,860 مقطعاً معرفياً.', 'تم إطلاق إعادة بناء الفهرس'],
-      cache: ['تفريغ الذاكرة المؤقتة', 'سيتم مسح جميع استجابات الكاش الحالية.', 'تم تفريغ الكاش بنجاح'],
-      workers: ['إعادة تشغيل عمال الخلفية', 'سيتم تنفيذ Rolling Restart لجميع العمال الأربعة.', 'تمت إعادة تشغيل العمال بنجاح']
-    };
-    const cfg = map[btn.dataset.danger];
-    openConfirm(cfg[0], cfg[1], () => showToast(cfg[2], 'ok'));
-  }));
+  document.querySelectorAll('[data-danger]').forEach(btn => {
+    btn.disabled = true;
+    btn.setAttribute('aria-disabled', 'true');
+    btn.title = 'لا توجد واجهة API لتنفيذ هذه العملية';
+  });
   document.getElementById('exportDiagBtn').addEventListener('click', () => {
     const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), env: 'production', workers: state.workers, alerts: state.alerts, flags: state.flags, env_audit: state.envVars }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
