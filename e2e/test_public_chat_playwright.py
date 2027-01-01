@@ -210,7 +210,8 @@ def test_chat_api_failure_is_visible_and_never_replaced_with_success_answer(brow
     page.locator("#sendMessage").click()
     page.get_by_text("backend unavailable for regression test").wait_for(timeout=15000)
     assert page.locator("#pending").count() == 0
-    assert page.locator("#messages .message.assistant").count() == 0
+    assert "backend unavailable for regression test" in page.locator("#messages").inner_text()
+    assert "E2E assistant reply" not in page.locator("#messages").inner_text()
 
 
 def test_language_and_theme_controls_switch_document_direction_and_theme(browser_page):
@@ -352,3 +353,73 @@ def test_markdown_reply_renders_code_as_ltr_without_corrupting_source(browser_pa
     assert code.get_attribute("dir") == "ltr"
     assert "نهاية المثال." in page.locator("#messages").inner_text()
     assert not page.page_errors
+
+
+def test_first_visit_can_switch_between_login_registration_and_guest_assistant(browser_page):
+    page = browser_page
+    base_url = page.url.rsplit("/", 1)[0]
+    page.goto(base_url + "/", wait_until="networkidle")
+    page.locator("#loginForm").wait_for(state="visible")
+    assert page.locator("#registerForm").is_hidden()
+    page.locator('[data-auth-mode="register"]').click()
+    page.locator("#registerForm").wait_for(state="visible")
+    page.locator(".auth-public-link").click()
+    page.locator("#message").wait_for(state="visible")
+    assert page.url.endswith("/assistant")
+
+
+def test_entry_registration_posts_valid_credentials_to_existing_auth_api(browser_page):
+    page = browser_page
+    base_url = page.url.rsplit("/", 1)[0]
+    calls: list[dict] = []
+
+    def register_handler(route):
+        payload = json.loads(route.request.post_data or "{}")
+        calls.append(payload)
+        route.fulfill(
+            status=201,
+            headers={"Set-Cookie": "yemen_ai_token=ui-register-token; Path=/; HttpOnly; SameSite=Lax"},
+            content_type="application/json",
+            body=json.dumps({
+                "access_token": "ui-register-token",
+                "token_type": "bearer",
+                "user": {"username": payload["username"], "role": "user"},
+            }),
+        )
+
+    page.route("**/api/auth/register", register_handler)
+    page.goto(base_url + "/?mode=register", wait_until="networkidle")
+    page.locator("#registerUsername").fill("ui_regression_user")
+    page.locator("#registerPassword").fill("secure-ui-password")
+    page.locator("#registerPasswordConfirm").fill("secure-ui-password")
+    page.locator("#registerForm button[type=submit]").click()
+    page.wait_for_url("**/assistant")
+    assert calls == [{"username": "ui_regression_user", "password": "secure-ui-password"}]
+
+
+def test_entry_login_posts_valid_credentials_to_existing_auth_api(browser_page):
+    page = browser_page
+    base_url = page.url.rsplit("/", 1)[0]
+    calls: list[dict] = []
+
+    def login_handler(route):
+        payload = json.loads(route.request.post_data or "{}")
+        calls.append(payload)
+        route.fulfill(
+            status=200,
+            headers={"Set-Cookie": "yemen_ai_token=ui-login-token; Path=/; HttpOnly; SameSite=Lax"},
+            content_type="application/json",
+            body=json.dumps({
+                "access_token": "ui-login-token",
+                "token_type": "bearer",
+                "user": {"username": payload["username"], "role": "user"},
+            }),
+        )
+
+    page.route("**/api/auth/login", login_handler)
+    page.goto(base_url + "/login?next=%2Fassistant", wait_until="networkidle")
+    page.locator("#username").fill("ui_regression_user")
+    page.locator("#password").fill("secure-ui-password")
+    page.locator("#loginForm button[type=submit]").click()
+    page.wait_for_url("**/assistant")
+    assert calls == [{"username": "ui_regression_user", "password": "secure-ui-password"}]
