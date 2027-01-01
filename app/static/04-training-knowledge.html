@@ -1,364 +1,150 @@
 <!doctype html>
-<html lang="ar" dir="rtl" data-theme="light">
+<html lang="ar" dir="rtl" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<script>try{var t=localStorage.getItem('yai_theme')||'light';document.documentElement.dataset.theme=t;var l=localStorage.getItem('yai_lang')||'ar';document.documentElement.lang=l;document.documentElement.dir=l==='en'?'ltr':'rtl';}catch(e){}</script>
-<title>Yemen AI | بوابة العمليات والتدريب</title>
+<script>try{var t=localStorage.getItem('yai_theme')||'dark';document.documentElement.dataset.theme=t;var l=localStorage.getItem('yai_lang')||'ar';document.documentElement.lang=l;document.documentElement.dir=l==='en'?'ltr':'rtl';}catch(e){}</script>
+<title>Yemen AI | مركز التدريب والمعرفة</title>
 <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-<link rel="stylesheet" href="/static/css/tokens.css">
-<link rel="stylesheet" href="/static/css/shell.css">
-<link rel="stylesheet" href="/static/css/components.css">
-<link rel="stylesheet" href="/static/css/portal-fixes.css">
 <style>
-  .brand-mark{background:transparent;padding:0;overflow:hidden;border:0;flex:0 0 40px}
-  .brand-mark svg{display:block;width:40px;height:40px}
-  .sidebar-search{padding:0 4px 12px}
-  .sidebar-search input{width:100%;height:38px;padding:0 12px;border:1px solid var(--border-subtle);border-radius:var(--radius-sm);background:var(--bg-input);color:var(--text-primary);font-size:12px}
-  .link-btn{background:transparent;border:0;padding:0;color:var(--text-primary);text-align:start;cursor:pointer;font-size:13px}
-  .link-btn:hover{color:var(--accent-primary);text-decoration:underline}
-  .btn-sm{min-height:34px;padding:5px 11px;font-size:12px}
-  .pipeline-arrow{display:none}
-  .data-table .pipeline-steps{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
-  .data-table .pipeline-step{padding:2px 7px;border-radius:999px;font-size:10.5px;display:inline-flex;align-items:center;background:var(--bg-surface);border:1px solid var(--border-subtle);color:var(--text-muted)}
-  .data-table .pipeline-step.is-done{background:var(--accent-soft);border-color:var(--accent-primary);color:var(--accent-primary);font-weight:600}
-  .data-table .pipeline-step.is-pending{background:var(--accent-amber-soft);border-color:var(--status-warn-border);color:var(--status-warn-text);font-weight:600}
-  .data-table .pipeline-step.is-error{background:var(--status-error-bg);border-color:var(--status-error-border);color:var(--status-error-text);font-weight:600}
-  .data-table .pipeline-arrow{display:inline;color:var(--text-muted);font-size:10px}
-  .bulk-action-bar[hidden]{display:none}
-  .dropzone-wrap{position:relative;cursor:pointer;width:100%}
-  .dropzone-wrap input[type="file"]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
-  .drawer-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--border-subtle)}
-  .drawer-meta{display:grid;gap:6px;padding:12px;border-radius:var(--radius-sm);background:var(--bg-surface);border:1px solid var(--border-subtle);margin-bottom:14px;font-size:12.5px}
-  .drawer-meta p{margin:0}
-  .mono-pre{font-family:var(--font-mono);font-size:11.5px;direction:ltr;text-align:left;white-space:pre-wrap;word-break:break-word;max-height:190px;overflow:auto;margin:0}
-  .sync-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-  .actions-cell{white-space:nowrap}
-  .actions-cell button{margin-inline-end:4px}
-  .data-table input[type="checkbox"]{width:16px;height:16px;accent-color:var(--accent-primary);cursor:pointer}
+  :root{--bg:#0b1220;--surface:#111a2e;--surface-2:#16223b;--border:rgba(148,163,184,0.18);--text:#f1f5f9;--muted:#94a3b8;--navy:#3b82f6;--navy-soft:rgba(59,130,246,0.14);--ok:#10b981;}
+  html[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#f1f5f9;--border:rgba(15,23,42,0.12);--text:#0f172a;--muted:#475569;--navy:#1e3a8a;--navy-soft:rgba(30,58,138,0.09);}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--text);line-height:1.55;}
+  a{color:inherit;text-decoration:none}
+  .tc-topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 20px;background:var(--surface);border-bottom:1px solid var(--border);}
+  .tc-brand{display:flex;align-items:center;gap:10px;font-weight:700;}
+  .tc-nav-links{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .tc-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 14px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:border-color .15s,background .15s;}
+  .tc-btn:hover{border-color:var(--navy);}
+  .tc-btn.primary{background:var(--navy);border-color:var(--navy);color:#fff;}
+  .tc-btn:disabled{opacity:.5;cursor:not-allowed;}
+  .tc-shell{max-width:1180px;margin:0 auto;padding:20px 16px 48px;}
+  .tc-hero{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;display:grid;gap:16px;}
+  .tc-hero-top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;}
+  .tc-hero h1{margin:0 0 4px;font-size:21px;}
+  .tc-search-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+  .tc-search{flex:1;min-width:220px;padding:10px 14px;border-radius:11px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-family:inherit;font-size:13.5px;}
+  .tc-tabs{display:flex;gap:8px;margin:18px 0;border-bottom:1px solid var(--border);padding-bottom:10px;flex-wrap:wrap;}
+  .tc-tab{padding:9px 18px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--muted);font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;}
+  .tc-tab.active{background:var(--navy-soft);color:var(--navy);border-color:color-mix(in srgb,var(--navy) 35%,transparent);}
+  .tc-section{margin-bottom:26px;}
+  .tc-sec-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;}
+  .tc-sec-head h2{margin:0;font-size:17px;}
+  .tc-continue-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;}
+  .tc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;}
+  .tc-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:15px;display:flex;flex-direction:column;gap:8px;}
+  .tc-card.tc-click{cursor:pointer;transition:border-color .15s,transform .12s;}
+  .tc-card.tc-click:hover{border-color:var(--navy);transform:translateY(-2px);}
+  .tc-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .tc-label{font-size:11.5px;font-weight:700;color:var(--navy);}
+  .tc-muted{font-size:12.5px;color:var(--muted);margin:0;}
+  .tc-badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--navy-soft);color:var(--navy);}
+  .tc-status.ok{font-size:11.5px;font-weight:700;color:var(--ok);}
+  .tc-bar{height:7px;border-radius:999px;background:var(--surface-2);overflow:hidden;}
+  .tc-bar span{display:block;height:100%;background:var(--navy);border-radius:999px;}
+  .tc-empty{padding:18px;border:1px dashed var(--border);border-radius:12px;color:var(--muted);font-size:13px;text-align:center;}
+  .tc-course-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:12px;}
+  .tc-course-layout{display:grid;grid-template-columns:260px 1fr;gap:14px;}
+  @media(max-width:780px){.tc-course-layout{grid-template-columns:1fr;}}
+  .tc-units-col,.tc-lesson-col{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;}
+  .tc-unit-btn{width:100%;text-align:start;padding:9px 11px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--text);font-family:inherit;font-size:13px;cursor:pointer;margin-bottom:5px;}
+  .tc-unit-btn.active,.tc-unit-btn:hover{background:var(--navy-soft);border-color:var(--navy);font-weight:600;}
+  .tc-lesson-body{margin:14px 0;padding:14px;border-radius:10px;background:var(--bg);border:1px solid var(--border);white-space:pre-wrap;font-size:13.5px;}
+  .tc-lesson-actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+  .tc-quiz-box{border-top:1px solid var(--border);padding-top:14px;margin-top:14px;}
+  .tc-q-item{margin-bottom:12px;}
+  .tc-opt{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:13px;cursor:pointer;}
+  .tc-del-btn{background:none;border:0;color:#ef4444;cursor:pointer;font-size:12px;font-family:inherit;}
+  dialog.tc-dialog{border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--text);max-width:480px;width:calc(100vw - 24px);padding:18px;}
+  dialog.tc-dialog::backdrop{background:rgba(2,6,23,0.68);backdrop-filter:blur(4px);}
+  .tc-form{display:flex;flex-direction:column;gap:10px;}
+  .tc-field{width:100%;padding:9px 11px;border-radius:9px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-family:inherit;font-size:13px;}
+  .tc-toast{position:fixed;bottom:18px;inset-inline-end:18px;padding:10px 16px;border-radius:10px;background:var(--navy);color:#fff;font-size:13px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:99;}
+  .tc-toast.show{opacity:1;}
+  .tc-toast.err{background:#dc2626;}
 </style>
 </head>
-<body data-page="knowledge">
-<div class="app-shell">
-  <aside class="sidebar" id="sidebar" aria-label="التنقل الرئيسي">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40">
-          <rect width="40" height="40" rx="10" fill="#1E3A8A"/>
-          <path d="M9 13.5c3.5-1 7.2-.4 10.2 1.8V28c-3-1.9-6.6-2.4-10.2-1.5V13.5Z" fill="#FFFFFF"/>
-          <path d="M31 13.5c-3.5-1-7.2-.4-10.2 1.8V28c3-1.9 6.6-2.4 10.2-1.5V13.5Z" fill="#E5850A"/>
-          <path d="M19.8 15.2v13.2" stroke="#1E3A8A" stroke-width="1.2" stroke-linecap="round"/>
-          <circle cx="20" cy="10.2" r="2.2" fill="#E5850A"/>
-        </svg>
-      </span>
+<body>
+<header class="tc-topbar">
+  <a href="/assistant" class="tc-brand">
+    <svg viewBox="0 0 40 40" width="32" height="32" aria-hidden="true">
+      <rect width="40" height="40" rx="10" fill="#1E3A8A"/>
+      <path d="M9 13.5c3.5-1 7.2-.4 10.2 1.8V28c-3-1.9-6.6-2.4-10.2-1.5V13.5Z" fill="#FFFFFF"/>
+      <path d="M31 13.5c-3.5-1-7.2-.4-10.2 1.8V28c3-1.9 6.6-2.4 10.2-1.5V13.5Z" fill="#E5850A"/>
+    </svg>
+    <span>Yemen AI · التدريب والمعرفة</span>
+  </a>
+  <nav class="tc-nav-links" aria-label="التنقل">
+    <a class="tc-btn" href="/assistant">المحادثة والمنصة</a>
+    <a class="tc-btn" href="/cybersecurity">المختبرات والأمن السيبراني</a>
+    <button type="button" class="tc-btn primary" id="tcAdminBtn" hidden>إدارة المحتوى</button>
+  </nav>
+</header>
+
+<main class="tc-shell">
+  <section class="tc-hero" aria-label="ملخص التدريب">
+    <div class="tc-hero-top">
       <div>
-        <strong>Yemen AI</strong>
-        <small>بوابة العمليات والتدريب</small>
+        <h1 id="tcGreeting">مرحباً بعودتك</h1>
+        <p class="tc-muted" id="tcHeaderProgress">جارٍ تحميل بيانات التقدم الفعلية...</p>
       </div>
+      <button type="button" class="tc-btn primary" id="tcContinueLastBtn" disabled>متابعة آخر درس</button>
     </div>
-
-    <div class="sidebar-search">
-      <input type="search" id="sidebarSearch" placeholder="بحث سريع..." aria-label="بحث في القائمة الجانبية">
+    <div class="tc-search-row">
+      <input type="search" id="tcSearchInput" class="tc-search" placeholder="ابحث في المسارات، الدروس، المختبرات، الملاحظات، ومصادر المعرفة..." aria-label="بحث شامل">
     </div>
+  </section>
 
-    <nav class="side-nav" aria-label="أقسام التدريب والمعرفة">
-      <a href="#overview"><span class="nav-icon">◫</span>نظرة عامة</a>
-      <a class="active" href="#datasets-section"><span class="nav-icon">▦</span>مجموعات البيانات</a>
-      <a href="#upload-section"><span class="nav-icon">⇪</span>رفع الملفات</a>
-      <a href="#jobs-section"><span class="nav-icon">↻</span>عمليات الإدخال</a>
-      <a href="#knowledge-section"><span class="nav-icon">▤</span>سجلات المعرفة</a>
-      <a href="#training-section"><span class="nav-icon">⚙</span>عمليات التدريب</a>
-      <a href="#sync-section"><span class="nav-icon">⇄</span>المزامنة</a>
-    </nav>
+  <div class="tc-tabs" role="tablist" aria-label="أقسام التدريب والمعرفة">
+    <button type="button" role="tab" class="tc-tab active" id="tabLearningBtn">مركز التعلّم (Learning Center)</button>
+    <button type="button" role="tab" class="tc-tab" id="tabKnowledgeBtn">مركز المعرفة (Knowledge Center)</button>
+  </div>
 
-    <div class="side-bottom">
-      <div class="profile-mini">
-        <span class="avatar" aria-hidden="true">YA</span>
-        <div>
-          <b data-profile>جلسة المستخدم</b>
-          <small data-role>—</small>
-        </div>
-      </div>
-      <button class="logout" id="logoutBtn" type="button">تسجيل الخروج</button>
+  <div id="tcWorkspace"></div>
+</main>
+
+<dialog id="tcNoteDialog" class="tc-dialog" aria-label="إضافة ملاحظة">
+  <form id="tcNoteForm" class="tc-form">
+    <strong>إضافة ملاحظة شخصية</strong>
+    <input name="title" class="tc-field" required placeholder="عنوان الملاحظة">
+    <input name="tag" class="tc-field" placeholder="التصنيف (مثلاً: شبكات، ويب، لينكس)">
+    <textarea name="content" class="tc-field" rows="4" required placeholder="محتوى الملاحظة..."></textarea>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button type="button" class="tc-btn" onclick="document.getElementById('tcNoteDialog').close()">إلغاء</button>
+      <button type="submit" class="tc-btn primary">حفظ الملاحظة</button>
     </div>
-  </aside>
-  <button class="mobile-drawer-backdrop" id="sidebarBackdrop" type="button" aria-label="إغلاق القائمة الجانبية"></button>
-
-  <div class="app-main">
-    <header class="topbar">
-      <button class="mobile-menu" id="menuToggle" type="button" aria-label="فتح القائمة" aria-expanded="false" aria-controls="sidebar">☰</button>
-      <div class="top-title">
-        <strong>العمليات والتدريب / مجموعات البيانات</strong>
-        <small>Yemen AI / Knowledge &amp; Training</small>
-      </div>
-      <div class="top-search">
-        <input type="search" id="topSearch" placeholder="ابحث في مجموعات البيانات..." aria-label="بحث سريع">
-      </div>
-      <div class="top-actions">
-        <button class="icon-button notif-bell" id="notifBell" type="button" aria-label="الإشعارات" aria-expanded="false" aria-controls="notifDrawer">
-          🔔<span class="notif-badge" id="notifBadge" aria-live="polite" hidden>0</span>
-        </button>
-        <button class="icon-button lang-toggle" id="langToggle" type="button">AR / EN</button>
-        <button class="icon-button" id="themeToggle" type="button" aria-label="تبديل المظهر">◐</button>
-        <button class="btn-secondary btn-sm" id="refreshKnowledge" type="button" aria-label="تحديث البيانات">↻ تحديث</button>
-      </div>
-    </header>
-
-    <nav class="tabs" aria-label="أقسام التدريب">
-      <a href="#overview">نظرة عامة</a>
-      <a href="#datasets-section">مجموعات البيانات</a>
-      <a href="#upload-section">رفع الملفات</a>
-      <a href="#jobs-section">الإدخال</a>
-      <a href="#knowledge-section">المعرفة</a>
-      <a href="#training-section">التدريب</a>
-    </nav>
-
-    <main class="content">
-      <section id="overview">
-        <header class="page-heading">
-          <div>
-            <span class="eyebrow">YEMEN AI • KNOWLEDGE PIPELINE</span>
-            <h1>إدارة التدريب ومجموعات البيانات</h1>
-            <p class="muted">متابعة خطوط الأنابيب، عمليات الإدخال، التدريب التلقائي، وسجلات المعرفة عبر واجهات API الفعلية.</p>
-          </div>
-          <a class="btn-secondary btn-sm" href="/assistant">فتح مساحة المساعد</a>
-        </header>
-
-        <section class="kpi-grid" aria-label="مؤشرات التدريب والمعرفة">
-          <div class="kpi">
-            <small>إجمالي المجموعات</small>
-            <strong id="kpiDatasets">—</strong>
-          </div>
-          <div class="kpi">
-            <small>خطوط الأنابيب</small>
-            <strong id="kpiJobs">—</strong>
-          </div>
-          <div class="kpi">
-            <small>سجلات المعرفة</small>
-            <strong id="kpiKnowledge">—</strong>
-          </div>
-          <div class="kpi">
-            <small>التدريب التلقائي</small>
-            <strong id="kpiTraining">—</strong>
-          </div>
-        </section>
-      </section>
-
-      <section id="datasets-section" class="card" aria-labelledby="datasetsHeading">
-        <div class="card-head">
-          <div>
-            <h2 id="datasetsHeading">مجموعات البيانات وخطوط المعالجة</h2>
-            <p class="muted">تتبع مراحل المعالجة (مرفوع ← استخراج النص ← تقسيم ← فهرسة ← مكتمل) وإدارة العمليات الجماعية.</p>
-          </div>
-          <button class="btn-primary btn-sm" id="openNewDatasetBtn" type="button">＋ إنشاء مجموعة جديدة</button>
-        </div>
-
-        <div class="filter-bar" style="margin-bottom:14px">
-          <div class="seg-tabs" role="tablist" aria-label="تصفية حالة المجموعات">
-            <button type="button" class="active" role="tab" aria-selected="true" data-dataset-filter="all">الكل</button>
-            <button type="button" role="tab" aria-selected="false" data-dataset-filter="completed">مكتمل</button>
-            <button type="button" role="tab" aria-selected="false" data-dataset-filter="pending">قيد المعالجة</button>
-          </div>
-          <input type="search" id="datasetSearch" placeholder="بحث بالاسم أو الملف أو الوصف..." aria-label="بحث في مجموعات البيانات">
-        </div>
-
-        <div class="data-table-wrap">
-          <table class="data-table" aria-label="جدول مجموعات البيانات">
-            <thead>
-              <tr>
-                <th style="width:40px" aria-label="تحديد"></th>
-                <th>المجموعة / الوصف</th>
-                <th>النوع</th>
-                <th>مراحل خط الأنابيب</th>
-                <th>تاريخ الإنشاء</th>
-                <th>إجراءات</th>
-              </tr>
-            </thead>
-            <tbody id="datasetsTableBody">
-              <tr><td colspan="6" class="empty">جارٍ تحميل مجموعات البيانات...</td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <!-- Retained for compatibility with #datasets target -->
-        <div id="datasets" class="list" hidden aria-hidden="true"></div>
-      </section>
-
-      <!-- Floating Bulk Action Bar -->
-      <div class="bulk-action-bar" id="bulkActionBar" role="region" aria-label="إجراءات جماعية" hidden>
-        <strong id="bulkCount">تم تحديد 0</strong>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <button type="button" class="btn-secondary btn-sm" id="bulkIngestBtn">إعادة معالجة</button>
-          <button type="button" class="btn-secondary btn-sm" id="bulkExportBtn">تصدير البيانات</button>
-          <button type="button" class="btn-danger-outline btn-sm" id="bulkDeleteBtn">حذف المحدد</button>
-          <button type="button" class="btn-secondary btn-sm" id="bulkClearBtn">إلغاء</button>
-        </div>
-      </div>
-
-      <section class="grid-2">
-        <article id="upload-section" class="card">
-          <div class="card-head">
-            <h2>رفع الملفات وإنشاء مجموعة بيانات</h2>
-          </div>
-
-          <form id="newDatasetForm" class="card" style="margin-bottom:14px">
-            <h3>إنشاء مجموعة بيانات جديدة</h3>
-            <div class="field">
-              <label for="datasetName">الاسم</label>
-              <input id="datasetName" name="datasetName" placeholder="مثال: مراجع التاريخ اليمني" required>
-            </div>
-            <div class="field">
-              <label for="datasetDescription">الوصف</label>
-              <input id="datasetDescription" name="datasetDescription" placeholder="وصف مختصر للمحتوى">
-            </div>
-            <button class="btn-primary btn-sm" type="submit">إنشاء المجموعة</button>
-          </form>
-
-          <form id="datasetUploadForm" class="card" enctype="multipart/form-data">
-            <h3>رفع ملف إلى مجموعة بيانات</h3>
-            <div class="field">
-              <label for="uploadDatasetName">اسم مجموعة البيانات</label>
-              <input id="uploadDatasetName" name="name" placeholder="مثال: مقرر الفيزياء 2026" required>
-            </div>
-            <div class="field">
-              <label for="uploadDatasetDescription">الوصف</label>
-              <input id="uploadDatasetDescription" name="description" placeholder="اختياري">
-            </div>
-            <div class="field">
-              <label for="uploadDatasetFile">الملف</label>
-              <label class="dropzone dropzone-wrap" id="dropzoneLabel">
-                <input id="uploadDatasetFile" name="file" type="file" accept=".pdf,.docx,.txt,.md,.csv" required>
-                <strong id="dropzoneText">اسحب الملف إلى هنا أو اضغط للاختيار</strong>
-                <span class="muted">الصيغ المدعومة: PDF, DOCX, TXT, MD, CSV</span>
-              </label>
-            </div>
-            <button class="btn-amber btn-sm" type="submit">رفع الملف</button>
-          </form>
-        </article>
-
-        <aside id="training-section" class="card">
-          <div class="card-head">
-            <h2>عمليات التدريب والمزامنة</h2>
-          </div>
-          <h3>حالة محرك التدريب</h3>
-          <pre class="notice mono-pre" id="trainingStatus">جارٍ التحقق...</pre>
-
-          <div id="sync-section" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border-subtle)">
-            <h3>المزامنة التلقائية (Auto-Sync)</h3>
-            <div class="notice" id="autoSyncStatus" style="margin-top:8px">جارٍ التحقق من حالة المزامنة...</div>
-            <div class="sync-actions">
-              <button class="btn-primary btn-sm" id="runAutoSyncBtn" type="button">فحص فوري</button>
-              <button class="btn-secondary btn-sm" id="startAutoSyncBtn" type="button">بدء المزامنة</button>
-              <button class="btn-danger-outline btn-sm" id="stopAutoSyncBtn" type="button">إيقاف المزامنة</button>
-            </div>
-          </div>
-        </aside>
-      </section>
-
-      <section id="jobs-section" class="card">
-        <div class="card-head">
-          <h2>عمليات الإدخال (Ingestion Jobs)</h2>
-        </div>
-        <div id="ingestionJobs" class="list">
-          <div class="empty">جارٍ تحميل عمليات الإدخال...</div>
-        </div>
-      </section>
-
-      <section id="knowledge-section" class="card">
-        <div class="card-head">
-          <h2>سجلات المعرفة</h2>
-        </div>
-        <div id="knowledgeList" class="list">
-          <div class="empty">جارٍ تحميل سجلات المعرفة...</div>
-        </div>
-      </section>
-    </main>
-  </div>
-</div>
-
-<!-- Slide-over Dataset Detail Drawer -->
-<aside class="slide-drawer" id="datasetDrawer" aria-label="تفاصيل مجموعة البيانات" hidden>
-  <div class="drawer-head">
-    <strong id="datasetDrawerTitle">تفاصيل مجموعة البيانات</strong>
-    <button class="chat-icon-button" id="datasetDrawerClose" type="button" aria-label="إغلاق التفاصيل">×</button>
-  </div>
-  <div id="datasetDrawerBody">
-    <div id="drawerMeta" class="notice" style="margin-bottom:12px"></div>
-    <ol id="drawerTimeline" class="pipeline-steps" style="list-style:none">
-      <li class="pipeline-step"><strong>مرفوع</strong></li>
-      <li class="pipeline-step"><strong>استخراج النص</strong></li>
-      <li class="pipeline-step"><strong>تقسيم</strong></li>
-      <li class="pipeline-step"><strong>فهرسة</strong></li>
-      <li class="pipeline-step"><strong>مكتمل</strong></li>
-    </ol>
-    <div id="drawerJobs" class="list" style="margin-top:12px"></div>
-  </div>
-</aside>
-
-<!-- Notifications Drawer -->
-<aside class="notif-drawer" id="notifDrawer" hidden aria-label="الإشعارات">
-  <div class="notif-drawer-head">
-    <strong>الإشعارات</strong>
-    <div class="notif-drawer-actions">
-      <button class="btn-secondary notif-read-all" id="notifReadAllBtn" type="button">تحديد الكل كمقروء</button>
-      <button class="chat-icon-button" id="notifDrawerClose" type="button" aria-label="إغلاق الإشعارات">×</button>
-    </div>
-  </div>
-  <div class="notif-list" id="notifList"></div>
-</aside>
-
-<!-- Accessible Confirm Dialog -->
-<dialog class="confirm-dialog" id="confirmDialog" aria-labelledby="confirmTitle">
-  <h3 id="confirmTitle">تأكيد الإجراء</h3>
-  <p id="confirmMessage" class="muted"></p>
-  <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
-    <button type="button" class="btn-secondary btn-sm" id="confirmCancelBtn">إلغاء</button>
-    <button type="button" class="btn-primary btn-sm" id="confirmOkBtn">تأكيد</button>
-  </div>
+  </form>
 </dialog>
 
-<!-- Mobile Bottom Navigation -->
-<nav class="bottom-nav" aria-label="التنقل السفلي">
-  <a href="#overview"><b>◫</b>نظرة عامة</a>
-  <a href="#datasets-section" class="active"><b>▦</b>البيانات</a>
-  <a href="#upload-section"><b>⇪</b>رفع</a>
-  <a href="#jobs-section"><b>↻</b>الإدخال</a>
-  <a href="#sync-section"><b>⇄</b>المزامنة</a>
-</nav>
+<dialog id="tcKnowledgeDialog" class="tc-dialog" aria-label="إضافة مصدر معرفة">
+  <form id="tcKnowledgeForm" class="tc-form">
+    <strong>إضافة مرجع أو Cheat Sheet</strong>
+    <input name="title" class="tc-field" required placeholder="العنوان">
+    <input name="source" class="tc-field" placeholder="النوع / المصدر (مثلاً: Cheat Sheet، مرجع رسمي)">
+    <textarea name="content" class="tc-field" rows="5" required placeholder="المحتوى أو الملخص المرجعي..."></textarea>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button type="button" class="tc-btn" onclick="document.getElementById('tcKnowledgeDialog').close()">إلغاء</button>
+      <button type="submit" class="tc-btn primary">حفظ في مركز المعرفة</button>
+    </div>
+  </form>
+</dialog>
 
-<script src="/static/js/portal-v2.js" defer></script>
-<script>
-(() => {
-  'use strict';
-  const $ = s => document.querySelector(s);
-  $('#refreshKnowledge')?.addEventListener('click', () => location.reload());
-  $('#openNewDatasetBtn')?.addEventListener('click', () => {
-    $('#newDatasetForm')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    setTimeout(() => $('#datasetName')?.focus(), 200);
-  });
-  const syncSearch = src => {
-    const target = $('#datasetSearch');
-    if (target && src) {
-      src.addEventListener('input', () => {
-        target.value = src.value;
-        target.dispatchEvent(new Event('input', { bubbles: true }));
-      });
-    }
-  };
-  syncSearch($('#topSearch'));
-  syncSearch($('#sidebarSearch'));
-  const fileIn = $('#uploadDatasetFile'), dz = $('#dropzoneLabel'), dzText = $('#dropzoneText');
-  fileIn?.addEventListener('change', () => {
-    if (dzText) dzText.textContent = fileIn.files?.[0]?.name || 'اسحب الملف إلى هنا أو اضغط للاختيار';
-  });
-  ['dragenter', 'dragover'].forEach(ev => dz?.addEventListener(ev, () => dz.classList.add('is-dragover')));
-  ['dragleave', 'drop'].forEach(ev => dz?.addEventListener(ev, () => dz.classList.remove('is-dragover')));
-  $('#sidebarBackdrop')?.addEventListener('click', () => {
-    document.body.classList.remove('menu-open');
-    $('#menuToggle')?.setAttribute('aria-expanded', 'false');
-  });
-})();
-</script>
+<dialog id="tcAdminDialog" class="tc-dialog" aria-label="إدارة المحتوى">
+  <form id="tcAdminCourseForm" class="tc-form">
+    <strong>إدارة المحتوى — إضافة مقرر تدريبي</strong>
+    <input name="subject" class="tc-field" required placeholder="المجال (مثلاً: أمن تطبيقات الويب)">
+    <input name="title" class="tc-field" required placeholder="عنوان المقرر">
+    <textarea name="content" class="tc-field" rows="5" required placeholder="محتوى المقرر وأهدافه التعليمية..."></textarea>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button type="button" class="tc-btn" onclick="document.getElementById('tcAdminDialog').close()">إغلاق</button>
+      <button type="submit" class="tc-btn primary">حفظ المقرر</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="tcToast" class="tc-toast" role="status" aria-live="polite"></div>
+<script src="/static/js/training-center.js" defer></script>
 </body>
 </html>
