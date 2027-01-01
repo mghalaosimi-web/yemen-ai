@@ -105,9 +105,12 @@
     .nav-btn.active { background: var(--primary-soft); color: var(--primary); }
     .nav-badge { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--bg-elevated); color: var(--text-secondary); flex-shrink: 0; }
     .nav-badge.alert { background: var(--danger-soft); color: var(--danger); }
+    /* Keep small status labels readable against the dark navigation surface. */
+    button[data-view="copilot"] > .nav-badge { color: #C084FC; }
     .nav-btn.active .nav-badge { background: var(--primary); color: #fff; }
 
     .sidebar-foot { padding: 12px; border-top: 1px solid var(--border); flex-shrink: 0; }
+    #logoutSideBtn { color: #F87171 !important; }
     .admin-profile {
       display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px;
       background: var(--bg-elevated); border: 1px solid var(--border);
@@ -346,6 +349,8 @@
     /* ==================== ROCK-SOLID MOBILE RESPONSIVE SYSTEM ==================== */
     @media (max-width: 1280px) { .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     @media (max-width: 980px) {
+      /* Off-canvas navigation must not enlarge the page scrollable area. */
+      html, body { overflow-x: clip; }
       .grid-2, .grid-12, .grid-3 { grid-template-columns: 1fr; }
       .kpi-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .global-search, .hide-mobile { display: none !important; }
@@ -446,7 +451,7 @@
 
   <div class="app-shell">
     <!-- Sidebar -->
-    <aside class="sidebar" id="sidebar">
+    <aside class="sidebar" id="sidebar" aria-label="التنقل الإداري الرئيسي">
       <div class="sidebar-head">
         <div class="brand">
           <svg width="34" height="34" viewBox="0 0 64 64"><use href="#yemen-ai-mark"></use></svg>
@@ -975,7 +980,7 @@
         <div style="font-size:15px;font-weight:700;" id="drawerUserFullName">ملف المستخدم</div>
         <div class="mono" style="font-size:11.5px;color:var(--text-secondary);" id="drawerUserHandle">@username</div>
       </div>
-      <button class="ctrl-btn" style="height:32px;padding:0 8px;" id="closeProfileDrawerBtn"><svg class="ic"><use href="#ic-x"></use></svg></button>
+      <button class="ctrl-btn" style="height:32px;padding:0 8px;" id="closeProfileDrawerBtn" aria-label="إغلاق ملف المستخدم"><svg class="ic" aria-hidden="true"><use href="#ic-x"></use></svg></button>
     </div>
     <div class="drawer-body" id="drawerUserBody"></div>
   </aside>
