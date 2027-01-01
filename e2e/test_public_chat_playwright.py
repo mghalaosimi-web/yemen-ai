@@ -399,3 +399,28 @@ def test_admin_and_devops_do_not_report_local_simulated_success_or_unverified_me
     assert "لم أحتسب أرقاماً تقديرية" in admin_html
     assert "tokensK: Number(counts.messages || 0)" not in admin_runtime
     assert "tokensK: null" in admin_runtime
+
+
+def test_reference_ui_does_not_fabricate_chat_success_and_exposes_accessible_states():
+    reference = (ROOT / "reference" / "yemen-ai.html").read_text(encoding="utf-8")
+
+    assert "تمت المعالجة بوضع" not in reference
+    assert "نتيجة الربط مع Google Drive" not in reference
+    assert "نتيجة فحص GitHub Workspace" not in reference
+    assert "تم تجهيز المشهد بنجاح" not in reference
+    assert "لم يتم إنشاء رد تجريبي" in reference
+    assert 'role="log"' in reference
+    assert 'aria-live="polite"' in reference
+    assert 'aria-label="رسالتك إلى Yemen AI"' in reference
+    assert 'aria-label="التنقل الرئيسي"' in reference
+    assert 'aria-pressed="false"' in reference
+
+
+def test_reference_ui_updates_mobile_and_voice_accessible_state_in_handlers():
+    reference = (ROOT / "reference" / "yemen-ai.html").read_text(encoding="utf-8")
+
+    assert 'setAttribute("aria-expanded", "true")' in reference
+    assert 'setAttribute("aria-expanded", "false")' in reference
+    assert 'setAttribute("aria-label", "إغلاق قائمة التنقل")' in reference
+    assert 'setAttribute("aria-pressed", "true")' in reference
+    assert 'setAttribute("aria-pressed", "false")' in reference
