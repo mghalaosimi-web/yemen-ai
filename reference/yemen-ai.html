@@ -1384,14 +1384,14 @@
         theme: "dark",
         lang: "ar",
         accentColor: "#3b82f6",
-        role: "user_sub",
+        role: "user_free",
         aiMode: "FLASH",
         activeView: "chat",
         activeProjectId: null,
         activeChatId: "chat-gen-1",
         projFilter: "all",
         attachedChips: [],
-        profile: { name: "محمد العصيمي", handle: "m.alaosimi", email: "m.alaosimi@yemen-ai.local" },
+        profile: { name: "ضيف Yemen AI", handle: "guest", email: "" },
         general: {
           haptics: true,
           visualAnswers: "الافتراضي",
@@ -1403,56 +1403,28 @@
           saveHistory: true
         },
         voiceSpeed: "1.0",
-        googleLinked: true,
-        apiKeys: [
-          { id: "k1", label: "Yemen AI Production Key", prefix: "yai_live_****94c2", date: "2027-01-01" }
-        ],
-        library: [
-          { id: "lib1", title: "yemen-ai-main.zip", type: "docs", meta: "579 ملفاً · 157 مسار FastAPI" },
-          { id: "lib2", title: "مشهد شروق صنعاء SVG", type: "media", meta: "استوديو الرسوم المتحركة · SVG" },
-          { id: "lib3", title: "ملخص فحص ترويسات الأمان", type: "saved", meta: "منظومة الأمن السيبراني · PASS" }
-        ],
+        googleLinked: false,
+        apiKeys: [],
+        library: [],
         recording: false,
         recSecs: 0,
         recTimer: null,
-        memories: [
-          "الالتزام الكامل بسياسة صفر تكلفة (0 USD) في جميع حلول Yemen AI.",
-          "الأسلوب التنفيذي المباشر بدون مجاملات وربط كل زر بمسار حقيقي."
-        ],
-        tasks: [
-          { id: "t1", title: "فحص ترويسات الأمان الأسبوعي", schedule: "كل أحد · 09:00 ص", active: true },
-          { id: "t2", title: "مزامنة ملفات Google Drive مع منصة Yemen AI", schedule: "يومياً · 08:00 م", active: true }
-        ],
-        projects: [
-          { id: "p1", name: "منصة Yemen AI", date: "اليوم", icon: ">_", bg: "rgba(236,72,153,0.18)", color: "#f472b6", pinned: true, shared: false, desc: "تطوير الواجهات وربط مسارات FastAPI الـ 157 بصفر تكلفة.", files: ["yemen-ai-main.zip", "03-ai-assistant.html"] },
-          { id: "p2", name: "الأبحاث", date: "ديسمبر 24, 2026", icon: "📁", bg: "rgba(148,163,184,0.16)", color: "#e2e8f0", pinned: true, shared: false, desc: "الأبحاث الأكاديمية والمراجع وملخصات PDF.", files: ["paper-draft.pdf"] },
-          { id: "p3", name: "فحص الأمن السيبراني", date: "ديسمبر 30, 2026", icon: "🛡️", bg: "rgba(34,197,94,0.18)", color: "#4ade80", pinned: true, shared: false, desc: "أدوات الفحص الدفاعي الثماني وتقارير الحوادث.", files: ["headers-report.json"] },
-          { id: "p4", name: "المشروع المشترك", date: "ديسمبر 27, 2026 · عضو واحد", icon: "🎵", bg: "rgba(59,130,246,0.18)", color: "#60a5fa", pinned: true, shared: true, desc: "مساحة تعاون مشتركة للمراجعة والتنفيذ.", files: ["roadmap.md"] },
-          { id: "p5", name: "استوديو الرسوم المتحركة", date: "ديسمبر 20, 2026", icon: "🎬", bg: "rgba(245,158,11,0.18)", color: "#fbbf24", pinned: false, shared: false, desc: "مشاهد SVG المتحركة وتصديرها.", files: ["scene-01.svg"] }
-        ],
+        memories: [],
+        tasks: [],
+        projects: [],
         extensions: [
-          { id: "gdrive", name: "Google Drive", icon: "ico-gdrive", desc: "استيراد وقراءة ملفاتك السحابية (/api/drive/workspace)", linked: true, cat: "core", minLevel: 1 },
-          { id: "github", name: "GitHub Workspace", icon: "ico-github", desc: "فحص المستودعات والفروع وطلبات الدمج (/api/github/*)", linked: true, cat: "core", minLevel: 1 },
-          { id: "cyber", name: "منظومة الأمن السيبراني", icon: "ico-cyber", desc: "8 أدوات دفاعية + استخبارات التهديدات (/api/cyber/*)", linked: true, cat: "native", minLevel: 2, reqSub: true },
+          { id: "gdrive", name: "Google Drive", icon: "ico-gdrive", desc: "استيراد وقراءة ملفاتك السحابية (/api/drive/workspace)", linked: false, cat: "core", minLevel: 1 },
+          { id: "github", name: "GitHub Workspace", icon: "ico-github", desc: "فحص المستودعات والفروع وطلبات الدمج (/api/github/*)", linked: false, cat: "core", minLevel: 1 },
+          { id: "vercel", name: "Vercel", icon: "ico-ops", desc: "ربط مشاريع Vercel والنشر السحابي", linked: false, cat: "core", minLevel: 1 },
+          { id: "render", name: "Render", icon: "ico-ops", desc: "ربط خدمات Render ومتابعة النشر", linked: false, cat: "core", minLevel: 1 },
+          { id: "cloudflare", name: "Cloudflare", icon: "ico-ops", desc: "ربط Cloudflare Workers وPages", linked: false, cat: "core", minLevel: 1 },
+          { id: "supabase", name: "Supabase", icon: "ico-knowledge", desc: "ربط قواعد بيانات Supabase", linked: false, cat: "core", minLevel: 1 },
+          { id: "cyber", name: "منظومة الأمن السيبراني", icon: "ico-cyber", desc: "أدوات الفحص المباشر + استخبارات التهديدات (/api/capabilities/tools/*)", linked: true, cat: "native", minLevel: 1 },
           { id: "anim", name: "استوديو الرسوم المتحركة", icon: "ico-anim", desc: "توليد مشاهد SVG وتصديرها (/api/animation/*)", linked: true, cat: "native", minLevel: 1 },
-          { id: "student", name: "بوابة الطالب والمستندات", icon: "ico-student", desc: "تلخيص، خطط مذاكرة، واختبارات (/api/chat/documents)", linked: true, cat: "native", minLevel: 1 },
-          { id: "knowledge", name: "التدريب وقاعدة المعرفة", icon: "ico-knowledge", desc: "رفع البيانات وفهرسة RAG (/api/datasets · /api/knowledge)", linked: false, cat: "native", minLevel: 3 },
-          { id: "ops", name: "عمليات المطور والإدارة", icon: "ico-ops", desc: "مفاتيح API والمقاييس وسجلات الوصول (/api/keys · /api/admin/*)", linked: false, cat: "native", minLevel: 4 }
+          { id: "student", name: "بوابة الطالب والمستندات", icon: "ico-student", desc: "تلخيص، خطط مذاكرة، واختبارات (/api/chat/documents)", linked: true, cat: "native", minLevel: 1 }
         ],
         chats: [
-          { id: "chat-gen-1", title: "محادثة جديدة", projectId: null, messages: [] },
-          { id: "chat-gen-2", title: "مراجعة واجهات Yemen AI", projectId: null, messages: [
-            { role: "user", text: "أعرض لي ملخص جاهزية واجهات Yemen AI." },
-            { role: "ai", text: "جميع الواجهات متناسقة بالكامل مع الشريط الجانبي، والمشروعات المعزولة، والمكونات الإضافية، والإعدادات المجمّعة، ومربوطة بمسارات `/api/*` الفعلية.", mode: "FLASH" }
-          ]},
-          { id: "chat-p1-1", title: "فحص مسارات FastAPI الـ 157", projectId: "p1", messages: [
-            { role: "user", text: "افحص مسارات المستودع عبر @GitHub Workspace." },
-            { role: "ai", text: "تم الفحص عبر `/api/github/scan`: 157 مساراً نشطاً وجاهزاً للربط بصفر تكلفة.", mode: "DEEP" }
-          ]},
-          { id: "chat-p3-1", title: "تقييم ترويسات الأمان وJWT", projectId: "p3", messages: [
-            { role: "user", text: "شغّل فحص الترويسات الأمنية." },
-            { role: "ai", text: "نتيجة `/api/cyber/tools/headers`: HSTS وX-Content-Type-Options مفعلان بنجاح.", mode: "AGENT" }
-          ]}
+          { id: "chat-gen-1", title: "محادثة جديدة", projectId: null, messages: [] }
         ]
       };
 

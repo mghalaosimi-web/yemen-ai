@@ -63,8 +63,91 @@
       }
     } catch (_) {}
 
+    try {
+      var pr = await fetch("/api/capabilities/projects", { credentials: "include" });
+      if (pr.ok) {
+        var prData = await pr.json();
+        state.projects = (prData.projects || []).map(function (p) {
+          return {
+            id: p.id,
+            name: p.name,
+            date: (p.created_at || "").slice(0, 10) || "اليوم",
+            icon: "📁",
+            bg: "rgba(59,130,246,0.16)",
+            color: p.color || "#60a5fa",
+            pinned: false,
+            shared: false,
+            desc: p.description || "",
+            instructions: p.system_prompt || "",
+            linked_repo: p.linked_repo || "",
+            files: p.linked_repo ? [p.linked_repo] : []
+          };
+        });
+        for (var i = 0; i < state.projects.length; i++) {
+          var proj = state.projects[i];
+          var pcRes = await fetch("/api/capabilities/projects/" + encodeURIComponent(proj.id) + "/chats", { credentials: "include" });
+          if (pcRes.ok) {
+            var pcData = await pcRes.json();
+            (pcData.chats || []).forEach(function (c) {
+              if (!state.chats.some(function (x) { return x.id === c.id; })) {
+                state.chats.push({
+                  id: c.id,
+                  title: c.title,
+                  projectId: proj.id,
+                  messages: (c.messages || []).map(function (m) {
+                    return { role: m.role === "user" ? "user" : "ai", text: m.content || m.text || "" };
+                  })
+                });
+              }
+            });
+          }
+        }
+      }
+    } catch (_) {}
+
+    try {
+      var docs = await fetch("/api/chat/documents", { credentials: "include" });
+      if (docs.ok) {
+        var dList = await docs.json();
+        var items = Array.isArray(dList) ? dList : (dList.documents || []);
+        state.library = items.map(function (doc) {
+          return {
+            id: doc.id || doc.document_id,
+            title: doc.filename || doc.title || "مستند",
+            type: "docs",
+            meta: (doc.chunks_count ? doc.chunks_count + " مقطع" : "مستند مرفوع")
+          };
+        });
+      }
+    } catch (_) {}
+
+    try {
+      var mem = await fetch("/api/capabilities/memory/snapshot", { credentials: "include" });
+      if (mem.ok) {
+        var mData = await mem.json();
+        if (Array.isArray(mData.notes)) state.memories = mData.notes;
+      }
+    } catch (_) {}
+
+    try {
+      var wat = await fetch("/api/capabilities/watchers", { credentials: "include" });
+      if (wat.ok) {
+        var wData = await wat.json();
+        state.tasks = (wData.watchers || []).map(function (w) {
+          return {
+            id: w.id,
+            title: (w.kind || "watcher") + ": " + (w.target || ""),
+            schedule: w.last_status || "مفعّل",
+            active: true
+          };
+        });
+      }
+    } catch (_) {}
+
     B.renderSidebar();
     B.renderChat();
+    if (state.activeView === "projects") B.renderProjectsView();
+    if (state.activeView === "extensions") B.renderExtensions();
   }
 
   /* ── 2. Real Chat + Slash Capabilities + Project Isolation ─────────── */
