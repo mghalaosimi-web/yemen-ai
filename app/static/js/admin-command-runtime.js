@@ -209,5 +209,69 @@
     });
   }
 
+  var addUserForm = document.getElementById("addUserForm");
+  if (addUserForm) {
+    addUserForm.addEventListener("submit", async function (ev) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      var uname = (document.getElementById("newUserHandle").value || "").trim();
+      var role = (document.getElementById("newUserRole").value || "user").trim();
+      var pwd = window.prompt("أدخل كلمة مرور مبدئية (8 أحرف على الأقل) لـ " + uname + ":", "");
+      if (!uname || !pwd || pwd.length < 8) {
+        toast("كلمة المرور يجب أن تكون 8 أحرف على الأقل", "warn");
+        return;
+      }
+      try {
+        await api("/api/users", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: uname, password: pwd, role: role })
+        });
+        B.closeModal("addUserModal");
+        addUserForm.reset();
+        await hydrateAdminCommand();
+        toast("تم إنشاء المستخدم في قاعدة البيانات ✓");
+      } catch (err) {
+        toast("تعذر الإنشاء: " + err.message, "err");
+      }
+    }, true);
+  }
+
+  var usersTb = document.getElementById("usersTableBody");
+  if (usersTb) {
+    usersTb.addEventListener("click", async function (ev) {
+      var db = ev.target.closest("[data-del-user]");
+      if (!db) return;
+      ev.stopImmediatePropagation();
+      var uid = db.getAttribute("data-del-user");
+      if (!uid || !window.confirm("تأكيد حذف المستخدم نهائياً من قاعدة البيانات؟")) return;
+      try {
+        await api("/api/users/" + encodeURIComponent(uid), { method: "DELETE" });
+        await hydrateAdminCommand();
+        toast("تم حذف المستخدم من قاعدة البيانات ✓", "warn");
+      } catch (err) {
+        toast("تعذر الحذف: " + err.message, "err");
+      }
+    }, true);
+  }
+
+  var csvBtn = document.getElementById("exportLogsCsvBtn");
+  if (csvBtn) {
+    csvBtn.addEventListener("click", function (ev) {
+      ev.stopImmediatePropagation();
+      window.location.href = "/api/admin/access-logs.csv";
+      toast("جاري تحميل سجل التدقيق الفعلي CSV...");
+    }, true);
+  }
+
+  var refRadar = document.getElementById("refreshRadarBtn");
+  if (refRadar) {
+    refRadar.addEventListener("click", async function (ev) {
+      ev.stopImmediatePropagation();
+      await hydrateAdminCommand();
+      toast("تم تحديث مؤشرات المنظومة من الخادم ✓");
+    }, true);
+  }
+
   hydrateAdminCommand();
 })();

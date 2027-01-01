@@ -299,5 +299,75 @@
     B.renderMentor();
   };
 
+  /* ── Real Button Action Wiring (Incidents, Subscriptions, Vault, Export) ─ */
+  document.body.addEventListener("click", async function (ev) {
+    var escBtn = ev.target.closest("#escalateToSocBtn");
+    if (escBtn) {
+      ev.stopImmediatePropagation();
+      var res = state.lastScanResult;
+      if (!res) {
+        toast("يرجى تشغيل فحص حقيقي أولاً قبل تحويله إلى حادث SOC.");
+        return;
+      }
+      try {
+        await api("/api/cyber/incidents", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: "نتيجة فحص: " + (res.toolName || res.toolId),
+            severity: (res.findings && res.findings[0] ? res.findings[0].sev : "MEDIUM"),
+            source: res.toolName || "Workbench"
+          })
+        });
+        await hydrateCyberPlatform();
+        B.switchView("incidents");
+        toast("تم إنشاء حادثة SOC في قاعدة البيانات بنجاح ✓");
+      } catch (err) {
+        toast("تعذر إنشاء الحادثة: " + err.message);
+      }
+      return;
+    }
+
+    var revSub = ev.target.closest("[data-revoke-sub]");
+    if (revSub) {
+      ev.stopImmediatePropagation();
+      var uname = revSub.getAttribute("data-revoke-sub");
+      if (!uname) return;
+      try {
+        await api("/api/cyber/subscriptions/" + encodeURIComponent(uname), { method: "DELETE" });
+        await hydrateCyberPlatform();
+        toast("تم إلغاء اشتراك " + uname + " من الخادم ✓");
+      } catch (err) {
+        toast("تعذر إلغاء الاشتراك: " + err.message);
+      }
+      return;
+    }
+
+    var delVault = ev.target.closest("[data-del-vault]");
+    if (delVault) {
+      ev.stopImmediatePropagation();
+      var vid = String(delVault.getAttribute("data-del-vault") || "");
+      try {
+        if (vid.indexOf("n-") === 0) {
+          await api("/api/cyber/notes/" + encodeURIComponent(vid.slice(2)), { method: "DELETE" });
+        } else if (vid.indexOf("k-") === 0) {
+          await api("/api/cyber/knowledge/" + encodeURIComponent(vid.slice(2)), { method: "DELETE" });
+        }
+        await hydrateCyberPlatform();
+        toast("تم الحذف من قاعدة البيانات ✓");
+      } catch (err) {
+        toast("تعذر الحذف: " + err.message);
+      }
+      return;
+    }
+
+    var impBtn = ev.target.closest("#improveScoreBtn");
+    if (impBtn) {
+      ev.stopImmediatePropagation();
+      await hydrateCyberPlatform();
+      toast("تم تحديث مؤشر الحماية من البيانات الفعلية للخادم.");
+    }
+  }, true);
+
   hydrateCyberPlatform();
 })();

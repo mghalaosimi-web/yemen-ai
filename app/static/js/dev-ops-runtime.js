@@ -145,5 +145,30 @@
     B.renderKeys();
   }
 
+  // Real API Key deletion -> DELETE /api/developer/keys/{id}
+  document.body.addEventListener("click", async function (ev) {
+    var delKeyBtn = ev.target.closest("[data-del-key]");
+    if (delKeyBtn) {
+      ev.stopImmediatePropagation();
+      var kid = delKeyBtn.getAttribute("data-del-key");
+      if (!kid || !window.confirm("تأكيد إلغاء مفتاح API نهائياً من الخادم؟")) return;
+      try {
+        await api("/api/developer/keys/" + encodeURIComponent(kid), { method: "DELETE" });
+        await hydrateDevOps();
+        B.showToast("تم إلغاء المفتاح من الخادم ✓", "warn");
+      } catch (err) {
+        B.showToast("تعذر الإلغاء: " + err.message, "crit");
+      }
+      return;
+    }
+
+    var retryJobBtn = ev.target.closest("[data-retry-job]");
+    if (retryJobBtn) {
+      ev.stopImmediatePropagation();
+      await hydrateDevOps();
+      B.showToast("تم تحديث حالة المهام من الخادم.");
+    }
+  }, true);
+
   hydrateDevOps();
 })();
