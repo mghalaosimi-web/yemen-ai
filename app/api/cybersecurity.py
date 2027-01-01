@@ -42,6 +42,17 @@ from app.data.database import (
 )
 from app.services.ai_service import ai_service
 from app.services.cyber_agents import list_cyber_agents, route_cyber_agent
+from app.services.cyber_autonomous_core import (
+    cancel_mission,
+    classify_and_route_task,
+    create_mission,
+    get_operational_metrics,
+    list_memory,
+    list_missions,
+    list_skills,
+    record_memory,
+    record_skill_evaluation,
+)
 from app.services.cyber_forensics import analyze_forensic_artifact
 from app.services.cyber_threat_intel import search_threat_intel
 from app.services.cyber_tools import (
@@ -133,8 +144,34 @@ class CyberChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
     session_id: str = Field(default='cyber-mentor', min_length=1, max_length=100)
     ai_mode: str = Field(default='fast', pattern='^(fast|deep|agent|legacy)$')
-    agent_role: str = Field(default='auto', pattern='^(auto|soc_analyst|appsec_sast|forensics_ir|threat_intel|lab_mentor)$')
+    agent_role: str = Field(
+        default='auto',
+        pattern='^(auto|soc_analyst|appsec_sast|forensics_ir|threat_intel|lab_mentor|network_security|cloud_security|incident_response)$',
+    )
     use_live_sources: bool = True
+
+
+class AutonomousRouteRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=4000)
+
+
+class SkillEvalRequest(BaseModel):
+    passed: bool
+    evidence_ref: str = Field(default='', max_length=200)
+
+
+class MemoryCreateRequest(BaseModel):
+    layer: str = Field(pattern='^(knowledge|skills|experience|execution|failure|strategy)$')
+    title: str = Field(min_length=2, max_length=200)
+    content: str = Field(min_length=2, max_length=8000)
+    skill_id: str = Field(default='', max_length=80)
+    source: str = Field(default='analyst', max_length=200)
+
+
+class MissionCreateRequest(BaseModel):
+    title: str = Field(min_length=3, max_length=200)
+    objective: str = Field(min_length=5, max_length=4000)
+    mode: str = Field(default='autonomous_mission', pattern='^(independent_intelligence|autonomous_learning|autonomous_mission)$')
 
 
 class CyberSubscriptionGrant(BaseModel):
@@ -545,6 +582,91 @@ def patch_cyber_incident(incident_id: str, payload: CyberIncidentUpdate, claims=
 @router.get('/agents')
 def get_cyber_agents(claims=Depends(require_cyber_access)):
     return {'agents': list_cyber_agents()}
+
+
+@router.get('/autonomous/skills')
+def get_autonomous_skills(claims=Depends(require_cyber_access)):
+    return {'skills': list_skills()}
+
+
+@router.post('/autonomous/route')
+def route_autonomous_task(payload: AutonomousRouteRequest, claims=Depends(require_cyber_access)):
+    actor_id = str(claims.get('sub') or '')
+    try:
+        return classify_and_route_task(payload.query, actor_id=actor_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@router.post('/autonomous/skills/{skill_id}/evaluate')
+def evaluate_autonomous_skill(skill_id: str, payload: SkillEvalRequest, claims=Depends(require_cyber_access)):
+    actor_id = str(claims.get('sub') or '')
+    try:
+        updated = record_skill_evaluation(
+            skill_id.strip(),
+            passed=payload.passed,
+            evidence_ref=payload.evidence_ref.strip(),
+            actor_id=actor_id,
+        )
+    except KeyError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return {'skill': updated}
+
+
+@router.get('/autonomous/memory')
+def get_autonomous_memory(layer: str = '', claims=Depends(require_cyber_access)):
+    actor_id = str(claims.get('sub') or '')
+    return {'memory': list_memory(actor_id, layer=layer.strip())}
+
+
+@router.post('/autonomous/memory')
+def add_autonomous_memory(payload: MemoryCreateRequest, claims=Depends(require_cyber_access)):
+    actor_id = str(claims.get('sub') or '')
+    item = record_memory(
+        actor_id=actor_id,
+        layer=payload.layer,
+        skill_id=payload.skill_id.strip(),
+        title=payload.title.strip(),
+        content=payload.content.strip(),
+        source=payload.source.strip(),
+        verification_status='verified',
+    )
+    return {'memory': item}
+
+
+@router.get('/missions')
+def get_cyber_missions(claims=Depends(require_cyber_access)):
+    actor_id = str(claims.get('sub') or '')
+    return {'missions': list_missions(actor_id)}
+
+
+@router.post('/missions')
+def create_cyber_mission(payload: MissionCreateRequest, claims=Depends(require_cyber_access)):
+    actor_id = str(claims.get('sub') or '')
+    mission = create_mission(
+        actor_id=actor_id,
+        title=payload.title.strip(),
+        objective=payload.objective.strip(),
+        mode=payload.mode,
+    )
+    add_activity(claims['role'], 'cyber_mission_created', mission['mission_id'])
+    return {'mission': mission}
+
+
+@router.post('/missions/{mission_id}/cancel')
+def cancel_cyber_mission(mission_id: str, claims=Depends(require_cyber_access)):
+    actor_id = str(claims.get('sub') or '')
+    mission = cancel_mission(actor_id, mission_id.strip())
+    if not mission:
+        raise HTTPException(404, 'المهمة غير موجودة.')
+    add_activity(claims['role'], 'cyber_mission_cancelled', mission_id)
+    return {'mission': mission}
+
+
+@router.get('/metrics')
+def cyber_operational_metrics(claims=Depends(require_cyber_access)):
+    actor_id = str(claims.get('sub') or '')
+    return get_operational_metrics(actor_id)
 
 
 # ---------------------------------------------------------------------------

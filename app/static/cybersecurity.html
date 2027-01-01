@@ -221,6 +221,7 @@
     <nav class="tabs" role="tablist">
       <button class="tab-btn active" data-tab="mentor">🤖 المرشد السيبراني</button>
       <button class="tab-btn" data-tab="workbench">🛠️ مختبر العمليات الحقيقية</button>
+      <button class="tab-btn" data-tab="autonomous">🧠 الذكاء المستقل والمهام</button>
       <button class="tab-btn" data-tab="execution">⚙️ الحالات والأوامر التنفيذية</button>
       <button class="tab-btn" data-tab="academy">🎓 المسارات والتقييم العملي</button>
       <button class="tab-btn" data-tab="roadmap">📚 الخطة الدراسية</button>
@@ -242,13 +243,16 @@
           <div class="chat-box">
             <div class="chat-messages" id="chatMessages"></div>
             <form class="chat-input-row" onsubmit="sendCyberChat(event)">
-              <select id="agentRole" style="width: 155px; margin-bottom: 0;" title="الوكيل الأمني">
+              <select id="agentRole" style="width: 165px; margin-bottom: 0;" title="الوكيل الأمني">
                 <option value="auto">توجيه تلقائي</option>
                 <option value="soc_analyst">وكيل SOC</option>
                 <option value="appsec_sast">وكيل SAST</option>
-                <option value="forensics_ir">وكيل الجنائي IR</option>
+                <option value="forensics_ir">وكيل الجنائي</option>
                 <option value="threat_intel">وكيل Threat Intel</option>
                 <option value="lab_mentor">وكيل المختبرات</option>
+                <option value="network_security">وكيل الشبكات</option>
+                <option value="cloud_security">وكيل السحابة</option>
+                <option value="incident_response">وكيل الاستجابة IR</option>
               </select>
               <select id="aiMode" style="width: 100px; margin-bottom: 0;">
                 <option value="fast">سريع</option>
@@ -409,6 +413,57 @@
           <div><button class="btn btn-primary" type="submit">فتح تذكرة حادثة جديدة</button></div>
         </form>
         <div id="socIncidentsList" class="muted" style="margin-top:12px">جارٍ تحميل الحوادث...</div>
+      </div>
+    </section>
+
+    <!-- Tab: Autonomous Core, Skills & Missions -->
+    <section id="tab-autonomous" class="panel">
+      <div class="grid-even">
+        <div class="card">
+          <h3>موجه المهام المستقل (State A / B / C / D Router)</h3>
+          <p class="muted">يصنّف المهمة تلقائياً: مهارة متقنة (تنفيذ مباشر)، معروفة جزئياً، غير معروفة (بحث وتدريب)، أو مهمة معقدة (تنسيق وكلاء).</p>
+          <form onsubmit="routeAutonomousTask(event)">
+            <input id="autoRouteInput" type="text" placeholder="مثال: افحص كود Python باستخدام SAST أو حلل CVE-2024-3094" required />
+            <button class="btn btn-primary" type="submit">تصنيف وتوجيه المهمة</button>
+          </form>
+          <div id="autoRouteOutput" class="tool-output" style="display:none"></div>
+        </div>
+
+        <div class="card">
+          <h3>مركز إدارة المهام طويلة الأمد (Mission Control)</h3>
+          <p class="muted">أنشئ مهمة أمنية محفوظة الحالة في قاعدة البيانات مع خطة وتقرير، أو ألغِها في أي وقت.</p>
+          <form onsubmit="createAutonomousMission(event)">
+            <input id="msnTitle" type="text" placeholder="عنوان المهمة (مثال: تقييم أمني لتطبيق ويب)" required />
+            <input id="msnObj" type="text" placeholder="الهدف التفصيلي للمهمة" required />
+            <select id="msnMode">
+              <option value="autonomous_mission">Autonomous Mission Execution</option>
+              <option value="independent_intelligence">Independent Intelligence</option>
+              <option value="autonomous_learning">Autonomous Learning</option>
+            </select>
+            <button class="btn btn-primary" type="submit">إنشاء مهمة مستمرة</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>المؤشرات التشغيلية الفعلية (Operational Metrics)</h3>
+        <div id="operationalMetricsBox" class="muted">جارٍ حساب المؤشرات من السجلات الفعلية...</div>
+      </div>
+
+      <div class="card">
+        <h3>سجل المهارات والقدرات (Capability Registry)</h3>
+        <div id="skillsRegistryList" class="muted">جارٍ تحميل سجل المهارات...</div>
+      </div>
+
+      <div class="grid-even">
+        <div class="card">
+          <h3>المهام المسجلة (Missions)</h3>
+          <div id="missionsList" class="muted">جارٍ تحميل المهام...</div>
+        </div>
+        <div class="card">
+          <h3>الذاكرة الاستخباراتية المستمرة (Persistent Memory)</h3>
+          <div id="memoryList" class="muted">جارٍ تحميل الذاكرة...</div>
+        </div>
       </div>
     </section>
 
@@ -1253,6 +1308,7 @@
       ar: {
         mentor: '🤖 المرشد السيبراني',
         workbench: '🛠️ مختبر العمليات الحقيقية',
+        autonomous: '🧠 الذكاء المستقل والمهام',
         execution: '⚙️ الحالات والأوامر التنفيذية',
         academy: '🎓 المسارات والتقييم العملي',
         roadmap: '📚 الخطة الدراسية',
@@ -1263,6 +1319,7 @@
       en: {
         mentor: '🤖 Cyber Mentor',
         workbench: '🛠️ Operations Workbench',
+        autonomous: '🧠 Autonomous Core & Missions',
         execution: '⚙️ Execution & Evidence',
         academy: '🎓 Academy & Quizzes',
         roadmap: '📚 Study Roadmap',
@@ -1439,6 +1496,103 @@
       }
     }
 
+    async function loadAutonomousData() {
+      try {
+        const [skillsRes, missionsRes, memRes, metricsRes] = await Promise.all([
+          api('/api/cyber/autonomous/skills'),
+          api('/api/cyber/missions'),
+          api('/api/cyber/autonomous/memory'),
+          api('/api/cyber/metrics'),
+        ]);
+        const mBox = document.getElementById('operationalMetricsBox');
+        if (mBox && metricsRes.skills) {
+          mBox.innerHTML = `<div class="actions-row">
+            <span class="pill done">Mastered Skills: ${metricsRes.skills.mastered} / ${metricsRes.skills.total} (${metricsRes.skills.mastery_rate_percent}%)</span>
+            <span class="pill">Executions: ${metricsRes.executions.succeeded} / ${metricsRes.executions.total}</span>
+            <span class="pill">Missions: ${metricsRes.missions.completed} completed / ${metricsRes.missions.total}</span>
+            <span class="pill prog">Open Incidents: ${metricsRes.incidents.open}</span>
+          </div>`;
+        }
+        const sBox = document.getElementById('skillsRegistryList');
+        if (sBox) {
+          sBox.innerHTML = (skillsRes.skills || []).map(sk => `
+            <div class="actions-row" style="border-bottom:1px solid var(--border);padding:8px 0;justify-content:space-between">
+              <div>
+                <span class="pill">${esc(sk.domain)}</span>
+                <span class="pill ${sk.status === 'MASTERED' ? 'done' : (sk.status === 'DEGRADED' ? 'crit' : 'prog')}">${esc(sk.status)}</span>
+                <strong>${esc(uiLang === 'en' ? sk.name : sk.name_ar)}</strong>
+                <span class="muted">(${Math.round((sk.confidence || 0) * 100)}% | ✓${sk.success_count} ✗${sk.failure_count})</span>
+              </div>
+              <code>${esc(sk.tool_name)}</code>
+            </div>`).join('');
+        }
+        const msnBox = document.getElementById('missionsList');
+        if (msnBox) {
+          msnBox.innerHTML = (missionsRes.missions || []).length
+            ? missionsRes.missions.map(m => `
+              <div class="card">
+                <div class="actions-row">
+                  <span class="pill">${esc(m.status)}</span>
+                  <code>${esc(m.mission_id)}</code>
+                </div>
+                <h4 style="margin:6px 0">${esc(m.title)}</h4>
+                <p class="muted">${esc(m.objective)}</p>
+                ${m.status !== 'CANCELLED' ? `<button class="btn btn-sm btn-danger" type="button" onclick="cancelAutonomousMission('${esc(m.mission_id)}')">إلغاء المهمة</button>` : ''}
+              </div>`).join('')
+            : 'لا توجد مهام مسجلة بعد.';
+        }
+        const memBox = document.getElementById('memoryList');
+        if (memBox) {
+          memBox.innerHTML = (memRes.memory || []).length
+            ? memRes.memory.slice(0, 10).map(mem => `
+              <div style="border-bottom:1px solid var(--border);padding:6px 0">
+                <span class="pill">${esc(mem.layer)}</span>
+                <strong>${esc(mem.title)}</strong>
+                <div class="muted">${esc(mem.content.slice(0, 140))}</div>
+              </div>`).join('')
+            : 'الذاكرة فارغة حالياً.';
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function routeAutonomousTask(e) {
+      e.preventDefault();
+      const out = document.getElementById('autoRouteOutput');
+      out.style.display = 'block';
+      out.textContent = 'جارٍ تصنيف المهمة...';
+      try {
+        const res = await api('/api/cyber/autonomous/route', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: document.getElementById('autoRouteInput').value }),
+        });
+        out.textContent = JSON.stringify(res, null, 2);
+        await loadAutonomousData();
+      } catch (err) { out.textContent = 'خطأ: ' + err.message; }
+    }
+
+    async function createAutonomousMission(e) {
+      e.preventDefault();
+      await api('/api/cyber/missions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: document.getElementById('msnTitle').value,
+          objective: document.getElementById('msnObj').value,
+          mode: document.getElementById('msnMode').value,
+        }),
+      });
+      e.target.reset();
+      await loadAutonomousData();
+    }
+
+    async function cancelAutonomousMission(missionId) {
+      await api('/api/cyber/missions/' + encodeURIComponent(missionId) + '/cancel', { method: 'POST' });
+      await loadAutonomousData();
+    }
+
     (async () => {
       await loadOverview();
       await loadChatHistory();
@@ -1448,6 +1602,7 @@
       await loadAcademyProgress();
       await loadExecutionReportHistory();
       await loadSocIncidents();
+      await loadAutonomousData();
     })();
   </script>
 </body>

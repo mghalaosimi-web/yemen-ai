@@ -36,7 +36,7 @@ def test_forensics_extracts_hashes_iocs_and_timeline():
 
 
 def test_specialist_agents_route_deterministically():
-    assert len(list_cyber_agents()) == 5
+    assert len(list_cyber_agents()) == 8
     assert route_cyber_agent("Please inspect CVE-2024-3094 and MITRE T1190").agent_id == "threat_intel"
     assert route_cyber_agent("Scan this Python eval() code with SAST").agent_id == "appsec_sast"
     assert route_cyber_agent("Extract sha256 IOCs and chain of custody").agent_id == "forensics_ir"
@@ -77,7 +77,7 @@ def test_cyber_extended_api_endpoints_and_incident_isolation():
 
         agents = client.get("/api/cyber/agents")
         assert agents.status_code == 200
-        assert len(agents.json()["agents"]) == 5
+        assert len(agents.json()["agents"]) == 8
 
         sast = client.post("/api/cyber/tools/sast", json={"source": "eval('1+1')", "filename": "x.py"})
         assert sast.status_code == 200

@@ -52,4 +52,19 @@ These are command examples, not claims that they have already been run by the pl
 - Dependency audits: `pip-audit` across the four maintained requirement profiles, with JSON evidence and SHA-256 metadata generated in CI.
 - SOC: deterministic event IDs, raw timestamp preservation, source correlation, versioned detection rules, ATT&CK mappings and incident candidates requiring analyst review.
 - WebGoat: optional isolated training image; current worker integration checks readiness only. Lesson payload execution is not enabled.
-- Evidence: bounded/redacted command output, output digests, canonical manifest hash, UTC timestamps, per-user retrieval and JSON export.
+- Evidence: bounded/redacted command output, output digests, canonical manifest hash, UTC timestamps, per-user retrieval and JSON/Markdown export.
+
+## Cost & Open-Source Tooling Matrix (Zero-Cost Target)
+
+| Feature | Tool / Engine | Data Source | OSS | API / Key Needed | Free Limits | Card Required | Local Capable | Offline Fallback |
+|---|---|---|---|---|---|---|---|---|
+| Python SAST | Bandit, Ruff, Python AST (`PYSEC001–012`) | Local source / uploaded snippet | Yes | No | Unlimited locally | No | Yes | Built-in AST |
+| Dependency Audit | `pip-audit` & `audit_requirements_manifest` | PyPI / OSV / local manifest | Yes | Optional | Public OSV/PyPI rate limits | No | Yes | Manifest pinning check |
+| SOC & Log Triage | `analyze_security_logs`, `analyze_auth.py`, `analyze_web.py` | Uploaded / synthetic logs | Yes | No | Unlimited locally | No | Yes | Built-in |
+| Digital Forensics | `cyber_forensics.py` (SHA-256/512, IOC, Timeline) | Local artifacts | Yes | No | Bounded 100 KB/req | No | Yes | Built-in |
+| IaC / Docker Audit | `audit_iac_manifest` (`IAC001–007`) | Dockerfile / Compose / `.env` | Yes | No | Unlimited locally | No | Yes | Built-in |
+| Threat Intelligence | NVD CVE 2.0, CISA KEV, MITRE ATT&CK, OWASP | NVD/CISA/MITRE/OWASP | Yes | Public REST (No key) | NVD public rate limit | No | Partial | Curated KEV/MITRE/OWASP |
+| Web Headers & JWT | `audit_http_headers`, `inspect_jwt_token` | Public URL / raw headers / JWT | Yes | No | SSRF-guarded | No | Yes | Raw headers / JWT |
+| Password Entropy | `evaluate_password_security` | Local memory only | Yes | No | Unlimited locally | No | Yes | Built-in |
+| Isolated Labs | OWASP Juice Shop & WebGoat (Docker) | Private Docker network | Yes | No | Local/CI container RAM | No | Yes | Offline worker cases |
+
