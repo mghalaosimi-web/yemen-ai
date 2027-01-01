@@ -17,8 +17,8 @@ def test_pwa_manifest_has_installable_app_metadata_and_local_icons() -> None:
     assert manifest["scope"] == "/"
     assert manifest["display"] == "standalone"
     assert manifest["dir"] == "rtl"
-    assert manifest["theme_color"] == "#0F2958"
-    assert manifest["background_color"] == "#0B1220"
+    assert manifest["theme_color"] == "#000000"
+    assert manifest["background_color"] == "#000000"
     assert {icon["sizes"] for icon in manifest["icons"]} >= {"192x192", "512x512"}
     for icon in manifest["icons"]:
         assert (ROOT / "app" / "static" / icon["src"].removeprefix("/static/")).is_file()

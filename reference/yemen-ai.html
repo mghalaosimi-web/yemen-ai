@@ -84,14 +84,17 @@
     }
     html[dir="ltr"] body { font-family: var(--font-en); }
 
-    button, input, textarea, select {
+    button, a, input, textarea, select {
       font-family: inherit;
       color: inherit;
       background: transparent;
       border: none;
       outline: none;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
     }
     button { cursor: pointer; }
+    button:active { opacity: 0.86; }
     button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
@@ -125,7 +128,9 @@
       display: flex;
       flex-direction: column;
       z-index: 45;
-      transition: transform 0.24s ease;
+      will-change: transform;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      -webkit-overflow-scrolling: touch;
       user-select: none;
     }
 

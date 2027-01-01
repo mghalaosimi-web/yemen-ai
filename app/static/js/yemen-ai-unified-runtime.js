@@ -703,4 +703,45 @@
 
   lockClientRoleEscalation();
   hydrateSession();
+
+  /* ── Smooth Mobile Swipe Gesture for Sidebar Drawer (Passive = zero scroll lag) ── */
+  (function initSwipeDrawer() {
+    var startX = 0, startY = 0, tracking = false;
+    function getEls() {
+      return { sb: $("sidebar"), bd: $("sbBackdrop") };
+    }
+    document.addEventListener("touchstart", function (e) {
+      if (window.innerWidth > 860 || !e.touches || e.touches.length !== 1) return;
+      var t = e.target;
+      if (t && (t.closest("pre") || t.closest("code") || t.closest("input") || t.closest("textarea"))) {
+        tracking = false;
+        return;
+      }
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      tracking = true;
+    }, { passive: true });
+    document.addEventListener("touchend", function (e) {
+      if (!tracking || window.innerWidth > 860 || !e.changedTouches || !e.changedTouches.length) return;
+      tracking = false;
+      var dx = e.changedTouches[0].clientX - startX;
+      var dy = e.changedTouches[0].clientY - startY;
+      if (Math.abs(dx) < 52 || Math.abs(dx) < Math.abs(dy) * 1.45) return;
+      var els = getEls();
+      if (!els.sb || !els.bd) return;
+      var isRtl = document.documentElement.dir !== "ltr";
+      var open = els.sb.classList.contains("mobile-open");
+      if (!open) {
+        if ((isRtl && dx < -52) || (!isRtl && dx > 52)) {
+          els.sb.classList.add("mobile-open");
+          els.bd.classList.add("open");
+        }
+      } else {
+        if ((isRtl && dx > 52) || (!isRtl && dx < -52)) {
+          els.sb.classList.remove("mobile-open");
+          els.bd.classList.remove("open");
+        }
+      }
+    }, { passive: true });
+  })();
 })();
