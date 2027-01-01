@@ -1882,6 +1882,15 @@
       }
 
       /* ===== RENDER VIEW 5: المكونات الإضافية (Exact Match to 1000139601.jpg) ===== */
+      function renderExtIcon(e, sz) {
+        if (e && e.iconUrl) {
+          return `<img src="${escapeHtml(e.iconUrl)}" alt="${escapeHtml(e.name)}" width="${sz}" height="${sz}" loading="lazy" style="display:block;border-radius:4px;object-fit:contain;" onerror="this.outerHTML='<span>🔌</span>'" />`;
+        }
+        if (e && e.emoji) {
+          return `<span style="font-size:${sz - 2}px;line-height:1;">${escapeHtml(e.emoji)}</span>`;
+        }
+        return `<svg width="${sz}" height="${sz}"><use href="#${e.icon}"/></svg>`;
+      }
       function renderExtensions() {
         const q = ($("extSearchInput").value || "").trim().toLowerCase();
         const linked = state.extensions.filter(e => e.linked && isExtAllowed(e));
@@ -1893,13 +1902,13 @@
           <div class="installed-strip">
             <div class="installed-icons-row">
               ${linked.length
-                ? linked.map(e => `<span class="ext-round-ico" title="${escapeHtml(e.name)}"><svg width="20" height="20"><use href="#${e.icon}"/></svg></span>`).join("")
+                ? linked.map(e => `<span class="ext-round-ico" title="${escapeHtml(e.name)}">${renderExtIcon(e, 20)}</span>`).join("")
                 : `<span style="font-size:12.5px;color:var(--text-muted);">لا توجد مكونات مربوطة بعد</span>`}
             </div>
             <span style="font-size:14px;font-weight:700;color:var(--text-muted);">${linked.length} متصل</span>
           </div>
 
-          <div class="group-title"><span>التطبيقات والوحدات المتاحة ›</span></div>
+          <div class="group-title"><span>التطبيقات والوحدات المتاحة (${filtered.length}) ›</span></div>
           <div class="grouped-card">
             ${filtered.map(e => {
               const allowed = isExtAllowed(e);
@@ -1907,14 +1916,14 @@
               return `
                 <div class="g-row">
                   <div class="g-row-start">
-                    <span class="ext-round-ico"><svg width="22" height="22"><use href="#${e.icon}"/></svg></span>
+                    <span class="ext-round-ico">${renderExtIcon(e, 22)}</span>
                     <div style="min-width:0;">
                       <div class="g-row-title">${escapeHtml(e.name)}</div>
                       <div class="g-row-sub">${escapeHtml(e.desc)}</div>
                     </div>
                   </div>
                   <button class="btn-ghost" data-toggle-ext="${e.id}" style="font-size:12.5px;padding:6px 12px;white-space:nowrap;">
-                    ${active ? "متصل ✓" : "تفويض وربط"}
+                    ${active ? "متصل ✓" : (e.kind === "command" ? "تشغيل" : "تفويض وربط")}
                   </button>
                 </div>
               `;

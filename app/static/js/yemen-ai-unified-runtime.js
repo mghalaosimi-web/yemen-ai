@@ -118,6 +118,74 @@
       }
     } catch (_) {}
 
+    var BRAND_ICON_URLS = {
+      github: "https://cdn.simpleicons.org/github/ffffff",
+      gdrive: "https://cdn.simpleicons.org/googledrive/4285F4",
+      vercel: "https://cdn.simpleicons.org/vercel/ffffff",
+      render: "https://cdn.simpleicons.org/render/46E3B7",
+      cloudflare: "https://cdn.simpleicons.org/cloudflare/F38020",
+      supabase: "https://cdn.simpleicons.org/supabase/3ECF8E",
+      neon: "https://cdn.simpleicons.org/neon/00E599",
+      turso: "https://cdn.simpleicons.org/turso/4FF8D2",
+      firebase: "https://cdn.simpleicons.org/firebase/FFCA28",
+      railway: "https://cdn.simpleicons.org/railway/ffffff",
+      flyio: "https://cdn.simpleicons.org/flydotio/8B5CF6",
+      aws: "https://cdn.simpleicons.org/amazonaws/FF9900",
+      gcp: "https://cdn.simpleicons.org/googlecloud/4285F4",
+      azure: "https://cdn.simpleicons.org/microsoftazure/0078D4",
+      digitalocean: "https://cdn.simpleicons.org/digitalocean/0080FF",
+      huggingface: "https://cdn.simpleicons.org/huggingface/FFD21E",
+      openrouter: "https://cdn.simpleicons.org/openrouter/6467F2",
+      openai: "https://cdn.simpleicons.org/openai/ffffff",
+      anthropic: "https://cdn.simpleicons.org/anthropic/D97757",
+      groq: "https://cdn.simpleicons.org/meta/0467DF",
+      mistral: "https://cdn.simpleicons.org/mistralai/FA520F",
+      slack: "https://cdn.simpleicons.org/slack/4A154B",
+      discord: "https://cdn.simpleicons.org/discord/5865F2",
+      telegram: "https://cdn.simpleicons.org/telegram/26A5E4",
+      notion: "https://cdn.simpleicons.org/notion/ffffff",
+      linear: "https://cdn.simpleicons.org/linear/5E6AD2",
+      jira: "https://cdn.simpleicons.org/jira/0052CC",
+      trello: "https://cdn.simpleicons.org/trello/0052CC",
+      figma: "https://cdn.simpleicons.org/figma/F24E1E",
+      canva: "https://cdn.simpleicons.org/canva/00C4CC",
+      stripe: "https://cdn.simpleicons.org/stripe/635BFF",
+      sentry: "https://cdn.simpleicons.org/sentry/ffffff",
+      datadog: "https://cdn.simpleicons.org/datadog/632CA6",
+      posthog: "https://cdn.simpleicons.org/posthog/F9BD2B",
+      postman: "https://cdn.simpleicons.org/postman/FF6C37",
+      dockerhub: "https://cdn.simpleicons.org/docker/2496ED",
+      gitlab: "https://cdn.simpleicons.org/gitlab/FC6D26",
+      bitbucket: "https://cdn.simpleicons.org/bitbucket/0052CC",
+      dropbox: "https://cdn.simpleicons.org/dropbox/0061FF",
+      custom_webhook: "https://cdn.simpleicons.org/webhooks/38BDF8"
+    };
+    var BUILTIN_EMOJIS = {
+      code_sandbox: "🐍",
+      data_explorer: "📊",
+      mini_app_builder: "🏗️",
+      deep_research: "🔎",
+      cyber_headers: "🛡️",
+      cyber_tls: "🔒",
+      cyber_dns: "🌐",
+      cyber_sast: "🧪",
+      cyber_osv: "📦",
+      cyber_logs: "📋",
+      cyber_ioc: "🎯",
+      cyber_jwt: "🔑",
+      cyber_password: "🔐",
+      cyber_iac: "☁️",
+      doc_ocr: "📄",
+      math_calc: "🧮",
+      json_tool: "🧾",
+      regex_tool: "🧩",
+      encoder_tool: "🔁",
+      seo_tool: "📈",
+      watcher_tool: "👁️",
+      animation_studio: "🎬",
+      cyber_defense: "🛡️"
+    };
+
     try {
       var pl = await fetch("/api/capabilities/plugins", { credentials: "include" });
       if (pl.ok) {
@@ -130,11 +198,15 @@
             if (srv.auth_url) local.authUrl = srv.auth_url;
             if (srv.command) local.command = srv.command;
             if (srv.kind) local.kind = srv.kind;
+            if (BRAND_ICON_URLS[mappedId]) local.iconUrl = BRAND_ICON_URLS[mappedId];
+            if (BUILTIN_EMOJIS[mappedId]) local.emoji = BUILTIN_EMOJIS[mappedId];
           } else {
             state.extensions.push({
               id: mappedId,
               name: srv.name_ar || srv.name_en || mappedId,
               icon: srv.category === "builtin" ? "ico-ops" : "ico-knowledge",
+              iconUrl: BRAND_ICON_URLS[mappedId] || "",
+              emoji: BUILTIN_EMOJIS[mappedId] || "",
               desc: srv.desc_ar || srv.desc_en || "",
               linked: Boolean(srv.connected),
               cat: srv.category === "builtin" ? "native" : "core",
@@ -1346,5 +1418,145 @@
       // On home chat screen, re-push guard so accidental Back doesn't exit immediately
       try { window.history.pushState({ yaiView: "chat", yaiGuard: true }, ""); } catch (_) {}
     });
+  })();
+
+  /* ── Live Voice Recording Waveform + Instant Transcribe & Send ─────── */
+  (function initInstantVoiceRecorder() {
+    var recBtn = $("voiceRecordButton");
+    var sendBtn = $("sendMessage");
+    if (!recBtn) return;
+
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var activeRec = null;
+    var isRecording = false;
+    var recSegments = [];
+    var recInterim = "";
+    var barEl = null;
+
+    function injectEqCss() {
+      if (document.getElementById("yaiEqStyles")) return;
+      var st = document.createElement("style");
+      st.id = "yaiEqStyles";
+      st.textContent =
+        "@keyframes yaiEqBounce{0%,100%{height:6px;opacity:.55}50%{height:22px;opacity:1}}" +
+        "#yaiRecBar{display:flex;align-items:center;gap:10px;padding:8px 12px;margin-bottom:8px;border-radius:16px;background:rgba(239,68,68,.14);border:1px solid rgba(239,68,68,.42);color:#fff;}" +
+        "#yaiRecBar .yai-eq{display:inline-flex;align-items:center;gap:3px;height:24px;flex-shrink:0;}" +
+        "#yaiRecBar .yai-eq span{width:3.5px;border-radius:99px;background:#ef4444;animation:yaiEqBounce .85s ease-in-out infinite;}" +
+        "#yaiRecBar .yai-eq span:nth-child(2){animation-delay:.12s}" +
+        "#yaiRecBar .yai-eq span:nth-child(3){animation-delay:.24s}" +
+        "#yaiRecBar .yai-eq span:nth-child(4){animation-delay:.36s}" +
+        "#yaiRecBar .yai-eq span:nth-child(5){animation-delay:.18s}";
+      document.head.appendChild(st);
+    }
+
+    function cleanupUI() {
+      isRecording = false;
+      recBtn.style.background = "";
+      recBtn.style.color = "";
+      if (barEl) { barEl.remove(); barEl = null; }
+    }
+
+    function currentText() {
+      var merged = mergeVoiceTranscriptSegments(recSegments);
+      return (merged + (recInterim ? " " + recInterim : "")).trim();
+    }
+
+    function stopAndSend(shouldSend) {
+      var text = currentText();
+      var r = activeRec;
+      activeRec = null;
+      if (r) {
+        try { r.onend = null; r.onerror = null; r.stop(); } catch (_) {}
+      }
+      cleanupUI();
+      if (shouldSend && text) {
+        var inp = $("message");
+        if (inp) inp.value = "";
+        if (typeof window.__YAI_SEND_OVERRIDE === "function") {
+          window.__YAI_SEND_OVERRIDE(text);
+        }
+      } else if (!shouldSend) {
+        toast("تم إلغاء التسجيل الصوتي");
+      } else {
+        toast("لم يُلتقط أي كلام — حاول مرة أخرى");
+      }
+    }
+
+    function startRecording() {
+      if (!SR) {
+        toast("متصفحك لا يدعم التفريغ الصوتي المباشر (جرّب Chrome)");
+        return;
+      }
+      injectEqCss();
+      recSegments = [];
+      recInterim = "";
+      isRecording = true;
+
+      recBtn.style.background = "#dc2626";
+      recBtn.style.color = "#fff";
+
+      var wrap = document.querySelector(".composer-wrap");
+      if (wrap) {
+        barEl = document.createElement("div");
+        barEl.id = "yaiRecBar";
+        barEl.dir = "rtl";
+        barEl.innerHTML =
+          "<div class='yai-eq' aria-hidden='true'><span></span><span></span><span></span><span></span><span></span></div>" +
+          "<div id='yaiRecLiveText' style='flex:1;min-width:0;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'>جارٍ الاستماع... تكلّم الآن</div>" +
+          "<button type='button' id='yaiRecCancel' style='background:#2c2c2e;color:#fff;border:0;border-radius:999px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer;'>✕</button>" +
+          "<button type='button' id='yaiRecSend' style='background:#22c55e;color:#052e16;border:0;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:800;cursor:pointer;'>إرسال ↗</button>";
+        wrap.insertBefore(barEl, wrap.firstChild);
+        barEl.querySelector("#yaiRecCancel").addEventListener("click", function () { stopAndSend(false); });
+        barEl.querySelector("#yaiRecSend").addEventListener("click", function () { stopAndSend(true); });
+      }
+
+      try {
+        activeRec = new SR();
+        activeRec.lang = localStorage.getItem("yai_call_lang") || "ar-SA";
+        activeRec.continuous = true;
+        activeRec.interimResults = true;
+        activeRec.onresult = function (e) {
+          recInterim = "";
+          for (var i = e.resultIndex; i < e.results.length; i++) {
+            var res = e.results[i];
+            if (res.isFinal) recSegments.push(res[0].transcript);
+            else recInterim += res[0].transcript;
+          }
+          var txt = currentText();
+          var liveEl = document.getElementById("yaiRecLiveText");
+          if (liveEl) liveEl.textContent = txt || "جارٍ الاستماع... تكلّم الآن";
+          var inp = $("message");
+          if (inp && txt) inp.value = txt;
+        };
+        activeRec.onerror = function () {
+          if (isRecording) toast("تحقق من إذن الميكروفون");
+        };
+        activeRec.onend = function () {
+          if (isRecording && activeRec) {
+            try { activeRec.start(); } catch (_) {}
+          }
+        };
+        activeRec.start();
+      } catch (_) {
+        cleanupUI();
+        toast("تعذر تشغيل الميكروفون");
+      }
+    }
+
+    recBtn.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      if (isRecording) stopAndSend(true);
+      else startRecording();
+    }, true);
+
+    if (sendBtn) {
+      sendBtn.addEventListener("click", function (ev) {
+        if (!isRecording) return;
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        stopAndSend(true);
+      }, true);
+    }
   })();
 })();
