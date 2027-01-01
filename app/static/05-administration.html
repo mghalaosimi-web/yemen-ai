@@ -1189,11 +1189,11 @@
 
       function renderAll() {
         const t = calcTotals();
-        document.getElementById('navRadarCount').textContent = state.radarModules.filter(m => m.enabled).length;
+        document.getElementById('navRadarCount').textContent = '—';
         document.getElementById('navUsersCount').textContent = t.totalUsers;
         document.getElementById('navRolesCount').textContent = state.roles.length;
         document.getElementById('navModelsCount').textContent = state.aiModels.filter(m => m.active).length;
-        document.getElementById('navAutoCount').textContent = state.automationRules.filter(r => r.active).length;
+        document.getElementById('navAutoCount').textContent = '—';
         document.getElementById('navFlagsCount').textContent = state.moderationQueue.length;
         document.getElementById('navSubsCount').textContent = t.totalSubs;
         document.getElementById('navTicketsCount').textContent = state.tickets.filter(tk => tk.status !== 'مغلقة').length;
@@ -1221,7 +1221,7 @@
       function renderOverview(t) {
         const cards = [
           { label: 'المستخدمون', val: t.totalUsers, foot: 'نشط: ' + t.activeUsers, trend: '—', color: 'var(--primary)', bg: 'var(--primary-soft)', icon: 'ic-users' },
-          { label: 'المشتركون', val: t.totalSubs, foot: 'باقات مفعّلة', trend: '—', color: 'var(--purple)', bg: 'var(--purple-soft)', icon: 'ic-shield' },
+          { label: 'المشتركون', val: '—', foot: 'بيانات الاشتراكات غير متاحة', trend: '—', color: 'var(--purple)', bg: 'var(--purple-soft)', icon: 'ic-shield' },
           { label: 'مدخول المنصة', val: fmtMoney(t.totalIncome), foot: 'إيرادات الشهر', trend: '—', color: 'var(--ok)', bg: 'var(--ok-soft)', icon: 'ic-wallet' },
           { label: 'الإنفاق', val: fmtMoney(t.totalExpense), foot: 'تشغيل و AI', trend: '—', color: 'var(--accent)', bg: 'var(--accent-soft)', icon: 'ic-trend' },
           { label: 'صافي الرصيد', val: fmtMoney(t.net), foot: 'فائض آمن', trend: '—', color: 'var(--cyan)', bg: 'var(--cyan-soft)', icon: 'ic-check' },
@@ -1452,10 +1452,10 @@
 
       function renderSecurity() {
         document.getElementById('securityKpis').innerHTML = [
-          { l: 'بلاغات معلقة', v: state.moderationQueue.length, c: 'var(--danger)', s: 'يتطلب قرار' },
-          { l: 'جلسات نشطة', v: state.activeSessions.length, c: 'var(--primary)', s: 'HttpOnly' },
-          { l: 'حماية MFA', v: state.toggles[0].on ? 'مفعّلة' : 'معطّلة', c: 'var(--ok)', s: 'للمدراء' },
-          { l: 'النسخ الاحتياطية', v: state.backups.length, c: 'var(--cyan)', s: 'جاهزة' }
+          { l: 'بلاغات معلقة', v: '—', c: 'var(--danger)', s: 'بيانات غير متاحة' },
+          { l: 'جلسات نشطة', v: '—', c: 'var(--primary)', s: 'بيانات غير متاحة' },
+          { l: 'حماية MFA', v: '—', c: 'var(--ok)', s: 'الحالة غير متحققة' },
+          { l: 'النسخ الاحتياطية', v: '—', c: 'var(--cyan)', s: 'بيانات غير متاحة' }
         ].map(k => `<div class="kpi-card" style="--kpi-accent:${k.c};"><div class="kpi-top">${k.l}</div><div class="kpi-val">${k.v}</div><div class="kpi-foot">${k.s}</div></div>`).join('');
 
         document.getElementById('moderationTableBody').innerHTML = state.moderationQueue.length ? state.moderationQueue.map(m => `
@@ -1601,28 +1601,25 @@
       }
 
       function renderCharts(t) {
-        if (typeof Chart === 'undefined') return;
-        const textColor = currentTheme === 'dark' ? '#94A3B8' : '#475569';
-        const gridColor = currentTheme === 'dark' ? 'rgba(148,163,184,0.1)' : 'rgba(15,41,88,0.08)';
-        Object.values(charts).forEach(ch => { if (ch) ch.destroy(); });
-
-        const gCtx = document.getElementById('growthChart');
-        if (gCtx) charts.growth = new Chart(gCtx, { type: 'line', data: { labels: ['أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر', 'يناير'], datasets: [{ label: 'المستخدمون', data: [42, 68, 95, 134, 178, 224 + t.totalUsers], borderColor: '#3B82F6', backgroundColor: 'rgba(59,130,246,0.14)', fill: true, tension: 0.35 }, { label: 'المشتركون', data: [15, 28, 41, 63, 89, 118 + t.totalSubs], borderColor: '#10B981', backgroundColor: 'rgba(16,185,129,0.1)', fill: true, tension: 0.35 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: textColor } } }, scales: { x: { ticks: { color: textColor }, grid: { color: gridColor } }, y: { ticks: { color: textColor }, grid: { color: gridColor } } } } });
-
-        const fCtx = document.getElementById('financeChart');
-        if (fCtx) charts.finance = new Chart(fCtx, { type: 'bar', data: { labels: ['أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر', 'يناير'], datasets: [{ label: 'المدخول ($)', data: [920, 1280, 1650, 2140, 2690, t.totalIncome], backgroundColor: '#10B981', borderRadius: 6 }, { label: 'الإنفاق ($)', data: [310, 340, 360, 390, 420, t.totalExpense], backgroundColor: '#F59E0B', borderRadius: 6 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: textColor } } }, scales: { x: { ticks: { color: textColor }, grid: { color: gridColor } }, y: { ticks: { color: textColor }, grid: { color: gridColor } } } } });
-
-        const rCtx = document.getElementById('rolesDonutChart');
-        if (rCtx) { const roleOrder = ['admin', 'developer', 'trainer', 'student', 'user']; charts.roles = new Chart(rCtx, { type: 'doughnut', data: { labels: roleOrder, datasets: [{ data: roleOrder.map(r => state.users.filter(u => u.role === r).length), backgroundColor: ['#F59E0B', '#A855F7', '#06B6D4', '#3B82F6', '#64748B'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '64%', plugins: { legend: { position: 'bottom', labels: { color: textColor, boxWidth: 11 } } } } }); }
-
-        const aiCtx = document.getElementById('aiModelsChart');
-        if (aiCtx) charts.ai = new Chart(aiCtx, { type: 'bar', data: { labels: state.aiModels.map(m => m.name), datasets: [{ label: 'K Tokens', data: state.aiModels.map(m => m.tokensK), backgroundColor: ['#3B82F6', '#A855F7', '#06B6D4', '#10B981'], borderRadius: 7 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: textColor }, grid: { color: gridColor } }, y: { ticks: { color: textColor }, grid: { color: gridColor } } } } });
-
-        const sCtx = document.getElementById('subsPlanChart');
-        if (sCtx) { const pc = {}; state.subscriptions.forEach(s => { pc[s.plan] = (pc[s.plan] || 0) + 1; }); charts.subs = new Chart(sCtx, { type: 'doughnut', data: { labels: Object.keys(pc), datasets: [{ data: Object.values(pc), backgroundColor: ['#3B82F6', '#10B981', '#F59E0B', '#A855F7'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'bottom', labels: { color: textColor } } } } }); }
+        Object.keys(charts).forEach((key) => {
+          try { charts[key]?.destroy(); } catch (_) {}
+          delete charts[key];
+        });
+        document.querySelectorAll('canvas').forEach((canvas) => {
+          canvas.hidden = true;
+          const host = canvas.parentElement;
+          if (!host) return;
+          let note = host.querySelector('.chart-data-unavailable');
+          if (!note) {
+            note = document.createElement('p');
+            note.className = 'chart-data-unavailable muted';
+            note.setAttribute('role', 'status');
+            host.appendChild(note);
+          }
+          note.textContent = 'لا تتوفر حالياً بيانات قياس موثقة لهذا الرسم.';
+        });
       }
 
-      // Navigation & Mobile Bottom Bar
       function switchView(id) {
         document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
         const target = document.getElementById('view-' + id);
