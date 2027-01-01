@@ -256,7 +256,7 @@ def test_voice_without_speech_recognition_does_not_create_a_fake_transcript(brow
 def test_markdown_reply_preserves_code_and_prose(browser_page):
     page = browser_page
     fence = chr(96) * 3
-    reply = "### مثال\\n\\n" + fence + "javascript\\nconst status = " + chr(34) + "ok" + chr(34) + ";\\n" + fence + "\\n\\nنهاية المثال."
+    reply = "### مثال" + chr(10) + chr(10) + fence + "javascript" + chr(10) + "const status = " + chr(34) + "ok" + chr(34) + ";" + chr(10) + fence + chr(10) + chr(10) + "نهاية المثال."
     install_chat_mock(page, reply=reply)
     page.locator("#message").fill("اعرض مثال كود")
     page.locator("#sendMessage").click()
