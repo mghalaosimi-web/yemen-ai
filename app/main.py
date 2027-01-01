@@ -73,7 +73,7 @@ def _assistant_template_response():
                 if marker in html:
                     html = html.replace(marker, integration + chr(10) + marker, 1)
         pwa_head = (
-            '  <meta name="theme-color" content="#0F2958" />\n'
+            '  <meta name="theme-color" content="#000000" />\n'
             '  <meta name="mobile-web-app-capable" content="yes" />\n'
             '  <meta name="apple-mobile-web-app-capable" content="yes" />\n'
             '  <meta name="apple-mobile-web-app-title" content="Yemen AI" />\n'

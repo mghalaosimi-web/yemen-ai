@@ -38,7 +38,13 @@
       (page !== "cyber" ? "<a href='/cybersecurity?view_as=" + mode + "' style='background:#1e3a8a;color:#fff;text-decoration:none;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;'>الأمن السيبراني</a>" : "<a href='/assistant?view_as=" + mode + "' style='background:#1e3a8a;color:#fff;text-decoration:none;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;'>الرئيسية</a>") +
       "<button type='button' id='yaiExitViewAs' style='background:#dc2626;color:#fff;border:0;border-radius:6px;padding:3px 10px;cursor:pointer;font-size:11px;font-weight:700;'>✕ العودة للإدارة</button>";
     document.body.appendChild(bar);
-    document.body.style.paddingTop = (bar.offsetHeight || 36) + "px";
+    var shell = document.querySelector(".app-shell");
+    if (shell) {
+      shell.style.top = (bar.offsetHeight || 36) + "px";
+      shell.style.height = "auto";
+    } else {
+      document.body.style.paddingTop = (bar.offsetHeight || 36) + "px";
+    }
     bar.querySelectorAll("[data-va]").forEach(function (b) {
       b.addEventListener("click", function () {
         var next = b.getAttribute("data-va");
