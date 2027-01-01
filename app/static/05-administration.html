@@ -1372,26 +1372,39 @@
         const u = state.users.find(x => x.id === userId); if (!u) return;
         document.getElementById('drawerUserFullName').textContent = u.fullName;
         document.getElementById('drawerUserHandle').textContent = `@${u.username} · ${u.email}`;
-        const pct = Math.min(100, Math.round((u.tokensUsed / Math.max(u.tokenLimit, 1)) * 100));
+        const pct = u.tokensUsed == null || u.tokenLimit == null ? null : Math.min(100, Math.round((u.tokensUsed / Math.max(u.tokenLimit, 1)) * 100));
         document.getElementById('drawerUserBody').innerHTML = `
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
             <div class="kpi-card" style="padding:12px;"><div class="kpi-top">الجلسات</div><div class="kpi-val" style="font-size:20px;">${u.sessions}</div></div>
-            <div class="kpi-card" style="padding:12px;"><div class="kpi-top">حصة AI</div><div class="kpi-val" style="font-size:20px;">${pct}%</div></div>
+            <div class="kpi-card" style="padding:12px;"><div class="kpi-top">حصة AI</div><div class="kpi-val" style="font-size:20px;">${pct == null ? '—' : pct + '%'}</div></div>
           </div>
           <div class="panel" style="margin-bottom:0;padding:14px;">
             <div style="font-weight:700;margin-bottom:10px;">تحكم الإدارة العليا بالحساب</div>
             <div class="field"><label>الدور</label><select class="select-ctrl" style="width:100%;" id="drawerRoleSel">${['admin', 'developer', 'trainer', 'student', 'user'].map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
-            <div class="field"><label>الحالة</label><select class="select-ctrl" style="width:100%;" id="drawerStatusSel"><option value="active" ${u.status === 'active' ? 'selected' : ''}>نشط</option><option value="suspended" ${u.status === 'suspended' ? 'selected' : ''}>موقوف</option><option value="banned" ${u.status === 'banned' ? 'selected' : ''}>محظور</option></select></div>
-            <div class="field"><label>الحد اليومي للتوكنز</label><input type="number" class="input-ctrl mono" style="width:100%;" id="drawerLimitInp" value="${u.tokenLimit}" step="50000" /></div>
+            <div class="field"><label>الحالة</label><select class="select-ctrl" style="width:100%;" id="drawerStatusSel" disabled aria-disabled="true" title="تغيير حالة الحساب غير مدعوم بواجهة API حالياً"><option value="active" ${u.status === 'active' ? 'selected' : ''}>نشط</option><option value="suspended" ${u.status === 'suspended' ? 'selected' : ''}>موقوف</option><option value="banned" ${u.status === 'banned' ? 'selected' : ''}>محظور</option></select></div>
+            <div class="field"><label>الحد اليومي للتوكنز</label><input type="number" class="input-ctrl mono" style="width:100%;" id="drawerLimitInp" disabled aria-disabled="true" title="تغيير حد التوكنز غير مدعوم بواجهة API حالياً" value="${u.tokenLimit}" step="50000" /></div>
             <button class="btn btn-primary" style="width:100%;" id="drawerSaveBtn">حفظ التعديلات</button>
           </div>
         `;
-        document.getElementById('drawerSaveBtn').addEventListener('click', () => {
-          u.role = document.getElementById('drawerRoleSel').value;
-          u.status = document.getElementById('drawerStatusSel').value;
-          u.tokenLimit = Number(document.getElementById('drawerLimitInp').value) || u.tokenLimit;
-          logAction('تحديث ملف مستخدم', 'users', `${u.fullName} (${u.role}/${u.status})`);
-          closeProfileDrawer(); renderAll(); toast(`تم حفظ تعديلات ${u.fullName}.`);
+        document.getElementById('drawerSaveBtn').addEventListener('click', async () => {
+          const role = document.getElementById('drawerRoleSel').value;
+          if (role === u.role) { closeProfileDrawer(); return; }
+          const button = document.getElementById('drawerSaveBtn');
+          button.disabled = true;
+          try {
+            const response = await fetch('/api/users/' + encodeURIComponent(u.id) + '/role', {
+              method: 'PATCH', credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ role })
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(result.detail || result.message || ('HTTP ' + response.status));
+            toast('تم تحديث الدور في الخادم.');
+            location.reload();
+          } catch (error) {
+            button.disabled = false;
+            toast('تعذر تحديث الدور: ' + error.message, 'err');
+          }
         });
         document.getElementById('userProfileDrawer').classList.add('show');
         document.getElementById('drawerBackdrop').classList.add('show');
@@ -1420,7 +1433,7 @@
           </tr>
         `).join('');
 
-        const sorted = [...state.users].sort((a, b) => (b.tokensUsed / b.tokenLimit) - (a.tokensUsed / a.tokenLimit)).slice(0, 6);
+        const sorted = state.users.filter(u => u.tokensUsed != null && u.tokenLimit != null).sort((a, b) => (b.tokensUsed / b.tokenLimit) - (a.tokensUsed / a.tokenLimit)).slice(0, 6);
         document.getElementById('topConsumersBody').innerHTML = sorted.map(u => {
           const pct = Math.min(100, Math.round((u.tokensUsed / Math.max(u.tokenLimit, 1)) * 100));
           const barColor = pct >= 85 ? 'var(--danger)' : pct >= 65 ? 'var(--accent)' : 'var(--primary)';
@@ -1429,7 +1442,7 @@
               <td data-label="المستخدم"><strong>${esc(u.fullName)}</strong></td>
               <td data-label="الباقة">${esc(u.plan)}</td>
               <td data-label="الاستهلاك" class="mono">${u.tokensUsed == null || u.tokenLimit == null ? '—' : Math.round(u.tokensUsed / 1000) + 'K / ' + Math.round(u.tokenLimit / 1000) + 'K'}</td>
-              <td data-label="النسبة"><div style="display:flex;align-items:center;gap:8px;"><div class="prog-track"><div class="prog-fill" style="width:${pct}%;background:${barColor};"></div></div><span class="mono">${pct}%</span></div></td>
+              <td data-label="النسبة"><div style="display:flex;align-items:center;gap:8px;"><div class="prog-track"><div class="prog-fill" style="width:${pct == null ? 0 : pct}%;background:${barColor};"></div></div><span class="mono">${pct}%</span></div></td>
               <td data-label="الحالة"><span class="badge ${u.throttled ? 'b-danger' : 'b-ok'}">${u.throttled ? 'مقيّد' : 'طبيعي'}</span></td>
               <td data-label=""><div class="actions-row"><button class="btn ${u.throttled ? 'btn-ok' : 'btn-warn'} btn-sm" data-throttle-user="${u.id}" disabled aria-disabled="true" title="لا توجد واجهة API لتغيير الحصص">${u.throttled ? 'فك التقييد' : 'تقييد'}</button><button class="btn btn-secondary btn-sm" data-boost-user="${u.id}" disabled aria-disabled="true" title="لا توجد واجهة API لزيادة الحصة">+100K</button></div></td>
             </tr>
@@ -2049,7 +2062,7 @@
             <tr>
               <td data-label="المستخدم"><strong>${esc(u.fullName)}</strong></td>
               <td data-label="الباقة">${esc(u.plan)}</td>
-              <td data-label="الاستهلاك" class="mono">${Math.round(u.tokensUsed / 1000)}K / ${Math.round(u.tokenLimit / 1000)}K</td>
+              <td data-label="الاستهلاك" class="mono">${u.tokensUsed == null || u.tokenLimit == null ? '—' : Math.round(u.tokensUsed / 1000) + 'K / ' + Math.round(u.tokenLimit / 1000) + 'K'</td>
               <td data-label="النسبة"><div style="display:flex;align-items:center;gap:8px;"><div class="prog-track"><div class="prog-fill" style="width:${pct}%;background:${barColor};"></div></div><span class="mono">${pct}%</span></div></td>
               <td data-label="الحالة"><span class="badge ${u.throttled ? 'b-danger' : 'b-ok'}">${u.throttled ? 'مقيّد' : 'طبيعي'}</span></td>
               <td data-label=""><div class="actions-row"><button class="btn ${u.throttled ? 'btn-ok' : 'btn-warn'} btn-sm" data-throttle-user="${u.id}">${u.throttled ? 'فك التقييد' : 'تقييد'}</button><button class="btn btn-secondary btn-sm" data-boost-user="${u.id}">+100K</button></div></td>
