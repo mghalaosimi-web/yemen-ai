@@ -2595,7 +2595,7 @@
       });
 
       // Composer Popovers & Actions
-      const togglePop = (id) => (e) => { e.stopPropagation(); const open = $(id).classList.contains("open"); closePopovers(); if (!open) $(id).classList.add("open"); };
+      const togglePop = (id) => (e) => { e.stopPropagation(); const open = $(id).classList.contains("open"); closePopovers(); if (!open) { $(id).classList.add("open"); if (id === "modePopover") $("aiModeBtn").setAttribute("aria-expanded", "true"); } };
       $("composerAddButton").addEventListener("click", togglePop("addPopover"));
       $("pythonToolsToggle").addEventListener("click", togglePop("toolsPopover"));
       $("aiModeBtn").addEventListener("click", togglePop("modePopover"));
