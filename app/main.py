@@ -421,3 +421,11 @@ def operations_portal():
 @app.get('/animation')
 def animation_studio_portal():
     return FileResponse(STATIC / 'animation.html')
+
+@app.get('/privacy')
+def privacy_page():
+    return FileResponse(STATIC / 'privacy.html')
+
+@app.get('/terms')
+def terms_page():
+    return FileResponse(STATIC / 'terms.html')
