@@ -677,7 +677,8 @@
           (connected
             ? "<div style='background:rgba(52,199,89,.14);border:1px solid rgba(52,199,89,.35);color:#86efac;padding:10px;border-radius:12px;font-size:12.5px;'>متصل فعلياً ✓ " + esc(currentInfo.repo || currentInfo.login || currentInfo.project_name || extId) + "</div>" +
               (extId === "github"
-                ? "<div id='yaiGhReposBox' style='max-height:180px;overflow:auto;display:flex;flex-direction:column;gap:6px;font-size:12px;'></div>" +
+                ? "<a href='/github' style='background:#16a34a;color:#fff;text-decoration:none;text-align:center;border-radius:10px;padding:10px;font-weight:800;font-size:13px;'>💻 فتح بيئة تطوير GitHub الكاملة (/github)</a>" +
+                  "<div id='yaiGhReposBox' style='max-height:180px;overflow:auto;display:flex;flex-direction:column;gap:6px;font-size:12px;'></div>" +
                   "<button type='button' id='yaiGhUseBtn' style='background:#2563eb;color:#fff;border:0;border-radius:10px;padding:10px;font-weight:700;cursor:pointer;'>استخدام @GitHub Workspace في المحادثة</button>"
                 : "") +
               "<button type='button' id='yaiAuthDisconnect' style='background:#dc2626;color:#fff;border:0;border-radius:10px;padding:10px;font-weight:700;cursor:pointer;'>فصل الربط وحذف التوكن</button>"

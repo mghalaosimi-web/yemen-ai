@@ -432,6 +432,10 @@ def operations_portal():
 def animation_studio_portal():
     return FileResponse(STATIC / 'animation.html')
 
+@app.get('/github')
+def github_workspace_portal():
+    return FileResponse(STATIC / 'github-workspace.html')
+
 @app.get('/privacy')
 def privacy_page():
     return FileResponse(STATIC / 'privacy.html')

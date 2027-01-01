@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <title>Yemen AI — بيئة تطوير GitHub الكاملة</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #0f1117;
+      --card: #161a24;
+      --border: #262c3d;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --blue: #3b82f6;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif; }
+    .shell { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+    header {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 14px; background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 14.5px; }
+    .brand img { width: 28px; height: 28px; border-radius: 7px; }
+    .badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--card); border: 1px solid var(--border); }
+    .badge.ok { color: #86efac; border-color: rgba(34,197,94,.4); background: rgba(34,197,94,.12); }
+    .badge.off { color: #fca5a5; border-color: rgba(239,68,68,.4); background: rgba(239,68,68,.12); }
+    .btn {
+      min-height: 34px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); font-size: 12.5px; font-weight: 700;
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; touch-action: manipulation;
+    }
+    .btn:hover { border-color: var(--blue); }
+    .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .btn.green { background: #16a34a; border-color: #16a34a; color: #fff; }
+    .btn.amber { background: #b45309; border-color: #d97706; color: #fff; }
+    .btn.danger { background: #b91c1c; border-color: #dc2626; color: #fff; }
+    .btn:disabled { opacity: .55; cursor: not-allowed; }
+    .main { flex: 1; min-height: 0; display: grid; grid-template-columns: 290px 1fr; overflow: hidden; }
+    @media (max-width: 820px) { .main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; overflow-y: auto; } }
+    aside { background: var(--surface); border-inline-end: 1px solid var(--border); padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    section.editor-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 12px; gap: 10px; overflow-y: auto; }
+    .box { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    label { font-size: 11.5px; color: var(--muted); font-weight: 700; }
+    input, select, textarea {
+      width: 100%; background: #07090f; color: var(--text); border: 1px solid var(--border);
+      border-radius: 9px; padding: 8px 10px; font-size: 13px; outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--blue); }
+    textarea.code { flex: 1; min-height: 280px; font-family: var(--mono); direction: ltr; text-align: left; font-size: 12.5px; line-height: 1.55; resize: vertical; }
+    .tree { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
+    .tree-item {
+      text-align: left; direction: ltr; background: transparent; border: 0; color: var(--text);
+      padding: 6px 8px; border-radius: 7px; font-size: 12px; font-family: var(--mono); cursor: pointer;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .tree-item:hover { background: #1f2637; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .row > * { flex: 1 1 auto; }
+    .row > .btn { flex: 0 0 auto; }
+    .out {
+      background: #07090f; border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+      font-size: 12px; line-height: 1.6; white-space: pre-wrap; max-height: 220px; overflow-y: auto; color: #cbd5e1;
+    }
+    .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #f8fafc; color: #0f172a; padding: 8px 16px; border-radius: 999px; font-size: 12.5px; font-weight: 800; display: none; z-index: 999; }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="brand">
+      <img src="/static/favicon.svg" alt="Yemen AI" />
+      <span>بيئة تطوير GitHub · Workspace</span>
+      <span class="badge off" id="connBadge">غير متصل</span>
+    </div>
+    <div class="row" style="flex:0 0 auto;">
+      <a class="btn" href="/assistant">← العودة للمحادثة</a>
+      <a class="btn" href="/cybersecurity">🛡️ الأمن السيبراني</a>
+    </div>
+  </header>
+
+  <div class="main">
+    <aside>
+      <!-- Connection Box -->
+      <div class="box" id="connectBox">
+        <strong style="font-size:13px;">1. ربط حساب GitHub (محفوظ في قاعدة البيانات)</strong>
+        <a class="btn primary" style="justify-content:center;" target="_blank" rel="noopener noreferrer" href="https://github.com/settings/tokens/new?scopes=repo,read:user&description=Yemen%20AI%20Workspace">↗ إنشاء توكن GitHub (repo)</a>
+        <a class="btn" style="justify-content:center;" target="_blank" rel="noopener noreferrer" href="https://github.com/settings/personal-access-tokens/new">↗ اختيار مستودعات محددة</a>
+        <input id="tokenInput" type="password" autocomplete="off" placeholder="ghp_... أو github_pat_..." style="direction:ltr;" />
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="writeChk" style="width:auto;" /> تفعيل القراءة والكتابة والتطوير (PR / Commit)</label>
+        <div class="row">
+          <button class="btn green" id="connectBtn" type="button">حفظ وربط</button>
+          <button class="btn danger" id="disconnectBtn" type="button" style="display:none;">فصل</button>
+        </div>
+        <div id="authErr" style="color:#fca5a5;font-size:12px;"></div>
+      </div>
+
+      <!-- Repo & Branch Box -->
+      <div class="box">
+        <strong style="font-size:13px;">2. المستودع والفرع</strong>
+        <div class="row">
+          <input id="repoSearchInp" placeholder="بحث في GitHub..." />
+          <button class="btn" id="repoSearchBtn" type="button">بحث</button>
+        </div>
+        <select id="repoSelect"><option value="">— اختر مستودعاً —</option></select>
+        <div class="row">
+          <select id="branchSelect"><option value="main">main</option></select>
+          <button class="btn" id="loadTreeBtn" type="button">تحديث</button>
+        </div>
+        <div class="row">
+          <input id="newBranchInp" placeholder="اسم فرع جديد (feat/...)" style="direction:ltr;" />
+          <button class="btn amber" id="createBranchBtn" type="button">+ فرع</button>
+        </div>
+      </div>
+
+      <!-- Tree Box -->
+      <div class="box" style="flex:1;min-height:160px;">
+        <div class="row" style="justify-content:space-between;">
+          <strong style="font-size:13px;">3. ملفات المستودع</strong>
+          <span id="treeCount" style="font-size:11px;color:var(--muted);">0</span>
+        </div>
+        <div class="tree" id="treeList"><span style="font-size:12px;color:var(--muted);">اربط حسابك واختر مستودعاً لعرض الملفات.</span></div>
+      </div>
+    </aside>
+
+    <section class="editor-pane">
+      <!-- AI Develop & Plan -->
+      <div class="box">
+        <strong style="font-size:13px;">🤖 التطوير الذكي بالذكاء الاصطناعي داخل المستودع</strong>
+        <input id="aiGoalInp" placeholder="اكتب المهمة (مثال: أضف اختباراً أو أصلح خطأ أو راجع الملف المفتوح...)" />
+        <div class="row">
+          <button class="btn primary" id="aiPlanBtn" type="button">تخطيط متعدد الملفات (AI Plan)</button>
+          <button class="btn green" id="aiDevBtn" type="button">تطوير الملف الحالي (AI Develop)</button>
+          <button class="btn" id="scanBtn" type="button">🛡️ فحص أمني للملف</button>
+        </div>
+      </div>
+
+      <!-- File Editor -->
+      <div class="box" style="flex:1;min-height:340px;">
+        <div class="row">
+          <input id="filePathInp" placeholder="مسار الملف (مثال: README.md)" style="direction:ltr;font-family:var(--mono);" />
+          <button class="btn" id="openFileBtn" type="button">فتح</button>
+        </div>
+        <textarea id="codeEditor" class="code" placeholder="اختر ملفاً من القائمة لعرضه وتعديله هنا..."></textarea>
+        <div class="row">
+          <input id="commitMsgInp" placeholder="رسالة الـ Commit (مثال: feat: update feature)" />
+          <button class="btn primary" id="commitBtn" type="button">Commit التعديل</button>
+        </div>
+      </div>
+
+      <!-- PRs -->
+      <div class="box">
+        <div class="row">
+          <input id="prTitleInp" placeholder="عنوان طلب الدمج (PR Title)" />
+          <button class="btn green" id="createPrBtn" type="button">إنشاء PR</button>
+          <button class="btn" id="listPrsBtn" type="button">عرض PRs المفتوحة</button>
+        </div>
+        <div id="outputBox" class="out">جاهز. أي عملية قراءة أو تطوير أو دمج تتم فعلياً على GitHub عبر التوكن المحفوظ لحسابك.</div>
+      </div>
+    </section>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var currentSha = null;
+
+  function toast(msg) {
+    var t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    setTimeout(function () { t.classList.remove("show"); }, 2600);
+  }
+  function logOut(obj) {
+    $("outputBox").textContent = typeof obj === "string" ? obj : JSON.stringify(obj, null, 2);
+  }
+  function parseRepo() {
+    var v = ($("repoSelect").value || "").trim();
+    if (!v.includes("/")) return null;
+    var p = v.split("/");
+    return { owner: p[0], repo: p[1] };
+  }
+  async function api(url, opts) {
+    var r = await fetch(url, Object.assign({ credentials: "include" }, opts || {}));
+    var d = await r.json().catch(function () { return {}; });
+    if (!r.ok) {
+      if (r.status === 401) {
+        $("authErr").innerHTML = "يجب تسجيل الدخول أولاً في Yemen AI: <a href='/login' style='color:#60a5fa;'>صفحة الدخول</a>";
+      }
+      throw new Error(d.detail || d.message || ("HTTP " + r.status));
+    }
+    return d;
+  }
+
+  async function refreshStatusAndRepos() {
+    try {
+      var st = await api("/api/github/status");
+      var badge = $("connBadge");
+      if (st.connected) {
+        badge.textContent = "متصل: " + (st.login || st.username || "GitHub") + (st.write_enabled ? " (قراءة وكتابة)" : " (قراءة)");
+        badge.className = "badge ok";
+        $("disconnectBtn").style.display = "inline-flex";
+        var rp = await api("/api/github/repos");
+        var sel = $("repoSelect");
+        var repos = rp.repos || [];
+        sel.innerHTML = "<option value=''>— اختر مستودعاً (" + repos.length + ") —</option>" +
+          repos.map(function (x) {
+            var fn = x.full_name || x.name;
+            return "<option value='" + fn + "'>" + fn + (x.private ? " (خاص)" : "") + "</option>";
+          }).join("");
+        if (st.default_repo) sel.value = st.default_repo;
+      } else {
+        badge.textContent = "غير متصل";
+        badge.className = "badge off";
+        $("disconnectBtn").style.display = "none";
+      }
+    } catch (e) {
+      logOut("⚠️ " + e.message);
+    }
+  }
+
+  async function loadBranchesAndTree() {
+    var p = parseRepo();
+    if (!p) return;
+    try {
+      var br = await api("/api/github/repos/" + encodeURIComponent(p.owner) + "/" + encodeURIComponent(p.repo) + "/branches");
+      var list = br.branches || [];
+      if (list.length) {
+        var cur = $("branchSelect").value;
+        $("branchSelect").innerHTML = list.map(function (b) {
+          var n = b.name || b;
+          return "<option value='" + n + "'>" + n + "</option>";
+        }).join("");
+        if (list.some(function (b) { return (b.name || b) === cur; })) $("branchSelect").value = cur;
+      }
+      var ref = $("branchSelect").value || "main";
+      var tr = await api("/api/github/repos/" + encodeURIComponent(p.owner) + "/" + encodeURIComponent(p.repo) + "/tree?ref=" + encodeURIComponent(ref));
+      var entries = (tr.tree || tr.items || []).filter(function (x) { return x.type === "blob" || !x.type; });
+      $("treeCount").textContent = entries.length + " ملف";
+      $("treeList").innerHTML = entries.slice(0, 250).map(function (x) {
+        var path = x.path || x.name || "";
+        return "<button type='button' class='tree-item' data-path='" + path.replace(/'/g, "&#39;") + "'>📄 " + path + "</button>";
+      }).join("") || "<span style='font-size:12px;color:var(--muted);'>لا توجد ملفات.</span>";
+    } catch (e) { logOut("❌ " + e.message); }
+  }
+
+  async function openFile(path) {
+    var p = parseRepo();
+    if (!p || !path) return;
+    var ref = $("branchSelect").value || "main";
+    try {
+      var f = await api("/api/github/repos/" + encodeURIComponent(p.owner) + "/" + encodeURIComponent(p.repo) + "/file?path=" + encodeURIComponent(path) + "&ref=" + encodeURIComponent(ref));
+      $("filePathInp").value = path;
+      $("codeEditor").value = f.content || "";
+      currentSha = f.sha || null;
+      toast("تم فتح " + path);
+    } catch (e) { logOut("❌ " + e.message); }
+  }
+
+  $("connectBtn").addEventListener("click", async function () {
+    $("authErr").textContent = "";
+    var tok = ($("tokenInput").value || "").trim();
+    if (tok.length < 10) { $("authErr").textContent = "أدخل توكن GitHub صحيح."; return; }
+    try {
+      await api("/api/github/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: tok, write_enabled: $("writeChk").checked })
+      });
+      $("tokenInput").value = "";
+      toast("تم حفظ الربط والتوكن في قاعدة البيانات ✓");
+      await refreshStatusAndRepos();
+    } catch (e) { $("authErr").textContent = e.message; }
+  });
+
+  $("disconnectBtn").addEventListener("click", async function () {
+    if (!confirm("فصل حساب GitHub وحذف التوكن؟")) return;
+    try {
+      await api("/api/github/disconnect", { method: "POST" });
+      toast("تم الفصل ✓");
+      await refreshStatusAndRepos();
+    } catch (e) { logOut("❌ " + e.message); }
+  });
+
+  $("repoSelect").addEventListener("change", loadBranchesAndTree);
+  $("branchSelect").addEventListener("change", loadBranchesAndTree);
+  $("loadTreeBtn").addEventListener("click", loadBranchesAndTree);
+  $("treeList").addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-path]");
+    if (b) openFile(b.getAttribute("data-path"));
+  });
+  $("openFileBtn").addEventListener("click", function () { openFile($("filePathInp").value.trim()); });
+
+  $("repoSearchBtn").addEventListener("click", async function () {
+    var q = ($("repoSearchInp").value || "").trim();
+    if (!q) return;
+    try {
+      var res = await api("/api/github/search?q=" + encodeURIComponent(q));
+      var items = res.repos || res.items || [];
+      logOut(items.slice(0, 12).map(function (r) { return (r.full_name || r.name) + " — " + (r.description || ""); }).join("\n") || "لا توجد نتائج.");
+    } catch (e) { logOut("❌ " + e.message); }
+  });
+
+  $("createBranchBtn").addEventListener("click", async function () {
+    var p = parseRepo(), nb = ($("newBranchInp").value || "").trim();
+    if (!p || !nb) return;
+    try {
+      var r = await api("/api/github/repos/" + encodeURIComponent(p.owner) + "/" + encodeURIComponent(p.repo) + "/branch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ new_branch: nb, from_branch: $("branchSelect").value || "main", confirm: true })
+      });
+      logOut(r); toast("تم إنشاء الفرع " + nb);
+      await loadBranchesAndTree();
+    } catch (e) { logOut("❌ " + e.message); }
+  });
+
+  $("commitBtn").addEventListener("click", async function () {
+    var p = parseRepo(), path = ($("filePathInp").value || "").trim(), msg = ($("commitMsgInp").value || "").trim() || "chore: update via Yemen AI Workspace";
+    if (!p || !path) return;
+    try {
+      var r = await api("/api/github/repos/" + encodeURIComponent(p.owner) + "/" + encodeURIComponent(p.repo) + "/commit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ branch: $("branchSelect").value || "main", path: path, content: $("codeEditor").value, message: msg, sha: currentSha, confirm: true })
+      });
+      logOut(r); toast("تم تنفيذ Commit بنجاح ✓");
+    } catch (e) { logOut("❌ " + e.message); }
+  });
+
+  $("scanBtn").addEventListener("click", async function () {
+    var p = parseRepo(), path = ($("filePathInp").value || "").trim();
+    if (!p || !path) return;
+    try {
+      var r = await api("/api/github/repos/" + encodeURIComponent(p.owner) + "/" + encodeURIComponent(p.repo) + "/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: path, ref: $("branchSelect").value || "main" })
+      });
+      logOut(r);
+    } catch (e) { logOut("❌ " + e.message); }
+  });
+
+  $("aiPlanBtn").addEventListener("click", async function () {
+    var p = parseRepo(), goal = ($("aiGoalInp").value || "").trim();
+    if (!p || !goal) { toast("اختر مستودعاً واكتب المهمة أولاً"); return; }
+    logOut("⏳ جاري إعداد خطة التطوير عبر الذكاء الاصطناعي...");
+    try {
+      var r = await api("/api/github/repos/" + encodeURIComponent(p.owner) + "/" + encodeURIComponent(p.repo) + "/ai-plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: goal, ref: $("branchSelect").value || "main" })
+      });
+      logOut(r);
+    } catch (e) { logOut("❌ " + e.message); }
+  });
+
+  $("aiDevBtn").addEventListener("click", async function () {
+    var p = parseRepo(), path = ($("filePathInp").value || "").trim(), goal = ($("aiGoalInp").value || "").trim();
+    if (!p || !path || !goal) { toast("اختر مستودعاً وملفاً واكتب المطلوب"); return; }
+    logOut("⏳ جاري تطوير الملف بالذكاء الاصطناعي...");
+    try {
+      var r = await api("/api/github/repos/" + encodeURIComponent(p.owner) + "/" + encodeURIComponent(p.repo) + "/ai-develop", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: path, prompt: goal, branch: $("branchSelect").value || "main" })
+      });
+      logOut(r);
+      if (r.updated_content) $("codeEditor").value = r.updated_content;
+    } catch (e) { logOut("❌ " + e.message); }
+  });
+
+  $("createPrBtn").addEventListener("click", async function () {
+    var p = parseRepo(), title = ($("prTitleInp").value || "").trim();
+    if (!p || !title) { toast("اكتب عنوان الـ PR"); return; }
+    try {
+      var r = await api("/api/github/repos/" + encodeURIComponent(p.owner) + "/" + encodeURIComponent(p.repo) + "/pr", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: title, head: $("branchSelect").value || "main", base: "main", body: "Developed via Yemen AI GitHub Workspace.", confirm: true })
+      });
+      logOut(r); toast("تم إنشاء PR ✓");
+    } catch (e) { logOut("❌ " + e.message); }
+  });
+
+  $("listPrsBtn").addEventListener("click", async function () {
+    var p = parseRepo();
+    if (!p) return;
+    try {
+      var r = await api("/api/github/repos/" + encodeURIComponent(p.owner) + "/" + encodeURIComponent(p.repo) + "/pulls?state=open");
+      logOut(r);
+    } catch (e) { logOut("❌ " + e.message); }
+  });
+
+  refreshStatusAndRepos();
+})();
+</script>
+</body>
+</html>
