@@ -36,7 +36,7 @@
         // Counts will be reflected in KPI cards and AI gateway telemetry
       }
       state.aiModels = [
-        { id: "hybrid", name: "Hybrid Provider (" + (ov.environment || "prod") + ")", latency: "Live", tiers: "الكل", tokensK: null, active: true }
+        { id: "hybrid", name: "Hybrid Provider (" + (ov.environment || "prod") + ")", latency: "—", tiers: "الكل", tokensK: null, active: true }
       ];
       // Update overview health/summary banner with real live counts
       var heroBadge = document.querySelector("#view-overview .badge.b-primary");
@@ -52,9 +52,9 @@
       var rt = settled[1].value || {};
       var prov = rt.providers_configured || {};
       state.aiModels = [
-        { id: "gemini", name: "Google Gemini", latency: prov.gemini ? "Active" : "Off", tiers: "الكل", tokensK: Number(counts.messages || 0), active: Boolean(prov.gemini) },
+        { id: "gemini", name: "Google Gemini", latency: prov.gemini ? "Active" : "Off", tiers: "الكل", tokensK: null, active: Boolean(prov.gemini) },
         { id: "openrouter", name: "OpenRouter", latency: prov.openrouter ? "Active" : "Off", tiers: "الكل", tokensK: null, active: Boolean(prov.openrouter) },
-        { id: "turso", name: prov.turso ? "Turso (libSQL Cloud)" : "SQLite DB (Local)", latency: "Active", tiers: "النظام", tokensK: Number(counts.knowledge || 0), active: true }
+        { id: "turso", name: prov.turso ? "Turso (libSQL Cloud)" : "SQLite DB (Local)", latency: "Active", tiers: "النظام", tokensK: null, active: true }
       ];
       // Provider configuration is not a runtime health check. Keep module health
       // unknown until a dedicated health endpoint reports it.
@@ -74,11 +74,11 @@
           role: u.role || "user",
           plan: u.role === "admin" ? "الإدارة" : "قياسي",
           status: u.status || "active",
-          sessions: Number(counts.conversations || 0) && u.role === "admin" ? Number(counts.conversations || 0) : 0,
-          messages: Number(counts.messages || 0) && u.role === "admin" ? Number(counts.messages || 0) : 0,
-          tokensUsed: 0,
-          tokenLimit: 200000,
-          throttled: false,
+          sessions: null,
+          messages: null,
+          tokensUsed: null,
+          tokenLimit: null,
+          throttled: null,
           lastSeen: (u.last_login || "").slice(0, 16) || "—",
           joined: (u.created_at || "").slice(0, 10) || "—"
         };
