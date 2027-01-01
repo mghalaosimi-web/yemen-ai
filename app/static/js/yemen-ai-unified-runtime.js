@@ -439,5 +439,59 @@
     });
   }
 
+  function normalizeVoiceWords(value) {
+    return String(value || "").trim().split(/\s+/).filter(Boolean);
+  }
+
+  function mergeVoiceTranscriptSegments(segments) {
+    var out = [];
+    for (var idx = 0; idx < (segments || []).length; idx++) {
+      var words = normalizeVoiceWords(segments[idx]);
+      if (!words.length) continue;
+      if (!out.length) {
+        out = words.slice();
+        continue;
+      }
+      var joinedOut = out.join(" ");
+      var joinedNew = words.join(" ");
+      if (joinedOut === joinedNew || joinedOut.indexOf(joinedNew) !== -1) continue;
+      if (joinedNew.indexOf(joinedOut) === 0) {
+        out = words.slice();
+        continue;
+      }
+      var maxOverlap = Math.min(out.length, words.length);
+      var overlap = 0;
+      for (var k = maxOverlap; k >= 1; k--) {
+        var tail = out.slice(out.length - k).join(" ");
+        var head = words.slice(0, k).join(" ");
+        if (tail === head) {
+          overlap = k;
+          break;
+        }
+      }
+      out = out.concat(words.slice(overlap));
+    }
+    return out.join(" ");
+  }
+
+  function startVoiceRecording() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return null;
+    var rec = new SR();
+    rec.lang = state.lang === "en" ? "en-US" : "ar-SA";
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.onresult = function (ev) {
+      var segments = [];
+      for (let i = 0; i < ev.results.length; i++) {
+        segments.push(ev.results[i][0].transcript);
+      }
+      var merged = mergeVoiceTranscriptSegments(segments);
+      var inp = $("message");
+      if (inp && merged) inp.value = merged;
+    };
+    return rec;
+  }
+
   hydrateSession();
 })();

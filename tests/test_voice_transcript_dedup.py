@@ -9,13 +9,13 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-TEMPLATE = ROOT / "reference" / "yemen-ai.html"
+TEMPLATE = ROOT / "app" / "static" / "js" / "yemen-ai-unified-runtime.js"
 
 
 def _voice_merge_function_source() -> str:
     html = TEMPLATE.read_text(encoding="utf-8")
-    start = html.index("      function normalizeVoiceWords(value) {")
-    end = html.index("      function startVoiceRecording() {", start)
+    start = html.index("  function normalizeVoiceWords(value) {")
+    end = html.index("  function startVoiceRecording() {", start)
     return html[start:end]
 
 
