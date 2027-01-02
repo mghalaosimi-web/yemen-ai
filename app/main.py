@@ -17,6 +17,7 @@ from app.api.cybersecurity import router as cybersecurity_router
 from app.api.animation import router as animation_router
 from app.api.github_repo import router as github_router
 from app.api.capabilities import router as capabilities_router
+from app.api.providers import providers_router
 from backend.api.intelligence import router as intelligence_router
 from backend.api.training import router as training_router, ensure_auto_training_started
 from backend.api.models import router as models_router
@@ -153,6 +154,7 @@ app.include_router(models_router)
 app.include_router(graph_router)
 app.include_router(sources_router)
 app.include_router(tools_router)
+app.include_router(providers_router)
 app.mount('/static', StaticFiles(directory=STATIC), name='static')
 
 

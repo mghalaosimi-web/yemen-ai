@@ -70,6 +70,53 @@ def initialize_database():
         error_summary TEXT DEFAULT '',
         created_at TEXT DEFAULT CURRENT_TIMESTAMP
       );
+      CREATE TABLE IF NOT EXISTS provider_keys(
+        id TEXT PRIMARY KEY,
+        owner_scope TEXT NOT NULL DEFAULT 'user',
+        user_id TEXT DEFAULT '',
+        provider TEXT NOT NULL,
+        encrypted_key TEXT NOT NULL,
+        masked_key TEXT NOT NULL,
+        priority INTEGER NOT NULL DEFAULT 10,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        last_test_status TEXT DEFAULT 'untested',
+        last_tested_at TEXT DEFAULT '',
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS provider_capabilities(
+        provider TEXT NOT NULL,
+        model TEXT NOT NULL,
+        supports_tools INTEGER NOT NULL DEFAULT 0,
+        supports_vision INTEGER NOT NULL DEFAULT 0,
+        supports_audio INTEGER NOT NULL DEFAULT 0,
+        supports_streaming INTEGER NOT NULL DEFAULT 1,
+        max_context INTEGER NOT NULL DEFAULT 8192,
+        cost_tier TEXT NOT NULL DEFAULT 'free',
+        enabled INTEGER NOT NULL DEFAULT 1,
+        PRIMARY KEY (provider, model)
+      );
+      CREATE TABLE IF NOT EXISTS task_checkpoints(
+        checkpoint_id TEXT PRIMARY KEY,
+        task_id TEXT NOT NULL,
+        user_id TEXT NOT NULL DEFAULT '',
+        project_id TEXT NOT NULL DEFAULT '',
+        step_index INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'running',
+        state_json TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS approval_requests(
+        approval_id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL DEFAULT '',
+        action_type TEXT NOT NULL,
+        target TEXT NOT NULL DEFAULT '',
+        payload_summary TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'pending',
+        decided_by TEXT DEFAULT '',
+        decided_at TEXT DEFAULT '',
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+      );
 
       -- v10.1 Personal Knowledge & Bilingual Knowledge Extensions
       CREATE TABLE IF NOT EXISTS personal_facts(id INTEGER PRIMARY KEY AUTOINCREMENT, fact_id TEXT UNIQUE NOT NULL, subject TEXT NOT NULL, predicate TEXT NOT NULL, object TEXT NOT NULL, domain TEXT NOT NULL, language TEXT DEFAULT 'en', confidence REAL DEFAULT 1.0, source_id TEXT DEFAULT '', source_type TEXT DEFAULT 'personal_context', source_section TEXT DEFAULT '', visibility TEXT DEFAULT 'private', status TEXT DEFAULT 'active', created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, superseded_by TEXT DEFAULT '', version INTEGER DEFAULT 1);
