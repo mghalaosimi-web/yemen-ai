@@ -241,6 +241,15 @@ def get_user(username):
         return dict(rows[0])
 def create_user(username,password_hash,role='user'):
     with connect() as c:return c.execute('INSERT INTO users(username,password_hash,role) VALUES (?,?,?)',(username,password_hash,role)).lastrowid
+
+def update_user_password_hash(username: str, password_hash: str, expected_hash: str) -> bool:
+    """Upgrade a password hash only if the stored value has not changed concurrently."""
+    with connect() as c:
+        cur = c.execute(
+            'UPDATE users SET password_hash=? WHERE username=? COLLATE NOCASE AND password_hash=?',
+            (password_hash, username, expected_hash),
+        )
+        return cur.rowcount == 1
 def list_users():
     with connect() as c:return [dict(x) for x in c.execute('SELECT id,username,role,created_at FROM users ORDER BY id').fetchall()]
 

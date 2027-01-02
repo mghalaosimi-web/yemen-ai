@@ -41,6 +41,16 @@ def hash_password(v: str) -> str:
     return f'pbkdf2_sha256${_PBKDF2_ITERS}${salt.hex()}${digest}'
 
 
+def password_hash_needs_upgrade(encoded: str) -> bool:
+    """Return whether a stored password hash should be upgraded after successful verification."""
+    if not isinstance(encoded, str) or not encoded.startswith('pbkdf2_sha256$'):
+        return True
+    try:
+        algorithm, iterations, salt_hex, digest_hex = encoded.split('$', 3)
+        return (algorithm != 'pbkdf2_sha256' or int(iterations) < _PBKDF2_ITERS or len(bytes.fromhex(salt_hex)) != 16 or len(digest_hex) != 64)
+    except (TypeError, ValueError):
+        return True
+
 def verify_password(v: str, h: str) -> bool:
     """Verify a password against either per-user salted PBKDF2 or legacy v4 hashes."""
     if not h:

@@ -175,6 +175,13 @@ def login(payload:Login,response:Response,request:Request):
             add_activity('security','login_lockout',f'ip={ip}')
         raise HTTPException(401,'Invalid credentials')
     _login_limiter.record_success(ip)
+    from app.services.auth_service import password_hash_needs_upgrade
+    if password_hash_needs_upgrade(u['password_hash']):
+        update_user_password_hash(
+            u['username'],
+            hash_password(payload.password),
+            expected_hash=u['password_hash'],
+        )
     add_activity(u['role'],'login',u['username'])
     ttl = session_ttl_minutes(u['role'], 'password')
     token = create_token(u['username'], u['role'], ttl_minutes=ttl, auth_provider='password')
