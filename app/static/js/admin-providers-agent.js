@@ -32,23 +32,23 @@
       const data = await api('/api/providers/keys');
       const keys = data.keys || [];
       if (!keys.length) {
-        box.innerHTML = '<div class="muted">لا توجد مفاتيح مسجلة بعد.</div>';
+        box.innerHTML = '<div style="color:#cbd5e1;font-size:13px;">لا توجد مفاتيح مسجلة بعد.</div>';
         return;
       }
       box.innerHTML = keys.map((k) => `
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid #334155;border-radius:8px;margin-bottom:6px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border:1px solid #334155;border-radius:8px;margin-bottom:6px;">
           <div>
             <strong>${esc(k.provider)}</strong> (${esc(k.owner_scope)}) · <code>${esc(k.masked_key)}</code>
             <span style="margin-inline-start:8px;font-size:12px;">[${esc(k.last_test_status)}]</span>
           </div>
           <div style="display:flex;gap:6px;">
-            <button type="button" class="btn btn-secondary" data-test-key="${esc(k.id)}">اختبار</button>
+            <button type="button" class="btn btn-secondary" data-test-key="${esc(k.id)}">اختبار الاتصال</button>
             <button type="button" class="btn btn-danger" data-del-key="${esc(k.id)}">حذف</button>
           </div>
         </div>
       `).join('');
     } catch (e) {
-      box.innerHTML = `<div class="muted">تعذر تحميل المفاتيح: ${esc(e.message)}</div>`;
+      box.innerHTML = `<div style="color:#fca5a5;font-size:13px;">تعذر تحميل المفاتيح: ${esc(e.message)}</div>`;
     }
   }
 
@@ -60,13 +60,13 @@
       box.innerHTML = caps.map((c) => `
         <div style="padding:6px 10px;border:1px solid #334155;border-radius:8px;margin-bottom:6px;font-size:13px;">
           <strong>${esc(c.provider)} / ${esc(c.model)}</strong> ·
-          ${c.enabled ? 'مفعّل' : 'معطّل'} ·
+          ${c.enabled ? '<span style="color:#86efac;">مفعّل (Circuit: جاهز)</span>' : '<span style="color:#fca5a5;">معطّل</span>'} ·
           Tools:${c.supports_tools ? '✓' : '✗'} · Vision:${c.supports_vision ? '✓' : '✗'} · Audio:${c.supports_audio ? '✓' : '✗'} ·
           Context:${esc(c.max_context)}
         </div>
       `).join('');
     } catch (e) {
-      box.innerHTML = `<div class="muted">تعذر تحميل القدرات: ${esc(e.message)}</div>`;
+      box.innerHTML = `<div style="color:#fca5a5;font-size:13px;">تعذر تحميل القدرات: ${esc(e.message)}</div>`;
     }
   }
 
@@ -76,19 +76,19 @@
       const data = await api('/api/agent/checkpoints');
       const items = data.checkpoints || [];
       if (!items.length) {
-        box.innerHTML = '<div class="muted">لا توجد نقاط حفظ حالياً.</div>';
+        box.innerHTML = '<div style="color:#cbd5e1;font-size:13px;">لا توجد نقاط حفظ حالياً.</div>';
         return;
       }
       box.innerHTML = items.map((cp) => `
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid #334155;border-radius:8px;margin-bottom:6px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border:1px solid #334155;border-radius:8px;margin-bottom:6px;">
           <div>
             <strong>${esc(cp.task_id)}</strong> · خطوة ${esc(cp.step_index)} · <span>${esc(cp.status)}</span>
           </div>
-          <button type="button" class="btn btn-primary" style="background:#1D4ED8;border-color:#1D4ED8;color:#FFFFFF;" data-resume-task="${esc(cp.task_id)}" data-resume-project="${esc(cp.project_id)}">استئناف</button>
+          <button type="button" class="btn btn-primary" style="background:#1D4ED8;border-color:#1D4ED8;color:#FFFFFF;" data-resume-task="${esc(cp.task_id)}" data-resume-project="${esc(cp.project_id)}">استئناف من آخر نقطة حفظ</button>
         </div>
       `).join('');
     } catch (e) {
-      box.innerHTML = `<div class="muted">تعذر تحميل نقاط الحفظ: ${esc(e.message)}</div>`;
+      box.innerHTML = `<div style="color:#fca5a5;font-size:13px;">تعذر تحميل نقاط الحفظ: ${esc(e.message)}</div>`;
     }
   }
 
@@ -98,11 +98,11 @@
       const data = await api('/api/agent/approvals');
       const items = data.approvals || [];
       if (!items.length) {
-        box.innerHTML = '<div class="muted">لا توجد طلبات موافقة حالياً.</div>';
+        box.innerHTML = '<div style="color:#cbd5e1;font-size:13px;">لا توجد طلبات موافقة حالياً.</div>';
         return;
       }
       box.innerHTML = items.map((a) => `
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid #334155;border-radius:8px;margin-bottom:6px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border:1px solid #334155;border-radius:8px;margin-bottom:6px;">
           <div>
             <strong>${esc(a.action_type)}</strong> → <code>${esc(a.target)}</code> · <span>${esc(a.status)}</span>
           </div>
@@ -115,7 +115,27 @@
         </div>
       `).join('');
     } catch (e) {
-      box.innerHTML = `<div class="muted">تعذر تحميل طلبات الموافقة: ${esc(e.message)}</div>`;
+      box.innerHTML = `<div style="color:#fca5a5;font-size:13px;">تعذر تحميل طلبات الموافقة: ${esc(e.message)}</div>`;
+    }
+  }
+
+  async function loadCapabilityRegistry() {
+    const box = document.getElementById('yaiCapabilityRegistryList');
+    if (!box) return;
+    try {
+      const data = await api('/api/capabilities/registry');
+      const items = data.capabilities || [];
+      box.innerHTML = items.map((c) => `
+        <div style="padding:6px 10px;border:1px solid #334155;border-radius:8px;margin-bottom:6px;font-size:13px;">
+          <strong>${esc(c.name_ar)}</strong> ·
+          ${c.available
+            ? '<span style="color:#86efac;">متاح ومربوط</span>'
+            : `<span style="color:#fca5a5;">غير متاح حالياً</span><div style="color:#cbd5e1;font-size:12px;margin-top:2px;">${esc(c.reason || '')}</div>`
+          }
+        </div>
+      `).join('');
+    } catch (e) {
+      box.innerHTML = `<div style="color:#fca5a5;font-size:13px;">تعذر تحميل سجل القدرات: ${esc(e.message)}</div>`;
     }
   }
 
@@ -137,11 +157,18 @@
       const reqTools = document.getElementById('yaiRouteTools').checked;
       const reqVision = document.getElementById('yaiRouteVision').checked;
       const reqAudio = document.getElementById('yaiRouteAudio').checked;
+      const primary = (document.getElementById('yaiPrimaryProvider')?.value || '').trim();
+      const fallback = (document.getElementById('yaiFallbackProvider')?.value || '').trim();
       const out = document.getElementById('yaiRoutingResult');
       try {
         const res = await api('/api/providers/routing', {
           method: 'POST',
-          body: JSON.stringify({ requires_tools: reqTools, requires_vision: reqVision, requires_audio: reqAudio }),
+          body: JSON.stringify({
+            requires_tools: reqTools,
+            requires_vision: reqVision,
+            requires_audio: reqAudio,
+            preferred_provider: primary || fallback || null,
+          }),
         });
         out.textContent = `المزود المختار: ${res.selected.provider} (${res.selected.model})`;
       } catch (e) {
@@ -170,4 +197,5 @@
   loadCapabilities();
   loadCheckpoints();
   loadApprovals();
+  loadCapabilityRegistry();
 })();

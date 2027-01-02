@@ -385,3 +385,33 @@ def test_wcag_22_aa_automated_axe_scan(live_server):
         finally:
             context.close()
             browser.close()
+
+
+def test_admin_providers_agent_panel_playwright(live_server):
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch()
+        context, page = _authenticated_page(browser, live_server, "admin")
+        console_errors = []
+        page_errors = []
+        page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
+        page.on("pageerror", lambda err: page_errors.append(str(err)))
+        try:
+            page.set_viewport_size({"width": 320, "height": 800})
+            page.goto(f"{live_server}/administration", wait_until="networkidle")
+            panel = page.locator("#yaiProvidersAgentPanel")
+            panel.wait_for(state="visible", timeout=10000)
+
+            assert page.locator("#yaiCapabilityRegistryList").is_visible()
+            assert page.locator("#yaiCapabilitiesList").is_visible()
+            assert page.locator("#yaiCheckpointsList").is_visible()
+            assert page.locator("#yaiApprovalsList").is_visible()
+            assert "غير متاح حالياً" in page.locator("#yaiCapabilityRegistryList").inner_text()
+
+            overflow = page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth")
+            assert not overflow, "Horizontal overflow detected at 320px on /administration"
+            assert not page_errors, f"Page errors: {page_errors}"
+            assert not console_errors, f"Console errors: {console_errors}"
+        finally:
+            context.close()
+            browser.close()
+
