@@ -25,6 +25,10 @@ def validate_runtime_secret(environment: str, secret: str) -> None:
         raise RuntimeError(
             "YEMEN_AI_SECRET_KEY must contain at least 32 characters in production"
         )
+    if len(set(secret)) < 10:
+        raise RuntimeError(
+            "YEMEN_AI_SECRET_KEY must contain at least 10 distinct characters in production"
+        )
 
 
 validate_runtime_secret(ENVIRONMENT, SECRET_KEY)
