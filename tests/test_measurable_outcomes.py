@@ -74,7 +74,7 @@ def test_outcome2_arabic_dialect_normalization_and_grounding_benchmark():
         },
         now=now,
     )
-    assert strong > weak
+    assert strong["trust_score"] > weak["trust_score"]
 
 
 def test_outcome3_restart_resume_and_approval_gate_e2e(monkeypatch):
