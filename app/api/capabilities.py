@@ -402,3 +402,103 @@ async def capabilities_run_live_tool(req: LiveToolRunRequest):
         raise HTTPException(status_code=502, detail=f"Tool execution failed: {exc}") from exc
 
 
+def get_truthful_capability_registry() -> list[dict[str, Any]]:
+    """Return only truthful capability statuses: no unwired library may report available=True."""
+    from backend.services.provider_manager import is_ollama_available
+
+    ollama_on = is_ollama_available()
+    return [
+        {
+            "id": "provider_manager",
+            "name_ar": "إدارة المزودين والتوجيه الذكي",
+            "available": True,
+            "has_api_route": True,
+            "runtime_tested": True,
+            "route": "/api/providers/capabilities",
+        },
+        {
+            "id": "working_memory_checkpoints",
+            "name_ar": "نقاط الحفظ واستئناف المهام",
+            "available": True,
+            "has_api_route": True,
+            "runtime_tested": True,
+            "route": "/api/agent/checkpoints",
+        },
+        {
+            "id": "human_approval_gate",
+            "name_ar": "بوابة الموافقة البشرية",
+            "available": True,
+            "has_api_route": True,
+            "runtime_tested": True,
+            "route": "/api/agent/approvals",
+        },
+        {
+            "id": "data_explorer",
+            "name_ar": "تحليل البيانات والجداول (pandas/Plotly)",
+            "available": True,
+            "has_api_route": True,
+            "runtime_tested": True,
+            "route": "/api/capabilities/tools/catalog",
+        },
+        {
+            "id": "ollama_local_llm",
+            "name_ar": "نموذج Ollama المحلي",
+            "available": ollama_on,
+            "has_api_route": ollama_on,
+            "runtime_tested": ollama_on,
+            "reason": "" if ollama_on else "القدرة غير متاحة حالياً: OLLAMA_BASE_URL غير مضبوط في بيئة التشغيل.",
+        },
+        {
+            "id": "matplotlib_direct",
+            "name_ar": "Matplotlib المباشر",
+            "available": False,
+            "has_api_route": False,
+            "runtime_tested": False,
+            "reason": "القدرة غير متاحة حالياً: مكتبة داخلية بدون مسار تشغيل عام مربوط بالواجهة.",
+        },
+        {
+            "id": "duckdb_direct",
+            "name_ar": "DuckDB SQL المباشر",
+            "available": False,
+            "has_api_route": False,
+            "runtime_tested": False,
+            "reason": "القدرة غير متاحة حالياً: مكتبة داخلية بدون مسار تشغيل عام مربوط بالواجهة.",
+        },
+        {
+            "id": "polars_direct",
+            "name_ar": "Polars المباشر",
+            "available": False,
+            "has_api_route": False,
+            "runtime_tested": False,
+            "reason": "القدرة غير متاحة حالياً: مكتبة داخلية بدون مسار تشغيل عام مربوط بالواجهة.",
+        },
+        {
+            "id": "sklearn_direct",
+            "name_ar": "scikit-learn تدريب النماذج",
+            "available": False,
+            "has_api_route": False,
+            "runtime_tested": False,
+            "reason": "القدرة غير متاحة حالياً: مكتبة داخلية بدون مسار تشغيل عام مربوط بالواجهة.",
+        },
+        {
+            "id": "geopandas_direct",
+            "name_ar": "GeoPandas GIS",
+            "available": False,
+            "has_api_route": False,
+            "runtime_tested": False,
+            "reason": "القدرة غير متاحة حالياً: مكتبة داخلية بدون مسار تشغيل عام مربوط بالواجهة.",
+        },
+    ]
+
+
+@router.get("/registry")
+def capabilities_truthful_registry():
+    items = get_truthful_capability_registry()
+    return {
+        "capabilities": items,
+        "available_count": sum(1 for x in items if x["available"]),
+        "unavailable_count": sum(1 for x in items if not x["available"]),
+    }
+
+
+
