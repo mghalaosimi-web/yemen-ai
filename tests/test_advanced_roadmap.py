@@ -21,6 +21,7 @@ def _setup_tmp_db(monkeypatch):
     fd, path = tempfile.mkstemp(suffix=".db")
     os.close(fd)
     monkeypatch.setenv("YEMEN_AI_DB_PATH", path)
+    monkeypatch.setattr("app.data.database.DB_PATH", path)
     initialize_database()
     return path
 
