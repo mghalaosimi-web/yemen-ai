@@ -425,12 +425,7 @@ def decode_token(value: str) -> dict:
     except Exception:
         raise HTTPException(401, 'Invalid or expired token')
 , 3)
-        return (
-            algorithm != 'pbkdf2_sha256'
-            or int(iterations) < _PBKDF2_ITERS
-            or len(bytes.fromhex(salt_hex)) != 16
-            or len(digest_hex) != 64
-        )
+        return (algorithm != 'pbkdf2_sha256' or int(iterations) < _PBKDF2_ITERS or len(bytes.fromhex(salt_hex)) != 16 or len(digest_hex) != 64)
     except (TypeError, ValueError):
         return True
 
