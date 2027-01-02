@@ -189,3 +189,23 @@ def test_openai_compatible_provider_uses_validated_httpx_endpoint(monkeypatch):
     assert calls[0][0] == "https://api.example.test/v1/chat/completions"
     assert calls[0][1]["headers"]["Authorization"] == "Bearer test-key"
     assert calls[0][1]["timeout"] == 120
+
+
+def test_hybrid_provider_fails_closed_when_cloud_and_local_models_are_unavailable():
+    import pytest
+
+    class BrokenLocal(_Local):
+        def generate(self, prompt, system=""):
+            self.calls += 1
+            raise RuntimeError("local model unavailable")
+
+    provider = HybridProvider(
+        cloud_provider=_Cloud(RuntimeError("cloud model unavailable")),
+        local_provider=BrokenLocal(),
+    )
+
+    with pytest.raises(RuntimeError, match="No AI provider is currently available"):
+        provider.generate("question")
+
+    assert provider.status()["last_fallback_reason"].endswith("+local_error")
+    assert provider.status()["fallback_count"] >= 1
