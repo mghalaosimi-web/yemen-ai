@@ -161,3 +161,19 @@ def test_p2_skill_forge_verify_promote_and_rollback(monkeypatch):
     assert rolled is not None
     assert rolled["rolled_back_to_version"] == 1
     assert rolled["status"] == "draft"
+
+
+def test_plugins_hub_100_categorized_with_icons(monkeypatch):
+    _setup_tmp_db(monkeypatch)
+    from app.services.projects_plugins import get_plugins_hub
+
+    hub = get_plugins_hub("u-plug-test")
+    assert len(hub) >= 100
+    cats = {p.get("category") for p in hub}
+    for expected_cat in ("programming", "design", "ai", "storage", "deploy", "security", "productivity", "analytics"):
+        assert expected_cat in cats
+    ext = [p for p in hub if p.get("kind") == "oauth_or_token"]
+    assert len(ext) >= 95
+    assert all(p.get("icon_url", "").startswith("https://cdn.simpleicons.org/") for p in ext)
+    assert all(p.get("connected") is False for p in ext)
+

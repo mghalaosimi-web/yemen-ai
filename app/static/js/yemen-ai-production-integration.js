@@ -2798,12 +2798,17 @@ let googleAuthAvailable = false;
         '</div>' +
         '<div class="yai-modal-body">' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px;">' +
-            '<div class="yai-tabs" id="yaiPluginsTabs">' +
+            '<div class="yai-tabs" id="yaiPluginsTabs" style="display:flex;flex-wrap:wrap;gap:6px;">' +
               '<button type="button" class="yai-tab active" data-pcat="all">' + (isAr ? 'الكل' : 'All') + '</button>' +
+              '<button type="button" class="yai-tab" data-pcat="programming">' + (isAr ? 'البرمجة' : 'Programming') + '</button>' +
+              '<button type="button" class="yai-tab" data-pcat="design">' + (isAr ? 'التصميم' : 'Design') + '</button>' +
+              '<button type="button" class="yai-tab" data-pcat="ai">' + (isAr ? 'الذكاء الاصطناعي' : 'AI') + '</button>' +
               '<button type="button" class="yai-tab" data-pcat="storage">' + (isAr ? 'التخزين والبيانات' : 'Storage & DB') + '</button>' +
               '<button type="button" class="yai-tab" data-pcat="deploy">' + (isAr ? 'الاستضافة والنشر' : 'Hosting & Deploy') + '</button>' +
-              '<button type="button" class="yai-tab" data-pcat="code">' + (isAr ? 'المستودعات' : 'Repositories') + '</button>' +
-              '<button type="button" class="yai-tab" data-pcat="builtin">' + (isAr ? 'الأدوات الذكية' : 'AI Tools') + '</button>' +
+              '<button type="button" class="yai-tab" data-pcat="security">' + (isAr ? 'الأمن السيبراني' : 'Security') + '</button>' +
+              '<button type="button" class="yai-tab" data-pcat="productivity">' + (isAr ? 'الإنتاجية والتجارة' : 'Productivity') + '</button>' +
+              '<button type="button" class="yai-tab" data-pcat="analytics">' + (isAr ? 'التحليلات' : 'Analytics') + '</button>' +
+              '<button type="button" class="yai-tab" data-pcat="builtin">' + (isAr ? 'أدوات المنصة' : 'Platform Tools') + '</button>' +
             '</div>' +
             '<input id="yaiPluginSearchInp" class="yai-field" style="max-width:230px;" type="search" placeholder="' + (isAr ? 'ابحث عن مكون إضافي...' : 'Search plugins...') + '" />' +
           '</div>' +
@@ -2874,10 +2879,14 @@ let googleAuthAvailable = false;
           actionHtml = '<button type="button" class="yai-mini-btn primary" data-paction="launch" data-pid="' + esc(p.id) + '">' + esc(isAr ? p.action_label_ar : p.action_label_en) + '</button>';
         } else if (p.kind === 'command') {
           actionHtml = '<button type="button" class="yai-mini-btn primary" data-paction="cmd" data-pid="' + esc(p.id) + '" data-cmd="' + esc(p.command || '') + '">' + esc(isAr ? p.action_label_ar : p.action_label_en) + '</button>';
-        } else if (p.kind === 'token_form') {
+        } else if (p.kind === 'token_form' || p.kind === 'oauth_or_token') {
+          var authLink = p.auth_url
+            ? '<a href="' + esc(p.auth_url) + '" target="_blank" rel="noopener noreferrer" class="yai-mini-btn" style="text-decoration:none;">' + (isAr ? '↗ توكن رسمي' : '↗ Official Token') + '</a>'
+            : '';
           actionHtml =
             '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
               '<button type="button" class="yai-mini-btn primary" data-paction="toggle-form" data-pid="' + esc(p.id) + '">' + (p.connected ? (isAr ? 'تحديث الربط' : 'Update') : (isAr ? 'ربط الآن' : 'Connect')) + '</button>' +
+              authLink +
               (p.connected ? '<button type="button" class="yai-mini-btn" data-paction="disconnect" data-pid="' + esc(p.id) + '">' + (isAr ? 'فصل' : 'Disconnect') + '</button>' : '') +
             '</div>' +
             '<form id="pform-' + esc(p.id) + '" data-pform="' + esc(p.id) + '" style="display:none;flex-direction:column;gap:6px;margin-top:6px;">' +
@@ -2888,12 +2897,17 @@ let googleAuthAvailable = false;
             '</form>';
         }
 
+        var icoHtml = p.icon_url
+          ? '<img src="' + esc(p.icon_url) + '" alt="' + esc(name) + '" width="20" height="20" loading="lazy" style="object-fit:contain;border-radius:4px;" onerror="this.style.display=\'none\'" />'
+          : pluginIconSvg(p.id);
+        var catTag = p.category_ar ? ('<span style="font-size:10.5px;color:var(--muted);margin-inline-start:4px;">· ' + esc(p.category_ar) + '</span>') : '';
+
         return (
           '<article class="yai-plugin-card">' +
             '<div class="yai-plugin-top">' +
               '<div style="display:flex;align-items:center;gap:9px;min-width:0;">' +
-                '<div class="yai-plugin-ico">' + pluginIconSvg(p.id) + '</div>' +
-                '<strong style="font-size:13.5px;line-height:1.25;">' + esc(name) + '</strong>' +
+                '<div class="yai-plugin-ico">' + icoHtml + '</div>' +
+                '<div style="min-width:0;"><strong style="font-size:13.5px;line-height:1.25;">' + esc(name) + '</strong>' + catTag + '</div>' +
               '</div>' +
               badge +
             '</div>' +
