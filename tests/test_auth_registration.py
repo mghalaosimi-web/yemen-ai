@@ -181,3 +181,35 @@ def test_account_deletion_invalidates_existing_jwt(monkeypatch, tmp_path):
 
     assert client.get("/api/auth/me", headers=headers).status_code == 401
     assert client.get("/api/conversations", headers=headers).status_code == 401
+
+
+def test_successful_login_upgrades_legacy_static_salt_hash(monkeypatch, tmp_path):
+    import hashlib
+
+    _prepare_test_database(monkeypatch, tmp_path)
+    from app.services.rate_limiter import limiter
+    limiter.clear()
+
+    password = "legacy-password-should-be-upgraded"
+    legacy_salt = b"yemen-ai-v4"
+    legacy_hash = hashlib.pbkdf2_hmac(
+        "sha256", password.encode("utf-8"), legacy_salt, 200000
+    ).hex()
+    database.create_user("legacy_hash_user", legacy_hash, "user")
+
+    client = TestClient(app)
+    response = client.post(
+        "/api/auth/login",
+        json={"username": "legacy_hash_user", "password": password},
+    )
+    assert response.status_code == 200
+
+    upgraded = database.get_user("legacy_hash_user")["password_hash"]
+    assert upgraded.startswith("pbkdf2_sha256$260000$")
+    assert upgraded != legacy_hash
+
+    # The new hash is independently salted and still verifies normally.
+    from app.services.auth_service import verify_password, hash_password
+    assert verify_password(password, upgraded)
+    assert hash_password(password) != upgraded
+    limiter.clear()
