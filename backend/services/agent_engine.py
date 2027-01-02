@@ -134,3 +134,126 @@ class UnifiedAgentEngine:
             "step_index": step_index,
             "checkpoint": cp,
         }
+
+
+class VerificationAgent:
+    """Verifies each mission step output before allowing progression."""
+
+    @staticmethod
+    def verify(step: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, Any]:
+        if result.get("status") != "executed":
+            return {"verified": False, "reason": f"status={result.get('status')}"}
+        expected_role = step.get("role")
+        if expected_role and result.get("role") != expected_role:
+            return {"verified": False, "reason": "role_mismatch"}
+        return {"verified": True, "step_index": result.get("step_index")}
+
+
+class AutonomousMissionLoop:
+    """Executes multi-step goals with checkpoint resume, verification, bounded retries, and approval gates."""
+
+    def __init__(self, max_retries: int = 2) -> None:
+        self.engine = UnifiedAgentEngine()
+        self.max_retries = max(0, int(max_retries))
+
+    def run_mission(
+        self,
+        *,
+        task_id: str,
+        user_id: str,
+        goal: str,
+        steps: List[Dict[str, Any]],
+        project_id: str = "",
+        approval_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        resumed = resume_task_from_checkpoint(task_id=task_id, user_id=user_id, project_id=project_id)
+        start_index = resumed["next_step_index"] if resumed else 0
+        executed_steps: List[Dict[str, Any]] = []
+
+        if start_index >= len(steps):
+            return {
+                "task_id": task_id,
+                "goal": goal,
+                "status": "completed",
+                "resumed_from": start_index,
+                "executed_steps": [],
+            }
+
+        for idx in range(start_index, len(steps)):
+            step = steps[idx]
+            role = str(step.get("role") or "Executor")
+            action_type = str(step.get("action_type") or "analyze")
+            target = str(step.get("target") or "")
+
+            attempt = 0
+            verified = False
+            last_res: Dict[str, Any] = {}
+            while attempt <= self.max_retries:
+                last_res = self.engine.run_step(
+                    task_id=task_id,
+                    user_id=user_id,
+                    project_id=project_id,
+                    role=role,
+                    action_type=action_type,
+                    target=target,
+                    approval_id=approval_id,
+                    state={"goal": goal, "mission_step": idx, "attempt": attempt},
+                )
+                if last_res.get("status") == "awaiting_approval":
+                    save_checkpoint(
+                        task_id=task_id,
+                        user_id=user_id,
+                        project_id=project_id,
+                        step_index=idx - 1 if idx > 0 else 0,
+                        status="paused_for_approval",
+                        state={"goal": goal, "paused_at_step": idx, "approval_id": last_res["approval_request"]["approval_id"]},
+                    )
+                    return {
+                        "task_id": task_id,
+                        "goal": goal,
+                        "status": "awaiting_approval",
+                        "paused_at_step": idx,
+                        "executed_steps": executed_steps,
+                        "approval_request": last_res["approval_request"],
+                    }
+                v = VerificationAgent.verify(step, last_res)
+                if v.get("verified"):
+                    verified = True
+                    break
+                attempt += 1
+
+            if not verified:
+                save_checkpoint(
+                    task_id=task_id,
+                    user_id=user_id,
+                    project_id=project_id,
+                    step_index=idx,
+                    status="failed",
+                    state={"goal": goal, "failed_at_step": idx},
+                )
+                return {
+                    "task_id": task_id,
+                    "goal": goal,
+                    "status": "failed",
+                    "failed_at_step": idx,
+                    "executed_steps": executed_steps,
+                }
+
+            executed_steps.append({"step_index": idx, "role": role, "action_type": action_type, "verified": True})
+
+        save_checkpoint(
+            task_id=task_id,
+            user_id=user_id,
+            project_id=project_id,
+            step_index=len(steps) - 1,
+            status="completed",
+            state={"goal": goal, "total_steps": len(steps), "completed": True},
+        )
+        return {
+            "task_id": task_id,
+            "goal": goal,
+            "status": "completed",
+            "total_steps": len(steps),
+            "executed_steps": executed_steps,
+        }
+

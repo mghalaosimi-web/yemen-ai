@@ -117,6 +117,20 @@ def initialize_database():
         decided_at TEXT DEFAULT '',
         created_at TEXT DEFAULT CURRENT_TIMESTAMP
       );
+      CREATE TABLE IF NOT EXISTS skill_forge_skills(
+        skill_id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL DEFAULT '',
+        name TEXT NOT NULL,
+        description TEXT DEFAULT '',
+        steps_json TEXT NOT NULL DEFAULT '[]',
+        test_assertions_json TEXT NOT NULL DEFAULT '[]',
+        version INTEGER NOT NULL DEFAULT 1,
+        status TEXT NOT NULL DEFAULT 'draft',
+        test_passed INTEGER NOT NULL DEFAULT 0,
+        previous_version_json TEXT DEFAULT '',
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+      );
 
       -- v10.1 Personal Knowledge & Bilingual Knowledge Extensions
       CREATE TABLE IF NOT EXISTS personal_facts(id INTEGER PRIMARY KEY AUTOINCREMENT, fact_id TEXT UNIQUE NOT NULL, subject TEXT NOT NULL, predicate TEXT NOT NULL, object TEXT NOT NULL, domain TEXT NOT NULL, language TEXT DEFAULT 'en', confidence REAL DEFAULT 1.0, source_id TEXT DEFAULT '', source_type TEXT DEFAULT 'personal_context', source_section TEXT DEFAULT '', visibility TEXT DEFAULT 'private', status TEXT DEFAULT 'active', created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, superseded_by TEXT DEFAULT '', version INTEGER DEFAULT 1);

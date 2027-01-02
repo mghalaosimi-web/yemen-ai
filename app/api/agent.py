@@ -74,3 +74,135 @@ def api_decide_approval(approval_id: str, payload: ApprovalDecisionRequest, clai
     if not res:
         raise HTTPException(status_code=404, detail="Approval request not found")
     return {"decision": res}
+
+
+class MissionRunRequest(BaseModel):
+    task_id: str
+    goal: str
+    steps: list[dict]
+    project_id: str = ""
+    approval_id: str | None = None
+
+
+class ResearchMissionRequest(BaseModel):
+    topic: str
+    sources: list[dict] = []
+
+
+class SkillDraftRequest(BaseModel):
+    name: str
+    description: str = ""
+    steps: list[dict]
+    test_assertions: list[dict] = []
+
+
+class BackupRestoreRequest(BaseModel):
+    snapshot: dict
+
+
+@agent_router.post("/missions/run")
+def api_run_mission(payload: MissionRunRequest, claims=Depends(get_claims)):
+    from backend.services.agent_engine import AutonomousMissionLoop
+
+    user_id = str(claims.get("sub") or claims.get("user_id") or "")
+    res = AutonomousMissionLoop().run_mission(
+        task_id=payload.task_id,
+        user_id=user_id,
+        goal=payload.goal,
+        steps=payload.steps,
+        project_id=payload.project_id,
+        approval_id=payload.approval_id,
+    )
+    return {"mission": res}
+
+
+@agent_router.post("/memory/consolidate")
+def api_consolidate_memory(claims=Depends(get_claims)):
+    from backend.services.memory_consolidation import consolidate_memories
+
+    user_id = str(claims.get("sub") or claims.get("user_id") or "")
+    return {"consolidation": consolidate_memories(user_id=user_id)}
+
+
+@agent_router.post("/research/mission")
+def api_research_mission(payload: ResearchMissionRequest, claims=Depends(get_claims)):
+    from backend.services.research_missions import run_research_mission
+
+    return {"report": run_research_mission(topic=payload.topic, sources=payload.sources)}
+
+
+@agent_router.get("/skills")
+def api_list_skills(claims=Depends(get_claims)):
+    from backend.services.skill_forge import list_skills
+
+    user_id = str(claims.get("sub") or claims.get("user_id") or "")
+    return {"skills": list_skills(user_id=user_id)}
+
+
+@agent_router.post("/skills")
+def api_create_skill(payload: SkillDraftRequest, claims=Depends(get_claims)):
+    from backend.services.skill_forge import create_skill_draft
+
+    user_id = str(claims.get("sub") or claims.get("user_id") or "")
+    return {
+        "skill": create_skill_draft(
+            user_id=user_id,
+            name=payload.name,
+            description=payload.description,
+            steps=payload.steps,
+            test_assertions=payload.test_assertions,
+        )
+    }
+
+
+@agent_router.post("/skills/{skill_id}/verify")
+def api_verify_skill(skill_id: str, claims=Depends(get_claims)):
+    from backend.services.skill_forge import verify_and_activate_skill
+
+    user_id = str(claims.get("sub") or claims.get("user_id") or "")
+    res = verify_and_activate_skill(skill_id=skill_id, user_id=user_id)
+    if not res:
+        raise HTTPException(status_code=404, detail="Skill not found")
+    return {"result": res}
+
+
+@agent_router.post("/skills/{skill_id}/rollback")
+def api_rollback_skill(skill_id: str, claims=Depends(get_claims)):
+    from backend.services.skill_forge import rollback_skill
+
+    user_id = str(claims.get("sub") or claims.get("user_id") or "")
+    res = rollback_skill(skill_id=skill_id, user_id=user_id)
+    if not res:
+        raise HTTPException(status_code=404, detail="No previous version to rollback")
+    return {"result": res}
+
+
+@agent_router.get("/storage/health")
+def api_storage_health(claims=Depends(get_claims)):
+    if claims.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admin access required")
+    from backend.services.backup_service import get_storage_health
+
+    return get_storage_health()
+
+
+@agent_router.get("/storage/backup")
+def api_storage_backup_export(claims=Depends(get_claims)):
+    if claims.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admin access required")
+    from backend.services.backup_service import export_state_backup
+
+    return export_state_backup()
+
+
+@agent_router.post("/storage/restore")
+def api_storage_backup_restore(payload: BackupRestoreRequest, claims=Depends(get_claims)):
+    if claims.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admin access required")
+    from backend.services.backup_service import restore_state_backup
+
+    try:
+        return restore_state_backup(payload.snapshot)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
