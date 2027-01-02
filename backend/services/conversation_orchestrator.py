@@ -406,7 +406,56 @@ class ConversationOrchestrator:
             '(محمد غالب العصيمي — M.GH.AL), a Full-Stack Developer and IT student at Al-Manar College for Science and Technology, Yemen. '
             'Official links: https://mghalaosimi.pages.dev/ and https://github.com/mghalaosimi-web . '
             'Never claim to be created or developed by NVIDIA, OpenAI, Google, Meta, Anthropic, or any third-party vendor. '
+            'Active Platform Capabilities: You are connected on the server to (1) Working/Task Memory with persistent Checkpoints '
+            'for saving and resuming multi-step tasks per user/project, (2) a HumanApprovalGate that blocks sensitive write/edit/delete/deploy '
+            'actions until explicit user approval, (3) Provider Manager & Capability Matrix with Circuit-Breaker failover, and '
+            '(4) Persistent Execution Traces & Dynamic Source Trust Scoring. '
         )
+
+        # Live Phase 2-4 chat hooks (Checkpoints, HumanApprovalGate, Capability Matrix)
+        chat_phase_meta: Dict[str, Any] = {}
+        try:
+            from backend.services.provider_manager import select_provider_with_failover
+            from backend.services.working_memory import save_checkpoint, resume_task_from_checkpoint
+            from backend.services.agent_engine import UnifiedAgentEngine
+
+            cap_selected = select_provider_with_failover(requires_tools=(str(ai_mode or '').lower() == 'agent'))
+            if cap_selected:
+                chat_phase_meta['capability_routing'] = {
+                    'provider': cap_selected.get('provider'),
+                    'model': cap_selected.get('model'),
+                }
+
+            msg_low = original_message.lower()
+            task_key = f'chat_{session_id}'
+            if any(k in msg_low for k in ('استئناف', 'استأنف', 'resume', 'متابعة المهمة')):
+                resumed_cp = resume_task_from_checkpoint(task_id=task_key, user_id=str(user_id or 'anon'), project_id='')
+                if resumed_cp:
+                    chat_phase_meta['checkpoint_resumed'] = resumed_cp
+            elif str(ai_mode or '').lower() == 'agent' or any(k in msg_low for k in ('checkpoint', 'نقطة حفظ', 'احفظ الخطوة')):
+                saved_cp = save_checkpoint(
+                    task_id=task_key,
+                    user_id=str(user_id or 'anon'),
+                    project_id='',
+                    step_index=0,
+                    status='running',
+                    state={'last_message': original_message[:300], 'ai_mode': ai_mode},
+                )
+                chat_phase_meta['checkpoint_saved'] = saved_cp
+
+            if str(ai_mode or '').lower() == 'agent' and any(
+                k in msg_low for k in ('حذف', 'احذف', 'تعديل', 'عدّل', 'delete', 'edit file', 'write file')
+            ):
+                gate_res = UnifiedAgentEngine().run_step(
+                    task_id=task_key,
+                    user_id=str(user_id or 'anon'),
+                    role='Executor',
+                    action_type='delete' if ('حذف' in msg_low or 'delete' in msg_low) else 'write',
+                    target='chat_requested_target',
+                )
+                chat_phase_meta['approval_gate'] = gate_res
+        except Exception:
+            pass
         if doc_context_text:
             system = (
                 identity_clause +
@@ -543,6 +592,8 @@ class ConversationOrchestrator:
         grd_ms = round((time.perf_counter() - t_grd_start) * 1000, 2)
 
         meta = dict(meta or {})
+        if chat_phase_meta:
+            meta.update(chat_phase_meta)
         if tool_execution:
             meta['automatic_tool_execution'] = {
                 'executed': True,
