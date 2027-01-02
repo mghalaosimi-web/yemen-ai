@@ -105,8 +105,8 @@
     .nav-btn.active { background: var(--primary-soft); color: var(--primary); }
     .nav-badge { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--bg-elevated); color: var(--text-secondary); flex-shrink: 0; }
     .nav-badge.alert { background: var(--danger-soft); color: var(--danger); }
-    /* Keep small status labels readable against the dark navigation surface. */
-    button[data-view="copilot"] > .nav-badge { color: #C084FC; }
+    /* Maintain WCAG AA contrast for the AI navigation badge in both themes. */
+    .nav-badge.ai { background: #26224A; color: #E9D5FF; }
     .nav-btn.active .nav-badge { background: var(--primary); color: #fff; }
 
     .sidebar-foot { padding: 12px; border-top: 1px solid var(--border); flex-shrink: 0; }
@@ -474,7 +474,7 @@
         </button>
         <button class="nav-btn" data-view="copilot">
           <span class="nav-btn-left"><svg class="ic"><use href="#ic-spark"></use></svg><span data-ar="المساعد الإداري الذكي" data-en="AI Admin Co-Pilot">المساعد الإداري الذكي</span></span>
-          <span class="nav-badge" style="background:var(--purple-soft);color:var(--purple);">AI</span>
+          <span class="nav-badge ai">AI</span>
         </button>
 
         <div class="nav-group" data-ar="المستخدمون والصلاحيات" data-en="Users & RBAC">المستخدمون والصلاحيات</div>
