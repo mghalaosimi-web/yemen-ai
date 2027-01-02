@@ -48,8 +48,8 @@ def test_outcome2_arabic_dialect_normalization_and_grounding_benchmark():
     # Grounding + Critic check
     grounding = ClaimGroundingEngine()
     hits = [{"text": "Yemen AI supports persistent checkpoints and human approval gates.", "score": 0.9}]
-    g_res, g_stats = grounding.verify_and_ground("Yemen AI supports persistent checkpoints.", hits)
-    assert isinstance(g_res, str) and isinstance(g_stats, dict)
+    g_res = grounding.verify_and_ground("Yemen AI supports persistent checkpoints.", hits)
+    assert isinstance(g_res, tuple) and len(g_res) >= 2 and isinstance(g_res[0], str)
 
     critic = ResponseCritic()
     assert critic.has_forbidden_leak("Here is the normal grounded answer.") is False
