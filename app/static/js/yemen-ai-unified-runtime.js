@@ -158,7 +158,39 @@
       gitlab: "https://cdn.simpleicons.org/gitlab/FC6D26",
       bitbucket: "https://cdn.simpleicons.org/bitbucket/0052CC",
       dropbox: "https://cdn.simpleicons.org/dropbox/0061FF",
-      custom_webhook: "https://cdn.simpleicons.org/webhooks/38BDF8"
+      custom_webhook: "https://cdn.simpleicons.org/webhooks/38BDF8",
+      perplexity: "https://cdn.simpleicons.org/perplexity/20B8CD",
+      replicate: "https://cdn.simpleicons.org/replicate/ffffff",
+      ollama: "https://cdn.simpleicons.org/ollama/ffffff",
+      langchain: "https://cdn.simpleicons.org/langchain/1C3C3C",
+      wandb: "https://cdn.simpleicons.org/weightsandbiases/FFBE00",
+      elevenlabs: "https://cdn.simpleicons.org/elevenlabs/ffffff",
+      framer: "https://cdn.simpleicons.org/framer/0055FF",
+      webflow: "https://cdn.simpleicons.org/webflow/4353FF",
+      unsplash: "https://cdn.simpleicons.org/unsplash/ffffff",
+      sketch: "https://cdn.simpleicons.org/sketch/F7B500",
+      asana: "https://cdn.simpleicons.org/asana/F06A6A",
+      clickup: "https://cdn.simpleicons.org/clickup/7B68EE",
+      airtable: "https://cdn.simpleicons.org/airtable/18BFFF",
+      coda: "https://cdn.simpleicons.org/coda/F46A54",
+      confluence: "https://cdn.simpleicons.org/confluence/172B4D",
+      paypal: "https://cdn.simpleicons.org/paypal/00457C",
+      shopify: "https://cdn.simpleicons.org/shopify/7AB55C",
+      grafana: "https://cdn.simpleicons.org/grafana/F46800",
+      prometheus: "https://cdn.simpleicons.org/prometheus/E6522C",
+      mixpanel: "https://cdn.simpleicons.org/mixpanel/7856FF",
+      googleanalytics: "https://cdn.simpleicons.org/googleanalytics/E37400",
+      newrelic: "https://cdn.simpleicons.org/newrelic/1CE783",
+      nvidia: "https://cdn.simpleicons.org/nvidia/76B900",
+      kaggle: "https://cdn.simpleicons.org/kaggle/20BEFF",
+      auth0: "https://cdn.simpleicons.org/auth0/EB5424",
+      okta: "https://cdn.simpleicons.org/okta/007DC1",
+      vault: "https://cdn.simpleicons.org/vault/FFEC6E",
+      "1password": "https://cdn.simpleicons.org/1password/0094F5",
+      snyk: "https://cdn.simpleicons.org/snyk/4C4A73",
+      virustotal: "https://cdn.simpleicons.org/virustotal/394EFF",
+      shodan: "https://cdn.simpleicons.org/shodan/D9381E",
+      owasp: "https://cdn.simpleicons.org/owasp/ffffff"
     };
     var BUILTIN_EMOJIS = {
       code_sandbox: "🐍",
@@ -198,14 +230,14 @@
             if (srv.auth_url) local.authUrl = srv.auth_url;
             if (srv.command) local.command = srv.command;
             if (srv.kind) local.kind = srv.kind;
-            if (BRAND_ICON_URLS[mappedId]) local.iconUrl = BRAND_ICON_URLS[mappedId];
+            if (BRAND_ICON_URLS[mappedId] || srv.icon_url) local.iconUrl = BRAND_ICON_URLS[mappedId] || srv.icon_url;
             if (BUILTIN_EMOJIS[mappedId]) local.emoji = BUILTIN_EMOJIS[mappedId];
           } else {
             state.extensions.push({
               id: mappedId,
               name: srv.name_ar || srv.name_en || mappedId,
               icon: srv.category === "builtin" ? "ico-ops" : "ico-knowledge",
-              iconUrl: BRAND_ICON_URLS[mappedId] || "",
+              iconUrl: BRAND_ICON_URLS[mappedId] || srv.icon_url || "",
               emoji: BUILTIN_EMOJIS[mappedId] || "",
               desc: srv.desc_ar || srv.desc_en || "",
               linked: Boolean(srv.connected),
