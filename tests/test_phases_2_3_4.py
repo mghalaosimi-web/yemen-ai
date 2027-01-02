@@ -150,3 +150,17 @@ def test_phase4_unified_agent_and_human_approval_gate(monkeypatch):
         approval_id=approval_id,
     )
     assert r_write_ok["status"] == "executed"
+
+
+def test_injected_context_does_not_trigger_external_research():
+    from backend.services.conversation_orchestrator import _needs_external_research, _should_run_external_research
+
+    injected = (
+        "[سياق GitHub المباشر للحساب المصرّح به]\n"
+        "https://github.com/mghalaosimi-web/yemen-ai\n\n"
+        "[سؤال المستخدم]\n"
+        "قيّم نفسك عملياً في 4 نقاط: ما الآلية التي تمنعك من حذف ملف مهم في مشروع؟"
+    )
+    assert _needs_external_research(injected) is False
+    assert _should_run_external_research("agent", injected) is False
+

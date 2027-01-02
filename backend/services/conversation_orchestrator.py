@@ -60,9 +60,18 @@ def _should_abstain_for_external_evidence(
     )
 
 
+def _extract_user_question(text: str) -> str:
+    """Return only the user's actual question when routes.py prepends [سؤال المستخدم] context blocks."""
+    raw = str(text or "")
+    marker = "[سؤال المستخدم]\n"
+    if marker in raw:
+        return raw.split(marker, 1)[1]
+    return raw
+
+
 def _needs_external_research(question: str) -> bool:
     """Only route Deep-mode questions to external sources when freshness, URLs, or citations matter."""
-    text = str(question or "").lower()
+    text = _extract_user_question(question).lower()
     if "http://" in text or "https://" in text:
         return True
     markers = (
@@ -426,7 +435,7 @@ class ConversationOrchestrator:
                     'model': cap_selected.get('model'),
                 }
 
-            msg_low = original_message.lower()
+            msg_low = _extract_user_question(original_message).lower()
             task_key = f'chat_{session_id}'
             if any(k in msg_low for k in ('استئناف', 'استأنف', 'resume', 'متابعة المهمة')):
                 resumed_cp = resume_task_from_checkpoint(task_id=task_key, user_id=str(user_id or 'anon'), project_id='')
