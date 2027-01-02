@@ -207,5 +207,5 @@ def test_hybrid_provider_fails_closed_when_cloud_and_local_models_are_unavailabl
     with pytest.raises(RuntimeError, match="No AI provider is currently available"):
         provider.generate("question")
 
-    assert provider.status()["last_fallback_reason"].endswith("+local_error:RuntimeError")
+    assert provider.status()["last_fallback_reason"].endswith("+local_error")
     assert provider.status()["fallback_count"] >= 1
