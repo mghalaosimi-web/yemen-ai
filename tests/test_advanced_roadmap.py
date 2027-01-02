@@ -177,3 +177,26 @@ def test_plugins_hub_100_categorized_with_icons(monkeypatch):
     assert all(p.get("icon_url", "").startswith("https://cdn.simpleicons.org/") for p in hub)
     assert all(p.get("connected") is False for p in ext)
 
+
+def test_sop_engine_list_run_and_approval_gate(monkeypatch):
+    _setup_tmp_db(monkeypatch)
+    from backend.services.sop_engine import list_sops, run_sop
+
+    sops = list_sops()
+    assert len(sops) >= 4
+    assert any(s["sop_id"] == "sop_incident_triage" for s in sops)
+
+    # Non-sensitive SOP completes immediately
+    res_backup = run_sop(sop_id="sop_backup_verify", user_id="u-sop")
+    assert res_backup["status"] == "completed"
+
+    # Sensitive SOP pauses at HumanApprovalGate, then resumes to completion
+    res_soc = run_sop(sop_id="sop_incident_triage", user_id="u-sop", task_id="soc-sop-1")
+    assert res_soc["status"] == "awaiting_approval"
+    aid = res_soc["approval_request"]["approval_id"]
+    HumanApprovalGate.decide(approval_id=aid, user_id="u-sop", approved=True, decided_by="u-sop")
+
+    res_soc_done = run_sop(sop_id="sop_incident_triage", user_id="u-sop", task_id="soc-sop-1", approval_id=aid)
+    assert res_soc_done["status"] == "completed"
+
+

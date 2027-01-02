@@ -206,3 +206,36 @@ def api_storage_backup_restore(payload: BackupRestoreRequest, claims=Depends(get
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+
+class SopRunRequest(BaseModel):
+    project_id: str = ""
+    approval_id: str | None = None
+    task_id: str | None = None
+
+
+@agent_router.get("/sops")
+def api_list_sops(claims=Depends(get_claims)):
+    from backend.services.sop_engine import list_sops
+
+    return {"sops": list_sops()}
+
+
+@agent_router.post("/sops/{sop_id}/run")
+def api_run_sop(sop_id: str, payload: SopRunRequest, claims=Depends(get_claims)):
+    from backend.services.sop_engine import run_sop
+
+    user_id = str(claims.get("sub") or claims.get("user_id") or "")
+    try:
+        return {
+            "sop_run": run_sop(
+                sop_id=sop_id,
+                user_id=user_id,
+                project_id=payload.project_id,
+                approval_id=payload.approval_id,
+                task_id=payload.task_id,
+            )
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+

@@ -190,12 +190,42 @@
     } else if (t.dataset.rejectId) {
       await api(`/api/agent/approvals/${t.dataset.rejectId}/decide`, { method: 'POST', body: JSON.stringify({ approved: false }) });
       await loadApprovals();
+    } else if (t.dataset.runSop) {
+      const res = await api(`/api/agent/sops/${encodeURIComponent(t.dataset.runSop)}/run`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      const r = res.sop_run || {};
+      document.getElementById('yaiRoutingResult').textContent = `SOP (${r.sop_id || t.dataset.runSop}): ${r.status || 'done'}`;
+      await loadCheckpoints();
+      await loadApprovals();
     }
   });
+
+  async function loadSops() {
+    const box = document.getElementById('yaiSopsList');
+    if (!box) return;
+    try {
+      const data = await api('/api/agent/sops');
+      const items = data.sops || [];
+      box.innerHTML = items.map((s) => `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 10px;border:1px solid #334155;border-radius:8px;margin-bottom:6px;font-size:13px;">
+          <div>
+            <strong>${esc(s.name_ar)}</strong>
+            <div style="color:#cbd5e1;font-size:12px;">${esc(s.description_ar)} (${esc(s.step_count)} خطوات)</div>
+          </div>
+          <button type="button" class="btn btn-primary" style="background:#1D4ED8;border-color:#1D4ED8;color:#FFFFFF;" data-run-sop="${esc(s.sop_id)}">تشغيل SOP</button>
+        </div>
+      `).join('');
+    } catch (e) {
+      box.innerHTML = `<div style="color:#fca5a5;font-size:13px;">تعذر تحميل الـ SOPs: ${esc(e.message)}</div>`;
+    }
+  }
 
   loadKeys();
   loadCapabilities();
   loadCheckpoints();
   loadApprovals();
   loadCapabilityRegistry();
+  loadSops();
 })();
