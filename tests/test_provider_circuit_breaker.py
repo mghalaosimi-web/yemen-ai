@@ -276,3 +276,23 @@ def test_http_provider_retries_server_errors_but_not_beyond_limit(monkeypatch):
 
     assert response.status_code == 200
     assert len(calls) == 2
+
+
+def test_hybrid_provider_fails_closed_when_cloud_and_local_models_are_unavailable():
+    import pytest
+
+    class BrokenLocal(_Local):
+        def generate(self, prompt, system=""):
+            self.calls += 1
+            raise RuntimeError("local model unavailable")
+
+    provider = HybridProvider(
+        cloud_provider=_Cloud(RuntimeError("cloud model unavailable")),
+        local_provider=BrokenLocal(),
+    )
+
+    with pytest.raises(RuntimeError, match="No AI provider is currently available"):
+        provider.generate("question")
+
+    assert provider.status()["last_fallback_reason"].endswith("+local_error")
+    assert provider.status()["fallback_count"] >= 1

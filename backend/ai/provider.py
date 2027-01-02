@@ -402,10 +402,11 @@ class HybridProvider(AIProvider):
             return self.local.generate(effective_prompt, system=system)
         except Exception as exc:
             if not self.last_fallback_reason:
-                self._record_fallback('local', 'echo', f'local_error:{type(exc).__name__}', str(exc))
+                self._record_fallback('local', 'unavailable', f'local_error:{type(exc).__name__}', str(exc))
             else:
-                self._record_fallback('local', 'echo', f'{self.last_fallback_reason}+local_error', str(exc))
-            return self.fallback.generate(effective_prompt, system=system)
+                self._record_fallback('local', 'unavailable', f'{self.last_fallback_reason}+local_error', str(exc))
+            # Do not turn an unavailable model into a successful-looking echo response.
+            raise RuntimeError("No AI provider is currently available") from exc
 
     def status(self):
         return {

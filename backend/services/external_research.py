@@ -46,6 +46,10 @@ def resolve_and_validate_public_url(url: str) -> tuple[bool, str | None, str | N
         parsed = urllib.parse.urlparse(url)
         if parsed.scheme not in ("http", "https") or not parsed.hostname:
             return False, None, None
+        # User-info in a URL can silently become HTTP Basic Auth and leak credentials
+        # to a remote source during automated research retrieval.
+        if parsed.username is not None or parsed.password is not None:
+            return False, None, None
         host = parsed.hostname.lower()
         if host in ("localhost", "127.0.0.1", "::1") or host.endswith(".local"):
             return False, None, None

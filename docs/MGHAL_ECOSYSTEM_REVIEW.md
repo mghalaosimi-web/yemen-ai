@@ -1,10 +1,27 @@
 # Yemen AI — Technical Review & Evidence Register
 
-**Review date:** 2026-12-10  
+**Review date:** 2027-01-02  
 **Product status:** IN DEVELOPMENT  
 **Target delivery date:** 2027-10-10  
 **Documentation status:** READY FOR PUBLICATION  
 **Scope:** Documentation-only review of repository architecture, implementation areas and release planning. No application code, database, migrations, secrets, environment variables or deployment configuration were changed.
+
+## Current evidence refresh — 2027-01-02
+
+This refresh supersedes the stale security statements below where noted. Source review is anchored to `main` commit `ef6f458e53db1a2ad1c98e332930308aa36b18e9`. The main-branch Yemen AI CI run `53221021872` completed successfully. This is CI evidence for that commit, not proof that every optional provider credential is valid or that production storage is durable.
+
+| Area | Current source-level finding | Evidence boundary |
+|---|---|---|
+| Demo accounts | Demo users are initialized only when `YEMEN_AI_ENV != production`. Production bootstrap requires explicit `YEMEN_AI_BOOTSTRAP_ADMIN_USER` and a password of at least 12 characters; `ensure_bootstrap_admin` does not overwrite an existing administrator. | Verified in `app/main.py`, `app/data/database.py`, and `tests/test_v104_production_readiness.py`. |
+| Password hashes | New hashes use PBKDF2-HMAC-SHA256, 260,000 iterations and a unique random 16-byte salt. Verification still accepts legacy fixed-salt hashes. | Verified in `app/services/auth_service.py`; automatic upgrade after successful login is proposed in PR #116 (CI passed; not merged at this refresh). |
+| Production signing key | Main rejects the known development placeholder but does not yet enforce a minimum length or character diversity for custom production values. | Verified in `app/core/config.py`; PR #117 adds the guard and remains under CI review. |
+| Session ownership | `backend/api/intelligence.py` scopes supplied session IDs to the authenticated subject and rejects a different user's prefix. | Verified in source; this does not replace a full audit of every file, knowledge, memory and portal route. |
+| AI fallback honesty | The legacy `HybridProvider` can still return an EchoProvider string if both cloud and local models fail. The selected Fast/Deep/Agent mode route has a separate fail-closed response path. | Verified in `backend/ai/provider.py` and `backend/services/conversation_orchestrator.py`; PR #118 removes the legacy echo-as-answer path and is being re-tested. |
+| External research URLs | The URL reader validates public DNS results and manually revalidates redirects. Credential-bearing URLs are not yet rejected in main. | Verified in `backend/services/external_research.py`; PR #120 adds that check and regression tests. |
+| Production persistence | Render blueprint declares a free web service and SQLite vector store; Turso/Neon connection variables are optional. No persistent disk is declared in `render.yaml`. | Source/config verified; actual connected database and runtime durability are not verified here. This remains a release blocker until a persistent backend and backup/restore are operationally confirmed. |
+
+The open PR references above describe proposed changes, not merged capabilities. Do not treat a green CI run on a feature branch as a production deployment.
+
 
 ## Executive assessment
 
@@ -44,14 +61,14 @@ The source-level version is **10.2.0** in `app/core/version.py`.
 
 | ID | Evidence | Category | Severity | Classification | Required action |
 |---|---|---|---|---|---|
-| Y-01 | `app/main.py` bootstraps demo users using a hard-coded shared password value | Security | Critical | Verified | Remove shared credentials, provision unique admin credentials securely, disable demo accounts in production and rotate previously used credentials |
-| Y-02 | `app/services/auth_service.py` uses PBKDF2-HMAC-SHA256 with a constant salt | Security | High | Verified | Migrate to Argon2id or bcrypt with per-user salts and safe hash migration |
-| Y-03 | `app/core/config.py` contains a development fallback secret | Security | High | Verified | Require a high-entropy production secret and fail closed on invalid configuration |
+| Y-01 | Demo users are initialized only outside production; production bootstrap uses explicitly configured credentials and does not overwrite an existing admin | Security | High | Superseded by current source | Keep demo accounts confined to non-production and retain bootstrap non-overwrite tests |
+| Y-02 | New hashes use PBKDF2-HMAC-SHA256 with unique random 16-byte salts; legacy fixed-salt hashes remain verifiable | Security | High | Partially superseded | Upgrade legacy hashes after successful login (PR #116; CI passed, not merged at refresh) and evaluate a future Argon2id migration |
+| Y-03 | `app/core/config.py` contains a development fallback and rejects it in production, but main does not yet enforce minimum length/diversity for custom production keys | Security | High | Partially verified | Enforce production key strength (PR #117 under CI review) |
 | Y-04 | Dependency ranges use lower bounds and no lockfile was verified | Supply chain | Medium | Verified | Add reproducible dependency locking and automated dependency review |
 | Y-05 | RAG uses a local JSON-backed store and custom lexical scoring/reranking | Architecture / Quality | Medium | Verified | Build Arabic/English retrieval evaluation and measure recall, precision and latency |
-| Y-06 | Session ownership/isolation across all user-facing paths is not fully established | Security | High | Potential | Add user-bound ownership checks and cross-user authorization tests |
+| Y-06 | Intelligence session IDs are bound to authenticated subjects; complete isolation across all file, knowledge, memory and portal paths still requires route-by-route acceptance | Security | High | Partially verified | Continue cross-user tests; cybersecurity private lab writeup retrieval is addressed by PR #119 (CI pending) |
 | Y-07 | README previously stated 186 passing tests without a matching current run | QA / Docs | Medium | Documentation gap | Publish a count only with a reproducible CI result tied to a commit |
-| Y-08 | Previous README exposed demo login details | Security / Docs | High | Verified | Keep credentials out of public docs; rotate deployed demo credentials and remediate bootstrap code |
+| Y-08 | Current README explicitly avoids publishing demo passwords, secret values or tokens; historical documentation claims must be checked against current source before reuse | Security / Docs | High | Superseded in current README | Keep credentials out of public docs and preserve source/runtime evidence boundaries |
 
 ## RAG and knowledge workflow
 

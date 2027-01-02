@@ -1038,29 +1038,86 @@ def chat(payload:Chat,request:Request,response:Response,claims=Depends(get_optio
         owned=any(x.get('metadata',{}).get('document_id')==payload.document_id and x.get('metadata',{}).get('owner')==owner for x in ai_service.intelligence.rag.store.items)
         if not owned: raise HTTPException(404,'المستند غير موجود أو لا تملك صلاحية الوصول إليه')
     chat_message = payload.message
-    if claims and any(k in payload.message.lower() for k in ('github', 'جيت هاب', 'جيتهاب', 'جت هاب', 'مستودع', 'المستودعات', 'repo', 'commit', 'branch', 'pull request', 'pr ')):
-        try:
-            from app.services.github_workspace import _get_headers, get_github_status
-            import httpx as _httpx
-            gh_st = get_github_status(owner)
-            if gh_st.get('connected'):
-                gh_headers = _get_headers(owner, require_auth=True)
-                gh_resp = _httpx.get('https://api.github.com/user/repos?sort=updated&per_page=15', headers=gh_headers, timeout=8.0)
-                if gh_resp.status_code == 200:
-                    repos = gh_resp.json() or []
-                    lines = [
-                        f"- {r.get('full_name')} | {'خاص' if r.get('private') else 'عام'} | فرع: {r.get('default_branch')} | لغة: {r.get('language') or '—'} | آخر تحديث: {(r.get('updated_at') or '')[:10]} | {r.get('description') or ''}"
-                        for r in repos[:15]
+    if claims:
+        _msg_low = payload.message.lower()
+        _wants_gh = any(k in _msg_low for k in (
+            'github', 'جيت هاب', 'جيتهاب', 'جت هاب', 'مستودع', 'المستودعات',
+            'repo', 'commit', 'branch', 'pull request', 'pr ', 'مشروع', 'مشاريع', 'project',
+        ))
+        _wants_proj = any(k in _msg_low for k in (
+            'مشروع', 'مشاريع', 'مشاريعي', 'project', 'projects', 'مربوط', 'متصل',
+            'مكون', 'مكونات', 'أداة', 'أدوات', 'إضافة', 'إضافات', 'plugin', 'connector',
+            'vercel', 'render', 'cloudflare', 'supabase', 'neon', 'turso', 'firebase',
+            'netlify', 'railway', 'slack', 'discord', 'notion', 'gitlab', 'drive', 'درايف',
+        ))
+        _ctx_blocks: list[str] = []
+
+        if _wants_proj:
+            try:
+                from app.services.github_workspace import get_github_status as _gh_stat
+                from app.services.projects_plugins import get_plugins_hub, list_projects
+
+                _proj_list = list_projects(owner)
+                if _proj_list:
+                    _p_lines = [
+                        f"- {p.get('name')} | المستودع: {p.get('linked_repo') or 'غير مرتبط'} | محادثات: {p.get('chat_count', 0)} | {p.get('description') or ''}"
+                        for p in _proj_list[:20]
                     ]
-                    gh_ctx = (
-                        "[سياق GitHub المباشر للحساب المصرّح به — استخدم هذه البيانات الحقيقية في ردك]\n"
-                        f"الحساب المتصل: {gh_st.get('login') or gh_st.get('username') or 'connected'} | صلاحية الكتابة: {'مفعّلة' if gh_st.get('write_enabled') else 'قراءة فقط'}\n"
-                        f"المستودعات الفعلية ({len(repos)}):\n" + ("\n".join(lines) if lines else "لا توجد مستودعات ظاهرة لهذا التوكن.") + "\n"
-                        "[نهاية سياق GitHub]\n\n"
+                    _ctx_blocks.append(
+                        f"[مشاريع المستخدم الفعلية المحفوظة ({len(_proj_list)})]\n" + "\n".join(_p_lines)
                     )
-                    chat_message = gh_ctx + payload.message
-        except Exception:
-            pass
+                else:
+                    _ctx_blocks.append("[مشاريع المستخدم الفعلية المحفوظة]\nلا توجد مشاريع محفوظة في الحساب بعد.")
+
+                _gh_on = bool(_gh_stat(owner).get('connected'))
+                _gd_on = bool(request.cookies.get('yemen_ai_gdrive_token', '').strip())
+                _hub = get_plugins_hub(owner, gdrive_connected=_gd_on, github_connected=_gh_on)
+                _conn_ext = [
+                    x for x in _hub
+                    if x.get('category') != 'builtin' and x.get('connected')
+                ]
+                if _conn_ext:
+                    _e_lines = [
+                        f"- {x.get('name_ar') or x.get('id')} ({x.get('id')})"
+                        + (f" | {x.get('endpoint')}" if x.get('endpoint') else "")
+                        + " — متصل ومفوّض"
+                        for x in _conn_ext
+                    ]
+                    _ctx_blocks.append(
+                        f"[المكونات الإضافية الخارجية المتصلة فعلياً لحساب المستخدم ({len(_conn_ext)})]\n" + "\n".join(_e_lines)
+                    )
+                else:
+                    _ctx_blocks.append(
+                        "[المكونات الإضافية الخارجية المتصلة فعلياً]\nلا توجد موصّلات خارجية مربوطة حالياً (يمكن للمستخدم ربطها بالتوكن الرسمي من صفحة المكونات الإضافية أو بذكر اسم الموصّل في المحادثة)."
+                    )
+            except Exception:
+                pass
+
+        if _wants_gh:
+            try:
+                from app.services.github_workspace import _get_headers, get_github_status
+                import httpx as _httpx
+
+                gh_st = get_github_status(owner)
+                if gh_st.get('connected'):
+                    gh_headers = _get_headers(owner, require_auth=True)
+                    gh_resp = _httpx.get('https://api.github.com/user/repos?sort=updated&per_page=15', headers=gh_headers, timeout=8.0)
+                    if gh_resp.status_code == 200:
+                        repos = gh_resp.json() or []
+                        lines = [
+                            f"- {r.get('full_name')} | {'خاص' if r.get('private') else 'عام'} | فرع: {r.get('default_branch')} | لغة: {r.get('language') or '—'} | آخر تحديث: {(r.get('updated_at') or '')[:10]} | {r.get('description') or ''}"
+                            for r in repos[:15]
+                        ]
+                        _ctx_blocks.append(
+                            "[سياق GitHub المباشر للحساب المصرّح به — استخدم هذه البيانات الحقيقية في ردك]\n"
+                            f"الحساب المتصل: {gh_st.get('login') or gh_st.get('username') or 'connected'} | صلاحية الكتابة: {'مفعّلة' if gh_st.get('write_enabled') else 'قراءة فقط'}\n"
+                            f"المستودعات الفعلية ({len(repos)}):\n" + ("\n".join(lines) if lines else "لا توجد مستودعات ظاهرة لهذا التوكن.")
+                        )
+            except Exception:
+                pass
+
+        if _ctx_blocks:
+            chat_message = "\n\n".join(_ctx_blocks) + "\n\n[سؤال المستخدم]\n" + payload.message
     result=ai_service.respond(chat_message,session_id,document_id=payload.document_id,document_owner=owner,user_role='admin' if is_unlimited_owner else role,retrieval_mode=payload.retrieval_mode,ai_mode=payload.ai_mode)
     if result.get('status') == 'error':
         raise HTTPException(503, result.get('error_message') or 'تعذر تشغيل وضع الذكاء الاصطناعي المحدد حالياً.')

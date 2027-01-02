@@ -221,6 +221,14 @@
     .b-cyan { background: var(--cyan-soft); color: var(--cyan); }
     .b-muted { background: var(--bg-elevated); color: var(--text-secondary); }
 
+    /* Explicit WCAG AA foregrounds for admin overview elements with translucent themes. */
+    #qaAddUserBtn.btn-primary,
+    #qaAddUserBtn.btn-primary > span { color: #FFFFFF !important; }
+    html[data-theme="dark"] .panel-sub { color: #94A3B8 !important; }
+    html[data-theme="light"] .panel-sub { color: #475569 !important; }
+    html[data-theme="dark"] .badge.b-ok { color: #6EE7B7 !important; }
+    html[data-theme="light"] .badge.b-ok { color: #047857 !important; }
+
     /* Controls & Buttons */
     .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 13px; }
     .toolbar-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1; min-width: 0; }
