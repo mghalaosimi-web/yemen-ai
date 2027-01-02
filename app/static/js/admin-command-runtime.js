@@ -345,6 +345,22 @@
     var btn = document.getElementById(id);
     if (btn) btn.addEventListener("click", doLogout);
   });
+  async function doSwitchAccount() {
+    try {
+      await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+    } catch (_) {}
+    try {
+      localStorage.removeItem("yemen_ai_token");
+      localStorage.removeItem("yai_token");
+      localStorage.removeItem("token");
+      localStorage.removeItem("yai_session");
+    } catch (_) {}
+    window.location.href = "/login?switch=1";
+  }
+  ["switchAccountTopBtn", "switchAccountSideBtn"].forEach(function (id) {
+    var btn = document.getElementById(id);
+    if (btn) btn.addEventListener("click", doSwitchAccount);
+  });
 
   hydrateAdminCommand();
 })();

@@ -3668,14 +3668,60 @@ let googleAuthAvailable = false;
       };
     }
 
+    function ensureSidebarAccountButtons() {
+      var sidebar = document.querySelector('.sidebar-footer, .sidebar, aside');
+      if (!sidebar) return;
+      var old = document.getElementById('yaiSidebarAccountActions');
+      if (old) old.remove();
+      var isAr = isArLang();
+      var wrap = document.createElement('div');
+      wrap.id = 'yaiSidebarAccountActions';
+      wrap.style.cssText = 'display:flex;gap:6px;padding:8px 10px;border-top:1px solid var(--border,rgba(255,255,255,0.08));margin-top:6px;';
+
+      async function performSessionExit(switchAccount) {
+        try {
+          await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+        } catch (_) {}
+        try {
+          localStorage.removeItem('yemen_ai_token');
+          localStorage.removeItem('yai_token');
+          localStorage.removeItem('token');
+          localStorage.removeItem('yai_session');
+        } catch (_) {}
+        window.location.href = switchAccount ? '/login?switch=1' : '/login';
+      }
+
+      var switchBtn = document.createElement('button');
+      switchBtn.id = 'sidebarSwitchAccountBtn';
+      switchBtn.type = 'button';
+      switchBtn.className = 'yai-mini-btn';
+      switchBtn.style.cssText = 'flex:1;justify-content:center;';
+      switchBtn.textContent = isAr ? '🔄 تبديل الحساب' : '🔄 Switch Account';
+      switchBtn.addEventListener('click', function () { performSessionExit(true); });
+
+      var logoutBtn = document.createElement('button');
+      logoutBtn.id = 'sidebarLogoutActionBtn';
+      logoutBtn.type = 'button';
+      logoutBtn.className = 'yai-mini-btn';
+      logoutBtn.style.cssText = 'flex:1;justify-content:center;color:#f87171;border-color:rgba(239,68,68,0.35);';
+      logoutBtn.textContent = isAr ? '↪ تسجيل الخروج' : '↪ Sign Out';
+      logoutBtn.addEventListener('click', function () { performSessionExit(false); });
+
+      wrap.appendChild(switchBtn);
+      wrap.appendChild(logoutBtn);
+      sidebar.appendChild(wrap);
+    }
+
     if (typeof renderAgentLabels === 'function') {
       var prevRenderLT = renderAgentLabels;
       renderAgentLabels = function () {
         prevRenderLT.apply(this, arguments);
         ensureSidebarLiveToolsButton();
+        ensureSidebarAccountButtons();
       };
     }
     ensureSidebarLiveToolsButton();
+    ensureSidebarAccountButtons();
   })();
 })();
 
