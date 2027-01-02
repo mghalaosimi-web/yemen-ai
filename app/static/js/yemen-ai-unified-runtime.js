@@ -1532,12 +1532,25 @@
           var inp = $("message");
           if (inp && txt) inp.value = txt;
         };
-        activeRec.onerror = function () {
+        activeRec.onerror = function (event) {
+          var errorName = event && event.error;
+          if (errorName === "not-allowed" || errorName === "service-not-allowed" || errorName === "audio-capture") {
+            activeRec = null;
+            cleanupUI();
+            toast(errorName === "audio-capture" ? "تعذر الوصول إلى الميكروفون" : "تم رفض إذن استخدام الميكروفون");
+            return;
+          }
           if (isRecording) toast("تحقق من إذن الميكروفون");
         };
         activeRec.onend = function () {
           if (isRecording && activeRec) {
-            try { activeRec.start(); } catch (_) {}
+            try {
+              activeRec.start();
+            } catch (_) {
+              activeRec = null;
+              cleanupUI();
+              toast("تعذر استئناف التسجيل الصوتي");
+            }
           }
         };
         activeRec.start();
