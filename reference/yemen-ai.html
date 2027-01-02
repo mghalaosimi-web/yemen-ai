@@ -1019,7 +1019,7 @@
   <div class="app-shell">
     <div class="sb-backdrop" id="sbBackdrop"></div>
     <!-- ===== SIDEBAR (Exact Reference Order & Floating Bottom Bar) ===== -->
-    <aside class="sidebar" id="sidebar">
+    <aside class="sidebar" id="sidebar" aria-label="التنقل الرئيسي">
       <div class="sb-head">
         <div class="sb-brand" id="brandHomeBtn">
           <span class="brand-mark"><svg width="30" height="30" viewBox="0 0 240 240"><use href="#ico-yemen-ai"/></svg></span>
@@ -1103,7 +1103,7 @@
       <section class="view-pane active" id="viewChat">
         <header class="topbar">
           <div class="topbar-group">
-            <button class="circle-btn ghost mobile-only" id="mobileMenuBtn" title="القائمة">
+            <button class="circle-btn ghost mobile-only" id="mobileMenuBtn" title="القائمة" aria-label="فتح قائمة التنقل" aria-expanded="false" aria-controls="sidebar">
               <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
             </button>
             <div style="display:flex;align-items:center;gap:8px;white-space:nowrap;">
@@ -1151,7 +1151,7 @@
               </div>
             </div>
 
-            <div class="messages-list" id="messagesList"></div>
+            <div class="messages-list" id="messagesList" role="log" aria-live="polite" aria-relevant="additions text" aria-label="سجل المحادثة"></div>
           </div>
         </div>
 
@@ -1180,7 +1180,7 @@
             <div class="composer-card">
               <div class="composer-chips" id="composerChips"></div>
               <div id="textInputWrap">
-                <textarea id="message" class="composer-textarea" rows="1" placeholder="اسأل Yemen AI..."></textarea>
+                <textarea id="message" class="composer-textarea" rows="1" aria-label="رسالتك إلى Yemen AI" placeholder="اسأل Yemen AI..."></textarea>
               </div>
               <div class="voice-bar" id="voiceBar">
                 <div style="display:flex;align-items:center;gap:10px;">
@@ -1207,14 +1207,14 @@
                   </button>
                 </div>
                 <div class="composer-group">
-                  <button class="mode-pill-btn" id="aiModeBtn">
+                  <button class="mode-pill-btn" id="aiModeBtn" aria-label="اختيار نمط المساعد" aria-haspopup="true" aria-expanded="false" aria-controls="modePopover">
                     <span id="aiModeLabel"><span class="hide-sm">السريع · </span>FLASH</span>
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M6 9l6 6 6-6"/></svg>
                   </button>
                   <button class="circle-btn ghost" id="liveVoiceCallBtn" style="width:36px;height:36px;background:rgba(52,199,89,0.16);color:#34c759;border:1px solid rgba(52,199,89,0.38);" title="اتصال صوتي ومحادثة مباشرة" aria-label="اتصال صوتي ومحادثة مباشرة">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
                   </button>
-                  <button class="circle-btn ghost" id="voiceRecordButton" style="width:36px;height:36px;" title="تسجيل صوتي" aria-label="تسجيل صوتي">
+                  <button class="circle-btn ghost" id="voiceRecordButton" style="width:36px;height:36px;" title="تسجيل صوتي" aria-label="تسجيل صوتي" aria-pressed="false">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
                   </button>
                   <button class="send-btn" id="sendMessage" title="إرسال" aria-label="إرسال">
@@ -1555,8 +1555,8 @@
         if (ext.reqSub && !r.cyber) return false;
         return r.level >= ext.minLevel;
       }
-      function closePopovers() { document.querySelectorAll(".popover.open").forEach(p => p.classList.remove("open")); }
-      function closeMobileSidebar() { $("sidebar").classList.remove("mobile-open"); $("sbBackdrop").classList.remove("open"); }
+      function closePopovers() { document.querySelectorAll(".popover.open").forEach(p => p.classList.remove("open")); $("aiModeBtn").setAttribute("aria-expanded", "false"); }
+      function closeMobileSidebar() { $("sidebar").classList.remove("mobile-open"); $("sbBackdrop").classList.remove("open"); $("mobileMenuBtn").setAttribute("aria-expanded", "false"); $("mobileMenuBtn").setAttribute("aria-label", "فتح قائمة التنقل"); }
       function getActiveChat() { return state.chats.find(c => c.id === state.activeChatId) || state.chats[0]; }
 
       /* ===== RENDER SIDEBAR ===== */
@@ -1710,17 +1710,15 @@
         chat.messages.push(typingMsg);
         renderChat();
 
-        setTimeout(() => {
-          let reply = `**تمت المعالجة بوضع ${state.aiMode}** عبر \`/api/chat\` وفق تفضيلاتك الحالية.\n• يمكنك حفظ هذا الرد في **المكتبة** أو ربط **Google Drive** و**GitHub** من شريط المكونات بالأسفل.`;
-          if (/drive/i.test(text)) reply = "**نتيجة الربط مع Google Drive** (\`/api/drive/workspace\`):\n• تم فحص أحدث مستنداتك واستخراج النقاط المحورية.\n• يمكنك إرفاق ملف إضافي للمقارنة عبر \`/api/chat/documents/compare\`.";
-          else if (/github/i.test(text)) reply = "**نتيجة فحص GitHub Workspace** (\`/api/github/scan\`):\n• المستودع: \`mghalaosimi-web/yemen-ai\` (579 ملفاً · 157 مسار FastAPI).\n• الالتزام بسياسة صفر تكلفة: **PASS** · المصادقة: جلسات خادم آمنة.";
-          else if (/أمن|فحص/i.test(text)) reply = ROLES[state.role].cyber ? "**تقرير الأمن السيبراني الدفاعي** (\`/api/cyber/tools/headers\`):\n• \`Strict-Transport-Security\`: مفعل ✓\n• \`X-Content-Type-Options\`: \`nosniff\` ✓\n• افتح قسم **الأمن السيبراني** من القائمة لتشغيل بقية الأدوات الثماني." : "تتطلب منظومة الأمن السيبراني ترقية الدور إلى **مشترك مفعل** من الإعدادات (\`/api/cyber/access-status\`).";
-          else if (/رسوم|svg/i.test(text)) reply = "**استوديو الرسوم المتحركة** (\`/api/animation/generate\`):\n• تم تجهيز المشهد بنجاح. افتح قسم **الاستوديو والرسوم** من الشريط الجانبي لمعاينة الحركة وتنزيل ملف \`.svg\` مباشرة.";
-          const i = chat.messages.indexOf(typingMsg);
-          if (i !== -1) chat.messages[i] = { role: "ai", text: reply, mode: state.aiMode };
-          renderChat();
-          if (state.general.autoSpeak) speakText(reply);
-        }, 420);
+        const i = chat.messages.indexOf(typingMsg);
+        if (i !== -1) chat.messages.splice(i, 1);
+        chat.messages.push({
+          role: "ai",
+          text: "تعذر إرسال الرسالة: طبقة الاتصال بالخادم غير مهيأة في هذه الواجهة المرجعية. لم يتم إنشاء رد تجريبي. أعد المحاولة من واجهة المساعد المتصلة بالخادم.",
+          mode: state.aiMode,
+          error: true
+        });
+        renderChat();
       }
 
       /* ===== RENDER VIEW 2: المشروعات (1000139595.jpg) ===== */
@@ -2472,7 +2470,7 @@
       }
 
       /* ===== WIRE EVENTS ===== */
-      $("mobileMenuBtn").addEventListener("click", () => { $("sidebar").classList.add("mobile-open"); $("sbBackdrop").classList.add("open"); });
+      $("mobileMenuBtn").addEventListener("click", () => { $("sidebar").classList.add("mobile-open"); $("sbBackdrop").classList.add("open"); $("mobileMenuBtn").setAttribute("aria-expanded", "true"); $("mobileMenuBtn").setAttribute("aria-label", "إغلاق قائمة التنقل"); });
       $("sbBackdrop").addEventListener("click", closeMobileSidebar);
       $("brandHomeBtn").addEventListener("click", () => { switchView("chat"); closeMobileSidebar(); });
       $("openSettingsBtn").addEventListener("click", () => { switchView("settings"); closeMobileSidebar(); });
@@ -2595,7 +2593,7 @@
       });
 
       // Composer Popovers & Actions
-      const togglePop = (id) => (e) => { e.stopPropagation(); const open = $(id).classList.contains("open"); closePopovers(); if (!open) $(id).classList.add("open"); };
+      const togglePop = (id) => (e) => { e.stopPropagation(); const open = $(id).classList.contains("open"); closePopovers(); if (!open) { $(id).classList.add("open"); if (id === "modePopover") $("aiModeBtn").setAttribute("aria-expanded", "true"); } };
       $("composerAddButton").addEventListener("click", togglePop("addPopover"));
       $("pythonToolsToggle").addEventListener("click", togglePop("toolsPopover"));
       $("aiModeBtn").addEventListener("click", togglePop("modePopover"));
@@ -2686,6 +2684,7 @@
       function stopRec(insert) {
         clearInterval(state.recTimer);
         state.recording = false;
+        $("voiceRecordButton").setAttribute("aria-pressed", "false");
         $("voiceBar").classList.remove("active");
         $("textInputWrap").style.display = "block";
         if (insert) {
@@ -2695,6 +2694,7 @@
       $("voiceRecordButton").addEventListener("click", () => {
         if (state.recording) { stopRec(false); return; }
         state.recording = true; state.recSecs = 0;
+        $("voiceRecordButton").setAttribute("aria-pressed", "true");
         $("textInputWrap").style.display = "none";
         $("voiceBar").classList.add("active");
         $("voiceTimerText").textContent = "جارٍ التسجيل... 00:00";

@@ -47,18 +47,18 @@
 
     // Topology from real service checks
     state.topoNodes = [
-      { id: "core", label: "FastAPI Core", x: 300, y: 110, status: health.status === "ok" ? "Healthy" : "Degraded", rps: "Live", lat: probeMs, err: "0%", color: "#3B82F6", deps: ["ai", "db", "cyber"] },
-      { id: "ai", label: "AI Gateway", x: 140, y: 210, status: (prov.gemini || prov.openrouter) ? "Healthy" : "Degraded", rps: prov.mode || "hybrid", lat: "—", err: "—", color: "#8B5CF6", deps: [] },
-      { id: "db", label: prov.turso ? "Turso / SQLite" : "SQLite DB", x: 300, y: 210, status: "Healthy", rps: "Live", lat: "—", err: "0%", color: "#10B981", deps: [] },
-      { id: "cyber", label: "Cyber Engine", x: 460, y: 210, status: settled[6].status === "fulfilled" ? "Healthy" : "Standby", rps: "Isolated", lat: "—", err: "—", color: "#06B6D4", deps: [] }
+      { id: "core", label: "FastAPI Core", x: 300, y: 110, status: health.status === "ok" ? "Responding" : "Degraded", rps: "—", lat: probeMs, err: "—", color: "#3B82F6", deps: ["ai", "db", "cyber"] },
+      { id: "ai", label: "AI Gateway", x: 140, y: 210, status: (prov.gemini || prov.openrouter) ? "Configured" : "Not configured", rps: prov.mode || "—", lat: "—", err: "—", color: "#8B5CF6", deps: [] },
+      { id: "db", label: prov.turso ? "Turso / SQLite" : "SQLite DB", x: 300, y: 210, status: "Unknown", rps: "—", lat: "—", err: "—", color: "#10B981", deps: [] },
+      { id: "cyber", label: "Cyber Engine", x: 460, y: 210, status: settled[6].status === "fulfilled" ? "Responding" : "Unknown", rps: "—", lat: "—", err: "—", color: "#06B6D4", deps: [] }
     ];
 
     // Integrations
     state.integrations = [
       { name: "GitHub Workspace", path: "/api/github/status", status: settled[3].status === "fulfilled" && settled[3].value.connected ? "Healthy" : "Disconnected", latency: probeMs },
       { name: "Google Drive Sync", path: "/api/drive/status", status: settled[4].status === "fulfilled" && settled[4].value.connected ? "Healthy" : "Disconnected", latency: probeMs },
-      { name: "Knowledge Seed", path: "/api/seed/status", status: settled[5].status === "fulfilled" ? "Healthy" : "Standby", latency: probeMs },
-      { name: "Cyber Worker", path: "/api/cyber/execution/worker-status", status: settled[6].status === "fulfilled" ? "Healthy" : "Standby", latency: probeMs }
+      { name: "Knowledge Seed", path: "/api/seed/status", status: settled[5].status === "fulfilled" ? "Responding" : "Unknown", latency: probeMs },
+      { name: "Cyber Worker", path: "/api/cyber/execution/worker-status", status: settled[6].status === "fulfilled" ? "Responding" : "Unknown", latency: probeMs }
     ];
 
     // Developer API Keys
@@ -85,8 +85,8 @@
           id: j.id,
           type: j.filename || "Ingestion",
           worker: "ingest-worker",
-          progress: j.status === "completed" ? 100 : 50,
-          status: j.status || "Running"
+          progress: Number.isFinite(Number(j.progress_percent ?? j.progress)) ? Math.max(0, Math.min(100, Number(j.progress_percent ?? j.progress))) : null,
+          status: j.status || "Unknown"
         };
       });
     }

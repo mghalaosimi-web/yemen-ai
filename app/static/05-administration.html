@@ -105,9 +105,12 @@
     .nav-btn.active { background: var(--primary-soft); color: var(--primary); }
     .nav-badge { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--bg-elevated); color: var(--text-secondary); flex-shrink: 0; }
     .nav-badge.alert { background: var(--danger-soft); color: var(--danger); }
+    /* Maintain WCAG AA contrast for the AI navigation badge in both themes. */
+    .nav-badge.ai { background: #26224A; color: #E9D5FF; }
     .nav-btn.active .nav-badge { background: var(--primary); color: #fff; }
 
     .sidebar-foot { padding: 12px; border-top: 1px solid var(--border); flex-shrink: 0; }
+    #logoutSideBtn { color: #F87171 !important; }
     .admin-profile {
       display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px;
       background: var(--bg-elevated); border: 1px solid var(--border);
@@ -346,6 +349,8 @@
     /* ==================== ROCK-SOLID MOBILE RESPONSIVE SYSTEM ==================== */
     @media (max-width: 1280px) { .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     @media (max-width: 980px) {
+      /* Off-canvas navigation must not enlarge the page scrollable area. */
+      html, body { overflow-x: clip; }
       .grid-2, .grid-12, .grid-3 { grid-template-columns: 1fr; }
       .kpi-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .global-search, .hide-mobile { display: none !important; }
@@ -446,7 +451,7 @@
 
   <div class="app-shell">
     <!-- Sidebar -->
-    <aside class="sidebar" id="sidebar">
+    <aside class="sidebar" id="sidebar" aria-label="التنقل الإداري الرئيسي">
       <div class="sidebar-head">
         <div class="brand">
           <svg width="34" height="34" viewBox="0 0 64 64"><use href="#yemen-ai-mark"></use></svg>
@@ -469,7 +474,7 @@
         </button>
         <button class="nav-btn" data-view="copilot">
           <span class="nav-btn-left"><svg class="ic"><use href="#ic-spark"></use></svg><span data-ar="المساعد الإداري الذكي" data-en="AI Admin Co-Pilot">المساعد الإداري الذكي</span></span>
-          <span class="nav-badge" style="background:var(--purple-soft);color:var(--purple);">AI</span>
+          <span class="nav-badge ai">AI</span>
         </button>
 
         <div class="nav-group" data-ar="المستخدمون والصلاحيات" data-en="Users & RBAC">المستخدمون والصلاحيات</div>
@@ -975,7 +980,7 @@
         <div style="font-size:15px;font-weight:700;" id="drawerUserFullName">ملف المستخدم</div>
         <div class="mono" style="font-size:11.5px;color:var(--text-secondary);" id="drawerUserHandle">@username</div>
       </div>
-      <button class="ctrl-btn" style="height:32px;padding:0 8px;" id="closeProfileDrawerBtn"><svg class="ic"><use href="#ic-x"></use></svg></button>
+      <button class="ctrl-btn" style="height:32px;padding:0 8px;" id="closeProfileDrawerBtn" aria-label="إغلاق ملف المستخدم"><svg class="ic" aria-hidden="true"><use href="#ic-x"></use></svg></button>
     </div>
     <div class="drawer-body" id="drawerUserBody"></div>
   </aside>
@@ -987,7 +992,7 @@
       <form id="addAutoRuleForm">
         <div class="field"><label for="arTitle">اسم القاعدة</label><input type="text" id="arTitle" class="input-ctrl" style="width:100%;" required placeholder="مثال: تنبيه عند تجاوز الإنفاق $500" /></div>
         <div class="field"><label for="arCond">الشرط والإجراء التلقائي</label><textarea id="arCond" class="textarea-ctrl" required placeholder="عند تحقق الشرط، يقوم النظام بـ..."></textarea></div>
-        <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close="addAutoRuleModal">إلغاء</button><button type="submit" class="btn btn-primary">تفعيل القاعدة</button></div>
+        <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close="addAutoRuleModal">إلغاء</button><button type="submit" class="btn btn-primary" disabled aria-disabled="true" title="لا توجد واجهة API لتفعيل قواعد الأتمتة">تفعيل القاعدة</button></div>
       </form>
     </div>
   </div>
@@ -1119,21 +1124,16 @@
 
       const state = {
         radarModules: [
-          { id: 'studio', name: 'الاستوديو الذكي والمحادثة', uptime: '99.98%', load: '34%', activeUsers: 42, enabled: true },
-          { id: 'cyber', name: 'مركز الأمن السيبراني (SOC)', uptime: '99.95%', load: '28%', activeUsers: 19, enabled: true },
-          { id: 'academy', name: 'الأكاديمية والمختبرات (CTF)', uptime: '99.99%', load: '22%', activeUsers: 31, enabled: true },
-          { id: 'rag', name: 'محرك المعرفة والفهرسة RAG', uptime: '100%', load: '18%', activeUsers: 64, enabled: true },
-          { id: 'auth', name: 'بوابة الهوية والمصادقة', uptime: '100%', load: '12%', activeUsers: 85, enabled: true },
-          { id: 'db', name: 'قواعد البيانات والتخزين', uptime: '99.99%', load: '26%', activeUsers: 92, enabled: true }
+          { id: 'studio', name: 'الاستوديو الذكي والمحادثة', uptime: '—', load: '—', activeUsers: null, enabled: null },
+          { id: 'cyber', name: 'مركز الأمن السيبراني (SOC)', uptime: '—', load: '—', activeUsers: null, enabled: null },
+          { id: 'academy', name: 'الأكاديمية والمختبرات (CTF)', uptime: '—', load: '—', activeUsers: null, enabled: null },
+          { id: 'rag', name: 'محرك المعرفة والفهرسة RAG', uptime: '—', load: '—', activeUsers: null, enabled: null },
+          { id: 'auth', name: 'بوابة الهوية والمصادقة', uptime: '—', load: '—', activeUsers: null, enabled: null },
+          { id: 'db', name: 'قواعد البيانات والتخزين', uptime: '—', load: '—', activeUsers: null, enabled: null }
         ],
-        automationRules: [
-          { id: 1, title: 'تقييد تلقائي لحصص الـ AI عند 90%', desc: 'تقييد سرعة الطلبات تلقائياً وإشعار الإدارة إذا استهلك حساب أكثر من 90% من حصته اليومية.', active: true, runs: 14 },
-          { id: 2, title: 'حظر فوري عند 3 محاولات Prompt Injection', desc: 'إيقاف الحساب مؤقتاً ونقل المحادثة لصندوق المراجعة الأمنية تلقائياً.', active: true, runs: 3 },
-          { id: 3, title: 'نسخ احتياطي ليلي تلقائي (03:00 UTC)', desc: 'إنشاء لقطة كاملة لقاعدة البيانات وقاعدة المعرفة يومياً مع التحقق من السلامة.', active: true, runs: 30 },
-          { id: 4, title: 'تنبيه مالي عند ارتفاع الإنفاق الشهري', desc: 'إرسال تنبيه للإدارة إذا تجاوز الإنفاق التشغيلي 25% من إجمالي المدخول الشهري.', active: true, runs: 1 }
-        ],
+        automationRules: [],
         copilotMessages: [
-          { role: 'ai', text: 'مرحباً بك في المساعد التنفيذي لإدارة YEMEN AI. أملك قراءة مباشرة لجميع المؤشرات المالية والمستخدمين وحصص الـ AI والأمان — اختر أمراً سريعاً بالأسفل أو اكتب استفسارك مباشرة.' }
+          { role: 'ai', text: 'مساعد الإدارة جاهز. لا توجد حالياً بيانات مالية أو تشغيلية موثقة موصولة بالكامل؛ سأميّز البيانات المتاحة عن غير المتاحة ولن أختلق مؤشرات أو نتائج تنفيذ.' }
         ],
         users: [],
         roles: [
@@ -1168,7 +1168,7 @@
       };
 
       function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-      function fmtMoney(n) { return '$' + Number(n || 0).toLocaleString('en-US'); }
+      function fmtMoney(n) { return n == null ? '—' : '$' + Number(n).toLocaleString('en-US'); }
       function toast(msg, type = 'ok') {
         const el = document.createElement('div'); el.className = 'toast ' + type; el.textContent = msg;
         document.getElementById('toastStack').appendChild(el); setTimeout(() => el.remove(), 3200);
@@ -1184,23 +1184,23 @@
       function calcTotals() {
         const totalUsers = state.users.length;
         const activeUsers = state.users.filter(u => u.status === 'active').length;
-        const totalSubs = state.subscriptions.filter(s => s.status === 'نشط').length;
-        const totalIncome = state.ledger.filter(x => x.type === 'income').reduce((a, b) => a + Number(b.amount), 0);
-        const totalExpense = state.ledger.filter(x => x.type === 'expense').reduce((a, b) => a + Number(b.amount), 0);
-        const net = totalIncome - totalExpense;
-        const totalTokensK = Math.round(state.aiModels.reduce((a, m) => a + m.tokensK, 0));
+        const totalSubs = null;
+        const totalIncome = null;
+        const totalExpense = null;
+        const net = null;
+        const totalTokensK = null;
         return { totalUsers, activeUsers, totalSubs, totalIncome, totalExpense, net, totalTokensK };
       }
 
       function renderAll() {
         const t = calcTotals();
-        document.getElementById('navRadarCount').textContent = state.radarModules.filter(m => m.enabled).length;
+        document.getElementById('navRadarCount').textContent = '—';
         document.getElementById('navUsersCount').textContent = t.totalUsers;
         document.getElementById('navRolesCount').textContent = state.roles.length;
         document.getElementById('navModelsCount').textContent = state.aiModels.filter(m => m.active).length;
-        document.getElementById('navAutoCount').textContent = state.automationRules.filter(r => r.active).length;
+        document.getElementById('navAutoCount').textContent = '—';
         document.getElementById('navFlagsCount').textContent = state.moderationQueue.length;
-        document.getElementById('navSubsCount').textContent = t.totalSubs;
+        document.getElementById('navSubsCount').textContent = t.totalSubs == null ? '—' : t.totalSubs;
         document.getElementById('navTicketsCount').textContent = state.tickets.filter(tk => tk.status !== 'مغلقة').length;
         document.getElementById('navBroadcastCount').textContent = state.broadcasts.length;
         document.getElementById('navContentCount').textContent = state.content.length;
@@ -1225,12 +1225,12 @@
 
       function renderOverview(t) {
         const cards = [
-          { label: 'المستخدمون', val: t.totalUsers, foot: 'نشط: ' + t.activeUsers, trend: '+18%', color: 'var(--primary)', bg: 'var(--primary-soft)', icon: 'ic-users' },
-          { label: 'المشتركون', val: t.totalSubs, foot: 'باقات مفعّلة', trend: '+12%', color: 'var(--purple)', bg: 'var(--purple-soft)', icon: 'ic-shield' },
-          { label: 'مدخول المنصة', val: fmtMoney(t.totalIncome), foot: 'إيرادات الشهر', trend: '+26%', color: 'var(--ok)', bg: 'var(--ok-soft)', icon: 'ic-wallet' },
-          { label: 'الإنفاق', val: fmtMoney(t.totalExpense), foot: 'تشغيل و AI', trend: '-6%', color: 'var(--accent)', bg: 'var(--accent-soft)', icon: 'ic-trend' },
-          { label: 'صافي الرصيد', val: fmtMoney(t.net), foot: 'فائض آمن', trend: 'مستقر', color: 'var(--cyan)', bg: 'var(--cyan-soft)', icon: 'ic-check' },
-          { label: 'استهلاك AI', val: t.totalTokensK + 'K', foot: 'تذاكر: ' + state.tickets.filter(x => x.status !== 'مغلقة').length, trend: '99.9%', color: 'var(--primary)', bg: 'var(--primary-soft)', icon: 'ic-cpu' }
+          { label: 'المستخدمون', val: t.totalUsers, foot: 'نشط: ' + t.activeUsers, trend: '—', color: 'var(--primary)', bg: 'var(--primary-soft)', icon: 'ic-users' },
+          { label: 'المشتركون', val: '—', foot: 'بيانات الاشتراكات غير متاحة', trend: '—', color: 'var(--purple)', bg: 'var(--purple-soft)', icon: 'ic-shield' },
+          { label: 'مدخول المنصة', val: fmtMoney(t.totalIncome), foot: 'بيانات مالية غير متاحة', trend: '—', color: 'var(--ok)', bg: 'var(--ok-soft)', icon: 'ic-wallet' },
+          { label: 'الإنفاق', val: fmtMoney(t.totalExpense), foot: 'بيانات مالية غير متاحة', trend: '—', color: 'var(--accent)', bg: 'var(--accent-soft)', icon: 'ic-trend' },
+          { label: 'صافي الرصيد', val: fmtMoney(t.net), foot: 'بيانات مالية غير متاحة', trend: '—', color: 'var(--cyan)', bg: 'var(--cyan-soft)', icon: 'ic-check' },
+          { label: 'استهلاك AI', val: t.totalTokensK == null ? '—' : t.totalTokensK + 'K', foot: 'قياس الاستهلاك غير متاح', trend: '—', color: 'var(--primary)', bg: 'var(--primary-soft)', icon: 'ic-cpu' }
         ];
         document.getElementById('overviewKpis').innerHTML = cards.map(c => `
           <div class="kpi-card" style="--kpi-accent:${c.color};">
@@ -1255,15 +1255,15 @@
           <div class="radar-card">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
               <strong style="font-size:13.5px;">${esc(m.name)}</strong>
-              <label class="switch" title="تشغيل أو إيقاف الوحدة"><input type="checkbox" data-radar-toggle="${i}" ${m.enabled ? 'checked' : ''} /><span class="slider"></span></label>
+              <label class="switch" title="تشغيل أو إيقاف الوحدة"><input type="checkbox" data-radar-toggle="${i}" disabled aria-disabled="true" title="لا توجد واجهة API لتغيير حالة الوحدة" ${m.enabled ? 'checked' : ''} /><span class="slider"></span></label>
             </div>
             <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--text-secondary);">
-              <span>الحالة: <span class="badge ${m.enabled ? 'b-ok' : 'b-danger'}">${m.enabled ? 'يعمل بكفاءة' : 'متوقف للصيانة'}</span></span>
+              <span>الحالة: <span class="badge ${m.enabled === true ? 'b-ok' : m.enabled === false ? 'b-danger' : 'b-muted'}">${m.enabled === true ? 'متاح' : m.enabled === false ? 'غير متاح' : 'غير متحقق'}</span></span>
               <span class="mono">Uptime ${esc(m.uptime)}</span>
             </div>
             <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--text-muted);">
               <span>الحمل الحالي: <strong class="mono">${esc(m.load)}</strong></span>
-              <span>متصلون الآن: <strong>${m.enabled ? m.activeUsers : 0}</strong></span>
+              <span>متصلون الآن: <strong>${m.activeUsers == null ? '—' : m.activeUsers}</strong></span>
             </div>
           </div>
         `).join('');
@@ -1276,35 +1276,31 @@
       }
 
       function runCopilotQuery(q) {
-        const t = calcTotals();
         state.copilotMessages.push({ role: 'me', text: q });
-        const low = q.toLowerCase();
+        const low = String(q || '').toLowerCase();
         let reply = '';
-        if (low.includes('مال') || low.includes('مدخول') || low.includes('إنفاق') || low.includes('finance')) {
-          const margin = Math.round((t.net / Math.max(t.totalIncome, 1)) * 100);
-          reply = `التحليل المالي الفوري: إجمالي المدخول ${fmtMoney(t.totalIncome)} مقابل إنفاق تشغيلي ${fmtMoney(t.totalExpense)}، بصافي فائض ${fmtMoney(t.net)} (هامش استدامة ${margin}%). التوصية: الوضع المالي ممتاز ويمكن التوسع في منح الباقات الأكاديمية المجانية.`;
-        } else if (low.includes('مستهلك') || low.includes('حصص') || low.includes('ai') || low.includes('consumers')) {
-          const top = [...state.users].sort((a, b) => (b.tokensUsed / b.tokenLimit) - (a.tokensUsed / a.tokenLimit)).slice(0, 3);
-          reply = `أعلى 3 حسابات استهلاكاً اليوم:\n` + top.map((u, idx) => `${idx + 1}. ${u.fullName} (@${u.username}): ${Math.round((u.tokensUsed / u.tokenLimit) * 100)}% من الحصة`).join(' · ') + `. يمكنك تقييد أي حساب فوراً من قسم (حصص الـ AI والنماذج).`;
-        } else if (low.includes('تعميم') || low.includes('صغ') || low.includes('draft')) {
-          const draft = 'تنويه إداري هام: تم تفعيل طبقة حماية متقدمة وجلسات مشفرة لجميع مستخدمي YEMEN AI لضمان أعلى معايير الأمان والاستقرار.';
-          document.getElementById('bcTitle').value = 'تحديث أمني شامل لمنصة YEMEN AI';
+        if (low.includes('تعميم') || low.includes('صغ') || low.includes('draft')) {
+          const draft = 'تنويه إداري: [أدخل التفاصيل المعتمدة قبل النشر].';
+          document.getElementById('bcTitle').value = 'مسودة تعميم إداري';
           document.getElementById('bcMessage').value = draft;
-          reply = `تمت صياغة التعميم وتعبئته تلقائياً في قسم (تعميم الرسائل): "${draft}" — يمكنك الانتقال لقسم التعميم والنشر فوراً.`;
+          reply = 'أعددت مسودة غير منشورة. راجع محتواها وأرسلها عبر الإجراء المعتمد إذا رغبت.';
         } else {
-          reply = `ملخص المنصة التنفيذي الآن: إجمالي المستخدمين ${t.totalUsers} (نشط ${t.activeUsers})، المشتركون ${t.totalSubs}، صافي الرصيد ${fmtMoney(t.net)}، استهلاك الـ AI اليوم ${t.totalTokensK}K Tokens، وتوجد ${state.moderationQueue.length} بلاغات أمنية و${state.tickets.filter(x => x.status !== 'مغلقة').length} تذاكر دعم بانتظار المراجعة.`;
+          reply = 'لا تتوفر حالياً واجهة API موثقة لهذا الاستعلام أو لهذه المؤشرات. لم أحتسب أرقاماً تقديرية ولم أغيّر أي إعداد أو حالة. استخدم الأقسام التي تعرض بيانات محمّلة من الخادم فقط.';
         }
         state.copilotMessages.push({ role: 'ai', text: reply });
         renderCopilot();
       }
-
       function renderAutomation() {
+        if (!state.automationRules.length) {
+          document.getElementById('automationRulesList').innerHTML = '<p class="muted">لا توجد قواعد أتمتة موصولة بواجهة API حالياً؛ لم يتم عرض قواعد تجريبية أو تبديلات محلية.</p>';
+          return;
+        }
         document.getElementById('automationRulesList').innerHTML = state.automationRules.map((r, i) => `
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;border-radius:13px;background:var(--bg-elevated);border:1px solid var(--border);flex-wrap:wrap;">
             <div style="flex:1;min-width:200px;">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <strong style="font-size:13.5px;">${esc(r.title)}</strong>
-                <span class="badge b-primary">نُفّذت ${r.runs} مرة</span>
+                <span class="badge b-muted">عدد التنفيذات غير متاح</span>
               </div>
               <div style="font-size:12px;color:var(--text-secondary);margin-top:4px;">${esc(r.desc)}</div>
             </div>
@@ -1353,7 +1349,7 @@
               <td data-label="الدور"><span class="badge ${u.role === 'admin' ? 'b-warn' : u.role === 'developer' ? 'b-purple' : 'b-primary'} mono">${esc(u.role)}</span></td>
               <td data-label="الباقة">${esc(u.plan)}</td>
               <td data-label="الحالة">${statusMap[u.status]}</td>
-              <td data-label="النشاط">${u.sessions} جلسة · ${u.messages} رسالة</td>
+              <td data-label="النشاط">${u.sessions == null ? '—' : u.sessions} جلسة · ${u.messages == null ? '—' : u.messages} رسالة</td>
               <td data-label="التسجيل" class="mono" style="font-size:11.5px;color:var(--text-secondary);">${esc(u.joined)}</td>
               <td data-label="">
                 <div class="actions-row">
@@ -1381,26 +1377,39 @@
         const u = state.users.find(x => x.id === userId); if (!u) return;
         document.getElementById('drawerUserFullName').textContent = u.fullName;
         document.getElementById('drawerUserHandle').textContent = `@${u.username} · ${u.email}`;
-        const pct = Math.min(100, Math.round((u.tokensUsed / Math.max(u.tokenLimit, 1)) * 100));
+        const pct = u.tokensUsed == null || u.tokenLimit == null ? null : Math.min(100, Math.round((u.tokensUsed / Math.max(u.tokenLimit, 1)) * 100));
         document.getElementById('drawerUserBody').innerHTML = `
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-            <div class="kpi-card" style="padding:12px;"><div class="kpi-top">الجلسات</div><div class="kpi-val" style="font-size:20px;">${u.sessions}</div></div>
-            <div class="kpi-card" style="padding:12px;"><div class="kpi-top">حصة AI</div><div class="kpi-val" style="font-size:20px;">${pct}%</div></div>
+            <div class="kpi-card" style="padding:12px;"><div class="kpi-top">الجلسات</div><div class="kpi-val" style="font-size:20px;">${u.sessions == null ? '—' : u.sessions}</div></div>
+            <div class="kpi-card" style="padding:12px;"><div class="kpi-top">حصة AI</div><div class="kpi-val" style="font-size:20px;">${pct == null ? '—' : pct + '%'}</div></div>
           </div>
           <div class="panel" style="margin-bottom:0;padding:14px;">
             <div style="font-weight:700;margin-bottom:10px;">تحكم الإدارة العليا بالحساب</div>
             <div class="field"><label>الدور</label><select class="select-ctrl" style="width:100%;" id="drawerRoleSel">${['admin', 'developer', 'trainer', 'student', 'user'].map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
-            <div class="field"><label>الحالة</label><select class="select-ctrl" style="width:100%;" id="drawerStatusSel"><option value="active" ${u.status === 'active' ? 'selected' : ''}>نشط</option><option value="suspended" ${u.status === 'suspended' ? 'selected' : ''}>موقوف</option><option value="banned" ${u.status === 'banned' ? 'selected' : ''}>محظور</option></select></div>
-            <div class="field"><label>الحد اليومي للتوكنز</label><input type="number" class="input-ctrl mono" style="width:100%;" id="drawerLimitInp" value="${u.tokenLimit}" step="50000" /></div>
+            <div class="field"><label>الحالة</label><select class="select-ctrl" style="width:100%;" id="drawerStatusSel" disabled aria-disabled="true" title="تغيير حالة الحساب غير مدعوم بواجهة API حالياً"><option value="active" ${u.status === 'active' ? 'selected' : ''}>نشط</option><option value="suspended" ${u.status === 'suspended' ? 'selected' : ''}>موقوف</option><option value="banned" ${u.status === 'banned' ? 'selected' : ''}>محظور</option></select></div>
+            <div class="field"><label>الحد اليومي للتوكنز</label><input type="number" class="input-ctrl mono" style="width:100%;" id="drawerLimitInp" disabled aria-disabled="true" title="تغيير حد التوكنز غير مدعوم بواجهة API حالياً" value="${u.tokenLimit}" step="50000" /></div>
             <button class="btn btn-primary" style="width:100%;" id="drawerSaveBtn">حفظ التعديلات</button>
           </div>
         `;
-        document.getElementById('drawerSaveBtn').addEventListener('click', () => {
-          u.role = document.getElementById('drawerRoleSel').value;
-          u.status = document.getElementById('drawerStatusSel').value;
-          u.tokenLimit = Number(document.getElementById('drawerLimitInp').value) || u.tokenLimit;
-          logAction('تحديث ملف مستخدم', 'users', `${u.fullName} (${u.role}/${u.status})`);
-          closeProfileDrawer(); renderAll(); toast(`تم حفظ تعديلات ${u.fullName}.`);
+        document.getElementById('drawerSaveBtn').addEventListener('click', async () => {
+          const role = document.getElementById('drawerRoleSel').value;
+          if (role === u.role) { closeProfileDrawer(); return; }
+          const button = document.getElementById('drawerSaveBtn');
+          button.disabled = true;
+          try {
+            const response = await fetch('/api/users/' + encodeURIComponent(u.id) + '/role', {
+              method: 'PATCH', credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ role })
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(result.detail || result.message || ('HTTP ' + response.status));
+            toast('تم تحديث الدور في الخادم.');
+            location.reload();
+          } catch (error) {
+            button.disabled = false;
+            toast('تعذر تحديث الدور: ' + error.message, 'err');
+          }
         });
         document.getElementById('userProfileDrawer').classList.add('show');
         document.getElementById('drawerBackdrop').classList.add('show');
@@ -1409,15 +1418,15 @@
 
       function renderRoles() {
         document.getElementById('rolesCardsGrid').innerHTML = state.roles.map(r => `<div class="panel" style="margin-bottom:0;"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;"><strong>${esc(r.label)}</strong><span class="badge b-primary">${state.users.filter(u => u.role === r.key).length}</span></div><p style="font-size:12px;color:var(--text-secondary);line-height:1.55;">${esc(r.desc)}</p></div>`).join('');
-        document.getElementById('permissionsMatrixBody').innerHTML = state.permissions.map((p, idx) => `<tr><td><strong>${esc(p.name)}</strong></td>${['admin', 'developer', 'trainer', 'student', 'user'].map(role => `<td><label class="switch"><input type="checkbox" data-perm-idx="${idx}" data-perm-role="${role}" ${p[role] ? 'checked' : ''} /><span class="slider"></span></label></td>`).join('')}</tr>`).join('');
+        document.getElementById('permissionsMatrixBody').innerHTML = state.permissions.map((p, idx) => `<tr><td><strong>${esc(p.name)}</strong></td>${['admin', 'developer', 'trainer', 'student', 'user'].map(role => `<td><label class="switch"><input type="checkbox" data-perm-idx="${idx}" data-perm-role="${role}" disabled aria-disabled="true" title="لا توجد واجهة API لتحديث الصلاحيات" ${p[role] ? 'checked' : ''} /><span class="slider"></span></label></td>`).join('')}</tr>`).join('');
       }
 
       function renderAiQuotas(t) {
         document.getElementById('aiQuotasKpis').innerHTML = [
-          { l: 'التوكنز اليوم', v: t.totalTokensK + 'K', c: 'var(--cyan)', s: 'عبر النماذج' },
-          { l: 'النماذج النشطة', v: state.aiModels.filter(m => m.active).length + '/' + state.aiModels.length, c: 'var(--ok)', s: 'توجيه تلقائي' },
-          { l: 'زمن الاستجابة', v: '428 ms', c: 'var(--primary)', s: 'مثالي' },
-          { l: 'حسابات مقيدة', v: state.users.filter(u => u.throttled).length, c: 'var(--accent)', s: 'حماية الحصص' }
+          { l: 'التوكنز اليوم', v: t.totalTokensK == null ? '—' : t.totalTokensK + 'K', c: 'var(--cyan)', s: 'قياس موصول فقط' },
+          { l: 'النماذج المهيأة', v: state.aiModels.filter(m => m.active).length + '/' + state.aiModels.length, c: 'var(--ok)', s: 'حالة الإعداد فقط' },
+          { l: 'زمن الاستجابة', v: '—', c: 'var(--primary)', s: 'قياس غير متاح' },
+          { l: 'حسابات مقيدة', v: '—', c: 'var(--accent)', s: 'بيانات الحصص غير متاحة' }
         ].map(k => `<div class="kpi-card" style="--kpi-accent:${k.c};"><div class="kpi-top">${k.l}</div><div class="kpi-val">${k.v}</div><div class="kpi-foot">${k.s}</div></div>`).join('');
 
         document.getElementById('aiModelsTableBody').innerHTML = state.aiModels.map((m, i) => `
@@ -1425,11 +1434,12 @@
             <td data-label="النموذج"><strong>${esc(m.name)}</strong></td>
             <td data-label="الاستجابة" class="mono">${esc(m.latency)}</td>
             <td data-label="الباقات">${esc(m.tiers)}</td>
-            <td data-label="الحالة"><label class="switch"><input type="checkbox" data-toggle-model="${i}" ${m.active ? 'checked' : ''} /><span class="slider"></span></label></td>
+            <td data-label="الحالة"><label class="switch"><input type="checkbox" data-toggle-model="${i}" disabled aria-disabled="true" title="لا توجد واجهة API لتغيير إعداد النموذج" ${m.active ? 'checked' : ''} /><span class="slider"></span></label></td>
           </tr>
         `).join('');
 
-        const sorted = [...state.users].sort((a, b) => (b.tokensUsed / b.tokenLimit) - (a.tokensUsed / a.tokenLimit)).slice(0, 6);
+        const sorted = state.users.filter(u => u.tokensUsed != null && u.tokenLimit != null).sort((a, b) => (b.tokensUsed / b.tokenLimit) - (a.tokensUsed / a.tokenLimit)).slice(0, 6);
+        if (!sorted.length) { document.getElementById('topConsumersBody').innerHTML = '<tr><td colspan="6" class="muted">بيانات استهلاك التوكنز غير متاحة عبر API حالياً.</td></tr>'; return; }
         document.getElementById('topConsumersBody').innerHTML = sorted.map(u => {
           const pct = Math.min(100, Math.round((u.tokensUsed / Math.max(u.tokenLimit, 1)) * 100));
           const barColor = pct >= 85 ? 'var(--danger)' : pct >= 65 ? 'var(--accent)' : 'var(--primary)';
@@ -1440,7 +1450,7 @@
               <td data-label="الاستهلاك" class="mono">${Math.round(u.tokensUsed / 1000)}K / ${Math.round(u.tokenLimit / 1000)}K</td>
               <td data-label="النسبة"><div style="display:flex;align-items:center;gap:8px;"><div class="prog-track"><div class="prog-fill" style="width:${pct}%;background:${barColor};"></div></div><span class="mono">${pct}%</span></div></td>
               <td data-label="الحالة"><span class="badge ${u.throttled ? 'b-danger' : 'b-ok'}">${u.throttled ? 'مقيّد' : 'طبيعي'}</span></td>
-              <td data-label=""><div class="actions-row"><button class="btn ${u.throttled ? 'btn-ok' : 'btn-warn'} btn-sm" data-throttle-user="${u.id}">${u.throttled ? 'فك التقييد' : 'تقييد'}</button><button class="btn btn-secondary btn-sm" data-boost-user="${u.id}">+100K</button></div></td>
+              <td data-label=""><div class="actions-row"><button class="btn ${u.throttled ? 'btn-ok' : 'btn-warn'} btn-sm" data-throttle-user="${u.id}" disabled aria-disabled="true" title="لا توجد واجهة API لتغيير الحصص">${u.throttled ? 'فك التقييد' : 'تقييد'}</button><button class="btn btn-secondary btn-sm" data-boost-user="${u.id}" disabled aria-disabled="true" title="لا توجد واجهة API لزيادة الحصة">+100K</button></div></td>
             </tr>
           `;
         }).join('');
@@ -1448,10 +1458,10 @@
 
       function renderSecurity() {
         document.getElementById('securityKpis').innerHTML = [
-          { l: 'بلاغات معلقة', v: state.moderationQueue.length, c: 'var(--danger)', s: 'يتطلب قرار' },
-          { l: 'جلسات نشطة', v: state.activeSessions.length, c: 'var(--primary)', s: 'HttpOnly' },
-          { l: 'حماية MFA', v: state.toggles[0].on ? 'مفعّلة' : 'معطّلة', c: 'var(--ok)', s: 'للمدراء' },
-          { l: 'النسخ الاحتياطية', v: state.backups.length, c: 'var(--cyan)', s: 'جاهزة' }
+          { l: 'بلاغات معلقة', v: '—', c: 'var(--danger)', s: 'بيانات غير متاحة' },
+          { l: 'جلسات نشطة', v: '—', c: 'var(--primary)', s: 'بيانات غير متاحة' },
+          { l: 'حماية MFA', v: '—', c: 'var(--ok)', s: 'الحالة غير متحققة' },
+          { l: 'النسخ الاحتياطية', v: '—', c: 'var(--cyan)', s: 'بيانات غير متاحة' }
         ].map(k => `<div class="kpi-card" style="--kpi-accent:${k.c};"><div class="kpi-top">${k.l}</div><div class="kpi-val">${k.v}</div><div class="kpi-foot">${k.s}</div></div>`).join('');
 
         document.getElementById('moderationTableBody').innerHTML = state.moderationQueue.length ? state.moderationQueue.map(m => `
@@ -1597,28 +1607,25 @@
       }
 
       function renderCharts(t) {
-        if (typeof Chart === 'undefined') return;
-        const textColor = currentTheme === 'dark' ? '#94A3B8' : '#475569';
-        const gridColor = currentTheme === 'dark' ? 'rgba(148,163,184,0.1)' : 'rgba(15,41,88,0.08)';
-        Object.values(charts).forEach(ch => { if (ch) ch.destroy(); });
-
-        const gCtx = document.getElementById('growthChart');
-        if (gCtx) charts.growth = new Chart(gCtx, { type: 'line', data: { labels: ['أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر', 'يناير'], datasets: [{ label: 'المستخدمون', data: [42, 68, 95, 134, 178, 224 + t.totalUsers], borderColor: '#3B82F6', backgroundColor: 'rgba(59,130,246,0.14)', fill: true, tension: 0.35 }, { label: 'المشتركون', data: [15, 28, 41, 63, 89, 118 + t.totalSubs], borderColor: '#10B981', backgroundColor: 'rgba(16,185,129,0.1)', fill: true, tension: 0.35 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: textColor } } }, scales: { x: { ticks: { color: textColor }, grid: { color: gridColor } }, y: { ticks: { color: textColor }, grid: { color: gridColor } } } } });
-
-        const fCtx = document.getElementById('financeChart');
-        if (fCtx) charts.finance = new Chart(fCtx, { type: 'bar', data: { labels: ['أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر', 'يناير'], datasets: [{ label: 'المدخول ($)', data: [920, 1280, 1650, 2140, 2690, t.totalIncome], backgroundColor: '#10B981', borderRadius: 6 }, { label: 'الإنفاق ($)', data: [310, 340, 360, 390, 420, t.totalExpense], backgroundColor: '#F59E0B', borderRadius: 6 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: textColor } } }, scales: { x: { ticks: { color: textColor }, grid: { color: gridColor } }, y: { ticks: { color: textColor }, grid: { color: gridColor } } } } });
-
-        const rCtx = document.getElementById('rolesDonutChart');
-        if (rCtx) { const roleOrder = ['admin', 'developer', 'trainer', 'student', 'user']; charts.roles = new Chart(rCtx, { type: 'doughnut', data: { labels: roleOrder, datasets: [{ data: roleOrder.map(r => state.users.filter(u => u.role === r).length), backgroundColor: ['#F59E0B', '#A855F7', '#06B6D4', '#3B82F6', '#64748B'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '64%', plugins: { legend: { position: 'bottom', labels: { color: textColor, boxWidth: 11 } } } } }); }
-
-        const aiCtx = document.getElementById('aiModelsChart');
-        if (aiCtx) charts.ai = new Chart(aiCtx, { type: 'bar', data: { labels: state.aiModels.map(m => m.name), datasets: [{ label: 'K Tokens', data: state.aiModels.map(m => m.tokensK), backgroundColor: ['#3B82F6', '#A855F7', '#06B6D4', '#10B981'], borderRadius: 7 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: textColor }, grid: { color: gridColor } }, y: { ticks: { color: textColor }, grid: { color: gridColor } } } } });
-
-        const sCtx = document.getElementById('subsPlanChart');
-        if (sCtx) { const pc = {}; state.subscriptions.forEach(s => { pc[s.plan] = (pc[s.plan] || 0) + 1; }); charts.subs = new Chart(sCtx, { type: 'doughnut', data: { labels: Object.keys(pc), datasets: [{ data: Object.values(pc), backgroundColor: ['#3B82F6', '#10B981', '#F59E0B', '#A855F7'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'bottom', labels: { color: textColor } } } } }); }
+        Object.keys(charts).forEach((key) => {
+          try { charts[key]?.destroy(); } catch (_) {}
+          delete charts[key];
+        });
+        document.querySelectorAll('canvas').forEach((canvas) => {
+          canvas.hidden = true;
+          const host = canvas.parentElement;
+          if (!host) return;
+          let note = host.querySelector('.chart-data-unavailable');
+          if (!note) {
+            note = document.createElement('p');
+            note.className = 'chart-data-unavailable muted';
+            note.setAttribute('role', 'status');
+            host.appendChild(note);
+          }
+          note.textContent = 'لا تتوفر حالياً بيانات قياس موثقة لهذا الرسم.';
+        });
       }
 
-      // Navigation & Mobile Bottom Bar
       function switchView(id) {
         document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
         const target = document.getElementById('view-' + id);
