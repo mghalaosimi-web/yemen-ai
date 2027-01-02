@@ -1056,7 +1056,23 @@ def search_cyber_private_context(query: str, limit: int = 5, owner_username: str
                 'title': f"[Note:{r['tag']}] {r['title']}",
                 'text': r['content'],
             })
-        for r in c.execute("SELECT title, category, objective, writeup FROM cyber_labs WHERE writeup != ''").fetchall():
+        if owner_username:
+            lab_rows = c.execute(
+                """
+                SELECT l.title, l.category, l.objective, p.writeup
+                FROM cyber_user_progress AS p
+                JOIN cyber_labs AS l ON l.id = p.item_id
+                WHERE lower(p.username) = lower(?)
+                  AND p.item_type = 'lab'
+                  AND trim(COALESCE(p.writeup, '')) != ''
+                """,
+                (owner_username,),
+            ).fetchall()
+        else:
+            lab_rows = c.execute(
+                "SELECT title, category, objective, writeup FROM cyber_labs WHERE trim(COALESCE(writeup, '')) != ''"
+            ).fetchall()
+        for r in lab_rows:
             candidates.append({
                 'kind': 'lab_writeup',
                 'title': f"[Lab:{r['category']}] {r['title']}",
