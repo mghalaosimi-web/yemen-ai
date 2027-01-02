@@ -140,24 +140,25 @@ The application mounts routers for:
 - `/api/models`: provider configuration and runtime reload.
 - `/api/graph`: knowledge graph overview, search and ingestion.
 
-Provider modes exposed in configuration are `echo`, `ollama`, and `openai-compatible`. The presence of a provider adapter does not prove that a remote API key, local model, or external service is configured or reachable.
+The user-facing AI modes are `Fast` (OpenRouter Free), `Deep` (Gemini), and `Agent` (multi-model assessment with Gemini synthesis). The legacy configurable hybrid provider can use a cloud model with local Ollama fallback. The presence of an adapter or environment-variable declaration does not prove that a key is present, valid, or reachable; provider connectivity must be verified separately.
 
 ## Security and privacy
 
 **Important:** The source review identified security findings that must be addressed before public production deployment. See [Technical Review](docs/MGHAL_ECOSYSTEM_REVIEW.md). This README intentionally does not publish demo passwords, secret values, or tokens.
 
-At minimum:
-- Remove hard-coded demo credentials and make bootstrap credentials unique and securely provisioned.
-- Replace fixed-salt password hashing with a modern salted password-hashing scheme and migration plan.
-- Require a strong production secret and secure cookie configuration.
-- Review every API route for role enforcement and object/session ownership.
-- Restrict upload types, size, storage paths, and document parsing resources.
-- Keep provider keys in protected server-side configuration.
-- Define backup, access logging, incident response, and data-retention policies.
+Current source-level evidence and pending work:
+- Demo-user seeding is limited to non-production startup. Production bootstrap requires explicitly configured credentials and does not overwrite an existing administrator; keep this behavior covered by regression tests.
+- New passwords use per-password random salts. Legacy fixed-salt hashes remain verifiable and are being upgraded after successful login in PR #116 (CI passed; not yet merged).
+- Production rejects the known development secret, while a minimum-length and diversity guard is proposed in PR #117 (CI pending).
+- Intelligence chat and memory session IDs are scoped to the authenticated user; continue route-by-route checks for files, knowledge, and portal resources. Cyber lab writeup retrieval is being scoped in PR #119.
+- External research URL fetching validates public DNS results and redirects; credential-bearing URL rejection is proposed in PR #120.
+- Provider failure must remain explicit: PR #118 removes the legacy Echo response when all real models fail.
+- Keep provider keys in protected server-side configuration; never publish values or treat configured keys as proof of connectivity.
+- Confirm persistent production storage, backup and restore, access logging, incident response, and data-retention policies before release.
 
 ## Testing and quality assurance
 
-The repository lists `pytest` and `httpx` as dependencies. I do not claim a passing-test total because this document does not include a current test execution result or CI run tied to a specific commit.
+The main-branch CI run `53221021872` completed successfully for commit `ef6f458e53db1a2ad1c98e332930308aa36b18e9`. This is evidence for that exact main commit only; it is not a claim that pending feature branches have passed, that optional providers are reachable, or that production is release-ready. Do not publish a passing-test total unless it is taken from the matching run artifact.
 
 Run the project test suite from a clean environment with:
 
