@@ -246,8 +246,17 @@
     t.classList.add("show");
     setTimeout(function () { t.classList.remove("show"); }, 2600);
   }
+  function escHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, function (m) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m];
+    });
+  }
   function logOut(obj) {
-    $("outputBox").textContent = typeof obj === "string" ? obj : JSON.stringify(obj, null, 2);
+    var txt = typeof obj === "string" ? obj : JSON.stringify(obj, null, 2);
+    var safe = escHtml(txt).replace(/(https:\/\/[^\s"<]+)/g, function (url) {
+      return '<a href="' + url + '" target="_blank" rel="noopener noreferrer" style="color:#60a5fa;text-decoration:underline;">' + url + '</a>';
+    });
+    $("outputBox").innerHTML = safe;
   }
   function parseRepo() {
     var v = ($("repoSelect").value || "").trim();
@@ -500,6 +509,20 @@
   }
   $("codeEditor").addEventListener("input", updateEditorStats);
   $("filePathInp").addEventListener("input", updateEditorStats);
+  $("aiGoalInp").addEventListener("keydown", function (ev) {
+    if (ev.key !== "Enter") return;
+    ev.preventDefault();
+    var goal = (this.value || "").trim().toLowerCase();
+    if (!goal) return;
+    if ((goal.includes("افحص") || goal.includes("فحص") || goal.includes("scan")) && ($("filePathInp").value || "").trim()) {
+      $("scanBtn").click();
+    } else if (($("filePathInp").value || "").trim()) {
+      $("aiDevBtn").click();
+    } else {
+      $("aiPlanBtn").click();
+    }
+  });
+
   if ($("clearOutBtn")) $("clearOutBtn").addEventListener("click", function () { $("outputBox").textContent = "جاهز."; });
 
   refreshStatusAndRepos();
