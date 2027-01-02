@@ -692,6 +692,29 @@ class ConversationOrchestrator:
             'content_inspected': bool(item.get('content_inspected', False))
         } for item in external_sources[:6])
 
+        try:
+            import uuid as _uuid
+            from app.data.database import record_execution_trace
+
+            prov_status = provider_client.status() if hasattr(provider_client, 'status') else {}
+            trace_id = 'tr_' + _uuid.uuid4().hex[:20]
+            meta['trace_id'] = trace_id
+            record_execution_trace(
+                trace_id=trace_id,
+                session_id=session_id,
+                ai_mode=str(ai_mode or 'fast'),
+                route_selected=str(meta.get('routing') or 'standard'),
+                provider=str(prov_status.get('active_provider') or prov_status.get('provider') or provider),
+                model=str(prov_status.get('model') or ''),
+                latency_ms=(time.perf_counter() - t_total_start) * 1000.0 if 't_total_start' in locals() else 0.0,
+                claim_grounding_used=bool(grounding_hits is not None),
+                response_critic_used=True,
+                fallback_used=bool(prov_status.get('fallback_count', 0)),
+                error_summary='',
+            )
+        except Exception:
+            pass
+
         return {
             'answer': final_answer,
             'sources': sources,

@@ -403,3 +403,66 @@ def analyze_source_freshness_and_conflicts(
         "verification_status": src.get("verification_status", "unverified"),
         "lifecycle_status": src.get("lifecycle_status", "active"),
     }
+
+
+def compute_source_trust_score(source: dict[str, Any], *, now: datetime | None = None) -> dict[str, Any]:
+    """Compute a dynamic, evidence-based trust score in [0.0, 1.0] for a source."""
+    ref_now = now or datetime.now(timezone.utc)
+    source_type = str(source.get("source_type") or "web").strip().lower()
+    publisher = str(source.get("publisher") or "").strip().lower()
+
+    authority_map = {
+        "official_docs": 0.42,
+        "standards": 0.42,
+        "government": 0.40,
+        "academic": 0.40,
+        "arxiv": 0.36,
+        "openalex": 0.36,
+        "crossref": 0.36,
+        "wikipedia": 0.28,
+        "news": 0.24,
+        "web": 0.18,
+    }
+    authority_score = authority_map.get(source_type, 0.16)
+    if any(k in publisher for k in ("nist", "owasp", "mitre", "cisa", "rfc", "python", "fastapi", "ieee", "acm")):
+        authority_score = max(authority_score, 0.42)
+
+    recency_score = 0.06
+    ts_raw = str(source.get("updated_at") or source.get("published_at") or source.get("fetched_at") or "").strip()
+    if ts_raw:
+        try:
+            dt_val = datetime.fromisoformat(ts_raw.replace("Z", "+00:00"))
+            if dt_val.tzinfo is None:
+                dt_val = dt_val.replace(tzinfo=timezone.utc)
+            age_days = max(0.0, (ref_now - dt_val).total_seconds() / 86400.0)
+            if age_days <= 30:
+                recency_score = 0.25
+            elif age_days <= 180:
+                recency_score = 0.20
+            elif age_days <= 365:
+                recency_score = 0.14
+            elif age_days <= 1095:
+                recency_score = 0.08
+            else:
+                recency_score = 0.04
+        except ValueError:
+            recency_score = 0.06
+
+    ver_status = str(source.get("verification_status") or "unverified").strip().lower()
+    ver_score = {"verified": 0.20, "pending": 0.08}.get(ver_status, 0.0)
+    cross_count = int(source.get("cross_verified_count") or 0)
+    cross_bonus = min(0.08, max(0, cross_count) * 0.04)
+
+    inspected = bool(source.get("content_inspected")) or bool(str(source.get("content_hash") or "").strip())
+    inspected_bonus = 0.05 if inspected else 0.0
+
+    total = round(min(1.0, max(0.0, authority_score + recency_score + ver_score + cross_bonus + inspected_bonus)), 4)
+    return {
+        "trust_score": total,
+        "components": {
+            "authority": round(authority_score, 4),
+            "recency": round(recency_score, 4),
+            "verification": round(ver_score + cross_bonus, 4),
+            "content_inspected": round(inspected_bonus, 4),
+        },
+    }

@@ -56,6 +56,20 @@ def initialize_database():
       CREATE TABLE IF NOT EXISTS graph_nodes(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL UNIQUE,node_type TEXT NOT NULL DEFAULT 'concept',metadata TEXT DEFAULT '{}',created_at TEXT DEFAULT CURRENT_TIMESTAMP);
       CREATE TABLE IF NOT EXISTS graph_edges(id INTEGER PRIMARY KEY AUTOINCREMENT,source_id INTEGER NOT NULL,target_id INTEGER NOT NULL,relation TEXT NOT NULL DEFAULT 'related_to',weight REAL DEFAULT 1.0,metadata TEXT DEFAULT '{}',created_at TEXT DEFAULT CURRENT_TIMESTAMP,UNIQUE(source_id,target_id,relation));
       CREATE TABLE IF NOT EXISTS graph_sources(id INTEGER PRIMARY KEY AUTOINCREMENT,node_id INTEGER NOT NULL,source_ref TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+      CREATE TABLE IF NOT EXISTS execution_traces(
+        trace_id TEXT PRIMARY KEY,
+        session_id TEXT NOT NULL,
+        ai_mode TEXT NOT NULL DEFAULT 'fast',
+        route_selected TEXT NOT NULL DEFAULT 'standard',
+        provider TEXT DEFAULT '',
+        model TEXT DEFAULT '',
+        latency_ms REAL DEFAULT 0.0,
+        claim_grounding_used INTEGER DEFAULT 0,
+        response_critic_used INTEGER DEFAULT 0,
+        fallback_used INTEGER DEFAULT 0,
+        error_summary TEXT DEFAULT '',
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+      );
 
       -- v10.1 Personal Knowledge & Bilingual Knowledge Extensions
       CREATE TABLE IF NOT EXISTS personal_facts(id INTEGER PRIMARY KEY AUTOINCREMENT, fact_id TEXT UNIQUE NOT NULL, subject TEXT NOT NULL, predicate TEXT NOT NULL, object TEXT NOT NULL, domain TEXT NOT NULL, language TEXT DEFAULT 'en', confidence REAL DEFAULT 1.0, source_id TEXT DEFAULT '', source_type TEXT DEFAULT 'personal_context', source_section TEXT DEFAULT '', visibility TEXT DEFAULT 'private', status TEXT DEFAULT 'active', created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, superseded_by TEXT DEFAULT '', version INTEGER DEFAULT 1);
@@ -436,6 +450,52 @@ def add_system_event(level,event,details=''):
 
 def list_system_events(limit=100):
     with connect() as c:return [dict(x) for x in c.execute('SELECT * FROM system_events ORDER BY id DESC LIMIT ?',(limit,)).fetchall()]
+
+def record_execution_trace(
+    trace_id: str,
+    session_id: str,
+    ai_mode: str = 'fast',
+    route_selected: str = 'standard',
+    provider: str = '',
+    model: str = '',
+    latency_ms: float = 0.0,
+    claim_grounding_used: bool = False,
+    response_critic_used: bool = False,
+    fallback_used: bool = False,
+    error_summary: str = '',
+):
+    with connect() as c:
+        c.execute(
+            '''
+            INSERT OR REPLACE INTO execution_traces(
+                trace_id, session_id, ai_mode, route_selected, provider, model,
+                latency_ms, claim_grounding_used, response_critic_used, fallback_used, error_summary
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ''',
+            (
+                str(trace_id)[:80],
+                str(session_id)[:160],
+                str(ai_mode)[:40],
+                str(route_selected)[:80],
+                str(provider)[:80],
+                str(model)[:120],
+                round(float(latency_ms or 0.0), 2),
+                1 if claim_grounding_used else 0,
+                1 if response_critic_used else 0,
+                1 if fallback_used else 0,
+                str(error_summary or '')[:300],
+            ),
+        )
+
+def list_execution_traces(limit: int = 100):
+    with connect() as c:
+        return [
+            dict(x)
+            for x in c.execute(
+                'SELECT * FROM execution_traces ORDER BY created_at DESC, rowid DESC LIMIT ?',
+                (max(1, min(int(limit), 500)),),
+            ).fetchall()
+        ]
 
 
 def get_dataset(dataset_id):
