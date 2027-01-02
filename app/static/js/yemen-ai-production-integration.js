@@ -2898,15 +2898,16 @@ let googleAuthAvailable = false;
         }
 
         var icoHtml = p.icon_url
-          ? '<img src="' + esc(p.icon_url) + '" alt="' + esc(name) + '" width="20" height="20" loading="lazy" style="object-fit:contain;border-radius:4px;" onerror="this.style.display=\'none\'" />'
+          ? '<img src="' + esc(p.icon_url) + '" alt="' + esc(name) + '" width="22" height="22" loading="lazy" style="object-fit:contain;border-radius:4px;" onerror="this.style.display=\'none\'" />'
           : pluginIconSvg(p.id);
+        var icoStyle = p.icon_url ? ' style="background:#ffffff;border:1px solid rgba(148,163,184,0.35);padding:4px;border-radius:8px;"' : '';
         var catTag = p.category_ar ? ('<span style="font-size:10.5px;color:var(--muted);margin-inline-start:4px;">· ' + esc(p.category_ar) + '</span>') : '';
 
         return (
           '<article class="yai-plugin-card">' +
             '<div class="yai-plugin-top">' +
               '<div style="display:flex;align-items:center;gap:9px;min-width:0;">' +
-                '<div class="yai-plugin-ico">' + icoHtml + '</div>' +
+                '<div class="yai-plugin-ico"' + icoStyle + '>' + icoHtml + '</div>' +
                 '<div style="min-width:0;"><strong style="font-size:13.5px;line-height:1.25;">' + esc(name) + '</strong>' + catTag + '</div>' +
               '</div>' +
               badge +

@@ -174,6 +174,6 @@ def test_plugins_hub_100_categorized_with_icons(monkeypatch):
         assert expected_cat in cats
     ext = [p for p in hub if p.get("kind") == "oauth_or_token"]
     assert len(ext) >= 95
-    assert all(p.get("icon_url", "").startswith("https://cdn.simpleicons.org/") for p in ext)
+    assert all(p.get("icon_url", "").startswith("https://cdn.simpleicons.org/") for p in hub)
     assert all(p.get("connected") is False for p in ext)
 
