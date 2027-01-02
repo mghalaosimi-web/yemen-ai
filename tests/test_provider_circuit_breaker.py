@@ -1,4 +1,6 @@
 from datetime import datetime, timedelta, timezone
+
+import pytest
 from email.utils import format_datetime
 
 from backend.ai.circuit_breaker import CircuitBreaker, parse_retry_after
@@ -189,6 +191,91 @@ def test_openai_compatible_provider_uses_validated_httpx_endpoint(monkeypatch):
     assert calls[0][0] == "https://api.example.test/v1/chat/completions"
     assert calls[0][1]["headers"]["Authorization"] == "Bearer test-key"
     assert calls[0][1]["timeout"] == 120
+
+
+@pytest.mark.parametrize("status_code", [401, 403, 429])
+def test_http_provider_does_not_retry_client_auth_or_quota_errors(monkeypatch, status_code):
+    import httpx
+    import backend.ai.provider as provider_module
+
+    calls = []
+
+    def fake_post(url, **kwargs):
+        calls.append(url)
+        response = httpx.Response(
+            status_code,
+            request=httpx.Request("POST", url),
+        )
+        return response
+
+    monkeypatch.setattr(provider_module.httpx, "post", fake_post)
+    monkeypatch.setattr(provider_module.time, "sleep", lambda *_: None)
+
+    with pytest.raises(httpx.HTTPStatusError):
+        provider_module._httpx_post_with_retry(
+            "https://provider.example.test/v1/chat/completions",
+            json={"model": "test"},
+            retries=2,
+        )
+
+    assert len(calls) == 1
+
+
+def test_http_provider_retries_transient_timeout_then_succeeds(monkeypatch):
+    import httpx
+    import backend.ai.provider as provider_module
+
+    calls = []
+
+    def fake_post(url, **kwargs):
+        calls.append(url)
+        if len(calls) < 3:
+            raise httpx.TimeoutException("simulated timeout")
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": "verified answer"}}]},
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(provider_module.httpx, "post", fake_post)
+    monkeypatch.setattr(provider_module.time, "sleep", lambda *_: None)
+
+    response = provider_module._httpx_post_with_retry(
+        "https://provider.example.test/v1/chat/completions",
+        json={"model": "test"},
+        retries=2,
+    )
+
+    assert response.status_code == 200
+    assert len(calls) == 3
+
+
+def test_http_provider_retries_server_errors_but_not_beyond_limit(monkeypatch):
+    import httpx
+    import backend.ai.provider as provider_module
+
+    calls = []
+
+    def fake_post(url, **kwargs):
+        calls.append(url)
+        status = 503 if len(calls) == 1 else 200
+        return httpx.Response(
+            status,
+            json={"choices": [{"message": {"content": "ok"}}]} if status == 200 else None,
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(provider_module.httpx, "post", fake_post)
+    monkeypatch.setattr(provider_module.time, "sleep", lambda *_: None)
+
+    response = provider_module._httpx_post_with_retry(
+        "https://provider.example.test/v1/chat/completions",
+        json={"model": "test"},
+        retries=1,
+    )
+
+    assert response.status_code == 200
+    assert len(calls) == 2
 
 
 def test_hybrid_provider_fails_closed_when_cloud_and_local_models_are_unavailable():
