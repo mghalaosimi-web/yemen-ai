@@ -434,7 +434,6 @@ def decode_token(value: str) -> dict:
     except (TypeError, ValueError):
         return True
 
-
 def verify_password(v: str, h: str) -> bool:
     """Verify a password against either per-user salted PBKDF2 or legacy v4 hashes."""
     if not h:
