@@ -1148,9 +1148,18 @@
     // Real GitHub Backend Integration
     let currentRepoFull = '';
     let ghConnected = false;
+    const aiHistoryByRepo = {};
+
+    function getAuthHeaders(extra = {}) {
+      const tok = localStorage.getItem('yai_token') || localStorage.getItem('yemen_ai_token') || localStorage.getItem('token') || '';
+      const h = Object.assign({}, extra);
+      if (tok) h['Authorization'] = 'Bearer ' + tok;
+      return h;
+    }
 
     async function ghApi(url, opts = {}) {
-      const r = await fetch(url, Object.assign({ credentials: 'include' }, opts));
+      const headers = getAuthHeaders(opts.headers || {});
+      const r = await fetch(url, Object.assign({ credentials: 'include' }, opts, { headers }));
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.detail || ('HTTP ' + r.status));
       return d;
@@ -1201,6 +1210,10 @@
       const p = parseActiveRepo();
       if (!p) return;
       try {
+        localStorage.setItem('yai_ide_active_repo', currentRepoFull);
+      } catch (_) {}
+
+      try {
         const brRes = await ghApi(`/api/github/repos/${encodeURIComponent(p.owner)}/${encodeURIComponent(p.repo)}/branches`);
         const brList = (brRes.branches || []).map(b => b.name || b).filter(Boolean);
         if (brList.length) {
@@ -1215,17 +1228,17 @@
         const items = (trRes.items || trRes.tree || []).filter(x => x.type === 'blob' || x.type === 'file' || !x.type);
         if (items.length) {
           Object.keys(files).forEach(k => delete files[k]);
-          items.slice(0, 120).forEach(item => {
+          items.slice(0, 150).forEach(item => {
             const fp = item.path || item.name;
             if (!fp) return;
             const kb = item.size ? (Math.max(0.1, item.size / 1024).toFixed(1) + ' KB') : '—';
             files[fp] = { size: kb, gitStatus: '', unsaved: false, sha: item.sha || null, content: null };
           });
-          const first = Object.keys(files)[0];
-          if (first) {
-            openTabs = [first];
-            activeFile = first;
-            await openFile(first);
+          const preferred = files['README.md'] ? 'README.md' : Object.keys(files)[0];
+          if (preferred) {
+            openTabs = [preferred];
+            activeFile = preferred;
+            await openFile(preferred);
           }
           renderFileExplorer();
         }
@@ -1274,7 +1287,10 @@
             const full = r.full_name || r.name;
             return `<option value="${full}">${full}</option>`;
           }).join('');
-          currentRepoFull = repos[0].full_name || repos[0].name;
+          let savedRepo = '';
+          try { savedRepo = localStorage.getItem('yai_ide_active_repo') || ''; } catch (_) {}
+          const hasSaved = savedRepo && repos.some(r => (r.full_name || r.name) === savedRepo);
+          currentRepoFull = hasSaved ? savedRepo : (st.default_repo || repos[0].full_name || repos[0].name);
           sel.value = currentRepoFull;
           const lbl = document.getElementById('header-repo-name');
           if (lbl) lbl.textContent = currentRepoFull;
@@ -1301,7 +1317,7 @@
       _origOpenFile(path);
     };
 
-    // Override triggerAiPrompt to call real /scan or /ai-develop /ai-plan
+    // Continuous Single-Repo AI Engineer (Scan, Plan, Develop, Merge)
     triggerAiPrompt = async function(promptText) {
       const feed = document.getElementById('ai-feed');
       feed.insertAdjacentHTML('beforeend', `
@@ -1314,8 +1330,48 @@
       feed.scrollTop = feed.scrollHeight;
 
       const p = parseActiveRepo();
+      if (!p) {
+        feed.insertAdjacentHTML('beforeend', `
+          <div class="bg-surface border border-theme rounded-2xl rounded-tl-sm p-3.5 text-xs text-accent-amber">
+            يرجى ربط توكن GitHub من الإعدادات (⚙️) واختيار المستودع للبدء في التطوير والدمج الفعلي.
+          </div>
+        `);
+        feed.scrollTop = feed.scrollHeight;
+        return;
+      }
+
+      const hist = aiHistoryByRepo[currentRepoFull] || [];
+      const contextPrefix = hist.length
+        ? ('سياق العمل السابق في ' + currentRepoFull + ': ' + hist.slice(-4).join(' | ') + '\nالطلب الحالي: ')
+        : ('المشروع: ' + currentRepoFull + ' (الفرع: ' + activeBranch + ')\nالطلب: ');
+      hist.push(promptText.slice(0, 140));
+      aiHistoryByRepo[currentRepoFull] = hist.slice(-8);
+
       const low = promptText.toLowerCase();
-      if (p && (low.includes('فحص') || low.includes('افحص') || low.includes('scan') || low.includes('owasp'))) {
+
+      // 1) Merge PR directly from chat
+      if (low.includes('ادمج') || low.includes('دمج') || low.includes('merge')) {
+        const m = promptText.match(/#?(\d+)/);
+        const prNum = m ? parseInt(m[1], 10) : (openPRs[0] && openPRs[0].id);
+        if (!prNum) {
+          feed.insertAdjacentHTML('beforeend', `<div class="bg-surface border border-theme rounded-2xl p-3 text-xs text-muted">لا توجد طلبات دمج (PR) مفتوحة حالياً في ${currentRepoFull}.</div>`);
+          feed.scrollTop = feed.scrollHeight;
+          return;
+        }
+        try {
+          await mergePR(prNum);
+          feed.insertAdjacentHTML('beforeend', `<div class="bg-surface border border-theme rounded-2xl p-3 text-xs text-accent-green">✅ تم دمج طلب الدمج <b>#${prNum}</b> بنجاح في ${currentRepoFull}.</div>`);
+          feed.scrollTop = feed.scrollHeight;
+          return;
+        } catch (e) {
+          feed.insertAdjacentHTML('beforeend', `<div class="bg-surface border border-theme rounded-2xl p-3 text-xs text-accent-red">❌ تعذر الدمج: ${e.message}</div>`);
+          feed.scrollTop = feed.scrollHeight;
+          return;
+        }
+      }
+
+      // 2) Security Scan
+      if (low.includes('فحص') || low.includes('افحص') || low.includes('scan') || low.includes('owasp')) {
         try {
           const scanRes = await ghApi(`/api/github/repos/${encodeURIComponent(p.owner)}/${encodeURIComponent(p.repo)}/scan`, {
             method: 'POST',
@@ -1326,7 +1382,7 @@
           feed.insertAdjacentHTML('beforeend', `
             <div class="bg-surface border border-theme rounded-2xl rounded-tl-sm p-3.5 space-y-2">
               <div class="text-xs font-bold text-accent-green">🛡️ نتيجة الفحص الأمني الحقيقي (${activeFile})</div>
-              <pre class="text-[11px] font-mono-code text-secondary overflow-x-auto whitespace-pre-wrap" dir="ltr">${summary.slice(0, 1200)}</pre>
+              <pre class="text-[11px] font-mono-code text-secondary overflow-x-auto whitespace-pre-wrap" dir="ltr">${summary.slice(0, 1400)}</pre>
             </div>
           `);
           lucide.createIcons();
@@ -1337,62 +1393,76 @@
         }
       }
 
-      if (p) {
+      // 3) Multi-file repo analysis / planning
+      if (low.includes('خطة') || low.includes('خطط') || low.includes('plan') || low.includes('حلل المستودع') || low.includes('ملفات المشروع')) {
         try {
-          const devRes = await ghApi(`/api/github/repos/${encodeURIComponent(p.owner)}/${encodeURIComponent(p.repo)}/ai-develop`, {
+          const planRes = await ghApi(`/api/github/repos/${encodeURIComponent(p.owner)}/${encodeURIComponent(p.repo)}/ai-plan`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ path: activeFile, prompt: promptText, branch: activeBranch })
+            body: JSON.stringify({ instruction: contextPrefix + promptText, paths: Object.keys(files).slice(0, 12), ref: activeBranch })
           });
-          if (devRes.updated_content) {
-            const diffId = 'diff-' + (diffCounter++);
-            pendingDiffs[diffId] = { file: activeFile, newContent: devRes.updated_content };
-            const oldLine = (files[activeFile]?.content || '').split('\n')[0] || '// code';
-            const newLine = devRes.updated_content.split('\n')[0] || '// updated';
-            feed.insertAdjacentHTML('beforeend', `
-              <div class="bg-surface border border-theme rounded-2xl rounded-tl-sm p-3.5 space-y-2.5">
-                <div class="flex items-center justify-between">
-                  <span class="text-xs font-bold text-accent-green flex items-center gap-1.5">
-                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-                    تم تجهيز التعديل من الخادم
-                  </span>
-                  <span class="text-[10px] font-mono-code text-muted" dir="ltr">${activeFile}</span>
-                </div>
-                <p class="text-xs text-secondary leading-relaxed">${devRes.summary || 'تم تحليل الملف وتجهيز التعديل المطلوب:'}</p>
-                <div class="rounded-xl overflow-hidden border border-theme font-mono-code text-[11px] leading-5" dir="ltr">
-                  <div class="px-2.5 py-1 text-accent-red" style="background: var(--diff-del-bg);">- ${oldLine}</div>
-                  <div class="px-2.5 py-1 text-accent-green" style="background: var(--diff-add-bg);">+ ${newLine}</div>
-                </div>
-                <button onclick="applyAiDiff('${diffId}', this)" class="w-full min-h-[44px] rounded-xl bg-accent-green text-white text-xs font-bold flex items-center justify-center gap-2 hover:opacity-90 transition">
-                  <i data-lucide="check" class="w-4 h-4"></i>
-                  <span>تطبيق التعديل في المحرر</span>
-                </button>
-              </div>
-            `);
-            lucide.createIcons();
-            feed.scrollTop = feed.scrollHeight;
-            return;
-          }
+          const planText = planRes.plan || planRes.summary || JSON.stringify(planRes, null, 2);
+          feed.insertAdjacentHTML('beforeend', `
+            <div class="bg-surface border border-theme rounded-2xl rounded-tl-sm p-3.5 space-y-2">
+              <div class="text-xs font-bold text-accent-blue">🧠 خطة المشروع (${currentRepoFull})</div>
+              <div class="text-xs text-secondary whitespace-pre-wrap leading-relaxed">${planText}</div>
+            </div>
+          `);
+          lucide.createIcons();
+          feed.scrollTop = feed.scrollHeight;
+          return;
         } catch (e) {
-          logTerminal('[AI] ' + e.message, 'amber');
+          logTerminal('[AI PLAN] ' + e.message, 'amber');
         }
       }
 
-      // Fallback local response if not connected to GitHub yet
-      const diffId = 'diff-' + (diffCounter++);
-      const oldLine = (files[activeFile]?.content || '').split('\n')[0] || '// code';
-      pendingDiffs[diffId] = { file: activeFile, newContent: (files[activeFile]?.content || '') + `\n// [Antigravity AI]: ${promptText}\n` };
-      feed.insertAdjacentHTML('beforeend', `
-        <div class="bg-surface border border-theme rounded-2xl rounded-tl-sm p-3.5 space-y-2.5">
-          <div class="text-xs font-bold text-accent-amber">معاينة محلية (اربط توكن GitHub من الإعدادات للتطوير المباشر)</div>
-          <button onclick="applyAiDiff('${diffId}', this)" class="w-full min-h-[44px] rounded-xl bg-accent-green text-white text-xs font-bold">تطبيق التعديل في المحرر</button>
-        </div>
-      `);
-      lucide.createIcons();
-      feed.scrollTop = feed.scrollHeight;
+      // 4) Real single-file AI development
+      try {
+        const devRes = await ghApi(`/api/github/repos/${encodeURIComponent(p.owner)}/${encodeURIComponent(p.repo)}/ai-develop`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ instruction: contextPrefix + promptText, path: activeFile, ref: activeBranch })
+        });
+        if (devRes.updated_content) {
+          const diffId = 'diff-' + (diffCounter++);
+          pendingDiffs[diffId] = { file: activeFile, newContent: devRes.updated_content };
+          const oldLine = (files[activeFile]?.content || '').split('\n')[0] || '// code';
+          const newLine = devRes.updated_content.split('\n')[0] || '// updated';
+          feed.insertAdjacentHTML('beforeend', `
+            <div class="bg-surface border border-theme rounded-2xl rounded-tl-sm p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-accent-green flex items-center gap-1.5">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                  تم تجهيز التعديل من الخادم
+                </span>
+                <span class="text-[10px] font-mono-code text-muted" dir="ltr">${activeFile}</span>
+              </div>
+              <p class="text-xs text-secondary leading-relaxed">${devRes.summary || devRes.explanation || 'تم تحليل الملف وتجهيز التعديل المطلوب:'}</p>
+              <div class="rounded-xl overflow-hidden border border-theme font-mono-code text-[11px] leading-5" dir="ltr">
+                <div class="px-2.5 py-1 text-accent-red" style="background: var(--diff-del-bg);">- ${oldLine}</div>
+                <div class="px-2.5 py-1 text-accent-green" style="background: var(--diff-add-bg);">+ ${newLine}</div>
+              </div>
+              <button onclick="applyAiDiff('${diffId}', this)" class="w-full min-h-[44px] rounded-xl bg-accent-green text-white text-xs font-bold flex items-center justify-center gap-2 hover:opacity-90 transition">
+                <i data-lucide="check" class="w-4 h-4"></i>
+                <span>تطبيق التعديل في المحرر</span>
+              </button>
+            </div>
+          `);
+          lucide.createIcons();
+          feed.scrollTop = feed.scrollHeight;
+          return;
+        }
+        const msg = devRes.summary || devRes.explanation || devRes.answer || JSON.stringify(devRes);
+        feed.insertAdjacentHTML('beforeend', `<div class="bg-surface border border-theme rounded-2xl p-3 text-xs text-secondary whitespace-pre-wrap">${msg}</div>`);
+        feed.scrollTop = feed.scrollHeight;
+      } catch (e) {
+        feed.insertAdjacentHTML('beforeend', `<div class="bg-surface border border-theme rounded-2xl p-3 text-xs text-accent-red">❌ تعذر التنفيذ: ${e.message}</div>`);
+        feed.scrollTop = feed.scrollHeight;
+        logTerminal('[AI ERROR] ' + e.message, 'amber');
+      }
     };
 
-    // Override executeCommit & createPR & createNewBranch to call real GitHub API
+    // Override executeCommit, createPR, mergePR, switchBranch, createNewBranch
     const _origExecuteCommit = executeCommit;
     executeCommit = async function() {
       const p = parseActiveRepo();
@@ -1453,6 +1523,25 @@
       }
     };
 
+    mergePR = async function(id) {
+      const p = parseActiveRepo();
+      if (!p) return;
+      const res = await ghApi(`/api/github/repos/${encodeURIComponent(p.owner)}/${encodeURIComponent(p.repo)}/pulls/${id}/merge`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ merge_method: 'merge', confirm: true })
+      });
+      await loadRealRepoData();
+      showToast(`تم دمج طلب الدمج #${id} فعلياً على GitHub ✓`, 'green');
+      logTerminal(`[PR] Merged #${id}: ${res.message || 'ok'}`, 'green');
+    };
+
+    const _origSwitchBranch = switchBranch;
+    switchBranch = async function(b) {
+      _origSwitchBranch(b);
+      if (parseActiveRepo()) await loadRealRepoData();
+    };
+
     const _origCreateNewBranch = createNewBranch;
     createNewBranch = async function() {
       const p = parseActiveRepo();
@@ -1468,7 +1557,7 @@
         });
         input.value = '';
         if (!branches.includes(b)) branches.unshift(b);
-        switchBranch(b);
+        await switchBranch(b);
       } catch (e) {
         showToast('❌ ' + e.message, 'amber');
       }
